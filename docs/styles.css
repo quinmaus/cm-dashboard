@@ -1,0 +1,67 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #f5f4ff;
+  background: #121020;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  background: radial-gradient(ellipse at 25% 10%, #302352, transparent 65%), #121020;
+}
+
+.login { width: min(100%, 28rem); }
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  font-weight: 700;
+  margin-bottom: 1.35rem;
+}
+
+.monogram {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: .7rem;
+  background: #c7b8ff;
+  color: #21173e;
+  font-size: .8rem;
+}
+
+.card {
+  padding: clamp(1.4rem, 6vw, 2.6rem);
+  border: 1px solid #514668;
+  border-radius: 1.4rem;
+  background: #201a31;
+  box-shadow: 0 1.25rem 4rem #08061266;
+}
+
+h1 { font-size: 2.5rem; line-height: 1.1; margin: 0; letter-spacing: -.045em; }
+p { line-height: 1.55; color: #d6cfe7; }
+
+.button {
+  display: block;
+  border-radius: .7rem;
+  background: #d9ccff;
+  color: #21173e;
+  padding: .8rem 1rem;
+  margin-top: 1.75rem;
+  text-align: center;
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.button:hover { background: #eee7ff; }
+.button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+.status { margin: 1.5rem 0 0; font-size: .9rem; }
