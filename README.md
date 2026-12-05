@@ -1,9 +1,10 @@
 # CM Apps Login
 
-The GitHub Pages entry point lives in `docs/`. Continue with Google opens the
-Apps Script web app, where Google handles authentication and the script shows
-the signed-in account. The web app runs as the visitor and requests access to
-their email address.
+The GitHub Pages login lives in `docs/`. Continue with Google opens the
+existing Apps Script web app, which runs as the visitor and requests access to
+their email address. After Google sign-in, Continue returns to the original
+CharlesMaus site. Both sites use a short-lived handoff bound to the browser that
+started sign-in, followed by a session scoped to that app.
 
 ## Google Apps Script deployment
 
@@ -34,12 +35,25 @@ Pages**. Set the custom domain to `login.charlesmaus.com`, then set the DNS
 HTTPS** when GitHub has issued the certificate.
 
 Test the HTTPS page in a private window with a Google account allowed to use
-the web app. Continue with Google should open the Google sign-in flow and
-then show the signed-in email on the Apps Script page.
+the web app. After Google sign-in, follow Continue to see the signed-in account
+at `login.charlesmaus.com`.
 
-## Future CM Apps
+## Checklist
 
-This is the shared sign-in entry point. Each future app will need its own
-verified session and access checks. For cross-app sign-in, integrate a supported
-identity provider and validate its identity tokens on each app's backend before
-creating an app session.
+The checklist uses the same Google sign-in deployment with `?app=checklist`.
+The separately versioned session API verifies signed sessions before looking
+up tasks by the authenticated account. On the first checklist sign-in, existing
+tasks are copied from the visitor's original user properties if needed.
+`docs/config.js` and `checklist-pages/config.js` hold both deployment URLs.
+Keep the sign-in deployment set to run as the visitor. The API deployment uses
+the same project properties, runs as its deployer, and authenticates browser
+requests in `doPost`. Its GET handler only returns a status string.
+
+The contents of `checklist-pages/` publish from the root of `main` in
+`quinmaus/checklist`. GitHub Pages uses `checklist.charlesmaus.com`.
+In Cloudflare, add a DNS-only CNAME with name `checklist` and target
+`quinmaus.github.io`. Enable Enforce HTTPS in GitHub Pages when available.
+
+To verify sign-in and data isolation, open the checklist in a browser profile
+with one Google account, add a task, and reload. Open it in a separate browser
+profile with a different Google account and verify that the first task is absent.

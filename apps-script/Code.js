@@ -1,6 +1,15 @@
-function doGet() {
+function doGet(event) {
+  const params = event && event.parameter || {};
   const page = HtmlService.createTemplateFromFile("Account");
+  const app = params.app === "checklist" ? "checklist" : "login";
+  page.destination = "https://" + app + ".charlesmaus.com/";
   page.email = Session.getActiveUser().getEmail();
+  page.returnUrl = "";
+  if (page.email && page.email === Session.getEffectiveUser().getEmail() &&
+      /^[a-f0-9]{64}$/.test(params.state || "")) {
+    page.returnUrl = page.destination + "#ticket=" +
+      issueTicket_(page.email, app, params.state);
+  }
   return page.evaluate()
     .setTitle("CM Apps")
     .addMetaTag("viewport", "width=device-width, initial-scale=1");

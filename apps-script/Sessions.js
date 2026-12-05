@@ -1,0 +1,82 @@
+function issueTicket_(email, app, state) {
+  const store = PropertiesService.getScriptProperties();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    if (!store.getProperty("session.secret")) {
+      store.setProperty("session.secret", Utilities.getUuid() + Utilities.getUuid());
+    }
+    if (app === "checklist") {
+      const key = checklistKey_(email);
+      if (!store.getProperty(key)) {
+        const previous = PropertiesService.getUserProperties().getProperty(CHECKLIST_KEY);
+        if (previous) store.setProperty(key, previous);
+      }
+    }
+    return signSession_({ email, app, state, expires: Date.now() + 5 * 60 * 1000 });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function signSession_(claims) {
+  const secret = PropertiesService.getScriptProperties().getProperty("session.secret");
+  if (!secret) throw new Error("Sign in again.");
+  const payload = Utilities.base64EncodeWebSafe(JSON.stringify(claims)).replace(/=+$/, "");
+  const signature = Utilities.computeHmacSha256Signature(payload, secret);
+  return payload + "." + Utilities.base64EncodeWebSafe(signature).replace(/=+$/, "");
+}
+
+function verifySession_(token, app) {
+  if (typeof token !== "string" || !/^[\w-]{1,2048}\.[\w-]{43}$/.test(token)) {
+    throw new Error("Sign in again.");
+  }
+  const payload = token.split(".")[0];
+  const claims = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(payload)).getDataAsString());
+  const expected = signSession_(claims);
+  let mismatch = expected.length ^ token.length;
+  for (let i = 0; i < token.length; i++) mismatch |= expected.charCodeAt(i) ^ token.charCodeAt(i);
+  if (mismatch || claims.app !== app || claims.expires <= Date.now() || !claims.email) {
+    throw new Error("Sign in again.");
+  }
+  return claims;
+}
+
+function checklistKey_(email) {
+  return "checklist.account." + Utilities.base64EncodeWebSafe(
+    Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, email)
+  );
+}
+
+function doPost(event) {
+  let response;
+  try {
+    const raw = event && event.postData && event.postData.contents;
+    if (!raw || raw.length > 3000) throw new Error("Invalid request.");
+    const { app, token, verifier, action, value } = JSON.parse(raw);
+    if (app !== "login" && app !== "checklist") throw new Error("Invalid application.");
+    const claims = verifySession_(token, app);
+    if (action === "exchange") {
+      if (!claims.state || typeof verifier !== "string" || !/^[a-f0-9]{64}$/.test(verifier)) {
+        throw new Error("Start sign-in from the app again.");
+      }
+      const hash = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, verifier)
+        .map(byte => (byte & 255).toString(16).padStart(2, "0")).join("");
+      if (hash !== claims.state) throw new Error("Start sign-in from the app again.");
+      const session = { email: claims.email, app, expires: Date.now() + 8 * 60 * 60 * 1000 };
+      response = { email: claims.email, token: signSession_(session) };
+    } else {
+      if (claims.state) throw new Error("Finish signing in first.");
+      if (action === "account") response = { email: claims.email };
+      else if (app === "checklist") {
+        const store = PropertiesService.getScriptProperties();
+        const key = checklistKey_(claims.email);
+        response = { tasks: action === "list" ? readChecklist_(store, key) :
+          changeChecklist_(store, key, LockService.getScriptLock(), action, value) };
+      } else throw new Error("Invalid request.");
+    }
+  } catch (error) {
+    response = { error: error.message || "Something went wrong." };
+  }
+  return ContentService.createTextOutput(JSON.stringify(response)).setMimeType(ContentService.MimeType.JSON);
+}

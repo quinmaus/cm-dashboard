@@ -21,7 +21,11 @@
       <h1>Sign-in incomplete</h1>
       <p>Google didn’t share your email address. Try again and grant access to your email address if prompted.</p>
     <? } ?>
-    <a href="https://login.charlesmaus.com/">Back to CM Apps</a>
+    <? if (returnUrl) { ?>
+      <a href="<?= returnUrl ?>" rel="noreferrer">Continue to <?= destination.includes("checklist.") ? "Checklist" : "CM Apps" ?></a>
+    <? } else { ?>
+      <a href="<?= destination ?>">Back to CM Apps</a>
+    <? } ?>
   </main>
 </body>
 </html>

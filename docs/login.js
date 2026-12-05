@@ -1,10 +1,32 @@
 "use strict";
 
-const deployment = window.CM_APPS_SCRIPT_URL;
-if (typeof deployment === "string" &&
-    /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(deployment)) {
-  const link = document.getElementById("sign-in");
-  link.href = deployment;
-  link.hidden = false;
-  document.getElementById("status").hidden = true;
+const account = document.getElementById("account");
+const heading = document.getElementById("heading");
+const signIn = document.getElementById("sign-in");
+const signOut = document.getElementById("sign-out");
+const status = document.getElementById("status");
+
+function showError(error) {
+  status.textContent = error.message;
+  status.hidden = false;
+  signIn.hidden = false;
+  signIn.disabled = false;
 }
+
+signIn.addEventListener("click", () => {
+  signIn.disabled = true;
+  cmSession.start().catch(showError);
+});
+signOut.addEventListener("click", () => {
+  cmSession.clear();
+  location.reload();
+});
+cmSession.load().then(session => {
+  if (!session) {
+    signIn.hidden = false;
+    return;
+  }
+  heading.textContent = "Signed in to CM Apps";
+  account.textContent = session.email;
+  signOut.hidden = false;
+}).catch(showError);
