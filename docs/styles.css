@@ -18,14 +18,26 @@ body {
   background: radial-gradient(ellipse at 25% 10%, #302352, transparent 65%), #121020;
 }
 
-.login { width: min(100%, 28rem); }
+.login {
+  display: grid;
+  gap: 1rem;
+  width: min(100%, 28rem);
+}
+
+@media (min-width: 56rem) {
+  .login {
+    width: min(100%, 84rem);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+}
 
 .brand {
   display: flex;
   align-items: center;
   gap: .65rem;
   font-weight: 700;
-  margin-bottom: 1.35rem;
+  grid-column: 1 / -1;
 }
 
 .monogram {
@@ -40,7 +52,9 @@ body {
 }
 
 .card {
-  padding: clamp(1.4rem, 6vw, 2.6rem);
+  min-width: 0;
+  padding: clamp(1.25rem, 2vw, 2rem);
+  overflow-wrap: anywhere;
   border: 1px solid #514668;
   border-radius: 1.4rem;
   background: #201a31;
@@ -70,7 +84,6 @@ p { line-height: 1.55; color: #d6cfe7; }
 .button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
 .status { margin: 1.5rem 0 0; font-size: .9rem; }
 
-#checklist { margin-top: 1rem; }
 #checklist h2 { margin-top: 0; }
 #add-task, #tasks li, #tasks label { display: flex; align-items: center; gap: .65rem; }
 #task-title {
@@ -100,7 +113,6 @@ p { line-height: 1.55; color: #d6cfe7; }
 #tasks input { accent-color: #d9ccff; }
 #tasks input:checked + span { text-decoration: line-through; }
 
-.card + .card { margin-top: 1rem; }
 .card a { color: #d9ccff; }
 .card h2 { margin-top: 0; }
 .message-form, .message-form label { display: grid; gap: .5rem; }
