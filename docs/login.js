@@ -31,8 +31,11 @@ cmSession.load().then(session => {
     signIn.hidden = false;
     return;
   }
-  heading.textContent = "Signed in to CM Apps";
+  if (document.documentElement.dataset.app !== "messaging") {
+    heading.textContent = "Signed in to CM Apps";
+  }
   account.textContent = session.email;
   signOut.hidden = false;
-  window.openChecklist();
+  window.openChecklist?.();
+  window.openMessaging();
 }).catch(showError);
