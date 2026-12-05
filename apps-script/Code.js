@@ -1,7 +1,7 @@
 function doGet(event) {
   const params = event && event.parameter || {};
   const page = HtmlService.createTemplateFromFile("Account");
-  const app = params.app === "checklist" ? "checklist" : "login";
+  const app = ["checklist", "messaging"].includes(params.app) ? params.app : "login";
   page.destination = "https://" + app + ".charlesmaus.com/";
   page.email = Session.getActiveUser().getEmail();
   page.returnUrl = "";
