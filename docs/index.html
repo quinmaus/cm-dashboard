@@ -8,9 +8,10 @@
   <title>Sign in | CM Apps</title>
   <link rel="stylesheet" href="styles.css">
   <script src="config.js" defer></script>
-  <script src="session.js" defer></script>
+  <script src="session.js?v=messaging1" defer></script>
   <script src="checklist.js?v=admin1" defer></script>
-  <script src="login.js?v=admin1" defer></script>
+  <script src="messaging.js" defer></script>
+  <script src="login.js?v=messaging1" defer></script>
 </head>
 <body>
   <main class="login">
@@ -35,6 +36,11 @@
         <h3>Removed tasks</h3>
         <ul id="removals"></ul>
       </div>
+    </section>
+    <section class="card" aria-labelledby="messaging-heading">
+      <h2 id="messaging-heading">Messages</h2>
+      <p><a href="https://messaging.charlesmaus.com/">Open Messaging</a></p>
+      <div id="messaging" hidden></div>
     </section>
   </main>
 </body>
