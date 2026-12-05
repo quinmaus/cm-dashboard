@@ -1,7 +1,7 @@
 "use strict";
 
 window.cmSession = (() => {
-  const app = location.hostname.startsWith("checklist.") ? "checklist" : "login";
+  const app = document.documentElement.dataset.app || "login";
   const sessionKey = "cm-apps.session";
   const verifierKey = "cm-apps.verifier";
   const hex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
