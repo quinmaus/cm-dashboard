@@ -70,3 +70,31 @@ deployment's effective Google account can open **Admin view** on the standalone
 checklist. The roster records sign-ins after this feature is released. Online
 status expires after 150 seconds without an app check-in. Users can acknowledge
 removal notices from either checklist page.
+
+## Messaging
+
+Messages appears beside My checklist on the login page. Both it and
+`messaging.charlesmaus.com` open the same inbox for the signed-in Google
+account. Send to the recipient's Google account email. Their inbox can receive
+messages before their first sign-in. Messages are delivered in the app.
+
+Publish `messaging-pages/` from the root of `main` in `quinmaus/messaging`.
+When updating the shared frontend, copy `config.js`, `session.js`,
+`styles.css`, `login.js` and `messaging.js` from `docs/` to
+`messaging-pages/` before publishing. Keep its own `index.html` and
+`CNAME`. Set the Pages custom domain to `messaging.charlesmaus.com`, add a
+DNS-only Cloudflare CNAME named `messaging` pointing to `quinmaus.github.io`,
+and enable Enforce HTTPS when GitHub issues its certificate.
+
+Release the backend before the dashboard update. Use clasp to publish two
+versions from the existing Apps Script project. Preserve both `/exec` URLs in
+`docs/config.js`. For the visitor version, use the checked-in manifest and
+`Code.js`. For the session API version, preserve its deployer execution and
+public access settings, the `isChecklistApi_()` marker, and its status-only
+GET handler. Include the messaging code in both versions. Redeploy each version
+to its existing deployment ID.
+
+Run `node verify-sessions.cjs` for the local API check. After publishing,
+send a message using an account that already has access, then open Messaging
+with a Google account that has never signed in to CM Apps. Verify the recipient
+can read it from both sites and a third account cannot see it.
