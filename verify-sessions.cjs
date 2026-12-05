@@ -1,15 +1,18 @@
 const vm = require("node:vm"), fs = require("node:fs"), crypto = require("node:crypto"), assert = require("node:assert/strict");
 const records = new Map();
+const cache = new Map();
 const legacy = new Map([["checklist.v1", '[{"id":"a","title":"Existing task","done":false}]']]);
 const properties = map => ({
   getProperty: key => map.get(key),
   setProperty: (key, value) => map.set(key, value),
+  deleteProperty: key => map.delete(key),
   getProperties: () => Object.fromEntries(map)
 });
 const context = vm.createContext({
   isChecklistApi_: () => true,
   Session: { getEffectiveUser: () => ({ getEmail: () => "owner@example.com" }) },
   PropertiesService: { getScriptProperties: () => properties(records), getUserProperties: () => properties(legacy) },
+  CacheService: { getScriptCache: () => ({ get: key => cache.get(key), put: (key, value) => cache.set(key, value) }) },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   Utilities: {
     getUuid: () => crypto.randomUUID(),
@@ -22,7 +25,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Sessions.js"]) {
+for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 const verifier = crypto.randomBytes(32).toString("hex");
@@ -89,3 +92,29 @@ records.set(dormantKey, JSON.stringify(dormant));
 assert.equal(roster().find(account => account.email === dormant.email).active, false);
 assert.equal(roster().find(account => account.email === dormant.email).lastSignIn, dormant.lastSignIn);
 console.log("Passed: session security, task migration, admin permissions, account isolation, attribution, acknowledgement, presence and sign-out.");
+
+const to = "first-login@example.com";
+const body = "<b>Plain text</b>";
+const sendMessage = (value, token = portal.token) =>
+  call({ app: "login", action: "messages-send", token, value });
+assert.match(sendMessage({ to, body }, "").error, /Sign in/);
+assert.match(sendMessage({ to: "bad address", body }).error, /email/);
+assert.match(sendMessage({ to, body: "x".repeat(401) }).error, /400/);
+assert.deepEqual(sendMessage({ to: "FIRST-LOGIN@example.com", body, from: "forged@example.com" }), {});
+assert.match(sendMessage({ to, body }).error, /Wait/);
+const newRecipient = signIn(to, "messaging");
+const inbox = (token, action = "messages-list", value, app = "messaging") =>
+  call({ app, action, token, value });
+assert.equal(inbox(newRecipient.token, "account").email, to);
+const message = inbox(newRecipient.token).messages[0];
+assert.equal(message.from, "one@example.com");
+assert.equal(message.body, body);
+const stranger = signIn("stranger@example.com", "messaging").token;
+assert.deepEqual(inbox(stranger, "messages-delete", message.id).messages, []);
+assert.match(inbox(newRecipient.token, "messages-list", undefined, "login").error, /Sign in/);
+const recipientPortal = signIn(to, "login").token;
+assert.equal(inbox(recipientPortal, "messages-list", undefined, "login").messages[0].id, message.id);
+assert.deepEqual(inbox(newRecipient.token, "messages-delete", message.id).messages, []);
+assert.deepEqual(inbox(newRecipient.token, "signout"), {});
+assert.match(inbox(newRecipient.token).error, /Sign in/);
+console.log("Passed: authenticated messaging, delivery before first sign-in, shared inbox, rate limiting, isolation, deletion and sign-out.");

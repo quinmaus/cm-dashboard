@@ -10,7 +10,9 @@ function checklistIsAdmin_(email) {
 function checklistSession_(session, action) {
   if (!session.sid) throw new Error("Sign in again.");
   const store = PropertiesService.getScriptProperties();
-  const key = checklistActivityKey_(session.email);
+  const key = session.app === "messaging"
+    ? "messaging.session." + emailDigest_(session.email)
+    : checklistActivityKey_(session.email);
   const now = Date.now();
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
