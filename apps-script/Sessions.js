@@ -52,9 +52,9 @@ function doPost(event) {
   let response;
   try {
     const raw = event && event.postData && event.postData.contents;
-    if (!raw || raw.length > 3000) throw new Error("Invalid request.");
+    if (!raw || raw.length > 4096) throw new Error("Invalid request.");
     const { app, token, verifier, action, value } = JSON.parse(raw);
-    if (app !== "login" && app !== "checklist") throw new Error("Invalid application.");
+    if (!["login", "checklist", "messaging"].includes(app)) throw new Error("Invalid application.");
     if (typeof action !== "string") throw new Error("Invalid request.");
     const claims = verifySession_(token, app);
     if (action === "exchange") {
@@ -73,7 +73,9 @@ function doPost(event) {
       if (app === "checklist") response.admin = checklistIsAdmin_(session.email);
     } else {
       if (claims.state) throw new Error("Finish signing in first.");
-      if (app === "login" && !claims.sid && action === "account") {
+      if (app === "messaging" || (app === "login" && action.startsWith("messages-"))) {
+        response = messagingRequest_(claims, action, value);
+      } else if (app === "login" && !claims.sid && action === "account") {
         response = { email: claims.email };
       } else {
         response = checklistRequest_(claims, action, value);
