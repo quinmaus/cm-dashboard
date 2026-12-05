@@ -22,7 +22,17 @@
       <p>Google didn’t share your email address. Try again and grant access to your email address if prompted.</p>
     <? } ?>
     <? if (returnUrl) { ?>
-      <a href="<?= returnUrl ?>" rel="noreferrer">Continue to <?= destination.includes("checklist.") ? "Checklist" : "CM Apps" ?></a>
+      <a id="return" href="<?= returnUrl ?>" data-state="<?= state ?>" rel="noreferrer">Continue to <?= destination.includes("checklist.") ? "Checklist" : "CM Apps" ?></a>
+      <script>
+        const link = document.getElementById("return");
+        const destination = new URL(link.href);
+        const ticket = new URLSearchParams(destination.hash.slice(1)).get("ticket");
+        if (window.top.opener && ticket) {
+          window.top.opener.postMessage({
+            type: "cm-apps-return", state: link.dataset.state, ticket
+          }, destination.origin);
+        }
+      </script>
     <? } else { ?>
       <a href="<?= destination ?>">Back to CM Apps</a>
     <? } ?>
