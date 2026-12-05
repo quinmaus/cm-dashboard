@@ -9,8 +9,8 @@
   <link rel="stylesheet" href="styles.css">
   <script src="config.js" defer></script>
   <script src="session.js" defer></script>
-  <script src="checklist.js" defer></script>
-  <script src="login.js" defer></script>
+  <script src="checklist.js?v=admin1" defer></script>
+  <script src="login.js?v=admin1" defer></script>
 </head>
 <body>
   <main class="login">
@@ -31,6 +31,10 @@
       <p id="checklist-status" role="status">Loading your checklist…</p>
       <button id="reload" type="button" hidden>Reload checklist</button>
       <ul id="tasks"></ul>
+      <div id="removal-panel" hidden>
+        <h3>Removed tasks</h3>
+        <ul id="removals"></ul>
+      </div>
     </section>
   </main>
 </body>

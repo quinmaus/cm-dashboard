@@ -8,13 +8,25 @@
   const status = document.getElementById("checklist-status");
   const list = document.getElementById("tasks");
   const panel = document.getElementById("checklist");
+  const removalPanel = document.getElementById("removal-panel");
+  const removalsList = document.getElementById("removals");
   function setBusy(busy) {
-    for (const control of [title, add, reload, ...list.querySelectorAll("input, button")]) {
+    for (const control of [title, add, reload, ...list.querySelectorAll("input, button"), ...removalsList.querySelectorAll("button")]) {
       control.disabled = busy;
     }
   }
 
-  function render(tasks) {
+  function attributedTask(title, source) {
+    const name = document.createElement("span");
+    name.textContent = title;
+    const attribution = document.createElement("small");
+    attribution.style.display = "block";
+    attribution.textContent = source;
+    name.append(attribution);
+    return name;
+  }
+
+  function render({ tasks, removals = [] }) {
     list.replaceChildren();
     for (const task of tasks) {
       const row = document.createElement("li");
@@ -27,8 +39,7 @@
         check.checked = task.done;
         save(task.done ? "reopen" : "complete", task.id, check, task.id);
       });
-      const name = document.createElement("span");
-      name.textContent = task.title;
+      const name = attributedTask(task.title, task.admin ? "Added by an admin" : "Added by you");
       label.append(check, name);
       const remove = document.createElement("button");
       remove.type = "button";
@@ -40,14 +51,26 @@
     }
     const done = tasks.filter(task => task.done).length;
     status.textContent = tasks.length ? done + " of " + tasks.length + " complete" : "Add a task to start your checklist.";
+    removalsList.replaceChildren();
+    removalPanel.hidden = !removals.length;
+    for (const notice of removals) {
+      const row = document.createElement("li");
+      const name = attributedTask(notice.title, notice.admin ? "Removed by an admin" : "Removed by you");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Acknowledge";
+      button.setAttribute("aria-label", "Acknowledge removal of " + notice.title);
+      button.addEventListener("click", () => save("acknowledge", notice.id, button));
+      row.append(name, button);
+      removalsList.append(row);
+    }
   }
 
   async function loadTasks() {
     setBusy(true);
     status.textContent = "Loading your checklist…";
     try {
-      const { tasks } = await cmSession.request("list");
-      render(tasks);
+      render(await cmSession.request("list"));
       reload.hidden = true;
       setBusy(false);
     } catch (error) {
@@ -61,9 +84,9 @@
     setBusy(true);
     status.textContent = "Saving…";
     try {
-      const { tasks } = await cmSession.request(action, value);
+      const state = await cmSession.request(action, value);
       if (action === "add") title.value = "";
-      render(tasks);
+      render(state);
       reload.hidden = true;
       const row = Array.from(list.children).find(item => item.dataset.id === taskId);
       setBusy(false);
@@ -84,6 +107,7 @@
   window.openChecklist = () => {
     panel.hidden = false;
     loadTasks();
+    setInterval(() => cmSession.request("ping").catch(() => {}), 60000);
   };
   })();
 

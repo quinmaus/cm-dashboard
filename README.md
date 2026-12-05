@@ -61,3 +61,12 @@ In Cloudflare, add a DNS-only CNAME with name `checklist` and target
 To verify sign-in and data isolation, open the checklist in a browser profile
 with one Google account, add a task, and reload. Open it in a separate browser
 profile with a different Google account and verify that the first task is absent.
+
+### Checklist administration
+
+The session API deployment defines `isChecklistApi_()` as true in its
+`Code.js`. The visitor-sign-in deployment omits that marker. Only the API
+deployment's effective Google account can open **Admin view** on the standalone
+checklist. The roster records sign-ins after this feature is released. Online
+status expires after 150 seconds without an app check-in. Users can acknowledge
+removal notices from either checklist page.

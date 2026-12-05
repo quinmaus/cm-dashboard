@@ -43,5 +43,10 @@ function checklistStore_() {
 }
 
 function readChecklist_(store, key = CHECKLIST_KEY) {
-  return JSON.parse(store.getProperty(key) || "[]");
+  return readChecklistRecord_(store, key).tasks;
+}
+
+function readChecklistRecord_(store, key) {
+  const record = JSON.parse(store.getProperty(key) || "[]");
+  return Array.isArray(record) ? { tasks: record, removals: [] } : record;
 }

@@ -55,6 +55,7 @@ function doPost(event) {
     if (!raw || raw.length > 3000) throw new Error("Invalid request.");
     const { app, token, verifier, action, value } = JSON.parse(raw);
     if (app !== "login" && app !== "checklist") throw new Error("Invalid application.");
+    if (typeof action !== "string") throw new Error("Invalid request.");
     const claims = verifySession_(token, app);
     if (action === "exchange") {
       if (!claims.state || typeof verifier !== "string" || !/^[a-f0-9]{64}$/.test(verifier)) {
@@ -64,15 +65,18 @@ function doPost(event) {
         .map(byte => (byte & 255).toString(16).padStart(2, "0")).join("");
       if (hash !== claims.state) throw new Error("Start sign-in from the app again.");
       const session = { email: claims.email, app, expires: Date.now() + 8 * 60 * 60 * 1000 };
+      if (typeof isChecklistApi_ === "function" && isChecklistApi_()) {
+        session.sid = Utilities.getUuid();
+        checklistSession_(session, "exchange");
+      }
       response = { email: claims.email, token: signSession_(session) };
+      if (app === "checklist") response.admin = checklistIsAdmin_(session.email);
     } else {
       if (claims.state) throw new Error("Finish signing in first.");
-      if (action === "account") response = { email: claims.email };
-      else {
-        const store = PropertiesService.getScriptProperties();
-        const key = checklistKey_(claims.email);
-        response = { tasks: action === "list" ? readChecklist_(store, key) :
-          changeChecklist_(store, key, LockService.getScriptLock(), action, value) };
+      if (app === "login" && !claims.sid && action === "account") {
+        response = { email: claims.email };
+      } else {
+        response = checklistRequest_(claims, action, value);
       }
     }
   } catch (error) {

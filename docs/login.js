@@ -17,9 +17,14 @@ signIn.addEventListener("click", () => {
   signIn.disabled = true;
   cmSession.start().catch(showError);
 });
-signOut.addEventListener("click", () => {
-  cmSession.clear();
-  location.reload();
+signOut.addEventListener("click", async () => {
+  signOut.disabled = true;
+  try {
+    await cmSession.request("signout");
+  } finally {
+    cmSession.clear();
+    location.reload();
+  }
 });
 cmSession.load().then(session => {
   if (!session) {

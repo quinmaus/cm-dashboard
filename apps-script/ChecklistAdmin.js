@@ -1,0 +1,117 @@
+const CHECKLIST_PRESENCE_MS = 150000;
+const CHECKLIST_ACTIVITY_PREFIX = "checklist.activity.";
+
+function checklistIsAdmin_(email) {
+  if (typeof isChecklistApi_ !== "function" || !isChecklistApi_()) return false;
+  const owner = Session.getEffectiveUser().getEmail();
+  return Boolean(owner && email.toLowerCase() === owner.toLowerCase());
+}
+
+function checklistSession_(session, action) {
+  if (!session.sid) throw new Error("Sign in again.");
+  const store = PropertiesService.getScriptProperties();
+  const key = checklistActivityKey_(session.email);
+  const now = Date.now();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const account = JSON.parse(store.getProperty(key) || "null");
+    if (!account && action !== "exchange") throw new Error("Sign in again.");
+    const record = account || { email: session.email, lastSignIn: now, sessions: {} };
+    for (const sid of Object.keys(record.sessions)) {
+      if (record.sessions[sid].expires <= now) delete record.sessions[sid];
+    }
+    if (action === "exchange") {
+      const sessions = Object.keys(record.sessions);
+      if (sessions.length >= 24) {
+        sessions.sort((first, second) => record.sessions[first].seen - record.sessions[second].seen);
+        delete record.sessions[sessions[0]];
+      }
+      record.lastSignIn = now;
+      record.sessions[session.sid] = { seen: now, expires: session.expires };
+    } else {
+      const current = record.sessions[session.sid];
+      if (!current) throw new Error("Sign in again.");
+      if (action === "signout") delete record.sessions[session.sid];
+      else if (now - current.seen < 30000) return;
+      else current.seen = now;
+    }
+    store.setProperty(key, JSON.stringify(record));
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function checklistActivityKey_(email) {
+  return CHECKLIST_ACTIVITY_PREFIX + checklistKey_(email).slice("checklist.account.".length);
+}
+
+function checklistAccounts_(store) {
+  const now = Date.now();
+  const records = store.getProperties();
+  return Object.keys(records).filter(key => key.startsWith(CHECKLIST_ACTIVITY_PREFIX)).map(key => {
+    const record = JSON.parse(records[key]);
+    const active = Object.values(record.sessions).some(session =>
+      session.expires > now && now - session.seen < CHECKLIST_PRESENCE_MS);
+    return { email: record.email, lastSignIn: record.lastSignIn, active };
+  }).sort((first, second) => first.email.localeCompare(second.email));
+}
+
+function checklistRequest_(session, action, value) {
+  if (typeof isChecklistApi_ !== "function" || !isChecklistApi_()) throw new Error("Use the checklist site.");
+  const legacyLogin = session.app === "login" && !session.sid;
+  if (!legacyLogin) checklistSession_(session, action);
+  if (action === "signout" || action === "ping") return {};
+  const admin = session.app === "checklist" && checklistIsAdmin_(session.email);
+  if (action === "account") return { email: session.email, admin };
+  const store = PropertiesService.getScriptProperties();
+  if (action.startsWith("admin-")) {
+    if (!admin) throw new Error("Administrator access is required.");
+    if (action === "admin-users") return { accounts: checklistAccounts_(store) };
+    if (!value || typeof value.email !== "string" || !store.getProperty(checklistActivityKey_(value.email))) {
+      throw new Error("Choose a checklist account.");
+    }
+    const key = checklistKey_(value.email);
+    if (action === "admin-list") return { tasks: readChecklist_(store, key) };
+    if (action === "admin-add" || action === "admin-remove") {
+      return { tasks: changeChecklistRecord_(store, key, action.slice(6), value.task, true).tasks };
+    }
+    throw new Error("Unknown admin action.");
+  }
+  const key = checklistKey_(session.email);
+  if (action === "list") return readChecklistRecord_(store, key);
+  return changeChecklistRecord_(store, key, action, value, false);
+}
+
+function changeChecklistRecord_(store, key, action, value, admin) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const record = readChecklistRecord_(store, key);
+    if (action === "acknowledge") {
+      record.removals = record.removals.filter(notice => notice.id !== value);
+    } else if (action === "add") {
+      const title = typeof value === "string" ? value.trim() : "";
+      if (!title || title.length > 160) throw new Error("Enter a task between 1 and 160 characters.");
+      const task = { id: Utilities.getUuid(), title, done: false };
+      if (admin) task.admin = true;
+      record.tasks.push(task);
+    } else {
+      if (!["complete", "reopen", "remove"].includes(action)) throw new Error("Unknown checklist action.");
+      const index = record.tasks.findIndex(task => task.id === value);
+      if (index < 0) throw new Error("That task was removed. Reload to see the latest checklist.");
+      if (action === "remove") {
+        const [task] = record.tasks.splice(index, 1);
+        record.removals.push({ id: task.id, title: task.title, admin });
+      } else record.tasks[index].done = action === "complete";
+    }
+    const serialized = JSON.stringify(record);
+    if (Utilities.newBlob(serialized).getBytes().length > 8950) {
+      throw new Error("This checklist is full. The checklist owner can acknowledge previous removals to make room.");
+    }
+    store.setProperty(key, serialized);
+    return record;
+  } finally {
+    lock.releaseLock();
+  }
+}
