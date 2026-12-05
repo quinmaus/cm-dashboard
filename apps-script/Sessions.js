@@ -6,7 +6,7 @@ function issueTicket_(email, app, state) {
     if (!store.getProperty("session.secret")) {
       store.setProperty("session.secret", Utilities.getUuid() + Utilities.getUuid());
     }
-    if (app === "checklist") {
+    if (app === "checklist" || app === "login") {
       const key = checklistKey_(email);
       if (!store.getProperty(key)) {
         const previous = PropertiesService.getUserProperties().getProperty(CHECKLIST_KEY);
@@ -68,12 +68,12 @@ function doPost(event) {
     } else {
       if (claims.state) throw new Error("Finish signing in first.");
       if (action === "account") response = { email: claims.email };
-      else if (app === "checklist") {
+      else {
         const store = PropertiesService.getScriptProperties();
         const key = checklistKey_(claims.email);
         response = { tasks: action === "list" ? readChecklist_(store, key) :
           changeChecklist_(store, key, LockService.getScriptLock(), action, value) };
-      } else throw new Error("Invalid request.");
+      }
     }
   } catch (error) {
     response = { error: error.message || "Something went wrong." };

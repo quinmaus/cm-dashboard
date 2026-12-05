@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="styles.css">
   <script src="config.js" defer></script>
   <script src="session.js" defer></script>
+  <script src="checklist.js" defer></script>
   <script src="login.js" defer></script>
 </head>
 <body>
@@ -20,6 +21,16 @@
       <button class="button" id="sign-in" type="button" hidden>Continue with Google</button>
       <button class="button" id="sign-out" type="button" hidden>Sign out of CM Apps</button>
       <p class="status" id="status" role="status" hidden></p>
+    </section>
+    <section class="card" id="checklist" aria-labelledby="checklist-heading" hidden>
+      <h2 id="checklist-heading">My checklist</h2>
+      <form id="add-task">
+        <input id="task-title" type="text" aria-label="New task" placeholder="What needs doing?" maxlength="160" required disabled>
+        <button id="add-button" disabled>Add task</button>
+      </form>
+      <p id="checklist-status" role="status">Loading your checklist…</p>
+      <button id="reload" type="button" hidden>Reload checklist</button>
+      <ul id="tasks"></ul>
     </section>
   </main>
 </body>

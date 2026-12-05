@@ -37,5 +37,11 @@ const expired = context.signSession_({ email: "one@example.com", app: "checklist
 assert.match(call({ token: expired, action: "list" }).error, /Sign in/);
 assert.match(call({ token: session.slice(0, -1) + (session.endsWith("A") ? "B" : "A"), action: "list" }).error, /Sign in/);
 const login = context.issueTicket_("one@example.com", "login", state);
-assert.equal(call({ token: login, action: "exchange", verifier, app: "login" }).email, "one@example.com");
+const portal = call({ token: login, action: "exchange", verifier, app: "login" });
+assert.equal(portal.email, "one@example.com");
+assert.match(call({ token: login, action: "list", app: "login" }).error, /Finish/);
+assert.equal(call({ token: portal.token, action: "list", app: "login" }).tasks[0].done, true);
+assert.equal(call({ token: portal.token, action: "reopen", app: "login", value: "a" }).tasks[0].done, false);
+assert.equal(call({ token: session, action: "list" }).tasks[0].done, false);
+assert.match(call({ token: portal.token, action: "list" }).error, /Sign in/);
 console.log("Passed: anonymous denial, signature tampering, expiry, browser binding, app isolation, task migration, and account isolation.");

@@ -40,6 +40,10 @@ at `login.charlesmaus.com`.
 
 ## Checklist
 
+After CM Apps sign-in, My checklist appears on the login page and uses the
+existing CM Apps session. It reads and updates the same account's tasks as the
+standalone checklist.
+
 The checklist uses the same Google sign-in deployment with `?app=checklist`.
 The separately versioned session API verifies signed sessions before looking
 up tasks by the authenticated account. On the first checklist sign-in, existing
