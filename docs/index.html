@@ -6,7 +6,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="Sign in to CM Apps with your Google account.">
   <title>Sign in | CM Apps</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=card-stacks">
   <script src="config.js" defer></script>
   <script src="session.js?v=messaging1" defer></script>
   <script src="checklist.js?v=admin1" defer></script>
@@ -18,44 +18,50 @@
 <body>
   <main class="login">
     <div class="brand"><span class="monogram" aria-hidden="true">CM</span> CM Apps</div>
-    <section class="card" aria-labelledby="heading">
-      <h1 id="heading">Sign in</h1>
-      <p id="account">Use your Google account to sign in to CM Apps.</p>
-      <button class="button" id="sign-in" type="button" hidden>Continue with Google</button>
-      <button class="button" id="sign-out" type="button" hidden>Sign out of CM Apps</button>
-      <p class="status" id="status" role="status" hidden></p>
-    </section>
-    <section class="card" id="calendar-preview" aria-labelledby="calendar-preview-heading" hidden>
-      <h2 id="calendar-preview-heading">This week</h2>
-      <p id="calendar-preview-range"></p>
-      <p id="calendar-preview-status" role="status"></p>
-      <ul id="calendar-preview-events"></ul>
-      <button id="calendar-preview-reload" type="button" hidden>Reload events</button>
-      <p><a href="https://cal.charlesmaus.com/">Open my calendar</a></p>
-    </section>
-    <section class="card" id="checklist" aria-labelledby="checklist-heading" hidden>
-      <h2 id="checklist-heading">My checklist</h2>
-      <form id="add-task">
-        <input id="task-title" type="text" aria-label="New task" placeholder="What needs doing?" maxlength="160" required disabled>
-        <button id="add-button" disabled>Add task</button>
-      </form>
-      <p id="checklist-status" role="status">Loading your checklist…</p>
-      <button id="reload" type="button" hidden>Reload checklist</button>
-      <ul id="tasks"></ul>
-      <div id="removal-panel" hidden>
-        <h3>Removed tasks</h3>
-        <ul id="removals"></ul>
-      </div>
-    </section>
-    <section class="card" aria-labelledby="messaging-heading">
-      <h2 id="messaging-heading">Messages</h2>
-      <p><a href="https://messaging.charlesmaus.com/">Open Messaging</a></p>
-      <div id="messaging" hidden></div>
-    </section>
-    <section class="card" aria-labelledby="schedule-heading">
-      <h2 id="schedule-heading">Group scheduling</h2>
-      <p><a href="https://schedule.charlesmaus.com/">Open CM Schedule</a></p>
-    </section>
+    <div class="card-stack">
+      <section class="card" aria-labelledby="heading">
+        <h1 id="heading">Sign in</h1>
+        <p id="account">Use your Google account to sign in to CM Apps.</p>
+        <button class="button" id="sign-in" type="button" hidden>Continue with Google</button>
+        <button class="button" id="sign-out" type="button" hidden>Sign out of CM Apps</button>
+        <p class="status" id="status" role="status" hidden></p>
+      </section>
+      <section class="card" aria-labelledby="messaging-heading">
+        <h2 id="messaging-heading">Messages</h2>
+        <p><a href="https://messaging.charlesmaus.com/">Open Messaging</a></p>
+        <div id="messaging" hidden></div>
+      </section>
+    </div>
+    <div class="card-stack">
+      <section class="card" id="calendar-preview" aria-labelledby="calendar-preview-heading" hidden>
+        <h2 id="calendar-preview-heading">This week</h2>
+        <p id="calendar-preview-range"></p>
+        <p id="calendar-preview-status" role="status"></p>
+        <ul id="calendar-preview-events"></ul>
+        <button id="calendar-preview-reload" type="button" hidden>Reload events</button>
+        <p><a href="https://cal.charlesmaus.com/">Open my calendar</a></p>
+      </section>
+      <section class="card" aria-labelledby="schedule-heading">
+        <h2 id="schedule-heading">Group scheduling</h2>
+        <p><a href="https://schedule.charlesmaus.com/">Open CM Schedule</a></p>
+      </section>
+    </div>
+    <div class="card-stack">
+      <section class="card" id="checklist" aria-labelledby="checklist-heading" hidden>
+        <h2 id="checklist-heading">My checklist</h2>
+        <form id="add-task">
+          <input id="task-title" type="text" aria-label="New task" placeholder="What needs doing?" maxlength="160" required disabled>
+          <button id="add-button" disabled>Add task</button>
+        </form>
+        <p id="checklist-status" role="status">Loading your checklist…</p>
+        <button id="reload" type="button" hidden>Reload checklist</button>
+        <ul id="tasks"></ul>
+        <div id="removal-panel" hidden>
+          <h3>Removed tasks</h3>
+          <ul id="removals"></ul>
+        </div>
+      </section>
+    </div>
   </main>
 </body>
 </html>

@@ -24,6 +24,13 @@ body {
   width: min(100%, 28rem);
 }
 
+.card-stack {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 1rem;
+}
+
 @media (min-width: 56rem) {
   .login {
     width: min(100%, 84rem);
