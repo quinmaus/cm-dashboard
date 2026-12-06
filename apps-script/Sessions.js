@@ -54,8 +54,11 @@ function doPost(event) {
     const raw = event && event.postData && event.postData.contents;
     if (!raw || raw.length > 4096) throw new Error("Invalid request.");
     const { app, token, verifier, action, value } = JSON.parse(raw);
-    if (!["login", "checklist", "messaging"].includes(app)) throw new Error("Invalid application.");
+    if (!["login", "checklist", "messaging", "schedule", "cal"].includes(app)) throw new Error("Invalid application.");
     if (typeof action !== "string") throw new Error("Invalid request.");
+    if (app === "schedule" && ["poll-read", "poll-submit"].includes(action)) {
+      return sessionResponse_(scheduleRequest_(action, value));
+    }
     const claims = verifySession_(token, app);
     if (action === "exchange") {
       if (!claims.state || typeof verifier !== "string" || !/^[a-f0-9]{64}$/.test(verifier)) {
@@ -65,7 +68,7 @@ function doPost(event) {
         .map(byte => (byte & 255).toString(16).padStart(2, "0")).join("");
       if (hash !== claims.state) throw new Error("Start sign-in from the app again.");
       const session = { email: claims.email, app, expires: Date.now() + 8 * 60 * 60 * 1000 };
-      if (typeof isChecklistApi_ === "function" && isChecklistApi_()) {
+      if (app !== "schedule" && app !== "cal" && typeof isChecklistApi_ === "function" && isChecklistApi_()) {
         session.sid = Utilities.getUuid();
         checklistSession_(session, "exchange");
       }
@@ -73,7 +76,11 @@ function doPost(event) {
       if (app === "checklist") response.admin = checklistIsAdmin_(session.email);
     } else {
       if (claims.state) throw new Error("Finish signing in first.");
-      if (app === "messaging" || (app === "login" && action.startsWith("messages-"))) {
+      if (app === "schedule") {
+        response = action === "account" ? { email: claims.email } : scheduleRequest_(action, value, claims);
+      } else if (app === "cal" || (app === "login" && action === "calendar-list")) {
+        response = calendarRequest_(claims, action, value);
+      } else if (app === "messaging" || (app === "login" && action.startsWith("messages-"))) {
         response = messagingRequest_(claims, action, value);
       } else if (app === "login" && !claims.sid && action === "account") {
         response = { email: claims.email };
@@ -84,5 +91,9 @@ function doPost(event) {
   } catch (error) {
     response = { error: error.message || "Something went wrong." };
   }
+  return sessionResponse_(response);
+}
+
+function sessionResponse_(response) {
   return ContentService.createTextOutput(JSON.stringify(response)).setMimeType(ContentService.MimeType.JSON);
 }

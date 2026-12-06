@@ -98,3 +98,33 @@ Run `node verify-sessions.cjs` for the local API check. After publishing,
 send a message using an account that already has access, then open Messaging
 with a Google account that has never signed in to CM Apps. Verify the recipient
 can read it from both sites and a third account cannot see it.
+
+## Personal calendar
+
+The login dashboard shows the signed-in account's events for the current
+Monday-to-Sunday week. The standalone calendar has month and week views,
+a daily or period agenda, and an editor for timed and all-day events with
+a location and notes. Both sites use Mountain time (America/Denver). Events
+are private to the signed-in Google account and are stored in the Apps Script
+project's script properties. This calendar has its own events.
+
+1. Run `node verify-sessions.cjs` locally. Release the backend before publishing
+   either frontend. Include `Calendar.js` and the updated `Sessions.js` in both
+   Apps Script versions. Use the checked-in visitor manifest and `Code.js` for
+   the sign-in version. For the session API, preserve the existing deployer
+   execution, anonymous access, status-only GET handler, and
+   `isChecklistApi_()` marker. Use clasp to redeploy both existing deployment
+   IDs so the shared configuration URLs continue working.
+2. Publish the contents of `calendar-pages/` at the root of `main` in a
+   GitHub Pages repository such as `quinmaus/cal`. Set the Pages custom
+   domain to `cal.charlesmaus.com`. In Cloudflare, add a DNS-only CNAME
+   named `cal` pointing to `quinmaus.github.io` and enable Enforce HTTPS
+   in GitHub Pages when the certificate is ready.
+3. Publish the updated `docs/` to the existing login Pages site. If the
+   Apps Script URLs change later, update both `docs/config.js` and
+   `calendar-pages/config.js`. Keep `calendar-pages/session.js` and
+   `calendar-pages/calendar-dates.js` in sync with their copies in `docs/`.
+4. Sign in to both sites with the same account, create an event for this
+   week at `cal.charlesmaus.com`, and reload the login dashboard to see the
+   event. Verify that a second Google account cannot see it. Edit and delete
+   the event from the calendar and verify both changes on the dashboard.

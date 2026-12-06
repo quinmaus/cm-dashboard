@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" data-app="cal">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Calendar | CM Apps</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js" defer></script>
+  <script src="session.js" defer></script>
+  <script src="calendar-dates.js" defer></script>
+  <script src="calendar.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <a class="brand" href="https://login.charlesmaus.com/">CM Apps</a>
+      <button type="button" id="sign-out" hidden>Sign out</button>
+    </header>
+    <h1>My calendar</h1>
+    <p id="account">Sign in with Google to view and manage your calendar.</p>
+    <button class="primary" type="button" id="sign-in" hidden>Continue with Google</button>
+    <section id="calendar" hidden aria-label="Calendar">
+      <div class="toolbar">
+        <div class="group">
+          <button id="previous" aria-label="Previous period">‹</button>
+          <button id="today">Today</button>
+          <button id="next" aria-label="Next period">›</button>
+        </div>
+        <div class="group">
+          <label for="view" class="sr-only">Calendar view</label>
+          <select id="view"><option value="month">Month</option><option value="week">Week</option></select>
+          <button id="add" class="primary">New event</button>
+        </div>
+      </div>
+      <h2 id="period"></h2>
+      <p class="zone">Mountain time · America/Denver</p>
+      <div class="board">
+        <div class="weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+        <div id="days" class="days" aria-label="Select a day"></div>
+      </div>
+      <section class="agenda" aria-labelledby="agenda-heading">
+        <div class="toolbar"><h2 id="agenda-heading"></h2><button type="button" id="range-toggle" aria-pressed="false">Show whole period</button></div>
+        <p id="agenda-empty" hidden></p>
+        <ul id="events"></ul>
+      </section>
+    </section>
+    <p role="status" id="status"></p>
+    <button type="button" id="retry" hidden>Reload events</button>
+  </main>
+  <dialog id="editor" aria-labelledby="editor-heading">
+    <form id="event-form">
+      <h2 id="editor-heading">New event</h2>
+      <label>Title<input name="title" required maxlength="120"></label>
+      <label class="check"><input name="allDay" type="checkbox"> All-day event</label>
+      <div class="fields">
+        <label>Start date<input name="startDate" type="date" required></label>
+        <label>Start time<input name="startTime" type="time" required></label>
+        <label>End date<input name="endDate" type="date" required></label>
+        <label>End time<input name="endTime" type="time" required></label>
+      </div>
+      <label>Location<input name="location" maxlength="160"></label>
+      <label>Notes<textarea name="notes" rows="3" maxlength="500"></textarea></label>
+      <p id="editor-status" role="status"></p>
+      <div class="toolbar">
+        <button id="delete" type="button" class="danger" hidden>Delete</button>
+        <div class="group">
+          <button id="cancel" type="button">Cancel</button>
+          <button id="save" class="primary">Save event</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

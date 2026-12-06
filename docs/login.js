@@ -37,5 +37,6 @@ cmSession.load().then(session => {
   account.textContent = session.email;
   signOut.hidden = false;
   window.openChecklist?.();
+  window.openCalendarPreview?.();
   window.openMessaging();
 }).catch(showError);

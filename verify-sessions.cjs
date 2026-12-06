@@ -5,6 +5,7 @@ const legacy = new Map([["checklist.v1", '[{"id":"a","title":"Existing task","do
 const properties = map => ({
   getProperty: key => map.get(key),
   setProperty: (key, value) => map.set(key, value),
+  setProperties: entries => Object.entries(entries).forEach(([key, value]) => map.set(key, value)),
   deleteProperty: key => map.delete(key),
   getProperties: () => Object.fromEntries(map)
 });
@@ -15,6 +16,7 @@ const context = vm.createContext({
   CacheService: { getScriptCache: () => ({ get: key => cache.get(key), put: (key, value) => cache.set(key, value) }) },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   Utilities: {
+    formatDate: (date, timeZone) => new Intl.DateTimeFormat("en", { timeZone }).format(date),
     getUuid: () => crypto.randomUUID(),
     base64EncodeWebSafe: value => Buffer.from(value).toString("base64url"),
     base64DecodeWebSafe: value => Buffer.from(value, "base64url"),
@@ -25,7 +27,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Sessions.js"]) {
+for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 const verifier = crypto.randomBytes(32).toString("hex");
@@ -118,3 +120,53 @@ assert.deepEqual(inbox(newRecipient.token, "messages-delete", message.id).messag
 assert.deepEqual(inbox(newRecipient.token, "signout"), {});
 assert.match(inbox(newRecipient.token).error, /Sign in/);
 console.log("Passed: authenticated messaging, delivery before first sign-in, shared inbox, rate limiting, isolation, deletion and sign-out.");
+
+const schedule = (action, value, token) => call({ app: "schedule", action, value, token });
+const draft = { title: "Team meetup", dates: ["2026-12-09", "2026-12-08"], start: 18, end: 20, zone: "America/Denver" };
+assert.match(schedule("poll-create", draft).error, /Sign in/);
+assert.match(schedule("poll-create", draft, newRecipient.token).error, /Sign in/);
+const scheduler = signIn("organizer@example.com", "schedule").token;
+assert.equal(schedule("account", undefined, scheduler).email, "organizer@example.com");
+assert.match(schedule("poll-create", { ...draft, dates: ["2026-02-30"] }, scheduler).error, /dates/);
+const { id } = schedule("poll-create", draft, scheduler);
+const key = crypto.randomUUID();
+assert.deepEqual(schedule("poll-read", { id }).dates, ["2026-12-08", "2026-12-09"]);
+assert.match(schedule("poll-submit", { id, key, slots: "111" }).error, /availability/);
+assert.deepEqual(schedule("poll-submit", { id, key, slots: "0101" }).poll.counts, [0, 1, 0, 1]);
+assert.deepEqual(schedule("poll-submit", { id, key: crypto.randomUUID(), slots: "1100" }).poll.counts, [1, 2, 0, 1]);
+const edited = schedule("poll-submit", { id, key, slots: "0011" }).poll;
+assert.equal(edited.responses, 2);
+assert.deepEqual(edited.counts, [1, 1, 1, 1]);
+assert.deepEqual(schedule("poll-read", { id }), edited);
+assert.ok(!JSON.stringify(edited).includes(key));
+console.log("Passed: schedule account requirement, guest voting, response edits, private response keys and group totals.");
+
+const calToken = signIn("one@example.com", "cal").token;
+const calOther = signIn("other@example.com", "cal").token;
+const cal = (action, value, token = calToken, app = "cal") => call({ app, action, value, token });
+const month = { from: "2026-11-30", to: "2027-01-10" };
+const event = { id: crypto.randomUUID(), revision: null, title: "Study group", allDay: false,
+  start: "2026-12-05T23:00", end: "2026-12-06T00:00", location: "Library", notes: "Bring notes" };
+assert.equal(cal("account").email, "one@example.com");
+assert.match(cal("calendar-list", month, "").error, /Sign in/);
+assert.match(cal("calendar-list", month, portal.token).error, /Sign in/);
+assert.match(cal("calendar-list", { from: "2026-02-30", to: "2026-03-10" }).error, /range/);
+assert.match(cal("calendar-save", { ...event, end: event.start }).error, /end/);
+const saved = cal("calendar-save", event).event;
+assert.deepEqual(cal("calendar-save", event).event, saved);
+assert.equal(cal("calendar-list", month).events[0].notes, "Bring notes");
+assert.deepEqual(cal("calendar-list", month, portal.token, "login").events, [saved]);
+assert.deepEqual(cal("calendar-list", month, calOther).events, []);
+assert.match(cal("calendar-save", event, portal.token, "login").error, /action/i);
+assert.deepEqual(cal("calendar-list", { from: "2026-12-06", to: "2026-12-06" }).events, []);
+assert.match(cal("calendar-save", { ...event, title: "Stale change" }).error, /changed/);
+assert.match(cal("calendar-save", { ...saved, title: "Other account" }, calOther).error, /changed/);
+const changed = cal("calendar-save", { ...saved, allDay: true, start: "2026-12-05", end: "2026-12-08" }).event;
+assert.deepEqual(cal("calendar-list", { from: "2026-12-08", to: "2026-12-08" }).events, [changed]);
+assert.match(cal("calendar-delete", saved).error, /changed/);
+assert.equal(cal("calendar-delete", changed, calOther).deleted, true);
+assert.deepEqual(cal("calendar-list", month).events, [changed]);
+assert.equal(cal("calendar-delete", changed).deleted, true);
+assert.equal(cal("calendar-delete", changed).deleted, true);
+assert.deepEqual(cal("calendar-list", month).events, []);
+console.log("Passed: calendar authentication, account isolation, dashboard access, range boundaries, and event lifecycle.");

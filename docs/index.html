@@ -11,7 +11,9 @@
   <script src="session.js?v=messaging1" defer></script>
   <script src="checklist.js?v=admin1" defer></script>
   <script src="messaging.js" defer></script>
-  <script src="login.js?v=messaging1" defer></script>
+  <script src="calendar-dates.js" defer></script>
+  <script src="calendar-preview.js" defer></script>
+  <script src="login.js?v=calendar1" defer></script>
 </head>
 <body>
   <main class="login">
@@ -22,6 +24,14 @@
       <button class="button" id="sign-in" type="button" hidden>Continue with Google</button>
       <button class="button" id="sign-out" type="button" hidden>Sign out of CM Apps</button>
       <p class="status" id="status" role="status" hidden></p>
+    </section>
+    <section class="card" id="calendar-preview" aria-labelledby="calendar-preview-heading" hidden>
+      <h2 id="calendar-preview-heading">This week</h2>
+      <p id="calendar-preview-range"></p>
+      <p id="calendar-preview-status" role="status"></p>
+      <ul id="calendar-preview-events"></ul>
+      <button id="calendar-preview-reload" type="button" hidden>Reload events</button>
+      <p><a href="https://cal.charlesmaus.com/">Open my calendar</a></p>
     </section>
     <section class="card" id="checklist" aria-labelledby="checklist-heading" hidden>
       <h2 id="checklist-heading">My checklist</h2>

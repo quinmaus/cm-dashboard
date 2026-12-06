@@ -1,0 +1,233 @@
+"use strict";
+
+const byId = id => document.getElementById(id);
+const { date, iso, today, shift, week, format, short, overlaps, summary } = cmCalendar;
+const form = byId("event-form");
+const fields = form.elements;
+const editor = byId("editor");
+const status = byId("status");
+let selected = today();
+let events = [];
+let requestNumber = 0;
+let wholePeriod = false;
+let ready = false;
+let editing;
+let saving = false;
+
+function monthShift(day, count) {
+  const first = date(day.slice(0, 7) + "-01");
+  first.setUTCMonth(first.getUTCMonth() + count);
+  return iso(first);
+}
+
+function range() {
+  if (byId("view").value === "week") {
+    const from = week(selected);
+    return { from, to: shift(from, 6) };
+  }
+  const from = week(monthShift(selected, 0));
+  const last = shift(monthShift(selected, 1), -1);
+  return { from, to: shift(week(last), 6) };
+}
+
+function render() {
+  const { from, to } = range();
+  const monthView = byId("view").value === "month";
+  const currentDay = today();
+  byId("period").textContent = monthView
+    ? format(selected, { month: "long", year: "numeric" })
+    : short(from) + " – " + format(to, { month: "short", day: "numeric", year: "numeric" });
+  const grid = byId("days");
+  const focusedDay = grid.contains(document.activeElement) && document.activeElement.dataset.day;
+  grid.replaceChildren();
+  for (let day = from; day <= to; day = shift(day, 1)) {
+    const targetDay = day;
+    const count = events.filter(event => overlaps(event, day)).length;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.day = day;
+    button.setAttribute("aria-label", format(day, { dateStyle: "full" }) + ", " + count + (count === 1 ? " event" : " events"));
+    button.setAttribute("aria-pressed", String(day === selected));
+    if (day === currentDay) button.setAttribute("aria-current", "date");
+    if (monthView && day.slice(0, 7) !== selected.slice(0, 7)) button.classList.add("outside");
+    const dayNumber = document.createElement("span");
+    dayNumber.textContent = Number(day.slice(8));
+    button.append(dayNumber);
+    if (count) {
+      const badge = document.createElement("span");
+      badge.className = "count";
+      badge.setAttribute("aria-hidden", "true");
+      badge.textContent = count;
+      button.append(badge);
+    }
+    button.addEventListener("click", () => {
+      const moved = monthView && targetDay.slice(0, 7) !== selected.slice(0, 7);
+      selected = targetDay;
+      wholePeriod = false;
+      if (moved) refresh();
+      else render();
+      grid.querySelector('[data-day="' + targetDay + '"]')?.focus();
+    });
+    grid.append(button);
+  }
+  if (focusedDay) grid.querySelector('[data-day="' + focusedDay + '"]')?.focus();
+  byId("agenda-heading").textContent = wholePeriod ? "Period agenda" :
+    format(selected, { weekday: "long", month: "long", day: "numeric" });
+  byId("range-toggle").setAttribute("aria-pressed", String(wholePeriod));
+  byId("range-toggle").textContent = wholePeriod ? "Show selected day" : "Show whole period";
+  const agenda = byId("events");
+  agenda.replaceChildren();
+  const visible = events.filter(event => {
+    if (!wholePeriod) return overlaps(event, selected);
+    if (!monthView) return true;
+    const first = monthShift(selected, 0);
+    const last = shift(monthShift(selected, 1), -1);
+    return event.start.slice(0, 10) <= last && (event.end.slice(0, 10) > first || overlaps(event, first));
+  });
+  for (const event of visible) {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "event";
+    const title = document.createElement("strong");
+    title.textContent = event.title;
+    const timing = document.createElement("span");
+    timing.textContent = summary(event);
+    button.append(title, timing);
+    if (event.location) {
+      const location = document.createElement("span");
+      location.textContent = event.location;
+      button.append(location);
+    }
+    button.addEventListener("click", () => openEditor(event));
+    item.append(button);
+    agenda.append(item);
+  }
+  byId("agenda-empty").hidden = !ready || visible.length > 0;
+  byId("agenda-empty").textContent = wholePeriod ? "No events in this period." : "No events on this day.";
+}
+
+async function refresh() {
+  const request = ++requestNumber;
+  ready = false;
+  events = [];
+  byId("retry").hidden = true;
+  status.textContent = "Loading events…";
+  render();
+  try {
+    const response = await cmSession.request("calendar-list", range());
+    if (request !== requestNumber) return;
+    events = response.events;
+    ready = true;
+    status.textContent = "";
+    render();
+  } catch (error) {
+    if (request !== requestNumber) return;
+    status.textContent = error.message === "Sign in again." ? "Session expired. Sign out and sign in again." : error.message;
+    byId("retry").hidden = false;
+  }
+}
+
+function step(count) {
+  selected = byId("view").value === "week" ? shift(selected, count * 7) : monthShift(selected, count);
+  refresh();
+}
+
+function toggleTimes() {
+  for (const input of [fields.startTime, fields.endTime]) {
+    input.disabled = fields.allDay.checked;
+    input.parentElement.hidden = fields.allDay.checked;
+  }
+}
+
+function openEditor(event) {
+  editing = event || { id: crypto.randomUUID(), revision: null };
+  form.reset();
+  fields.title.value = event?.title ?? "";
+  fields.allDay.checked = event?.allDay ?? false;
+  fields.startDate.value = event?.start.slice(0, 10) ?? selected;
+  fields.endDate.value = event?.end.slice(0, 10) ?? selected;
+  fields.startTime.value = event && !event.allDay ? event.start.slice(11) : "09:00";
+  fields.endTime.value = event && !event.allDay ? event.end.slice(11) : "10:00";
+  fields.location.value = event?.location ?? "";
+  fields.notes.value = event?.notes ?? "";
+  byId("editor-heading").textContent = event ? "Edit event" : "New event";
+  byId("editor-status").textContent = "";
+  byId("delete").hidden = !event;
+  toggleTimes();
+  editor.showModal();
+  fields.title.focus();
+}
+
+async function mutate(action, value, nextDay) {
+  saving = true;
+  for (const id of ["save", "delete", "cancel"]) byId(id).disabled = true;
+  byId("editor-status").textContent = "Working…";
+  try {
+    await cmSession.request(action, value);
+    editor.close();
+    if (nextDay) selected = nextDay;
+    await refresh();
+  } catch (error) {
+    byId("editor-status").textContent = error.message;
+  } finally {
+    saving = false;
+    for (const id of ["save", "delete", "cancel"]) byId(id).disabled = false;
+  }
+}
+
+fields.allDay.addEventListener("change", toggleTimes);
+fields.startDate.addEventListener("change", () => {
+  if (fields.endDate.value < fields.startDate.value) fields.endDate.value = fields.startDate.value;
+});
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  if (saving) return;
+  const allDay = fields.allDay.checked;
+  const start = fields.startDate.value + (allDay ? "" : "T" + fields.startTime.value);
+  const end = fields.endDate.value + (allDay ? "" : "T" + fields.endTime.value);
+  if (end < start || (!allDay && end === start)) {
+    byId("editor-status").textContent = "Choose an end after the start, or the same date for an all-day event.";
+    return;
+  }
+  mutate("calendar-save", {
+    id: editing.id, revision: editing.revision, title: fields.title.value,
+    start, end, allDay, location: fields.location.value, notes: fields.notes.value
+  }, fields.startDate.value);
+});
+byId("delete").addEventListener("click", () => {
+  if (!saving && window.confirm("Delete this event?")) {
+    mutate("calendar-delete", { id: editing.id, revision: editing.revision });
+  }
+});
+editor.addEventListener("cancel", event => { if (saving) event.preventDefault(); });
+byId("cancel").addEventListener("click", () => editor.close());
+byId("add").addEventListener("click", () => openEditor());
+byId("previous").addEventListener("click", () => step(-1));
+byId("next").addEventListener("click", () => step(1));
+byId("today").addEventListener("click", () => { selected = today(); wholePeriod = false; refresh(); });
+byId("view").addEventListener("change", refresh);
+byId("retry").addEventListener("click", refresh);
+byId("range-toggle").addEventListener("click", () => { wholePeriod = !wholePeriod; render(); });
+
+const signIn = byId("sign-in");
+function signInError(error) {
+  status.textContent = error.message;
+  signIn.hidden = false;
+  signIn.disabled = false;
+}
+signIn.addEventListener("click", () => {
+  signIn.disabled = true;
+  cmSession.start().catch(signInError);
+});
+byId("sign-out").addEventListener("click", () => { cmSession.clear(); location.reload(); });
+cmSession.load().then(session => {
+  if (!session) {
+    signIn.hidden = false;
+    return;
+  }
+  byId("account").textContent = session.email;
+  byId("sign-out").hidden = false;
+  byId("calendar").hidden = false;
+  refresh();
+}).catch(signInError);
