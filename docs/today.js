@@ -109,9 +109,13 @@ window.openToday = () => {
 
   function setKind() {
     const event = fields.kind.value === "event";
+    const note = fields.kind.value === "note";
+    const reminder = fields.kind.value === "reminder";
     fields.title.maxLength = event ? 120 : 160;
-    fields.day.required = event;
-    byId("capture-date-label").textContent = event ? "Event date" : "Due date (optional)";
+    fields.day.required = event || reminder;
+    byId("capture-date-field").hidden = note;
+    byId("capture-note").hidden = !note;
+    byId("capture-date-label").textContent = event ? "Event date" : reminder ? "Reminder date" : "Due date (optional)";
     byId("capture-times").hidden = !event;
     for (const time of [fields.start, fields.end]) {
       time.disabled = !event;
@@ -130,8 +134,9 @@ window.openToday = () => {
   form.onsubmit = async event => {
     event.preventDefault();
     if (saving) return;
-    const { kind, title, day, start, end } = Object.fromEntries(new FormData(form));
+    const { kind, title, day, start, end, body } = Object.fromEntries(new FormData(form));
     const creatingEvent = kind === "event";
+    const planning = kind === "note" || kind === "reminder";
     const controls = Array.from(fields).filter(control => !control.disabled);
     for (const control of controls) control.disabled = true;
     saving = true;
@@ -142,16 +147,20 @@ window.openToday = () => {
           id: draftId, revision: null, title, allDay: false,
           start: day + "T" + start, end: day + "T" + end, location: "", notes: ""
         })
-        : await cmSession.request("add", { id: draftId, title, due: day });
+        : planning ? await cmSession.request("planning-save", { id: draftId, kind, title, day, body })
+          : await cmSession.request("add", { id: draftId, title, due: day });
       const task = result.tasks?.find(item => item.id === draftId);
       byId("capture-result").replaceChildren("Saved. ", creatingEvent
-        ? eventLink(result.event, day) : taskLink(task));
+        ? eventLink(result.event, day) : planning
+          ? link("/", { planning: result.item.id }, result.item.title) : taskLink(task));
+      if (planning) byId("capture-result").querySelector("a").hash = "planning";
       form.reset();
       fields.day.value = today();
       draftId = crypto.randomUUID();
       byId("capture-status").textContent = "";
       dialog.close();
       window.reloadChecklist?.();
+      if (planning) window.refreshPlanning?.();
       refresh();
     } catch (error) {
       byId("capture-status").textContent = error.message;

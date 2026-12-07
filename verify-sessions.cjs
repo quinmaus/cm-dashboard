@@ -42,7 +42,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Sessions.js"]) {
+for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 const verifier = crypto.randomBytes(32).toString("hex");
@@ -291,3 +291,45 @@ assert.deepEqual(spaces(memberLogin, "search", { query: "library" }).items, []);
 assert.deepEqual(spaces(memberLogin, "list").spaces, []);
 assert.equal(spaces(memberLogin, "list").preferences.invitations, false);
 console.log("Passed: Phase 2 owner, member and guest permissions, shared tasks and events, scoped search, preferences and revocation.");
+
+const planAction = (action, value, token = ownerLogin) => call({ app: "login", token, action: "planning-" + action, value });
+const note = { id: crypto.randomUUID(), kind: "note", title: "Weekly reset notes", body: "Review winter plans", tag: "weekly" };
+assert.equal(planAction("save", note).item.id, note.id);
+assert.deepEqual(planAction("list", undefined, memberLogin).items, []);
+assert.deepEqual(spaces(memberLogin, "search", { query: "winter plans" }).items, []);
+assert.equal(spaces(ownerLogin, "search", { query: "winter plans", type: "Note" }).items[0].id, note.id);
+const noteTask = { id: note.id, taskId: crypto.randomUUID(), title: "Review winter plans" };
+assert.equal(planAction("note-task", noteTask).item.link.id, noteTask.taskId);
+assert.equal(planAction("note-task", noteTask).task.id, noteTask.taskId);
+assert.match(planAction("note-task", noteTask, memberLogin).error, /unavailable/);
+planAction("archive", { id: note.id, archived: true });
+assert.deepEqual(spaces(ownerLogin, "search", { query: "winter plans", type: "Note" }).items, []);
+const groupNote = { id: spaceId, noteId: crypto.randomUUID(), title: "Shared winter plans", body: "Private to group" };
+assert.equal(spaces(ownerLogin, "note", groupNote).notes.length, 1);
+assert.deepEqual(spaces(memberLogin, "search", { query: groupNote.title }).items, []);
+spaces(ownerLogin, "invite", member);
+spaces(memberLogin, "respond", { id: spaceId, accept: true });
+assert.equal(spaces(memberLogin, "search", { query: groupNote.title }).items[0].id, groupNote.noteId);
+assert.match(spaces(memberLogin, "note", { ...groupNote, title: "Changed" }).error, /author or owner/);
+const today = planAction("list").today;
+const shiftDay = (day, count) => new Date(Date.parse(day) + count * 86400000).toISOString().slice(0, 10);
+const routine = { id: crypto.randomUUID(), kind: "routine", title: "Weekly reset", day: shiftDay(today, -7), every: 7, lead: 1, mode: "fixed" };
+planAction("save", routine);
+assert.equal(planAction("snooze", { id: routine.id, day: routine.day }).item.day, routine.day);
+assert.equal(planAction("complete", { id: routine.id, day: routine.day }).item.day, today);
+assert.match(planAction("complete", { id: routine.id, day: routine.day }).error, /current occurrence/);
+const secondReset = planAction("complete", { id: routine.id, day: today }).item;
+assert.deepEqual(secondReset.history.map(item => item.day), [today, routine.day]);
+assert.equal(secondReset.day, shiftDay(today, 7));
+const completion = { ...routine, id: crypto.randomUUID(), mode: "completion" };
+planAction("save", completion);
+assert.equal(planAction("complete", { id: completion.id, day: completion.day }).item.day, shiftDay(today, 7));
+const firstList = { id: crypto.randomUUID(), title: "Reset 1", template: "weekly" };
+const secondList = { ...firstList, id: crypto.randomUUID(), title: "Reset 2" };
+assert.equal(planAction("template", firstList).lists.length, 1);
+assert.equal(planAction("template", firstList).lists.length, 1);
+const lists = planAction("template", secondList).lists;
+const checked = planAction("template-status", { id: firstList.id, taskId: lists[0].tasks[0].id, done: true }).lists;
+assert.equal(checked[0].tasks[0].done, true);
+assert.equal(checked[1].tasks[0].done, false);
+console.log("Passed: Phase 3 private and shared notes, note-to-task links, two routine cycles, snooze, completion timing, and independent template checklists.");

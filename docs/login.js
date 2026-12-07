@@ -39,6 +39,7 @@ cmSession.load().then(session => {
   window.openChecklist?.();
   window.openToday?.();
   window.openSpaces?.();
+  window.openPlanning?.();
   window.openCalendarPreview?.();
   window.openMessaging();
 }).catch(showError);

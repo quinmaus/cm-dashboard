@@ -69,7 +69,8 @@ function spaceView_(store, space, email) {
   });
   return {
     ...spaceSummary_(space), role, owner: space.owner, members: space.members,
-    invites: role === "owner" ? space.invites : [], tasks: space.tasks, polls, messages: space.messages || []
+    invites: role === "owner" ? space.invites : [], tasks: space.tasks, polls,
+    messages: space.messages || [], notes: space.notes || []
   };
 }
 
@@ -154,6 +155,20 @@ function spaceRequest_(claims, action, value = {}) {
         if (target) task.assignee = target;
         else delete task.assignee;
       }
+    } else if (action === "spaces-note") {
+      if (!scheduleId_(value.noteId)) throw new Error("Choose a note.");
+      if (!Array.isArray(space.notes)) space.notes = [];
+      const note = space.notes.find(item => item.id === value.noteId);
+      if (note && role !== "owner" && note.author !== email) throw new Error("Only the author or owner can edit this note.");
+      if (note && note.revision !== value.revision) {
+        if (!value.revision && note.author === email) return spaceView_(store, space, email);
+        throw new Error("This note changed. Reload before editing.");
+      }
+      const title = scheduleText_(value.title, 160);
+      const body = calendarText_(value.body, 650);
+      const updated = { id: value.noteId, title, body, author: note?.author || email, revision: Utilities.getUuid() };
+      if (note) Object.assign(note, updated);
+      else space.notes.push(updated);
     } else if (action === "spaces-message") {
       if (!scheduleId_(value.messageId)) throw new Error("Invalid message ID.");
       const body = scheduleText_(value.body, 400);
@@ -188,6 +203,9 @@ function spaceSearch_(store, email, { query, scope = "all", type = "all", status
     if ((item.title + "\n" + text).toLowerCase().includes(term)) items.push(item);
   }
   if (scope === "personal" || scope === "all") {
+    for (const note of planningItems_(records, email).filter(item => item.kind === "note" && !item.archived)) {
+      add({ id: note.id, title: note.title, type: "Note", scope: "Personal" }, note.body + "\n" + note.tag);
+    }
     for (const task of readChecklist_(store, checklistKey_(email))) {
       add({ id: task.id, title: task.title, type: "Task", day: task.due, scope: "Personal" }, "", task.done);
     }
@@ -213,6 +231,9 @@ function spaceSearch_(store, email, { query, scope = "all", type = "all", status
       add({ id: message.id, title: message.body.slice(0, 120), type: "Message", scope: space.title, spaceId: space.id,
         day: Utilities.formatDate(new Date(message.sentAt), "America/Denver", "yyyy-MM-dd") },
         message.body + "\n" + message.from);
+    }
+    for (const note of space.notes || []) {
+      add({ id: note.id, title: note.title, type: "Note", scope: space.title, spaceId: space.id }, note.body);
     }
     for (const poll of spaceView_(store, space, email).polls) {
       add({ id: poll.id, title: poll.title, type: "Poll", day: poll.confirmed?.day, scope: space.title, spaceId: space.id });

@@ -72,6 +72,10 @@ function renderTasks(tasks) {
     const deadline = document.createElement("label");
     deadline.append("Due date ", due);
     row.append(label, deadline, remove);
+    const notes = document.createElement("a");
+    notes.href = "https://login.charlesmaus.com/?" + new URLSearchParams({ forTask: task.id }) + "#planning";
+    notes.textContent = "Related notes";
+    row.append(notes);
     if (task.messageId) {
       const source = document.createElement("a");
       source.href = "https://messaging.charlesmaus.com/?" + new URLSearchParams({ message: task.messageId });

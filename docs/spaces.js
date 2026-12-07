@@ -10,6 +10,7 @@ window.openSpaces = () => {
   let selected = params.get("space");
   let wantedTask = params.get("task");
   let wantedMessage = params.get("message");
+  let wantedNote = params.get("note");
   let overview;
   let busy = false;
   let searchActive = false;
@@ -121,13 +122,14 @@ window.openSpaces = () => {
     renderWaiting();
   }
 
-  function smallForm(fields, action, submit) {
+  function smallForm(fields, action, submit, initial = {}) {
     const form = element("form");
     form.className = "workspace-form";
     for (const [name, type, title, required, maxLength] of fields) {
       const label = element("label", title);
       const input = element("input");
       Object.assign(input, { name, type, required });
+      input.value = initial[name] || "";
       if (maxLength) input.maxLength = maxLength;
       label.append(input);
       form.append(label);
@@ -212,7 +214,23 @@ window.openSpaces = () => {
       row.dataset.message = message.id;
     }
     if (!space.messages.length) listItem(messages, "No messages yet.");
-    section.append(messages, element("h4", "Members"));
+    section.append(messages, element("h4", "Shared notes"), element("p", "Visible to space members."));
+    const notes = element("ul");
+    const noteFields = [["title", "text", "Note title", true, 160], ["body", "text", "Note", false, 650]];
+    const draftNote = crypto.randomUUID();
+    section.append(smallForm(noteFields, "Add shared note",
+      values => change("spaces-note", { ...values, noteId: draftNote })));
+    for (const note of space.notes || []) {
+      const row = listItem(notes, element("strong", note.title), element("p", note.body));
+      row.dataset.note = note.id;
+      if (owner || note.author === email) {
+        const edit = element("details");
+        edit.append(element("summary", "Edit note"), smallForm(noteFields, "Save shared note",
+          values => change("spaces-note", { ...values, noteId: note.id, revision: note.revision }), note));
+        row.append(edit);
+      }
+    }
+    section.append(notes, element("h4", "Members"));
     const members = element("ul");
     listItem(members, space.owner + " · Owner");
     for (const member of space.members) {
@@ -233,10 +251,11 @@ window.openSpaces = () => {
     }
     section.append(members);
     detail.replaceChildren(section);
-    if (wantedTask || wantedMessage) {
+    if (wantedTask || wantedMessage || wantedNote) {
       const row = wantedTask
         ? Array.from(tasks.children).find(item => item.dataset.task === wantedTask)
-        : Array.from(messages.children).find(item => item.dataset.message === wantedMessage);
+        : wantedMessage ? Array.from(messages.children).find(item => item.dataset.message === wantedMessage)
+          : Array.from(notes.children).find(item => item.dataset.note === wantedNote);
       if (row) {
         row.tabIndex = -1;
         row.focus();
@@ -244,6 +263,7 @@ window.openSpaces = () => {
       }
       wantedTask = null;
       wantedMessage = null;
+      wantedNote = null;
     }
   }
 
@@ -303,6 +323,10 @@ window.openSpaces = () => {
       let result;
       if (item.type === "Poll" || (item.type === "Event" && item.spaceId)) {
         result = link(schedule, { poll: item.id }, item.title);
+      } else if (item.type === "Note") {
+        result = item.spaceId ? link("/", { space: item.spaceId, note: item.id }, item.title)
+          : link("/", { planning: item.id }, item.title);
+        result.hash = item.spaceId ? "spaces" : "planning";
       } else if (item.type === "Message" && item.spaceId) {
         result = link("/", { space: item.spaceId, message: item.id }, item.title);
         result.hash = "spaces";

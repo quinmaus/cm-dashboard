@@ -49,6 +49,25 @@ body {
 .workspace-panel li > :is(button,select,a,small) { margin-inline-end: .6rem; }
 .workspace-panel :focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .shared-space { border-top: 1px solid #514668; margin-top: 1rem; padding-top: 1rem; }
+.dashboard-dialog {
+  width: min(calc(100% - 2rem), 30rem);
+  border: 1px solid #514668;
+  border-radius: 1rem;
+  background: #201a31;
+  color: #f5f4ff;
+  padding: 1.25rem;
+}
+.dashboard-dialog::backdrop { background: #080612bb; }
+.dashboard-dialog label { display: block; margin-block: .65rem; }
+.dashboard-dialog :is(input:not([type=checkbox]), select, textarea), #capture textarea {
+  display: block;
+  width: 100%;
+  padding: .55rem;
+  font: inherit;
+}
+.planning-item { border-top: 1px solid #514668; padding-block: .55rem; }
+.planning-item small { display: block; }
+.planning-item p { white-space: pre-wrap; }
 .today ul { padding-inline-start: 1.25rem; }
 .today li { margin-block: .65rem; }
 .today li button { margin: .25rem; }

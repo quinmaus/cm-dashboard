@@ -169,6 +169,9 @@ function openEditor(event) {
   byId("editor-status").textContent = "";
   byId("delete").hidden = !event;
   const source = byId("event-source");
+  const notes = byId("event-notes-link");
+  notes.hidden = !event;
+  if (event) notes.href = "https://login.charlesmaus.com/?" + new URLSearchParams({ forEvent: event.id }) + "#planning";
   source.hidden = !event?.pollId;
   source.href = event?.pollId ? "https://schedule.charlesmaus.com/?" + new URLSearchParams({ poll: event.pollId }) : "#";
   toggleTimes();

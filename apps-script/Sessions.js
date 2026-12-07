@@ -80,6 +80,8 @@ function doPost(event) {
       if (claims.state) throw new Error("Finish signing in first.");
       if (app === "login" && action.startsWith("spaces-")) {
         response = spaceRequest_(claims, action, value);
+      } else if (app === "login" && action.startsWith("planning-")) {
+        response = planningRequest_(claims, action, value);
       } else if (app === "schedule") {
         response = action === "account" ? { email: claims.email } : scheduleRequest_(action, value, claims);
       } else if (app === "cal" || (app === "login" && ["calendar-list", "calendar-save"].includes(action))) {

@@ -9,7 +9,7 @@
   <script src="config.js" defer></script>
   <script src="session.js?v=phase1" defer></script>
   <script src="calendar-dates.js" defer></script>
-  <script src="calendar.js?v=phase1" defer></script>
+  <script src="calendar.js?v=phase3" defer></script>
 </head>
 <body>
   <main>
@@ -64,6 +64,7 @@
       <label>Location<input name="location" maxlength="160"></label>
       <label>Notes<textarea name="notes" rows="3" maxlength="500"></textarea></label>
       <p><a id="event-source" hidden>Open source poll</a></p>
+      <p><a id="event-notes-link" hidden>Related notes</a></p>
       <p id="editor-status" role="status"></p>
       <div class="toolbar">
         <button id="delete" type="button" class="danger" hidden>Delete</button>
