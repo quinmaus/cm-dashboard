@@ -85,7 +85,7 @@ function checklistRequest_(session, action, value) {
   return changeChecklistRecord_(store, key, action, value, false);
 }
 
-function changeChecklistRecord_(store, key, action, value, admin) {
+function changeChecklistRecord_(store, key, action, value, admin, sourceEmail) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
@@ -93,18 +93,34 @@ function changeChecklistRecord_(store, key, action, value, admin) {
     if (action === "acknowledge") {
       record.removals = record.removals.filter(notice => notice.id !== value);
     } else if (action === "add") {
-      const title = typeof value === "string" ? value.trim() : "";
+      const input = typeof value === "string" ? { title: value } : value || {};
+      const title = typeof input.title === "string" ? input.title.trim() : "";
       if (!title || title.length > 160) throw new Error("Enter a task between 1 and 160 characters.");
-      const task = { id: Utilities.getUuid(), title, done: false };
+      if (input.id !== undefined && !scheduleId_(input.id)) throw new Error("Invalid task ID.");
+      if (input.due && !scheduleDate_(input.due)) throw new Error("Choose a valid due date.");
+      const task = { id: input.id || Utilities.getUuid(), title, done: false };
+      if (sourceEmail) {
+        if (!scheduleId_(input.messageId) ||
+            !readInbox_(store, inboxKey_(sourceEmail.toLowerCase())).some(message => message.id === input.messageId)) {
+          throw new Error("Message is unavailable.");
+        }
+        task.messageId = input.messageId;
+      }
+      if (input.due) task.due = input.due;
       if (admin) task.admin = true;
+      if (record.tasks.some(item => item.id === task.id)) return record;
       record.tasks.push(task);
     } else {
-      if (!["complete", "reopen", "remove"].includes(action)) throw new Error("Unknown checklist action.");
-      const index = record.tasks.findIndex(task => task.id === value);
+      if (!["complete", "reopen", "remove", "due"].includes(action)) throw new Error("Unknown checklist action.");
+      const index = record.tasks.findIndex(task => task.id === (action === "due" ? value?.id : value));
       if (index < 0) throw new Error("That task was removed. Reload to see the latest checklist.");
       if (action === "remove") {
         const [task] = record.tasks.splice(index, 1);
         record.removals.push({ id: task.id, title: task.title, admin });
+      } else if (action === "due") {
+        if (value.due && !scheduleDate_(value.due)) throw new Error("Choose a valid due date.");
+        if (value.due) record.tasks[index].due = value.due;
+        else delete record.tasks[index].due;
       } else record.tasks[index].done = action === "complete";
     }
     const serialized = JSON.stringify(record);

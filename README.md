@@ -1,5 +1,24 @@
 # CM Apps Login
 
+## Phase 1 release
+
+Release the existing visitor sign-in and session API deployments with clasp
+before publishing the frontend folders. Keep their deployment IDs and execution
+settings. The session API version needs its existing `isChecklistApi_()` marker
+and status-only GET handler. Publish `docs/`, `checklist-pages/`,
+`calendar-pages/` and `messaging-pages/` to their current GitHub Pages sites,
+and `schedule-pages/` to the existing Cloudflare Pages project.
+
+Run `node verify-sessions.cjs` before release. On a phone, save a dated task
+with Quick Add, open it from Calendar and complete it in Checklist. Return to
+Today and confirm the task is complete. In Messages, create a task from an
+inbox message and follow the link back to that message. Create a poll from the
+message, share it in Messages, and vote in a separate browser profile. Confirm
+the slot as the organizer and follow the event link to Calendar. The poll link
+shows the confirmed time to participants, and the calendar record is private to
+the organizer. Polls created before this release have no recorded organizer
+and still support guest voting.
+
 The GitHub Pages login lives in `docs/`. Continue with Google opens the
 existing Apps Script web app, which runs as the visitor and requests access to
 their email address. After Google sign-in, Continue returns to the original
@@ -98,6 +117,22 @@ Run `node verify-sessions.cjs` for the local API check. After publishing,
 send a message using an account that already has access, then open Messaging
 with a Google account that has never signed in to CM Apps. Verify the recipient
 can read it from both sites and a third account cannot see it.
+
+## CM Schedule
+
+The scheduling frontend in `schedule-pages/` is deployed to the Cloudflare
+Pages project `cm-schedule` by direct upload. Upload the HTML, CSS and
+JavaScript files at the archive root for future releases. Cloudflare Pages
+manages the custom domain `schedule.charlesmaus.com` and its CNAME.
+
+The backend uses the two existing Apps Script deployments. Include
+`Schedule.js` and the updated `Sessions.js` in both versions. Use the checked-in
+`Code.js` for visitor sign-in. Preserve the session API's status-only GET,
+`isChecklistApi_()` marker, anonymous access and deployer execution.
+
+Run `node verify-sessions.cjs`. After the site is published, create a poll
+while signed in, open its link in a private window, and save availability
+as a guest. Reload that window, edit the response and verify the group totals.
 
 ## Personal calendar
 

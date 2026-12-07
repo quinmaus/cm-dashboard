@@ -7,14 +7,15 @@
   <title>Calendar | CM Apps</title>
   <link rel="stylesheet" href="styles.css">
   <script src="config.js" defer></script>
-  <script src="session.js" defer></script>
+  <script src="session.js?v=phase1" defer></script>
   <script src="calendar-dates.js" defer></script>
-  <script src="calendar.js" defer></script>
+  <script src="calendar.js?v=phase1" defer></script>
 </head>
 <body>
   <main>
     <header>
       <a class="brand" href="https://login.charlesmaus.com/">CM Apps</a>
+      <a href="https://login.charlesmaus.com/?add=1">Quick Add</a>
       <button type="button" id="sign-out" hidden>Sign out</button>
     </header>
     <h1>My calendar</h1>
@@ -61,6 +62,7 @@
       </div>
       <label>Location<input name="location" maxlength="160"></label>
       <label>Notes<textarea name="notes" rows="3" maxlength="500"></textarea></label>
+      <p><a id="event-source" hidden>Open source poll</a></p>
       <p id="editor-status" role="status"></p>
       <div class="toolbar">
         <button id="delete" type="button" class="danger" hidden>Delete</button>

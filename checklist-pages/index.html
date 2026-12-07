@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en" data-app="checklist">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Checklist · CM Apps</title>
+  <script src="config.js" defer></script>
+  <script src="session.js?v=phase1" defer></script>
+  <script src="checklist.js?v=phase1" defer></script>
+  <script src="admin.js?v=admin1" defer></script>
+  <style>
+    :root { font-family: system-ui, sans-serif; color-scheme: dark; color: #f5f4ff; background: #121020; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; padding: clamp(1rem, 5vw, 4rem) 1rem; background: radial-gradient(ellipse at top, #302352, transparent 70%); min-height: 100vh; }
+    main { max-width: 40rem; margin: auto; }
+    header, section { padding: clamp(1rem, 5vw, 2rem); }
+    section { border: 1px solid #514668; border-radius: 1.4rem; background: #201a31; }
+    h1 { margin: 0; font-size: clamp(2.4rem, 9vw, 4rem); letter-spacing: -.05em; }
+    p { color: #d6cfe7; overflow-wrap: anywhere; }
+    a { color: #d9ccff; }
+    form, li, label { display: flex; align-items: center; gap: .75rem; }
+    input, button { font: inherit; }
+    input[type=text] { flex: 1; min-width: 0; padding: .65rem; background: #121020; color: inherit; border: 1px solid #796c92; border-radius: .5rem; }
+    input[type=checkbox] { width: 1.15rem; height: 1.15rem; margin: 0; flex-shrink: 0; accent-color: #d9ccff; }
+    button { border: 0; border-radius: .5rem; padding: .65rem .85rem; color: #21173e; background: #d9ccff; cursor: pointer; }
+    button:disabled { opacity: .65; cursor: wait; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li { border-top: 1px solid #514668; padding: .7rem 0; justify-content: space-between; }
+    li label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    #tasks li { flex-wrap: wrap; justify-content: flex-start; }
+    #tasks li label:first-child { flex-basis: 100%; }
+    #tasks li input[type="date"] { max-width: 100%; }
+    #tasks li:focus { outline: 2px solid #d9ccff; outline-offset: 3px; }
+    input:checked + span { text-decoration: line-through; color: #bfb3d5; }
+    li button { background: transparent; color: #e5d8ff; }
+    :focus-visible { outline: 2px solid #efddff; outline-offset: 3px; }
+    #status { min-height: 1.5em; }
+    section + section { margin-top: 1rem; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: .6rem; }
+    .attribution { display: block; margin-top: .2rem; color: #d6cfe7; font-size: .78rem; }
+    .account-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+    .account-row span { overflow-wrap: anywhere; }
+    .account-row button { border: 1px solid #796c92; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <a href="https://login.charlesmaus.com/">CM Apps</a>
+      <a href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      <h1>My checklist</h1>
+      <p id="account">Sign in with your Google account to open your personal checklist.</p>
+      <button id="sign-in" type="button" hidden>Continue with Google</button>
+      <div class="toolbar">
+        <button id="sign-out" type="button" hidden>Sign out of Checklist</button>
+        <button id="admin-toggle" type="button" hidden>Admin view</button>
+      </div>
+      <p id="sign-in-status" role="status" hidden></p>
+    </header>
+    <section id="checklist" aria-label="Tasks" hidden>
+        <form id="add-task">
+          <input id="task-title" type="text" aria-label="New task" placeholder="What needs doing?" maxlength="160" required disabled>
+          <button id="add-button" disabled>Add task</button>
+        </form>
+        <p id="status" role="status">Loading your checklist…</p>
+        <button id="reload" type="button">Refresh checklist</button>
+        <ul id="tasks"></ul>
+    </section>
+    <section id="removal-panel" aria-labelledby="removal-heading" hidden>
+      <h2 id="removal-heading">Removed tasks</h2>
+      <ul id="removals"></ul>
+    </section>
+    <section id="admin-panel" aria-labelledby="admin-heading" hidden>
+      <h2 id="admin-heading">Checklist administration</h2>
+      <p>Online means the checklist checked in within the past 2½ minutes.</p>
+      <button id="admin-refresh" type="button">Refresh accounts</button>
+      <p id="admin-status" role="status"></p>
+      <ul id="admin-accounts"></ul>
+      <div id="admin-checklist" hidden>
+        <h3 id="admin-account"></h3>
+        <form id="admin-add">
+          <input id="admin-title" type="text" maxlength="160" aria-label="New task for this account" placeholder="New task" required>
+          <button>Add task</button>
+        </form>
+        <ul id="admin-tasks"></ul>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
+

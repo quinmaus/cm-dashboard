@@ -4,6 +4,7 @@ window.cmSession = (() => {
   const app = document.documentElement.dataset.app || "login";
   const sessionKey = "cm-apps.session";
   const verifierKey = "cm-apps.verifier";
+  const returnKey = "cm-apps.return-search";
   const hex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
 
   async function request(action, value, token = sessionStorage.getItem(sessionKey), verifier) {
@@ -21,6 +22,7 @@ window.cmSession = (() => {
   async function start() {
     const verifier = hex(crypto.getRandomValues(new Uint8Array(32)));
     sessionStorage.setItem(verifierKey, verifier);
+    sessionStorage.setItem(returnKey, location.search);
     const popup = window.open("about:blank", "_blank", "popup,width=540,height=700");
     try {
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
@@ -47,7 +49,7 @@ window.cmSession = (() => {
         if (popup.closed) {
           clearInterval(watch);
           window.removeEventListener("message", receive);
-          for (const button of document.querySelectorAll("#sign-in")) button.disabled = false;
+          for (const button of document.querySelectorAll("#sign-in, #poll-sign-in")) button.disabled = false;
         }
       }, 1000);
     } catch (error) {
@@ -59,7 +61,9 @@ window.cmSession = (() => {
   async function load() {
     const ticket = new URLSearchParams(location.hash.slice(1)).get("ticket");
     if (ticket) {
-      history.replaceState(null, "", location.pathname + location.search);
+      const search = sessionStorage.getItem(returnKey);
+      sessionStorage.removeItem(returnKey);
+      history.replaceState(null, "", location.pathname + (search?.startsWith("?") ? search : location.search));
       const verifier = sessionStorage.getItem(verifierKey);
       sessionStorage.removeItem(verifierKey);
       const session = await request("exchange", undefined, ticket, verifier);
@@ -73,6 +77,7 @@ window.cmSession = (() => {
   function clear() {
     sessionStorage.removeItem(sessionKey);
     sessionStorage.removeItem(verifierKey);
+    sessionStorage.removeItem(returnKey);
   }
 
   return { start, load, clear, request };

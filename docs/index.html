@@ -6,18 +6,57 @@
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="Sign in to CM Apps with your Google account.">
   <title>Sign in | CM Apps</title>
-  <link rel="stylesheet" href="styles.css?v=card-stacks">
+  <link rel="stylesheet" href="styles.css?v=phase1">
   <script src="config.js" defer></script>
-  <script src="session.js?v=messaging1" defer></script>
+  <script src="session.js?v=phase1" defer></script>
   <script src="checklist.js?v=admin1" defer></script>
-  <script src="messaging.js" defer></script>
+  <script src="messaging.js?v=phase1" defer></script>
   <script src="calendar-dates.js" defer></script>
   <script src="calendar-preview.js" defer></script>
-  <script src="login.js?v=calendar1" defer></script>
+  <script src="today.js" defer></script>
+  <script src="login.js?v=phase1" defer></script>
 </head>
 <body>
   <main class="login">
     <div class="brand"><span class="monogram" aria-hidden="true">CM</span> CM Apps</div>
+    <nav class="app-nav" aria-label="CM Apps">
+      <a href="#today">Today</a>
+      <a href="https://cal.charlesmaus.com/">Calendar</a>
+      <a href="https://checklist.charlesmaus.com/">Checklist</a>
+      <a href="https://messaging.charlesmaus.com/">Messages</a>
+      <details>
+        <summary>More</summary>
+        <a href="https://schedule.charlesmaus.com/">Group scheduling</a>
+      </details>
+    </nav>
+    <section class="card today" id="today" aria-labelledby="today-heading" hidden>
+      <h1 id="today-heading">Today</h1>
+      <p id="today-date"></p>
+      <button id="quick-add" type="button">Quick Add</button>
+      <p id="capture-result" role="status"></p>
+      <p id="today-status" role="status"></p>
+      <button type="button" id="today-reload" hidden>Retry</button>
+      <h2>Up next</h2>
+      <ul id="today-events"></ul>
+      <h2>Tasks</h2>
+      <ul id="today-tasks"></ul>
+      <details><summary>Coming soon</summary><ul id="today-soon"></ul></details>
+      <dialog id="capture">
+        <form id="capture-form">
+          <h2>Quick Add</h2>
+          <label>Type <select name="kind"><option value="task">Task</option><option value="event">Event</option></select></label>
+          <label>Title <input name="title" maxlength="160" required></label>
+          <label><span id="capture-date-label">Due date</span> <input type="date" name="day"></label>
+          <div id="capture-times" hidden>
+            <label>Start time (Mountain) <input name="start" type="time" value="09:00"></label>
+            <label>End time (Mountain) <input name="end" type="time" value="10:00"></label>
+          </div>
+          <p id="capture-status" role="status"></p>
+          <button>Save</button>
+          <button id="capture-close" type="button">Close</button>
+        </form>
+      </dialog>
+    </section>
     <div class="card-stack">
       <section class="card" aria-labelledby="heading">
         <h1 id="heading">Sign in</h1>

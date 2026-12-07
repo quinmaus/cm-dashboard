@@ -13,6 +13,7 @@ let wholePeriod = false;
 let ready = false;
 let editing;
 let saving = false;
+let tasks = [];
 
 function monthShift(day, count) {
   const first = date(day.slice(0, 7) + "-01");
@@ -42,11 +43,12 @@ function render() {
   grid.replaceChildren();
   for (let day = from; day <= to; day = shift(day, 1)) {
     const targetDay = day;
-    const count = events.filter(event => overlaps(event, day)).length;
+    const count = events.filter(event => overlaps(event, day)).length +
+      tasks.filter(task => task.due === day).length;
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.day = day;
-    button.setAttribute("aria-label", format(day, { dateStyle: "full" }) + ", " + count + (count === 1 ? " event" : " events"));
+    button.setAttribute("aria-label", format(day, { dateStyle: "full" }) + ", " + count + (count === 1 ? " item" : " items"));
     button.setAttribute("aria-pressed", String(day === selected));
     if (day === currentDay) button.setAttribute("aria-current", "date");
     if (monthView && day.slice(0, 7) !== selected.slice(0, 7)) button.classList.add("outside");
@@ -103,14 +105,25 @@ function render() {
     item.append(button);
     agenda.append(item);
   }
-  byId("agenda-empty").hidden = !ready || visible.length > 0;
-  byId("agenda-empty").textContent = wholePeriod ? "No events in this period." : "No events on this day.";
+  for (const task of tasks) {
+    if (!wholePeriod && task.due !== selected) continue;
+    if (wholePeriod && monthView && task.due.slice(0, 7) !== selected.slice(0, 7)) continue;
+    const item = document.createElement("li");
+    const anchor = document.createElement("a");
+    anchor.href = "https://checklist.charlesmaus.com/?" + new URLSearchParams({ task: task.id });
+    anchor.textContent = (task.done ? "Completed task · " : "Task · ") + task.title + " · " + short(task.due);
+    item.append(anchor);
+    agenda.append(item);
+  }
+  byId("agenda-empty").hidden = !ready || agenda.children.length > 0;
+  byId("agenda-empty").textContent = wholePeriod ? "Nothing scheduled in this period." : "Nothing scheduled on this day.";
 }
 
 async function refresh() {
   const request = ++requestNumber;
   ready = false;
   events = [];
+  tasks = [];
   byId("retry").hidden = true;
   status.textContent = "Loading events…";
   render();
@@ -118,6 +131,7 @@ async function refresh() {
     const response = await cmSession.request("calendar-list", range());
     if (request !== requestNumber) return;
     events = response.events;
+    tasks = response.tasks || [];
     ready = true;
     status.textContent = "";
     render();
@@ -154,6 +168,9 @@ function openEditor(event) {
   byId("editor-heading").textContent = event ? "Edit event" : "New event";
   byId("editor-status").textContent = "";
   byId("delete").hidden = !event;
+  const source = byId("event-source");
+  source.hidden = !event?.pollId;
+  source.href = event?.pollId ? "https://schedule.charlesmaus.com/?" + new URLSearchParams({ poll: event.pollId }) : "#";
   toggleTimes();
   editor.showModal();
   fields.title.focus();
@@ -221,7 +238,7 @@ signIn.addEventListener("click", () => {
   cmSession.start().catch(signInError);
 });
 byId("sign-out").addEventListener("click", () => { cmSession.clear(); location.reload(); });
-cmSession.load().then(session => {
+cmSession.load().then(async session => {
   if (!session) {
     signIn.hidden = false;
     return;
@@ -229,5 +246,21 @@ cmSession.load().then(session => {
   byId("account").textContent = session.email;
   byId("sign-out").hidden = false;
   byId("calendar").hidden = false;
-  refresh();
+  const params = new URLSearchParams(location.search);
+  const day = params.get("day");
+  if (day && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day)) &&
+      new Date(day).toISOString().slice(0, 10) === day) selected = day;
+  const id = params.get("event");
+  if (!id) return refresh();
+  try {
+    const { event } = await cmSession.request("calendar-get", { id });
+    selected = event.start.slice(0, 10);
+    await refresh();
+    openEditor(event);
+  } catch (error) {
+    await refresh();
+    status.textContent = error.message;
+  }
 }).catch(signInError);
+window.addEventListener("pageshow", event => { if (event.persisted && ready) refresh(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && ready && !editor.open) refresh(); });

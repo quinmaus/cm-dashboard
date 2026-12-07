@@ -8,7 +8,10 @@ function messagingRequest_(session, action, value) {
 
   const store = PropertiesService.getScriptProperties();
   const sender = session.email.toLowerCase();
-  if (action === "messages-list") return { messages: readInbox_(store, inboxKey_(sender)) };
+  if (action === "messages-list") return { messages: inboxWithPolls_(store, sender) };
+  if (action === "messages-task") {
+    return changeChecklistRecord_(store, checklistKey_(session.email), "add", value, false, session.email);
+  }
   if (action !== "messages-send" && action !== "messages-delete") {
     throw new Error("Unknown messaging action.");
   }
@@ -32,7 +35,7 @@ function messagingRequest_(session, action, value) {
       const remaining = messages.filter(message => message.id !== value);
       if (remaining.length) store.setProperty(key, JSON.stringify(remaining));
       else store.deleteProperty(key);
-      return { messages: remaining };
+      return { messages: inboxWithPolls_(store, sender, remaining) };
     }
 
     messages.unshift({ id: Utilities.getUuid(), from: sender, body, sentAt: Date.now() });
@@ -49,6 +52,17 @@ function messagingRequest_(session, action, value) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function inboxWithPolls_(store, email, messages = readInbox_(store, inboxKey_(email))) {
+  return messages.map(message => {
+    const pollId = store.getProperty(messagePollKey_(email, message.id));
+    return pollId ? { ...message, pollId } : message;
+  });
+}
+
+function messagePollKey_(email, id) {
+  return "messaging.poll." + emailDigest_(email) + "." + id;
 }
 
 function inboxKey_(email) {

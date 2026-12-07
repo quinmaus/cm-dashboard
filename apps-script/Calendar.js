@@ -1,7 +1,12 @@
 function calendarRequest_(claims, action, value = {}) {
   const store = PropertiesService.getScriptProperties();
-  const prefix = "calendar." + checklistKey_(claims.email) + ".";
+  const prefix = calendarPrefix_(claims.email);
   if (action === "account") return { email: claims.email };
+  if (action === "calendar-get") {
+    const saved = scheduleId_(value.id) && store.getProperty(prefix + value.id);
+    if (!saved) throw new Error("That event is unavailable.");
+    return { event: JSON.parse(saved) };
+  }
   if (action === "calendar-list") {
     const { from, to } = value;
     if (!scheduleDate_(from) || !scheduleDate_(to) || from > to ||
@@ -13,7 +18,9 @@ function calendarRequest_(claims, action, value = {}) {
       .map(key => JSON.parse(records[key]))
       .filter(event => event.start.slice(0, 10) <= to && calendarLastDay_(event) >= from)
       .sort((first, second) => first.start.localeCompare(second.start) || first.title.localeCompare(second.title));
-    return { events };
+    const tasks = readChecklist_(store, checklistKey_(claims.email))
+      .filter(task => task.due && task.due >= from && task.due <= to);
+    return { events, tasks };
   }
   if (!["calendar-save", "calendar-delete"].includes(action)) throw new Error("Invalid calendar action.");
   const { id, revision } = value;
@@ -30,6 +37,7 @@ function calendarRequest_(claims, action, value = {}) {
       return { deleted: true };
     }
     const event = calendarEvent_(value);
+    if (current?.pollId) event.pollId = current.pollId;
     if (current && ["title", "start", "end", "allDay", "location", "notes"].every(field => current[field] === event[field])) {
       return { event: current };
     }
@@ -40,6 +48,10 @@ function calendarRequest_(claims, action, value = {}) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function calendarPrefix_(email) {
+  return "calendar." + checklistKey_(email) + ".";
 }
 
 function calendarLastDay_(event) {

@@ -2,8 +2,13 @@ function scheduleRequest_(action, value, claims) {
   const store = PropertiesService.getScriptProperties();
   const input = value || {};
   if (action === "poll-read") return schedulePublic_(schedulePoll_(store, input.id));
-  if (!["poll-create", "poll-submit"].includes(action)) throw new Error("Invalid scheduling action.");
-  if (action === "poll-create" && !claims) throw new Error("Sign in to create a poll.");
+  if (action === "poll-manage") {
+    const poll = schedulePoll_(store, input.id);
+    if (!claims || poll.owner !== claims.email) return { organizer: false };
+    return { organizer: true, messageId: poll.messageId };
+  }
+  if (!["poll-create", "poll-submit", "poll-confirm"].includes(action)) throw new Error("Invalid scheduling action.");
+  if (action !== "poll-submit" && !claims) throw new Error("Sign in to manage a poll.");
 
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -22,14 +27,53 @@ function scheduleRequest_(action, value, claims) {
       } catch (error) {
         throw new Error("Choose a valid time zone.");
       }
-      const id = Utilities.getUuid();
-      store.setProperty("schedule." + id, JSON.stringify({
-        id, title, zone, dates: dates.slice().sort(), start, end, replyKeys: []
-      }));
+      if (input.id !== undefined && !scheduleId_(input.id)) throw new Error("Invalid poll ID.");
+      const id = input.id || Utilities.getUuid();
+      const existing = store.getProperty("schedule." + id);
+      if (existing) {
+        if (JSON.parse(existing).owner !== claims.email) throw new Error("Choose another poll ID.");
+        return { id };
+      }
+      const saved = { id, title, zone, dates: dates.slice().sort(), start, end, replyKeys: [], owner: claims.email };
+      const updates = {};
+      if (input.messageId !== undefined) {
+        const email = claims.email.toLowerCase();
+        if (!scheduleId_(input.messageId) ||
+            !readInbox_(store, inboxKey_(email)).some(message => message.id === input.messageId)) {
+          throw new Error("The source message is unavailable.");
+        }
+        saved.messageId = input.messageId;
+        updates[messagePollKey_(email, input.messageId)] = id;
+      }
+      updates["schedule." + id] = JSON.stringify(saved);
+      store.setProperties(updates);
       return { id };
     }
 
     const poll = schedulePoll_(store, input.id);
+    if (action === "poll-confirm") {
+      if (poll.owner !== claims.email) throw new Error("Only the organizer can confirm this poll.");
+      if (poll.confirmed) return { poll: schedulePublic_(poll) };
+      if (!poll.dates.includes(input.day) || !Number.isInteger(input.slot) ||
+          input.slot < poll.start || input.slot >= poll.end) throw new Error("Choose a slot from this poll.");
+      const start = scheduleSlot_(input.day, input.slot, poll.zone);
+      const end = new Date(start.getTime() + 30 * 60000);
+      const denver = instant => Utilities.formatDate(instant, "America/Denver", "yyyy-MM-dd'T'HH:mm");
+      const event = calendarEvent_({
+        id: poll.id, title: poll.title, start: denver(start), end: denver(end),
+        allDay: false, location: "", notes: ""
+      });
+      event.pollId = poll.id;
+      event.revision = Utilities.getUuid();
+      poll.confirmed = { day: input.day, slot: input.slot, eventDay: event.start.slice(0, 10) };
+      const { replies, ...saved } = poll;
+      store.setProperties({
+        ["schedule." + poll.id]: JSON.stringify(saved),
+        [calendarPrefix_(claims.email) + event.id]: JSON.stringify(event)
+      });
+      return { poll: schedulePublic_(poll) };
+    }
+    if (poll.confirmed) throw new Error("This poll is closed.");
     if (!scheduleId_(input.key)) throw new Error("Invalid response key.");
     if (typeof input.slots !== "string" || !/^[01]+$/.test(input.slots) ||
         input.slots.length !== poll.dates.length * (poll.end - poll.start)) {
@@ -87,7 +131,16 @@ function schedulePublic_(poll) {
   poll.replies.forEach(reply => {
     for (let i = 0; i < counts.length; i++) counts[i] += Number(reply?.[i] || 0);
   });
-  const { replies, replyKeys, ...details } = poll;
+  const { replies, replyKeys, owner, messageId, ...details } = poll;
   return { ...details, responses: replies.length, counts };
 }
 
+function scheduleSlot_(day, slot, zone) {
+  const pattern = "yyyy-MM-dd HH:mm";
+  const local = day + " " + String(Math.floor(slot / 2)).padStart(2, "0") + (slot % 2 ? ":30" : ":00");
+  const instant = Utilities.parseDate(local, zone, pattern);
+  if (Utilities.formatDate(instant, zone, pattern) !== local) {
+    throw new Error("Choose another slot. This time does not exist because of a clock change.");
+  }
+  return instant;
+}

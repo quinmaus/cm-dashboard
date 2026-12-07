@@ -31,12 +31,49 @@ body {
   gap: 1rem;
 }
 
+.app-nav, .today { grid-column: 1 / -1; }
+.app-nav { display: flex; flex-wrap: wrap; gap: .35rem 1rem; }
+.app-nav a, .app-nav summary { padding: .65rem 0; }
+.app-nav summary { cursor: pointer; }
+.app-nav a { color: #d9ccff; }
+.today ul { padding-inline-start: 1.25rem; }
+.today li { margin-block: .65rem; }
+.today li button { margin: .25rem; }
+.today summary { cursor: pointer; }
+.today button {
+  min-height: 2.5rem;
+  border: 1px solid #796c92;
+  border-radius: .6rem;
+  padding: .45rem .75rem;
+  font: inherit;
+  cursor: pointer;
+}
+#quick-add, #capture button:not([type]) {
+  background: #d9ccff;
+  color: #21173e;
+  font-weight: 700;
+}
+.today :focus-visible, .app-nav :focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+#capture {
+  width: min(calc(100% - 2rem), 26rem);
+  border: 1px solid #514668;
+  border-radius: 1rem;
+  background: #201a31;
+  color: #f5f4ff;
+  padding: 1.25rem;
+}
+#capture::backdrop { background: #080612bb; }
+#capture label { display: grid; gap: .35rem; margin-block: .75rem; }
+#capture input, #capture select { width: 100%; font: inherit; padding: .55rem; }
+
 @media (min-width: 56rem) {
   .login {
     width: min(100%, 84rem);
     grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: start;
   }
+  .app-nav { grid-column: 1; flex-direction: column; }
+  .today { grid-column: 2 / -1; }
 }
 
 .brand {

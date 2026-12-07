@@ -6,7 +6,7 @@ function issueTicket_(email, app, state) {
     if (!store.getProperty("session.secret")) {
       store.setProperty("session.secret", Utilities.getUuid() + Utilities.getUuid());
     }
-    if (app === "checklist" || app === "login") {
+    if (["checklist", "login", "cal", "messaging"].includes(app)) {
       const key = checklistKey_(email);
       if (!store.getProperty(key)) {
         const previous = PropertiesService.getUserProperties().getProperty(CHECKLIST_KEY);
@@ -78,7 +78,8 @@ function doPost(event) {
       if (claims.state) throw new Error("Finish signing in first.");
       if (app === "schedule") {
         response = action === "account" ? { email: claims.email } : scheduleRequest_(action, value, claims);
-      } else if (app === "cal" || (app === "login" && action === "calendar-list")) {
+      } else if (app === "cal" || (app === "login" && ["calendar-list", "calendar-save"].includes(action))) {
+        if (app === "login" && claims.sid && action === "calendar-save") checklistSession_(claims, action);
         response = calendarRequest_(claims, action, value);
       } else if (app === "messaging" || (app === "login" && action.startsWith("messages-"))) {
         response = messagingRequest_(claims, action, value);

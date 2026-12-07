@@ -87,6 +87,7 @@
       const state = await cmSession.request(action, value);
       if (action === "add") title.value = "";
       render(state);
+      window.refreshToday?.();
       reload.hidden = true;
       const row = Array.from(list.children).find(item => item.dataset.id === taskId);
       setBusy(false);
@@ -104,6 +105,7 @@
     if (title.value.trim()) save("add", title.value, title);
   });
   reload.addEventListener("click", loadTasks);
+  window.reloadChecklist = loadTasks;
   window.openChecklist = () => {
     panel.hidden = false;
     loadTasks();

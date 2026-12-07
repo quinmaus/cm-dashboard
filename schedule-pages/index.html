@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" data-app="schedule">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>CM Schedule</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js" defer></script>
+  <script src="session.js?v=phase1" defer></script>
+  <script src="schedule.js?v=phase1" defer></script>
+</head>
+<body>
+  <header><a href="/">CM <strong>Schedule</strong></a><a href="https://login.charlesmaus.com/">CM Apps</a><a href="https://login.charlesmaus.com/?add=1">Quick Add</a></header>
+  <main>
+    <p id="status" role="status"></p>
+    <section id="home" hidden>
+      <h1>Find a time together</h1>
+      <p>Pick a few dates, share a link, and see when everyone is free.</p>
+      <button id="sign-in" hidden>Continue with Google</button>
+      <form id="create" hidden>
+        <label>Poll title <input name="title" required maxlength="100" placeholder="Team meetup"></label>
+        <fieldset>
+          <legend>Candidate dates</legend>
+          <div class="row"><input type="date" id="date" aria-label="Candidate date"><button type="button" class="secondary" id="add-date">Add date</button></div>
+          <ul id="dates"></ul>
+        </fieldset>
+        <div class="row">
+          <label>Day starts at <select name="start"></select></label>
+          <label>Day ends at <select name="end"></select></label>
+        </div>
+        <label>Poll time zone <select name="zone" required></select></label>
+        <button>Create poll</button>
+      </form>
+    </section>
+    <section id="poll" hidden>
+      <h1 id="title"></h1>
+      <p id="zone"></p>
+      <p id="confirmed" hidden></p>
+      <p><a id="confirmed-event" hidden>Open calendar event</a></p>
+      <p><a id="source-message" hidden>Open source message</a></p>
+      <p><a id="share-message" href="https://messaging.charlesmaus.com/">Share in Messages</a></p>
+      <button id="poll-sign-in" type="button" hidden>Sign in as organizer</button>
+      <button id="copy" class="secondary">Copy poll link</button>
+      <form id="vote">
+        <h2>Your availability</h2>
+        <p>Select each 30-minute slot when you can meet, then save. Use the same browser to edit your response.</p>
+        <div id="grid" class="grid" role="region" aria-label="Availability grid" tabindex="0"></div>
+        <button>Save availability</button>
+      </form>
+      <section aria-labelledby="results-heading">
+        <h2 id="results-heading">Group availability</h2>
+        <p id="summary"></p>
+        <button id="refresh" class="secondary">Refresh results</button>
+        <div id="results" class="grid" role="region" aria-label="Group availability grid" tabindex="0"></div>
+      </section>
+      <form id="confirm-slot" hidden>
+        <label>Choose a time to confirm <select name="slot" required></select></label>
+        <button>Confirm and create calendar event</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,6 +1,13 @@
 const vm = require("node:vm"), fs = require("node:fs"), crypto = require("node:crypto"), assert = require("node:assert/strict");
 const records = new Map();
 const cache = new Map();
+const localTime = (date, timeZone, separator) => {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en", {
+    timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).formatToParts(date).map(({ type, value }) => [type, value]));
+  return parts.year + "-" + parts.month + "-" + parts.day + separator + parts.hour + ":" + parts.minute;
+};
 const legacy = new Map([["checklist.v1", '[{"id":"a","title":"Existing task","done":false}]']]);
 const properties = map => ({
   getProperty: key => map.get(key),
@@ -16,7 +23,12 @@ const context = vm.createContext({
   CacheService: { getScriptCache: () => ({ get: key => cache.get(key), put: (key, value) => cache.set(key, value) }) },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   Utilities: {
-    formatDate: (date, timeZone) => new Intl.DateTimeFormat("en", { timeZone }).format(date),
+    formatDate: (date, timeZone, pattern) => localTime(date, timeZone, pattern.includes("'T'") ? "T" : " "),
+    parseDate: (value, timeZone) => {
+      const wallClock = Date.parse(value.replace(" ", "T") + "Z");
+      const offset = Date.parse(localTime(new Date(wallClock), timeZone, "T") + "Z") - wallClock;
+      return new Date(wallClock - offset);
+    },
     getUuid: () => crypto.randomUUID(),
     base64EncodeWebSafe: value => Buffer.from(value).toString("base64url"),
     base64DecodeWebSafe: value => Buffer.from(value, "base64url"),
@@ -116,6 +128,16 @@ assert.deepEqual(inbox(stranger, "messages-delete", message.id).messages, []);
 assert.match(inbox(newRecipient.token, "messages-list", undefined, "login").error, /Sign in/);
 const recipientPortal = signIn(to, "login").token;
 assert.equal(inbox(recipientPortal, "messages-list", undefined, "login").messages[0].id, message.id);
+const fromMessage = { id: crypto.randomUUID(), messageId: message.id, title: "Follow up", due: "2026-12-08" };
+assert.match(inbox(stranger, "messages-task", fromMessage).error, /Message/);
+assert.equal(inbox(newRecipient.token, "messages-task", fromMessage).tasks[0].messageId, message.id);
+assert.equal(inbox(newRecipient.token, "messages-task", fromMessage).tasks.length, 1);
+const linkedScheduler = signIn(to, "schedule").token;
+const linkedPoll = call({ app: "schedule", token: linkedScheduler, action: "poll-create", value: {
+  messageId: message.id, title: "Follow up together", dates: ["2026-12-08"], start: 18, end: 20, zone: "UTC"
+} });
+assert.equal(inbox(newRecipient.token).messages[0].pollId, linkedPoll.id);
+assert.equal(call({ app: "schedule", action: "poll-read", value: { id: linkedPoll.id } }).messageId, undefined);
 assert.deepEqual(inbox(newRecipient.token, "messages-delete", message.id).messages, []);
 assert.deepEqual(inbox(newRecipient.token, "signout"), {});
 assert.match(inbox(newRecipient.token).error, /Sign in/);
@@ -157,7 +179,7 @@ assert.deepEqual(cal("calendar-save", event).event, saved);
 assert.equal(cal("calendar-list", month).events[0].notes, "Bring notes");
 assert.deepEqual(cal("calendar-list", month, portal.token, "login").events, [saved]);
 assert.deepEqual(cal("calendar-list", month, calOther).events, []);
-assert.match(cal("calendar-save", event, portal.token, "login").error, /action/i);
+assert.deepEqual(cal("calendar-save", event, portal.token, "login").event, saved);
 assert.deepEqual(cal("calendar-list", { from: "2026-12-06", to: "2026-12-06" }).events, []);
 assert.match(cal("calendar-save", { ...event, title: "Stale change" }).error, /changed/);
 assert.match(cal("calendar-save", { ...saved, title: "Other account" }, calOther).error, /changed/);
@@ -170,3 +192,35 @@ assert.equal(cal("calendar-delete", changed).deleted, true);
 assert.equal(cal("calendar-delete", changed).deleted, true);
 assert.deepEqual(cal("calendar-list", month).events, []);
 console.log("Passed: calendar authentication, account isolation, dashboard access, range boundaries, and event lifecycle.");
+
+const range = { from: "2026-12-08", to: "2026-12-09" };
+const quickTask = { id: crypto.randomUUID(), title: "Prepare agenda", due: range.from };
+const loginAction = (action, value) => call({ app: "login", token: portal.token, action, value });
+assert.equal(loginAction("add", quickTask).tasks.filter(task => task.id === quickTask.id).length, 1);
+assert.equal(loginAction("add", quickTask).tasks.filter(task => task.id === quickTask.id).length, 1);
+assert.deepEqual(cal("calendar-list", range).tasks, [{ ...quickTask, done: false }]);
+assert.deepEqual(cal("calendar-list", range, calOther).tasks, []);
+call({ token: session, action: "complete", value: quickTask.id });
+assert.equal(cal("calendar-list", range).tasks[0].done, true);
+assert.equal(loginAction("list").tasks.find(task => task.id === quickTask.id).done, true);
+assert.match(loginAction("due", { id: quickTask.id, due: "2026-02-30" }).error, /due date/);
+loginAction("due", { id: quickTask.id, due: "2026-12-11" });
+assert.deepEqual(cal("calendar-list", range).tasks, []);
+
+const slot = { id: linkedPoll.id, day: range.from, slot: 18 };
+assert.match(schedule("poll-confirm", slot, scheduler).error, /organizer/);
+assert.match(schedule("poll-confirm", { ...slot, slot: 20 }, linkedScheduler).error, /slot/);
+assert.equal(schedule("poll-manage", { id: linkedPoll.id }, linkedScheduler).messageId, message.id);
+const confirmed = schedule("poll-confirm", slot, linkedScheduler).poll;
+assert.deepEqual(schedule("poll-confirm", { ...slot, slot: 19 }, linkedScheduler).poll, confirmed);
+assert.deepEqual(schedule("poll-read", { id: linkedPoll.id }), confirmed);
+assert.match(schedule("poll-submit", { id: linkedPoll.id, slots: "11", key }, null).error, /closed/);
+const organizerCal = signIn(to, "cal").token;
+const [plan] = cal("calendar-list", range, organizerCal).events;
+assert.equal(cal("calendar-list", range, organizerCal).events.length, 1);
+assert.equal(plan.pollId, linkedPoll.id);
+assert.equal(plan.start, "2026-12-08T02:00");
+assert.equal(plan.end, "2026-12-08T02:30");
+assert.deepEqual(cal("calendar-get", { id: plan.id }, organizerCal).event, plan);
+assert.match(cal("calendar-get", { id: plan.id }, calOther).error, /unavailable/);
+console.log("Passed: Phase 1 linked tasks, date changes, private source records, and single-event poll confirmation.");
