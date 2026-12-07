@@ -42,7 +42,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Sessions.js"]) {
+for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 const verifier = crypto.randomBytes(32).toString("hex");
@@ -333,3 +333,41 @@ const checked = planAction("template-status", { id: firstList.id, taskId: lists[
 assert.equal(checked[0].tasks[0].done, true);
 assert.equal(checked[1].tasks[0].done, false);
 console.log("Passed: Phase 3 private and shared notes, note-to-task links, two routine cycles, snooze, completion timing, and independent template checklists.");
+
+const daily = (action, value, token = ownerLogin) => call({ app: "login", token, action: "everyday-" + action, value });
+const bill = { id: crypto.randomUUID(), type: "bill", title: "Internet", day: "2027-01-31", amount: 6400, frequency: "monthly", lead: 3 };
+assert.equal(daily("save", bill).item.day, bill.day);
+const payment = { id: bill.id, entryId: crypto.randomUUID(), occurrence: bill.day, day: "2027-01-30", amount: 6300 };
+assert.equal(daily("pay", payment).item.day, "2027-02-28");
+assert.equal(daily("pay", payment).item.day, "2027-02-28");
+assert.equal(daily("pay", { ...payment, entryId: crypto.randomUUID(), occurrence: "2027-02-28" }).item.day, "2027-03-31");
+const entries = daily("list").items.filter(item => item.type === "payment");
+assert.equal(entries.length, 2);
+assert.equal(entries[0].estimate, 6400);
+assert.equal(entries[0].amount, 6300);
+assert.deepEqual(daily("list", undefined, memberLogin).items, []);
+assert.match(daily("pay", payment, memberLogin).error, /unavailable/);
+assert.equal(daily("list").preferences.showBillTitles, false);
+assert.equal(daily("preferences", { showBillTitles: true }).showBillTitles, true);
+assert.equal(daily("list", undefined, memberLogin).preferences.showBillTitles, false);
+const goal = { id: crypto.randomUUID(), type: "goal", title: "Trip", amount: 10000 };
+assert.equal(daily("save", goal).item.amount, 10000);
+assert.equal(daily("contribute", { id: goal.id, entryId: crypto.randomUUID(), day: today, amount: 2500 }).item.id, goal.id);
+const meal = { id: crypto.randomUUID(), type: "meal", title: "Pasta", day: today, ingredients: ["Pasta", "Tomatoes"] };
+daily("save", meal);
+const transfer = { id: meal.id, entryId: crypto.randomUUID(), spaceId, ingredients: ["Pasta"] };
+assert.equal(daily("groceries", transfer).space.id, spaceId);
+const grocery = spaces(memberLogin, "get", group).groceries[0];
+assert.equal(grocery.title, "Pasta");
+spaces(memberLogin, "grocery-update", { id: spaceId, groceryId: grocery.id, done: true });
+daily("groceries", transfer);
+assert.deepEqual(spaces(ownerLogin, "get", group).groceries.map(item => item.title), ["Pasta"]);
+assert.match(daily("groceries", { ...transfer, entryId: crypto.randomUUID(), ingredients: ["Milk"] }).error, /ingredients/);
+const maintenance = { id: crypto.randomUUID(), type: "maintenance", title: "Change filter", day: today,
+  mode: "completion", every: 30, taskId: noteTask.taskId, reference: "Filter A" };
+assert.equal(daily("save", maintenance).item.link.id, noteTask.taskId);
+const doneMaintenance = { id: maintenance.id, entryId: crypto.randomUUID(), occurrence: maintenance.day };
+assert.equal(daily("complete", doneMaintenance).item.day, shiftDay(today, 30));
+assert.equal(daily("complete", doneMaintenance).item.day, shiftDay(today, 30));
+assert.equal(daily("list").items.filter(item => item.type === "completion").length, 1);
+console.log("Passed: Phase 4 bill rollover, private money and preferences, savings, shared ingredients, and maintenance history.");

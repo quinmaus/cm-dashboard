@@ -70,7 +70,7 @@ function spaceView_(store, space, email) {
   return {
     ...spaceSummary_(space), role, owner: space.owner, members: space.members,
     invites: role === "owner" ? space.invites : [], tasks: space.tasks, polls,
-    messages: space.messages || [], notes: space.notes || []
+    messages: space.messages || [], notes: space.notes || [], groceries: space.groceries || []
   };
 }
 
@@ -155,6 +155,15 @@ function spaceRequest_(claims, action, value = {}) {
         if (target) task.assignee = target;
         else delete task.assignee;
       }
+    } else if (action === "spaces-grocery-add") {
+      if (!scheduleId_(value.groceryId)) throw new Error("Choose a grocery item.");
+      groceryAdd_(space, [{ id: value.groceryId, title: value.title, category: value.category || "Other", quantity: value.quantity }]);
+    } else if (["spaces-grocery-update", "spaces-grocery-remove"].includes(action)) {
+      const item = (space.groceries || []).find(entry => entry.id === value.groceryId);
+      if (!item) throw new Error("This grocery item is unavailable.");
+      if (action === "spaces-grocery-remove") space.groceries = space.groceries.filter(entry => entry !== item);
+      else if (typeof value.done === "boolean") item.done = value.done;
+      else item.quantity = calendarText_(value.quantity || "", 40);
     } else if (action === "spaces-note") {
       if (!scheduleId_(value.noteId)) throw new Error("Choose a note.");
       if (!Array.isArray(space.notes)) space.notes = [];

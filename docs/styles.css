@@ -68,6 +68,9 @@ body {
 .planning-item { border-top: 1px solid #514668; padding-block: .55rem; }
 .planning-item small { display: block; }
 .planning-item p { white-space: pre-wrap; }
+#money-actions, #home-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .65rem; }
+#money-items li p, #home-items li p { margin-block: .25rem; }
+#home-items li a { display: inline-block; }
 .today ul { padding-inline-start: 1.25rem; }
 .today li { margin-block: .65rem; }
 .today li button { margin: .25rem; }

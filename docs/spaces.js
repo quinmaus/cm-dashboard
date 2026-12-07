@@ -230,7 +230,35 @@ window.openSpaces = () => {
         row.append(edit);
       }
     }
-    section.append(notes, element("h4", "Members"));
+    section.append(notes, element("h4", "Shared groceries"));
+    const draftGrocery = crypto.randomUUID();
+    section.append(smallForm([
+      ["title", "text", "Grocery item", true, 100], ["category", "text", "Category", false, 40],
+      ["quantity", "text", "Quantity", false, 40]
+    ], "Add grocery item", values => change("spaces-grocery-add", { ...values, groceryId: draftGrocery })));
+    const categories = new Map();
+    for (const item of space.groceries || []) {
+      if (!categories.has(item.category)) {
+        const list = element("ul");
+        categories.set(item.category, list);
+        section.append(element("h5", item.category), list);
+      }
+      const check = element("input");
+      check.type = "checkbox";
+      check.checked = item.done;
+      check.onchange = () => {
+        const done = check.checked;
+        check.checked = item.done;
+        run(check, () => change("spaces-grocery-update", { groceryId: item.id, done }));
+      };
+      const label = element("label");
+      label.append(check, item.title);
+      const row = listItem(categories.get(item.category), label);
+      row.append(smallForm([["quantity", "text", "Quantity for " + item.title, false, 40]], "Update quantity",
+        values => change("spaces-grocery-update", { ...values, groceryId: item.id }), item));
+      row.append(button("Remove item", () => change("spaces-grocery-remove", { groceryId: item.id })));
+    }
+    section.append(element("h4", "Members"));
     const members = element("ul");
     listItem(members, space.owner + " · Owner");
     for (const member of space.members) {
@@ -357,5 +385,6 @@ window.openSpaces = () => {
   });
   window.addEventListener("pageshow", event => { if (event.persisted) updateAccess(); });
   window.setInterval(updateAccess, 30000);
+  window.refreshSpaces = refresh;
   refresh();
 };

@@ -6,7 +6,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="Sign in to CM Apps with your Google account.">
   <title>Sign in | CM Apps</title>
-  <link rel="stylesheet" href="styles.css?v=phase3">
+  <link rel="stylesheet" href="styles.css?v=phase4">
   <script src="config.js" defer></script>
   <script src="session.js?v=phase1" defer></script>
   <script src="checklist.js?v=admin1" defer></script>
@@ -14,9 +14,10 @@
   <script src="calendar-dates.js" defer></script>
   <script src="calendar-preview.js" defer></script>
   <script src="today.js?v=phase3" defer></script>
-  <script src="spaces.js?v=phase3" defer></script>
+  <script src="spaces.js?v=phase4" defer></script>
   <script src="planning.js" defer></script>
-  <script src="login.js?v=phase3" defer></script>
+  <script src="everyday.js" defer></script>
+  <script src="login.js?v=phase4" defer></script>
 </head>
 <body>
   <main class="login">
@@ -32,6 +33,8 @@
         <a href="https://schedule.charlesmaus.com/">Group scheduling</a>
         <a href="#spaces" id="spaces-nav" hidden>Group Spaces</a>
         <a href="#planning" id="planning-nav" hidden>Notes &amp; Routines</a>
+        <a href="#money" id="money-nav" hidden>Money Tracker</a>
+        <a href="#home-errands" id="home-nav" hidden>Home &amp; Errands</a>
       </details>
     </nav>
     <section class="card today" id="today" aria-labelledby="today-heading" hidden>
@@ -51,6 +54,7 @@
         <h2>Reminders and routines</h2>
         <ul id="planning-due"></ul>
       </div>
+      <ul id="everyday-today" aria-label="Bills, maintenance and errands"></ul>
       <details><summary>Coming soon</summary><ul id="today-soon"></ul></details>
       <dialog id="capture">
         <form id="capture-form">
@@ -185,6 +189,31 @@
         </form>
       </dialog>
     </section>
+    <section class="card workspace-panel" id="money" aria-labelledby="money-heading" hidden>
+      <h2 id="money-heading">Money Tracker</h2>
+      <p>Personal · US dollars</p>
+      <div id="money-actions"></div>
+      <label>Month <input id="money-month" type="month"></label>
+      <label><input id="money-show-titles" type="checkbox"> Show bill names on Today</label>
+      <p id="money-status" role="status"></p>
+      <div id="money-items"></div>
+    </section>
+    <section class="card workspace-panel" id="home-errands" aria-labelledby="home-heading" hidden>
+      <h2 id="home-heading">Home &amp; Errands</h2>
+      <div id="home-actions"></div>
+      <label>Meal plan week of <input id="meal-week" type="date"></label>
+      <p id="home-status" role="status"></p>
+      <div id="home-items"></div>
+    </section>
+    <dialog id="everyday-editor" class="dashboard-dialog">
+      <form id="everyday-form">
+        <h2 id="everyday-editor-heading"></h2>
+        <div id="everyday-fields"></div>
+        <p id="everyday-status" role="status"></p>
+        <button>Save</button>
+        <button id="everyday-close" type="button">Close</button>
+      </form>
+    </dialog>
   </main>
 </body>
 </html>

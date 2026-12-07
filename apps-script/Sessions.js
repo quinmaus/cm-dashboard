@@ -82,6 +82,8 @@ function doPost(event) {
         response = spaceRequest_(claims, action, value);
       } else if (app === "login" && action.startsWith("planning-")) {
         response = planningRequest_(claims, action, value);
+      } else if (app === "login" && action.startsWith("everyday-")) {
+        response = everydayRequest_(claims, action, value);
       } else if (app === "schedule") {
         response = action === "account" ? { email: claims.email } : scheduleRequest_(action, value, claims);
       } else if (app === "cal" || (app === "login" && ["calendar-list", "calendar-save"].includes(action))) {

@@ -40,6 +40,7 @@ cmSession.load().then(session => {
   window.openToday?.();
   window.openSpaces?.();
   window.openPlanning?.();
+  window.openEveryday?.();
   window.openCalendarPreview?.();
   window.openMessaging();
 }).catch(showError);
