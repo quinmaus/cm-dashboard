@@ -37,7 +37,6 @@ body {
 .app-nav summary { cursor: pointer; }
 .app-nav a { color: #d9ccff; }
 .app-nav details a { display: block; }
-.workspace-panel { grid-column: 1 / -1; }
 .workspace-form { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
 .workspace-form label { display: grid; gap: .3rem; max-width: 100%; }
 .workspace-form input, .workspace-form select, .workspace-panel button, .workspace-panel select {
