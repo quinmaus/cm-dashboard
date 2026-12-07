@@ -23,7 +23,10 @@ const context = vm.createContext({
   CacheService: { getScriptCache: () => ({ get: key => cache.get(key), put: (key, value) => cache.set(key, value) }) },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   Utilities: {
-    formatDate: (date, timeZone, pattern) => localTime(date, timeZone, pattern.includes("'T'") ? "T" : " "),
+    formatDate: (date, timeZone, pattern) => {
+      const formatted = localTime(date, timeZone, pattern.includes("'T'") ? "T" : " ");
+      return pattern === "yyyy-MM-dd" ? formatted.slice(0, 10) : formatted;
+    },
     parseDate: (value, timeZone) => {
       const wallClock = Date.parse(value.replace(" ", "T") + "Z");
       const offset = Date.parse(localTime(new Date(wallClock), timeZone, "T") + "Z") - wallClock;
@@ -39,7 +42,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Sessions.js"]) {
+for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 const verifier = crypto.randomBytes(32).toString("hex");
@@ -224,3 +227,67 @@ assert.equal(plan.end, "2026-12-08T02:30");
 assert.deepEqual(cal("calendar-get", { id: plan.id }, organizerCal).event, plan);
 assert.match(cal("calendar-get", { id: plan.id }, calOther).error, /unavailable/);
 console.log("Passed: Phase 1 linked tasks, date changes, private source records, and single-event poll confirmation.");
+
+const ownerLogin = signIn("space-owner@example.com", "login").token;
+const memberEmail = "space-member@example.com";
+const memberLogin = signIn(memberEmail, "login").token;
+const ownerSchedule = signIn("space-owner@example.com", "schedule").token;
+const memberSchedule = signIn(memberEmail, "schedule").token;
+const spaces = (token, action, value) => call({ token, app: "login", action: "spaces-" + action, value });
+const spaceId = crypto.randomUUID();
+const group = { id: spaceId, title: "December project" };
+const member = { id: spaceId, email: memberEmail };
+const sharedTask = { id: spaceId, taskId: crypto.randomUUID(), title: "December project supplies", due: range.from };
+assert.equal(spaces(ownerLogin, "create", group).role, "owner");
+assert.match(spaces(memberLogin, "get", group).error, /access/);
+assert.deepEqual(spaces(memberLogin, "search", { query: "December project" }).items, []);
+assert.equal(spaces(ownerLogin, "invite", member).invites.length, 1);
+assert.deepEqual(spaces(memberLogin, "list").invitations, [group]);
+assert.match(spaces(memberLogin, "get", group).error, /access/);
+assert.deepEqual(spaces(memberLogin, "respond", { id: spaceId, accept: true }).spaces, [group]);
+assert.match(spaces(memberLogin, "invite", { id: spaceId, email: "third@example.com" }).error, /access/);
+assert.equal(spaces(ownerLogin, "task-add", sharedTask).tasks.length, 1);
+assert.equal(spaces(ownerLogin, "task-add", sharedTask).tasks.length, 1);
+assert.equal(spaces(memberLogin, "task-assign", { ...sharedTask, email: memberEmail }).tasks[0].assignee, memberEmail);
+assert.equal(spaces(memberLogin, "list").assignments[0].id, sharedTask.taskId);
+assert.equal(spaces(memberLogin, "task-status", { ...sharedTask, done: true }).tasks[0].done, true);
+assert.deepEqual(spaces(memberLogin, "list").assignments, []);
+assert.equal(spaces(memberLogin, "search", { query: "supplies", status: "completed", scope: spaceId }).items[0].id, sharedTask.taskId);
+assert.deepEqual(spaces(memberLogin, "search", { query: "supplies", scope: "personal" }).items, []);
+assert.deepEqual(spaces(memberLogin, "preferences", { invitations: false, assignments: true }).preferences,
+  { invitations: false, assignments: true, polls: true });
+const groupMessage = { id: spaceId, messageId: crypto.randomUUID(), body: "Meet at the library" };
+assert.equal(spaces(ownerLogin, "message", groupMessage).messages.length, 1);
+assert.equal(spaces(memberLogin, "search", { query: "library", type: "Message" }).items[0].id, groupMessage.messageId);
+
+assert.match(schedule("poll-create", { ...draft, spaceId }, scheduler).error, /access/);
+const groupPoll = schedule("poll-create", { ...draft, spaceId }, ownerSchedule).id;
+const groupPollInput = { id: groupPoll };
+assert.match(schedule("poll-read", groupPollInput).error, /unavailable/);
+assert.equal(schedule("poll-read", groupPollInput, memberSchedule).shared, true);
+assert.equal(spaces(memberLogin, "list").polls[0].id, groupPoll);
+assert.equal(schedule("poll-submit", { id: groupPoll, key: crypto.randomUUID(), slots: "0011" }, memberSchedule).poll.responses, 1);
+assert.deepEqual(spaces(memberLogin, "list").polls, []);
+assert.equal(schedule("poll-read", groupPollInput, memberSchedule).mySlots, "0011");
+assert.match(spaces(memberLogin, "guest-create", { id: spaceId, pollId: groupPoll }).error, /access/);
+const guest = spaces(ownerLogin, "guest-create", { id: spaceId, pollId: groupPoll }).polls[0].guestKey;
+const guestPoll = schedule("poll-read", { id: groupPoll, guest });
+assert.equal(guestPoll.shared, true);
+assert.equal(guestPoll.guestKey, undefined);
+assert.equal(guestPoll.spaceId, undefined);
+assert.equal(schedule("poll-submit", { id: groupPoll, guest, key: crypto.randomUUID(), slots: "1100" }).poll.responses, 2);
+assert.match(spaces(undefined, "get", group).error, /Sign in/);
+const confirmedGroup = schedule("poll-confirm", { id: groupPoll, day: range.from, slot: 18 }, ownerSchedule).poll;
+assert.equal(confirmedGroup.event, undefined);
+assert.equal(spaces(memberLogin, "get", group).polls[0].event.id, groupPoll);
+assert.equal(spaces(memberLogin, "search", { query: draft.title, type: "Event" }).items[0].id, groupPoll);
+spaces(ownerLogin, "guest-revoke", { id: spaceId, pollId: groupPoll });
+assert.match(schedule("poll-read", { id: groupPoll, guest }).error, /unavailable/);
+spaces(ownerLogin, "remove-member", member);
+assert.match(spaces(memberLogin, "get", group).error, /access/);
+assert.match(schedule("poll-read", groupPollInput, memberSchedule).error, /unavailable/);
+assert.deepEqual(spaces(memberLogin, "search", { query: "December project" }).items, []);
+assert.deepEqual(spaces(memberLogin, "search", { query: "library" }).items, []);
+assert.deepEqual(spaces(memberLogin, "list").spaces, []);
+assert.equal(spaces(memberLogin, "list").preferences.invitations, false);
+console.log("Passed: Phase 2 owner, member and guest permissions, shared tasks and events, scoped search, preferences and revocation.");

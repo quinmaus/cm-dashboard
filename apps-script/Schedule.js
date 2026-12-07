@@ -1,11 +1,19 @@
 function scheduleRequest_(action, value, claims) {
   const store = PropertiesService.getScriptProperties();
   const input = value || {};
-  if (action === "poll-read") return schedulePublic_(schedulePoll_(store, input.id));
+  if (action === "poll-read") {
+    const poll = schedulePoll_(store, input.id);
+    scheduleAccess_(store, poll, claims, input.guest);
+    const member = poll.spaceId && spaceRole_(spaceGet_(store, poll.spaceId), claims?.email);
+    const reply = member ? poll.replies[poll.replyKeys.indexOf(scheduleMemberKey_(store, poll.id, claims.email.toLowerCase()))] : undefined;
+    return { ...schedulePublic_(poll), ...(reply ? { mySlots: reply } : {}) };
+  }
   if (action === "poll-manage") {
     const poll = schedulePoll_(store, input.id);
-    if (!claims || poll.owner !== claims.email) return { organizer: false };
-    return { organizer: true, messageId: poll.messageId };
+    const member = poll.spaceId && spaceRole_(spaceGet_(store, poll.spaceId), claims?.email);
+    if (poll.spaceId && !member) return { organizer: false };
+    const organizer = Boolean(claims && poll.owner === claims.email);
+    return { organizer, spaceId: member ? poll.spaceId : undefined, messageId: organizer ? poll.messageId : undefined };
   }
   if (!["poll-create", "poll-submit", "poll-confirm"].includes(action)) throw new Error("Invalid scheduling action.");
   if (action !== "poll-submit" && !claims) throw new Error("Sign in to manage a poll.");
@@ -31,11 +39,22 @@ function scheduleRequest_(action, value, claims) {
       const id = input.id || Utilities.getUuid();
       const existing = store.getProperty("schedule." + id);
       if (existing) {
-        if (JSON.parse(existing).owner !== claims.email) throw new Error("Choose another poll ID.");
+        const poll = JSON.parse(existing);
+        if (poll.owner !== claims.email || poll.spaceId !== input.spaceId) throw new Error("Choose another poll ID.");
+        scheduleAccess_(store, poll, claims);
         return { id };
       }
       const saved = { id, title, zone, dates: dates.slice().sort(), start, end, replyKeys: [], owner: claims.email };
       const updates = {};
+      if (input.spaceId !== undefined) {
+        const space = spaceGet_(store, input.spaceId);
+        spaceRequire_(space, claims.email);
+        saved.spaceId = space.id;
+        space.polls.push(id);
+        const serialized = JSON.stringify(space);
+        if (Utilities.newBlob(serialized).getBytes().length > 8500) throw new Error("This space has reached its storage limit.");
+        updates[SPACE_PREFIX + space.id] = serialized;
+      }
       if (input.messageId !== undefined) {
         const email = claims.email.toLowerCase();
         if (!scheduleId_(input.messageId) ||
@@ -51,6 +70,7 @@ function scheduleRequest_(action, value, claims) {
     }
 
     const poll = schedulePoll_(store, input.id);
+    scheduleAccess_(store, poll, claims, action === "poll-submit" ? input.guest : undefined);
     if (action === "poll-confirm") {
       if (poll.owner !== claims.email) throw new Error("Only the organizer can confirm this poll.");
       if (poll.confirmed) return { poll: schedulePublic_(poll) };
@@ -66,6 +86,12 @@ function scheduleRequest_(action, value, claims) {
       event.pollId = poll.id;
       event.revision = Utilities.getUuid();
       poll.confirmed = { day: input.day, slot: input.slot, eventDay: event.start.slice(0, 10) };
+      if (poll.spaceId) {
+        poll.event = event;
+        const { replies, ...saved } = poll;
+        store.setProperty("schedule." + poll.id, JSON.stringify(saved));
+        return { poll: schedulePublic_(poll) };
+      }
       const { replies, ...saved } = poll;
       store.setProperties({
         ["schedule." + poll.id]: JSON.stringify(saved),
@@ -74,14 +100,15 @@ function scheduleRequest_(action, value, claims) {
       return { poll: schedulePublic_(poll) };
     }
     if (poll.confirmed) throw new Error("This poll is closed.");
+    const member = poll.spaceId && spaceRole_(spaceGet_(store, poll.spaceId), claims?.email);
+    const key = member ? scheduleMemberKey_(store, poll.id, claims.email.toLowerCase()) : input.key;
     if (!scheduleId_(input.key)) throw new Error("Invalid response key.");
     if (typeof input.slots !== "string" || !/^[01]+$/.test(input.slots) ||
         input.slots.length !== poll.dates.length * (poll.end - poll.start)) {
       throw new Error("Choose availability on this poll.");
     }
-    const index = poll.replyKeys.indexOf(input.key);
+    const index = poll.replyKeys.indexOf(key);
     if (index < 0 && poll.replyKeys.length >= 40) throw new Error("This poll has reached 40 responses.");
-    const key = input.key;
     const replyKey = "schedule.response." + poll.id + "." + key;
     const reply = input.slots;
     if (index < 0) {
@@ -93,7 +120,7 @@ function scheduleRequest_(action, value, claims) {
       store.setProperty(replyKey, reply);
       poll.replies[index] = reply;
     }
-    return { key, poll: schedulePublic_(poll) };
+    return { key: input.key, poll: schedulePublic_(poll) };
   } finally {
     lock.releaseLock();
   }
@@ -131,8 +158,20 @@ function schedulePublic_(poll) {
   poll.replies.forEach(reply => {
     for (let i = 0; i < counts.length; i++) counts[i] += Number(reply?.[i] || 0);
   });
-  const { replies, replyKeys, owner, messageId, ...details } = poll;
-  return { ...details, responses: replies.length, counts };
+  const { replies, replyKeys, owner, messageId, guestKey, spaceId, event, ...details } = poll;
+  return { ...details, shared: Boolean(spaceId), responses: replies.length, counts };
+}
+
+function scheduleAccess_(store, poll, claims, guest) {
+  if (!poll.spaceId) return;
+  if (scheduleId_(guest) && guest === poll.guestKey) return;
+  const space = spaceGet_(store, poll.spaceId);
+  if (!spaceRole_(space, claims?.email)) throw new Error("This poll is unavailable. Sign in as a member or use a current guest invitation.");
+}
+
+function scheduleMemberKey_(store, id, email) {
+  const digest = Utilities.computeHmacSha256Signature(id + "|" + email, store.getProperty("session.secret"));
+  return "member." + Utilities.base64EncodeWebSafe(digest).replace(/=+$/, "");
 }
 
 function scheduleSlot_(day, slot, zone) {

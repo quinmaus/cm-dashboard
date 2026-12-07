@@ -36,6 +36,20 @@ body {
 .app-nav a, .app-nav summary { padding: .65rem 0; }
 .app-nav summary { cursor: pointer; }
 .app-nav a { color: #d9ccff; }
+.app-nav details a { display: block; }
+.workspace-panel { grid-column: 1 / -1; }
+.workspace-form { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
+.workspace-form label { display: grid; gap: .3rem; max-width: 100%; }
+.workspace-form input, .workspace-form select, .workspace-panel button, .workspace-panel select {
+  max-width: 100%;
+  padding: .5rem;
+  border-radius: .5rem;
+  font: inherit;
+}
+.workspace-panel li { margin-block: .65rem; }
+.workspace-panel li > :is(button,select,a,small) { margin-inline-end: .6rem; }
+.workspace-panel :focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.shared-space { border-top: 1px solid #514668; margin-top: 1rem; padding-top: 1rem; }
 .today ul { padding-inline-start: 1.25rem; }
 .today li { margin-block: .65rem; }
 .today li button { margin: .25rem; }

@@ -57,7 +57,9 @@ function doPost(event) {
     if (!["login", "checklist", "messaging", "schedule", "cal"].includes(app)) throw new Error("Invalid application.");
     if (typeof action !== "string") throw new Error("Invalid request.");
     if (app === "schedule" && ["poll-read", "poll-submit"].includes(action)) {
-      return sessionResponse_(scheduleRequest_(action, value));
+      const pollClaims = token ? verifySession_(token, app) : undefined;
+      if (pollClaims?.state) throw new Error("Finish signing in first.");
+      return sessionResponse_(scheduleRequest_(action, value, pollClaims));
     }
     const claims = verifySession_(token, app);
     if (action === "exchange") {
@@ -76,7 +78,9 @@ function doPost(event) {
       if (app === "checklist") response.admin = checklistIsAdmin_(session.email);
     } else {
       if (claims.state) throw new Error("Finish signing in first.");
-      if (app === "schedule") {
+      if (app === "login" && action.startsWith("spaces-")) {
+        response = spaceRequest_(claims, action, value);
+      } else if (app === "schedule") {
         response = action === "account" ? { email: claims.email } : scheduleRequest_(action, value, claims);
       } else if (app === "cal" || (app === "login" && ["calendar-list", "calendar-save"].includes(action))) {
         if (app === "login" && claims.sid && action === "calendar-save") checklistSession_(claims, action);

@@ -38,6 +38,7 @@ cmSession.load().then(session => {
   signOut.hidden = false;
   window.openChecklist?.();
   window.openToday?.();
+  window.openSpaces?.();
   window.openCalendarPreview?.();
   window.openMessaging();
 }).catch(showError);

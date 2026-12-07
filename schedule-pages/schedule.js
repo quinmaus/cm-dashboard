@@ -65,6 +65,8 @@ function setupCreate() {
   const local = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const id = crypto.randomUUID();
   const messageId = new URLSearchParams(location.search).get("message") || undefined;
+  const spaceId = new URLSearchParams(location.search).get("space") || undefined;
+  if (spaceId) byId("poll-scope").textContent = "Shared with members of the linked Group Space.";
   const zones = new Set([local, "UTC", ...(Intl.supportedValuesOf?.("timeZone") || [])]);
   for (const zone of Array.from(zones).sort()) create.elements.zone.add(new Option(zone, zone));
   create.elements.zone.value = local;
@@ -84,7 +86,7 @@ function setupCreate() {
     if (byId("date").value) chosen.add(byId("date").value);
     run(event.submitter, async () => {
       const result = await cmSession.request("poll-create", {
-        id, messageId, title: fields.get("title"), dates: Array.from(chosen),
+        id, messageId, spaceId, title: fields.get("title"), dates: Array.from(chosen),
         start: Number(fields.get("start")), end: Number(fields.get("end")), zone: fields.get("zone")
       });
       location.assign("?poll=" + encodeURIComponent(result.id));
@@ -147,20 +149,24 @@ function showResults() {
 
 async function openPoll(pollId, session) {
   const storageKey = "cm-schedule.response." + pollId;
-  poll = await cmSession.request("poll-read", { id: pollId }, null);
+  const guest = new URLSearchParams(location.search).get("guest") || undefined;
+  const access = { id: pollId, guest };
+  const signIn = byId("poll-sign-in");
+  signIn.hidden = Boolean(session);
+  signIn.onclick = startSignIn;
+  poll = await cmSession.request("poll-read", access);
   byId("poll").hidden = false;
   byId("share-message").href = "https://messaging.charlesmaus.com/?" + new URLSearchParams({ sharePoll: poll.id });
   try {
     saved = JSON.parse(localStorage.getItem(storageKey));
   } catch {}
   saved ||= { key: crypto.randomUUID() };
-  selected = poll.counts.map((_, index) => saved?.slots?.[index] === "1");
+  const previous = poll.mySlots || saved.slots;
+  selected = poll.counts.map((_, index) => previous?.[index] === "1");
   byId("title").textContent = poll.title;
   byId("zone").textContent = "All times are in " + poll.zone.replaceAll("_", " ") + ".";
   grid(byId("grid"), true);
-  const signIn = byId("poll-sign-in");
-  signIn.hidden = Boolean(session);
-  signIn.onclick = startSignIn;
+  byId("share-message").hidden = poll.shared;
   let managed = { organizer: false };
   const confirmation = byId("confirm-slot");
   const chosen = confirmation.elements.slot;
@@ -173,12 +179,17 @@ async function openPoll(pollId, session) {
     byId("confirmed").textContent = "Confirmed for " + dateLabel(day) + " at " + timeLabel(slot) + ".";
     byId("confirmed").hidden = false;
     const eventLink = byId("confirmed-event");
-    eventLink.hidden = !managed.organizer;
+    eventLink.hidden = !managed.organizer || poll.shared;
     eventLink.href = "https://cal.charlesmaus.com/?" + new URLSearchParams({ event: poll.id });
   }
   renderPoll();
   if (session) {
     managed = await cmSession.request("poll-manage", { id: poll.id });
+    if (managed.spaceId) {
+      const group = byId("poll-space");
+      group.href = "https://login.charlesmaus.com/?" + new URLSearchParams({ space: managed.spaceId }) + "#spaces";
+      group.hidden = false;
+    }
     if (managed.messageId) {
       const source = byId("source-message");
       source.href = "https://messaging.charlesmaus.com/?" + new URLSearchParams({ message: managed.messageId });
@@ -199,7 +210,7 @@ async function openPoll(pollId, session) {
           const result = await cmSession.request("poll-confirm", { id: poll.id, day, slot: Number(slot) });
           poll = result.poll;
           renderPoll();
-          byId("confirmed-event").focus();
+          if (!poll.shared) byId("confirmed-event").focus();
         });
       };
     }
@@ -210,7 +221,7 @@ async function openPoll(pollId, session) {
     status("Poll link copied.");
   });
   byId("refresh").onclick = event => run(event.currentTarget, async () => {
-    poll = await cmSession.request("poll-read", { id: pollId }, null);
+    poll = await cmSession.request("poll-read", access);
     renderPoll();
   });
   vote.onsubmit = event => {
@@ -220,7 +231,7 @@ async function openPoll(pollId, session) {
       try {
         localStorage.setItem(storageKey, JSON.stringify(saved));
       } catch {}
-      const result = await cmSession.request("poll-submit", { id: pollId, slots, key: saved.key }, null);
+      const result = await cmSession.request("poll-submit", { ...access, slots, key: saved.key });
       saved.slots = slots;
       poll = result.poll;
       renderPoll();

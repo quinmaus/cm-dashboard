@@ -6,7 +6,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="Sign in to CM Apps with your Google account.">
   <title>Sign in | CM Apps</title>
-  <link rel="stylesheet" href="styles.css?v=phase1">
+  <link rel="stylesheet" href="styles.css?v=phase2">
   <script src="config.js" defer></script>
   <script src="session.js?v=phase1" defer></script>
   <script src="checklist.js?v=admin1" defer></script>
@@ -14,19 +14,22 @@
   <script src="calendar-dates.js" defer></script>
   <script src="calendar-preview.js" defer></script>
   <script src="today.js" defer></script>
-  <script src="login.js?v=phase1" defer></script>
+  <script src="spaces.js" defer></script>
+  <script src="login.js?v=phase2" defer></script>
 </head>
 <body>
   <main class="login">
     <div class="brand"><span class="monogram" aria-hidden="true">CM</span> CM Apps</div>
     <nav class="app-nav" aria-label="CM Apps">
       <a href="#today">Today</a>
+      <a href="#search" id="search-nav" hidden>Search</a>
       <a href="https://cal.charlesmaus.com/">Calendar</a>
       <a href="https://checklist.charlesmaus.com/">Checklist</a>
       <a href="https://messaging.charlesmaus.com/">Messages</a>
       <details>
         <summary>More</summary>
         <a href="https://schedule.charlesmaus.com/">Group scheduling</a>
+        <a href="#spaces" id="spaces-nav" hidden>Group Spaces</a>
       </details>
     </nav>
     <section class="card today" id="today" aria-labelledby="today-heading" hidden>
@@ -40,6 +43,8 @@
       <ul id="today-events"></ul>
       <h2>Tasks</h2>
       <ul id="today-tasks"></ul>
+      <h2>Waiting on me</h2>
+      <ul id="waiting"></ul>
       <details><summary>Coming soon</summary><ul id="today-soon"></ul></details>
       <dialog id="capture">
         <form id="capture-form">
@@ -57,6 +62,41 @@
         </form>
       </dialog>
     </section>
+    <section class="card workspace-panel" id="search" aria-labelledby="search-heading" hidden>
+      <h2 id="search-heading">Search CM Apps</h2>
+      <form id="search-form" class="workspace-form">
+        <label>Search <input name="query" type="search" maxlength="100" required></label>
+        <label>Scope <select name="scope"><option value="all">All accessible</option><option value="personal">Personal</option></select></label>
+        <label>App <select name="type"><option value="all">All apps</option><option>Task</option><option>Event</option><option>Message</option><option>Poll</option><option>Space</option></select></label>
+        <label>Day <input name="day" type="date"></label>
+        <label>Task status <select name="status"><option value="all">Any status</option><option value="open">Open</option><option value="completed">Completed</option></select></label>
+        <button>Search</button>
+      </form>
+      <p id="search-status" role="status"></p>
+      <ul id="search-results"></ul>
+    </section>
+    <section class="card workspace-panel" id="spaces" aria-labelledby="spaces-heading" hidden>
+      <h2 id="spaces-heading">Group Spaces</h2>
+      <form id="new-space" class="workspace-form">
+        <label>Space name <input name="title" maxlength="100" required></label>
+        <button>Create space</button>
+      </form>
+      <p id="spaces-status" role="status"></p>
+      <ul id="space-list"></ul>
+      <div id="space-details"></div>
+      <h3 id="space-invites-heading">Invitations</h3>
+      <ul id="space-invites" aria-labelledby="space-invites-heading"></ul>
+      <details>
+        <summary>Notification preferences</summary>
+        <form id="notification-preferences">
+          <label><input type="checkbox" name="invitations"> Show invitations in Today</label>
+          <label><input type="checkbox" name="assignments"> Show assignments in Today</label>
+          <label><input type="checkbox" name="polls"> Show unanswered shared polls in Today</label>
+          <button>Save preferences</button>
+        </form>
+        <p id="preferences-status" role="status"></p>
+      </details>
+    </section>
     <div class="card-stack">
       <section class="card" aria-labelledby="heading">
         <h1 id="heading">Sign in</h1>
@@ -66,14 +106,14 @@
         <p class="status" id="status" role="status" hidden></p>
       </section>
       <section class="card" aria-labelledby="messaging-heading">
-        <h2 id="messaging-heading">Messages</h2>
+        <h2 id="messaging-heading">Personal messages</h2>
         <p><a href="https://messaging.charlesmaus.com/">Open Messaging</a></p>
         <div id="messaging" hidden></div>
       </section>
     </div>
     <div class="card-stack">
       <section class="card" id="calendar-preview" aria-labelledby="calendar-preview-heading" hidden>
-        <h2 id="calendar-preview-heading">This week</h2>
+        <h2 id="calendar-preview-heading">Personal calendar · This week</h2>
         <p id="calendar-preview-range"></p>
         <p id="calendar-preview-status" role="status"></p>
         <ul id="calendar-preview-events"></ul>
@@ -87,7 +127,7 @@
     </div>
     <div class="card-stack">
       <section class="card" id="checklist" aria-labelledby="checklist-heading" hidden>
-        <h2 id="checklist-heading">My checklist</h2>
+        <h2 id="checklist-heading">Personal checklist</h2>
         <form id="add-task">
           <input id="task-title" type="text" aria-label="New task" placeholder="What needs doing?" maxlength="160" required disabled>
           <button id="add-button" disabled>Add task</button>

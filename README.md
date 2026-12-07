@@ -1,5 +1,24 @@
 # CM Apps Login
 
+## Phase 2 release
+
+Publish the existing Apps Script API and visitor deployments, then the login,
+calendar, checklist, and Schedule sites. Keep the Apps Script deployment IDs and
+Pages custom domains. Group Spaces and Search open from the login dashboard.
+
+The space owner can invite a Google account, assign tasks, remove members, and
+create or revoke a guest link for one shared poll. Members can claim tasks,
+change due dates and completion, post to the space, and vote on shared polls.
+A confirmed shared poll appears in the space calendar. In Today, each account
+can configure its in-app notices for invitations, assignments, and open polls.
+Guests can vote from the invitation link without access to the space.
+
+Run `node verify-sessions.cjs`. In separate browser profiles, join a space,
+claim a task, search for it, and vote on a shared poll. Use the guest link in a
+private window, then revoke the guest link and remove the member. Check that
+the member loses access to the space, task, and search result and the guest
+link loses access to the poll.
+
 ## Phase 1 release
 
 Release the existing visitor sign-in and session API deployments with clasp
