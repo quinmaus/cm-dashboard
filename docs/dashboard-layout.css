@@ -44,6 +44,7 @@ body:not(.is-signed-in) .app-nav { display: none; }
 .today-grid { display: grid; gap: .85rem; margin-block: 1rem; }
 .dashboard-columns, .dashboard-work { display: grid; gap: .85rem; min-width: 0; align-self: start; }
 .dashboard-columns { grid-column: 1 / -1; }
+.dashboard-footer { grid-column: 1 / -1; font-size: .85rem; }
 .dashboard-side { gap: .85rem; }
 .dashboard-columns .card { padding: clamp(.85rem, 1.4vw, 1.2rem); }
 .today-grid section {
