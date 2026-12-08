@@ -1,0 +1,32 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: clamp(1rem, 5vw, 4rem) 1rem; background: radial-gradient(ellipse at top, var(--soft), transparent 70%); min-height: 100vh; }
+main { max-width: 40rem; margin: auto; }
+ .app-heading, section { padding: clamp(1rem, 5vw, 2rem); }
+section { border: 1px solid var(--line); border-radius: 1.4rem; background: var(--surface); }
+h1 { margin: 0; font-size: clamp(2.4rem, 9vw, 4rem); letter-spacing: -.05em; }
+p { color: var(--muted); overflow-wrap: anywhere; }
+a { color: var(--accent); }
+form, li, label { display: flex; align-items: center; gap: .75rem; }
+input, button { font: inherit; }
+input[type=text] { flex: 1; min-width: 0; padding: .65rem; background: var(--page); color: inherit; border: 1px solid var(--line); border-radius: .5rem; }
+input[type=checkbox] { width: 1.15rem; height: 1.15rem; margin: 0; flex-shrink: 0; accent-color: var(--accent); }
+button { border: 0; border-radius: .5rem; padding: .65rem .85rem; color: #fff; background: var(--accent); cursor: pointer; }
+button:disabled { opacity: .65; cursor: wait; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { border-top: 1px solid var(--line); padding: .7rem 0; justify-content: space-between; }
+li label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#tasks li { flex-wrap: wrap; justify-content: flex-start; }
+#tasks li label:first-child { flex-basis: 100%; }
+#tasks li input[type="date"] { max-width: 100%; }
+#tasks li:focus { outline: 2px solid var(--accent); outline-offset: 3px; }
+input:checked + span { text-decoration: line-through; color: var(--muted); }
+li button { background: transparent; color: var(--accent); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+#status { min-height: 1.5em; }
+section + section { margin-top: 1rem; }
+.toolbar { display: flex; flex-wrap: wrap; gap: .6rem; }
+.attribution { display: block; margin-top: .2rem; color: var(--muted); font-size: .78rem; }
+.account-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.account-row span { overflow-wrap: anywhere; }
+.account-row button { border: 1px solid var(--line); }

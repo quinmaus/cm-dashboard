@@ -1,0 +1,67 @@
+.login {
+  width: min(100%, 90rem);
+  margin: 0 auto;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  gap: clamp(.8rem, 2vw, 1.25rem);
+}
+
+.app-nav {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: .35rem;
+}
+.app-nav a, .app-nav summary {
+  color: var(--accent);
+  padding: .4rem .65rem;
+  border-radius: .5rem;
+  font-size: .9rem;
+  font-weight: 650;
+}
+.app-nav a { text-decoration: none; }
+.app-nav a:hover, .app-nav summary:hover { background: var(--soft); }
+.app-nav details { position: relative; }
+.app-nav details[open] {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  border-radius: .65rem;
+}
+.app-nav details a { padding-inline: .75rem; }
+body:not(.is-signed-in) .app-nav { display: none; }
+
+.today {
+  grid-column: 1 / -1;
+  background: linear-gradient(115deg, #e7f1e5, #f3f6ed 72%, #f7f7ee);
+  border-color: #cbdcca;
+  padding: clamp(1rem, 4vw, 2.5rem);
+}
+.today-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
+.today-head h1 { margin: 0; font-size: clamp(3rem, 9vw, 6rem); }
+#today-date { margin: 0 0 .15rem; color: var(--accent); font-size: .92rem; font-weight: 700; }
+.today-head #quick-add { padding: .6rem 1rem; }
+.today-grid { display: grid; gap: .85rem; margin-block: 1rem; }
+.today-grid section {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: .8rem;
+  padding: clamp(.8rem, 2vw, 1.25rem);
+}
+.today-grid ul { margin: 0; }
+.today-grid li { margin-block: .45rem; }
+.today > :is(#capture-result, #today-status, #everyday-today):empty { display: none; }
+.today details { border-top: 1px solid #c4d7c4; padding-top: .75rem; }
+.today summary { font-weight: 700; color: var(--accent); }
+.account-card h1 { font-size: clamp(1.65rem, 4vw, 2.6rem); margin: 0; }
+.account-card .button { margin-top: .75rem; }
+.workspace-panel .workspace-form { gap: .5rem; }
+#files-entries { padding-inline-start: 1.2rem; }
+#files-entries li { margin-block: .35rem; }
+#files-entries button { margin-inline-end: .35rem; text-align: left; overflow-wrap: anywhere; }
+#files form { margin-block: .6rem; }
+
+@media (min-width: 52rem) {
+  .today-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

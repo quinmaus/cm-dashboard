@@ -5,17 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Calendar | CM Apps</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=cohesive">
   <script src="config.js" defer></script>
   <script src="session.js?v=phase1" defer></script>
   <script src="calendar-dates.js" defer></script>
   <script src="calendar.js?v=phase3" defer></script>
+  <link rel="stylesheet" href="theme.css?v=cohesive">
 </head>
 <body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Today</a>
+        <a href="https://cal.charlesmaus.com/" aria-current="page">Calendar</a>
+        <a href="https://checklist.charlesmaus.com/">Checklist</a>
+        <a href="https://messaging.charlesmaus.com/">Messages</a>
+        <a href="https://schedule.charlesmaus.com/">Schedule</a>
+        <a class="site-action" href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
   <main>
-    <header>
-      <a class="brand" href="https://login.charlesmaus.com/">CM Apps</a>
-      <a href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+    <header class="app-heading">
       <a href="https://login.charlesmaus.com/#spaces">Shared calendars</a>
       <button type="button" id="sign-out" hidden>Sign out</button>
     </header>

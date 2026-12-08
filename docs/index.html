@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="Sign in to CM Apps with your Google account.">
-  <title>Sign in | CM Apps</title>
-  <link rel="stylesheet" href="styles.css?v=phase4">
+  <title>Today | CM Apps</title>
+  <link rel="stylesheet" href="styles.css?v=cohesive">
   <script src="config.js" defer></script>
   <script src="session.js?v=phase1" defer></script>
   <script src="checklist.js?v=admin1" defer></script>
@@ -18,20 +18,25 @@
   <script src="planning.js" defer></script>
   <script src="everyday.js" defer></script>
   <script src="files.js?v=visible-card" defer></script>
-  <script src="login.js?v=files1" defer></script>
+  <script src="login.js?v=cohesive" defer></script>
+  <link rel="stylesheet" href="theme.css?v=cohesive">
+  <link rel="stylesheet" href="dashboard-layout.css?v=cohesive">
 </head>
 <body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/" aria-current="page">Today</a>
+              <a href="https://schedule.charlesmaus.com/">Schedule</a>
+      </nav>
+    </div>
+  </header>
   <main class="login">
-    <div class="brand"><span class="monogram" aria-hidden="true">CM</span> CM Apps</div>
-    <nav class="app-nav" aria-label="CM Apps">
-      <a href="#today">Today</a>
+    <nav class="app-nav" aria-label="Dashboard tools">
       <a href="#search" id="search-nav" hidden>Search</a>
-      <a href="https://cal.charlesmaus.com/">Calendar</a>
-      <a href="https://checklist.charlesmaus.com/">Checklist</a>
-      <a href="https://messaging.charlesmaus.com/">Messages</a>
       <details>
         <summary>More</summary>
-        <a href="https://schedule.charlesmaus.com/">Group scheduling</a>
         <a href="#spaces" id="spaces-nav" hidden>Group Spaces</a>
         <a href="#planning" id="planning-nav" hidden>Notes &amp; Routines</a>
         <a href="#money" id="money-nav" hidden>Money Tracker</a>
@@ -40,18 +45,18 @@
       </details>
     </nav>
     <section class="card today" id="today" aria-labelledby="today-heading" hidden>
-      <h1 id="today-heading">Today</h1>
-      <p id="today-date"></p>
-      <button id="quick-add" type="button">Quick Add</button>
+      <div class="today-head">
+        <div><p id="today-date"></p><h1 id="today-heading">Today</h1></div>
+        <button id="quick-add" type="button">Quick Add</button>
+      </div>
       <p id="capture-result" role="status"></p>
       <p id="today-status" role="status"></p>
       <button type="button" id="today-reload" hidden>Retry</button>
-      <h2>Up next</h2>
-      <ul id="today-events"></ul>
-      <h2>Tasks</h2>
-      <ul id="today-tasks"></ul>
-      <h2>Waiting on me</h2>
-      <ul id="waiting"></ul>
+      <div class="today-grid">
+        <section aria-labelledby="today-agenda-title"><h2 id="today-agenda-title">Up next</h2><ul id="today-events"></ul></section>
+        <section aria-labelledby="today-tasks-title"><h2 id="today-tasks-title">Tasks</h2><ul id="today-tasks"></ul></section>
+        <section aria-labelledby="today-waiting-title"><h2 id="today-waiting-title">Waiting on me</h2><ul id="waiting"></ul></section>
+      </div>
       <div id="planning-today" hidden>
         <h2>Reminders and routines</h2>
         <ul id="planning-due"></ul>
@@ -76,7 +81,7 @@
       </dialog>
     </section>
     <div class="card-stack">
-      <section class="card" aria-labelledby="heading">
+      <section class="card account-card" aria-labelledby="heading">
         <h1 id="heading">Sign in</h1>
         <p id="account">Use your Google account to sign in to CM Apps.</p>
         <button class="button" id="sign-in" type="button" hidden>Continue with Google</button>

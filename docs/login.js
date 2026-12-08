@@ -35,6 +35,7 @@ cmSession.load().then(session => {
     heading.textContent = "Signed in to CM Apps";
   }
   account.textContent = session.email;
+  document.body.classList.add("is-signed-in");
   signOut.hidden = false;
   window.openChecklist?.();
   window.openToday?.();

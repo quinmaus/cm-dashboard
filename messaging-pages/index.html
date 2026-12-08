@@ -5,23 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Messaging | CM Apps</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=cohesive">
   <script src="config.js" defer></script>
   <script src="session.js?v=phase1" defer></script>
   <script src="messaging.js?v=phase1" defer></script>
   <script src="login.js" defer></script>
+  <link rel="stylesheet" href="theme.css?v=cohesive">
 </head>
 <body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Today</a>
+        <a href="https://cal.charlesmaus.com/">Calendar</a>
+        <a href="https://checklist.charlesmaus.com/">Checklist</a>
+        <a href="https://messaging.charlesmaus.com/" aria-current="page">Messages</a>
+        <a href="https://schedule.charlesmaus.com/">Schedule</a>
+        <a class="site-action" href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
   <main class="login">
-    <div class="brand"><span class="monogram" aria-hidden="true">CM</span> CM Apps</div>
     <section class="card" aria-labelledby="heading">
       <h1 id="heading">Messaging</h1>
       <p id="account">Sign in with Google to send messages or open your inbox.</p>
       <button class="button" id="sign-in" type="button" hidden>Continue with Google</button>
       <button class="button" id="sign-out" type="button" hidden>Sign out</button>
       <p id="status" role="status" hidden></p>
-      <p><a href="https://login.charlesmaus.com/">All CM Apps</a></p>
-      <p><a href="https://login.charlesmaus.com/?add=1">Quick Add</a></p>
       <div id="messaging" hidden></div>
     </section>
   </main>
