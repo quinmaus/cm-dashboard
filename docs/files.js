@@ -70,7 +70,7 @@ window.openFiles = () => {
       const row = document.createElement("li");
       const path = folder.replace(/\/$/, "") + "/" + item.name;
       const directory = item.type === "dir";
-      row.append(actionButton(item.name, async () => {
+      const entry = actionButton(item.name, async () => {
         if (directory) {
           folder = path;
           return await showFolder();
@@ -80,15 +80,21 @@ window.openFiles = () => {
         anchor.href = url;
         anchor.referrerPolicy = "no-referrer";
         anchor.click();
-      }));
+      });
+      entry.className = "file-entry";
+      entry.dataset.kind = directory ? "folder" : "file";
+      row.append(entry);
       if (writable && item.permission !== "r") {
-        row.append(actionButton("Rename", async () => {
+        const rename = actionButton("Rename", async () => {
           const name = window.prompt("New name", item.name);
           if (!name || name === item.name) return;
           await request("rename", { repo, path, name, type: item.type });
           await showFolder();
           return "Renamed.";
-        }));
+        });
+        rename.className = "file-rename";
+        rename.setAttribute("aria-label", "Rename " + item.name);
+        row.append(rename);
       }
       folders.append(row);
     }

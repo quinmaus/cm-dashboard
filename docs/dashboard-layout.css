@@ -61,9 +61,39 @@ body:not(.is-signed-in) .app-nav { display: none; }
 .account-card h1 { font-size: clamp(1.65rem, 4vw, 2.6rem); margin: 0; }
 .account-card .button { margin-top: .75rem; }
 .workspace-panel .workspace-form { gap: .5rem; }
-#files-entries { padding-inline-start: 1.2rem; max-block-size: min(17rem, 42vh); overflow-y: auto; }
-#files-entries li { margin-block: .35rem; }
-#files-entries button { margin-inline-end: .35rem; text-align: left; overflow-wrap: anywhere; }
+#files-entries { padding: .2rem; list-style: none; max-block-size: min(17rem, 42vh); overflow-y: auto; }
+#files-entries li { display: flex; align-items: center; gap: .35rem; margin-block: .35rem; }
+#files-entries .file-entry {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.file-entry::before {
+  content: "";
+  flex: 0 0 .75rem;
+  height: .9rem;
+  border: 1px solid var(--accent);
+  border-radius: .15rem;
+}
+.file-entry[data-kind="folder"]::before {
+  flex-basis: .95rem;
+  height: .68rem;
+  background: var(--soft);
+  box-shadow: 0 -.2rem 0 -.08rem var(--accent);
+}
+#files-entries .file-rename {
+  flex: 0 0 auto;
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+  font-size: .8rem;
+  padding-inline: .4rem;
+}
+#files-entries .file-rename:hover { background: var(--soft); text-decoration: underline; }
 #files form { margin-block: .6rem; }
 
 @media (min-width: 52rem) {
