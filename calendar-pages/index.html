@@ -9,7 +9,7 @@
   <script src="config.js" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
   <script src="calendar-dates.js" defer></script>
-  <script src="calendar.js?v=invite-responses" defer></script>
+  <script src="calendar.js?v=event-updates" defer></script>
   <link rel="stylesheet" href="theme.css?v=workspace">
 </head>
 <body>
@@ -37,6 +37,10 @@
     <section id="calendar-invitations" class="card" aria-labelledby="invitations-heading" hidden>
       <h2 id="invitations-heading">Event invitations</h2>
       <ul id="invitation-inbox"></ul>
+    </section>
+    <section id="calendar-updates" class="card" aria-labelledby="updates-heading" hidden>
+      <h2 id="updates-heading">Event updates</h2>
+      <ul id="event-update-notices" aria-live="polite"></ul>
     </section>
     <section id="calendar-responses" class="card" aria-labelledby="responses-heading" hidden>
       <h2 id="responses-heading">Guest responses</h2>

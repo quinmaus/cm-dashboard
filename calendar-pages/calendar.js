@@ -251,7 +251,7 @@ inviteForm.onsubmit = async event => {
 };
 
 async function refreshInvitations() {
-  const { invites, notices = [] } = await cmSession.request("calendar-invite-inbox");
+  const { invites, notices = [], updates = [] } = await cmSession.request("calendar-invite-inbox");
   const panel = byId("calendar-invitations");
   const list = byId("invitation-inbox");
   list.replaceChildren();
@@ -296,6 +296,24 @@ async function refreshInvitations() {
     responses.append(row);
   }
   byId("calendar-responses").hidden = !notices.length;
+  const updateList = byId("event-update-notices");
+  updateList.replaceChildren();
+  for (const update of updates) {
+    const row = document.createElement("li");
+    const dismiss = inviteButton("Dismiss", async () => {
+      dismiss.disabled = true;
+      try {
+        const { id, revision, deleted } = update;
+        await cmSession.request("calendar-invite-dismiss-update", { id, revision, deleted });
+        await refreshInvitations();
+      } catch (error) { status.textContent = error.message; }
+      finally { dismiss.disabled = false; }
+    });
+    const details = update.event ? " · " + summary(update.event) : "";
+    row.append(update.organizer + (update.deleted ? " deleted “" : " updated “") + update.title + "”" + details + " ", dismiss);
+    updateList.append(row);
+  }
+  byId("calendar-updates").hidden = !updates.length;
 }
 
 async function acceptInvitation(id) {
@@ -391,7 +409,7 @@ cmSession.load().then(async session => {
   const params = new URLSearchParams(location.search);
   if (invitationId()) {
     try { await acceptInvitation(invitationId()); }
-    catch (error) { await refresh(); status.textContent = error.message; }
+    catch (error) { await Promise.all([refresh(), refreshInvitations()]); status.textContent = error.message; }
     return;
   }
   refreshInvitations().catch(error => { status.textContent = error.message; });

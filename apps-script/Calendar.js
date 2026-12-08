@@ -37,8 +37,13 @@ function calendarRequest_(claims, action, value = {}) {
     if (action === "calendar-delete") {
       if (current && current.revision !== revision) throw new Error("This event changed. Refresh and try again.");
       if (current) {
-        for (const invite of calendarInviteRecords_(store.getProperties()).filter(invite => invite.eventKey === key)) {
-          store.deleteProperty("calendar.invite." + invite.id);
+        for (const invite of calendarInviteRecords_(store.getProperties()).filter(invite => invite.eventKey === key && !invite.deleted)) {
+          const inviteKey = "calendar.invite." + invite.id;
+          if (invite.response) store.deleteProperty(inviteKey);
+          else {
+            invite.deleted = { title: current.title, revision: current.revision };
+            store.setProperty(inviteKey, JSON.stringify(invite));
+          }
         }
         store.deleteProperty(key);
       }
@@ -50,6 +55,14 @@ function calendarRequest_(claims, action, value = {}) {
       return { event: current };
     }
     if ((current ? current.revision : null) !== revision) throw new Error("This event changed. Refresh and try again.");
+    if (current) {
+      for (const invite of calendarInviteRecords_(store.getProperties())) {
+        if (invite.eventKey === key && !invite.deleted && !invite.response && !invite.seenRevision) {
+          invite.seenRevision = current.revision;
+          store.setProperty("calendar.invite." + invite.id, JSON.stringify(invite));
+        }
+      }
+    }
     event.revision = Utilities.getUuid();
     store.setProperty(key, JSON.stringify(event));
     return { event };
@@ -65,7 +78,7 @@ function calendarInviteRecords_(records) {
 
 function calendarShared_(records, email) {
   return calendarInviteRecords_(records)
-    .filter(invite => invite.email === email.toLowerCase() && invite.accepted && records[invite.eventKey])
+    .filter(invite => invite.email === email.toLowerCase() && invite.accepted && !invite.deleted && records[invite.eventKey])
     .map(invite => calendarGuestEvent_(JSON.parse(records[invite.eventKey]), invite));
 }
 
@@ -77,7 +90,8 @@ function calendarInvites_(store, account, action, value) {
   const email = account.toLowerCase();
   if (action === "calendar-invite-inbox") {
     const records = store.getProperties();
-    const entries = calendarInviteRecords_(records).filter(invite => records[invite.eventKey]);
+    const all = calendarInviteRecords_(records);
+    const entries = all.filter(invite => !invite.deleted && records[invite.eventKey]);
     const invites = entries
       .filter(invite => invite.email === email && !invite.accepted && !invite.response)
       .map(invite => ({ id: invite.id, organizer: invite.owner, event: JSON.parse(records[invite.eventKey]) }));
@@ -85,15 +99,34 @@ function calendarInvites_(store, account, action, value) {
       .filter(invite => invite.owner.toLowerCase() === email && invite.response && !invite.dismissed)
       .map(invite => ({ id: invite.id, email: invite.email, response: invite.response,
         title: JSON.parse(records[invite.eventKey]).title }));
-    return { invites, notices };
+    const updates = all.filter(invite => invite.email === email && !invite.response).flatMap(invite => {
+      const event = invite.deleted || JSON.parse(records[invite.eventKey] || "null");
+      if (!event || (!invite.deleted && (!invite.seenRevision || invite.seenRevision === event.revision))) return [];
+      return [{ id: invite.id, organizer: invite.owner, title: event.title, revision: event.revision,
+        deleted: Boolean(invite.deleted), event: invite.deleted ? null : event }];
+    });
+    return { invites, notices, updates };
   }
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
     if (["calendar-invite-accept", "calendar-invite-decline", "calendar-invite-leave",
-      "calendar-invite-dismiss"].includes(action)) {
+      "calendar-invite-dismiss", "calendar-invite-dismiss-update"].includes(action)) {
       const key = scheduleId_(value.id) && "calendar.invite." + value.id;
       const invite = key && JSON.parse(store.getProperty(key) || "null");
+      if (action === "calendar-invite-dismiss-update") {
+        if (invite?.email === email && !invite.response) {
+          const current = invite.deleted || JSON.parse(store.getProperty(invite.eventKey) || "null");
+          if (current?.revision === value.revision && Boolean(invite.deleted) === value.deleted) {
+            if (invite.deleted) store.deleteProperty(key);
+            else {
+              invite.seenRevision = current.revision;
+              store.setProperty(key, JSON.stringify(invite));
+            }
+          }
+        }
+        return {};
+      }
       if (action === "calendar-invite-dismiss") {
         if (invite?.owner.toLowerCase() === email && invite.response && !invite.dismissed) {
           invite.dismissed = true;
@@ -101,7 +134,7 @@ function calendarInvites_(store, account, action, value) {
         }
         return {};
       }
-      const event = invite && invite.email === email && JSON.parse(store.getProperty(invite.eventKey) || "null");
+      const event = invite && !invite.deleted && invite.email === email && JSON.parse(store.getProperty(invite.eventKey) || "null");
       if (!event) throw new Error("This invitation is unavailable for the signed-in account.");
       if (action !== "calendar-invite-accept") {
         const response = action === "calendar-invite-leave" ? "removed" : "declined";
@@ -123,7 +156,7 @@ function calendarInvites_(store, account, action, value) {
     }
     const eventKey = calendarPrefix_(account) + value.eventId;
     if (!scheduleId_(value.eventId) || !store.getProperty(eventKey)) throw new Error("Save your event before inviting people.");
-    const invites = calendarInviteRecords_(store.getProperties()).filter(invite => invite.eventKey === eventKey);
+    const invites = calendarInviteRecords_(store.getProperties()).filter(invite => invite.eventKey === eventKey && !invite.deleted);
     if (action === "calendar-invite-add") {
       const to = typeof value.email === "string" ? value.email.trim().toLowerCase() : "";
       if (to.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(to) || to === email) {
