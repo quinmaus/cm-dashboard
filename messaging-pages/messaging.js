@@ -12,9 +12,14 @@ window.openMessaging = () => {
       <label>Message
         <textarea name="body" maxlength="400" rows="3" required></textarea>
       </label>
+      <label class="message-email-option">
+        <input name="gmail" type="checkbox">
+        <span>Also email via Gmail <small>Opens a draft for you to send.</small></span>
+      </label>
       <button>Send message</button>
     </form>
     <p class="message-status" role="status"></p>
+    <p class="message-email-status" role="status" hidden></p>
     </section>
     <section class="inbox-pane" aria-label="Inbox">
     <h3>Inbox</h3>
@@ -24,6 +29,7 @@ window.openMessaging = () => {
   const form = panel.querySelector("form");
   const send = form.querySelector("button");
   const status = panel.querySelector(".message-status");
+  const emailStatus = panel.querySelector(".message-email-status");
   const inbox = panel.querySelector(".messages");
   const refresh = panel.querySelector(".message-refresh");
   const params = new URLSearchParams(location.search);
@@ -140,13 +146,38 @@ window.openMessaging = () => {
   refresh.addEventListener("click", () => updateInbox("messages-list", undefined, refresh));
   form.addEventListener("submit", async event => {
     event.preventDefault();
+    if (send.disabled) return;
+    const { to, body, gmail } = Object.fromEntries(new FormData(form));
+    const draft = gmail ? new URL("https://mail.google.com/mail/") : null;
+    let popup;
+    if (draft) {
+      draft.search = new URLSearchParams({
+        view: "cm", fs: "1", to: to.trim(), su: "Message from CM Apps", body: body.trim()
+      });
+      popup = window.open("about:blank", "_blank");
+      if (popup) popup.opener = null;
+    }
     send.disabled = true;
     status.textContent = "Sending…";
     try {
-      await cmSession.request("messages-send", Object.fromEntries(new FormData(form)));
+      await cmSession.request("messages-send", { to, body });
       form.reset();
       status.textContent = "Message sent.";
+      if (draft) {
+        const link = document.createElement("a");
+        link.href = draft.href;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "Open Gmail draft";
+        emailStatus.replaceChildren("To send the email too, review the draft in Gmail. ", link);
+        emailStatus.hidden = false;
+        if (popup && !popup.closed) popup.location.replace(draft.href);
+      } else {
+        emailStatus.replaceChildren();
+        emailStatus.hidden = true;
+      }
     } catch (error) {
+      if (popup && !popup.closed) popup.close();
       status.textContent = error.message;
     } finally {
       send.disabled = false;

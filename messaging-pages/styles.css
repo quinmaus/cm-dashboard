@@ -148,6 +148,9 @@ p { line-height: 1.55; color: var(--muted); }
   font: inherit;
 }
 .message-form textarea { resize: vertical; }
+.message-form .message-email-option { display: flex; align-items: flex-start; }
+.message-form .message-email-option input { width: auto; margin: .35rem .1rem 0 0; }
+.message-email-option small { display: block; }
 #messaging button {
   justify-self: start;
   border: 0;
