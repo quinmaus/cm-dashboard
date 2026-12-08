@@ -42,7 +42,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Sessions.js"]) {
+for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 const verifier = crypto.randomBytes(32).toString("hex");
@@ -371,3 +371,17 @@ assert.equal(daily("complete", doneMaintenance).item.day, shiftDay(today, 30));
 assert.equal(daily("complete", doneMaintenance).item.day, shiftDay(today, 30));
 assert.equal(daily("list").items.filter(item => item.type === "completion").length, 1);
 console.log("Passed: Phase 4 bill rollover, private money and preferences, savings, shared ingredients, and maintenance history.");
+
+const fileGrant = token => call({ app: "login", token, action: "files-grant" });
+assert.match(fileGrant(ownerLogin).error, /configured/);
+const signingKey = crypto.randomBytes(32).toString("hex");
+records.set("files.gateway.signing-key", signingKey);
+assert.match(fileGrant(undefined).error, /Sign in/);
+const [payload, signature] = fileGrant(ownerLogin).grant.split(".");
+assert.equal(crypto.createHmac("sha256", signingKey).update(payload).digest("base64url"), signature);
+const grant = JSON.parse(Buffer.from(payload, "base64url").toString());
+assert.equal(grant.aud, "cm-files");
+assert.equal(grant.sub, crypto.createHash("sha256").update("space-owner@example.com").digest("hex"));
+assert.ok(grant.exp > Date.now() && grant.exp <= Date.now() + 120000);
+assert.notEqual(fileGrant(memberLogin).grant.split(".")[0], payload);
+console.log("Passed: signed, expiring, account-specific Files grants.");

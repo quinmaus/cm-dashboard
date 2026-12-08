@@ -17,7 +17,8 @@
   <script src="spaces.js?v=phase4" defer></script>
   <script src="planning.js" defer></script>
   <script src="everyday.js" defer></script>
-  <script src="login.js?v=phase4" defer></script>
+  <script src="files.js" defer></script>
+  <script src="login.js?v=files1" defer></script>
 </head>
 <body>
   <main class="login">
@@ -35,6 +36,7 @@
         <a href="#planning" id="planning-nav" hidden>Notes &amp; Routines</a>
         <a href="#money" id="money-nav" hidden>Money Tracker</a>
         <a href="#home-errands" id="home-nav" hidden>Home &amp; Errands</a>
+        <a href="#files" id="files-nav" hidden>Files</a>
       </details>
     </nav>
     <section class="card today" id="today" aria-labelledby="today-heading" hidden>
@@ -204,6 +206,33 @@
       <label>Meal plan week of <input id="meal-week" type="date"></label>
       <p id="home-status" role="status"></p>
       <div id="home-items"></div>
+    </section>
+    <section class="card workspace-panel" id="files" aria-labelledby="files-heading" hidden>
+      <h2 id="files-heading">Files</h2>
+      <p id="files-account">Charles Cloud</p>
+      <p><a href="https://files.charlesmaus.com/" target="_blank" rel="noopener noreferrer">Open Charles Cloud</a></p>
+      <p id="files-status" role="status"></p>
+      <form id="files-connect" class="workspace-form" hidden>
+        <label>Seafile account API token <input name="token" type="password" autocomplete="off" maxlength="256" required></label>
+        <button>Verify account</button>
+        <button id="files-confirm" type="button" hidden>Connect this account</button>
+      </form>
+      <button id="files-disconnect" type="button" hidden>Disconnect</button>
+      <div id="files-browser" hidden>
+        <label>Library <select id="files-library"></select></label>
+        <p id="files-path"></p>
+        <button id="files-up" type="button">Up one folder</button>
+        <button id="files-refresh" type="button">Refresh</button>
+        <form id="files-create" class="workspace-form" hidden>
+          <label>Folder name <input name="name" maxlength="255" required></label>
+          <button>Create folder</button>
+        </form>
+        <form id="files-upload" class="workspace-form" hidden>
+          <label>File <input type="file" name="file" required></label>
+          <button>Upload</button>
+        </form>
+        <ul id="files-entries"></ul>
+      </div>
     </section>
     <dialog id="everyday-editor" class="dashboard-dialog">
       <form id="everyday-form">
