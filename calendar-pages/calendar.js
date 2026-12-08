@@ -250,10 +250,33 @@ inviteForm.onsubmit = async event => {
   finally { button.disabled = false; }
 };
 
+function calendarNoticePanel(panelId, listId, heading) {
+  let panel = byId(panelId);
+  if (!panel) {
+    panel = document.createElement("section");
+    panel.id = panelId;
+    panel.className = "card";
+    panel.hidden = true;
+    const title = document.createElement("h2");
+    title.id = panelId + "-heading";
+    title.textContent = heading;
+    panel.setAttribute("aria-labelledby", title.id);
+    panel.append(title);
+    byId("calendar").before(panel);
+  }
+  let list = byId(listId);
+  if (!list) {
+    list = document.createElement("ul");
+    list.id = listId;
+    list.setAttribute("aria-live", "polite");
+    panel.append(list);
+  }
+  return { panel, list };
+}
+
 async function refreshInvitations() {
   const { invites, notices = [], updates = [] } = await cmSession.request("calendar-invite-inbox");
-  const panel = byId("calendar-invitations");
-  const list = byId("invitation-inbox");
+  const { panel, list } = calendarNoticePanel("calendar-invitations", "invitation-inbox", "Event invitations");
   list.replaceChildren();
   for (const invite of invites) {
     const row = document.createElement("li");
@@ -278,7 +301,8 @@ async function refreshInvitations() {
     list.append(row);
   }
   panel.hidden = !invites.length;
-  const responses = byId("response-notices");
+  const { panel: responsePanel, list: responses } =
+    calendarNoticePanel("calendar-responses", "response-notices", "Guest responses");
   responses.replaceChildren();
   for (const notice of notices) {
     const row = document.createElement("li");
@@ -295,8 +319,9 @@ async function refreshInvitations() {
       : " declined “" + notice.title + "”. "), dismiss);
     responses.append(row);
   }
-  byId("calendar-responses").hidden = !notices.length;
-  const updateList = byId("event-update-notices");
+  responsePanel.hidden = !notices.length;
+  const { panel: updatePanel, list: updateList } =
+    calendarNoticePanel("calendar-updates", "event-update-notices", "Event updates");
   updateList.replaceChildren();
   for (const update of updates) {
     const row = document.createElement("li");
@@ -313,7 +338,7 @@ async function refreshInvitations() {
     row.append(update.organizer + (update.deleted ? " deleted “" : " updated “") + update.title + "”" + details + " ", dismiss);
     updateList.append(row);
   }
-  byId("calendar-updates").hidden = !updates.length;
+  updatePanel.hidden = !updates.length;
 }
 
 async function acceptInvitation(id) {
