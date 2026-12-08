@@ -9,8 +9,8 @@
   <script src="session.js?v=phase1" defer></script>
   <script src="checklist.js?v=phase3" defer></script>
   <script src="admin.js?v=admin1" defer></script>
-  <link rel="stylesheet" href="styles.css?v=cohesive">
-  <link rel="stylesheet" href="theme.css?v=cohesive">
+  <link rel="stylesheet" href="styles.css?v=workspace">
+  <link rel="stylesheet" href="theme.css?v=workspace">
 </head>
 <body>
   <header class="site-header">
@@ -40,13 +40,19 @@
       <p id="sign-in-status" role="status" hidden></p>
     </header>
     <section id="checklist" aria-label="Tasks" hidden>
+      <div class="checklist-entry">
+        <h2>Add a task</h2>
         <form id="add-task">
           <input id="task-title" type="text" aria-label="New task" placeholder="What needs doing?" maxlength="160" required disabled>
           <button id="add-button" disabled>Add task</button>
         </form>
         <p id="status" role="status">Loading your checklist…</p>
         <button id="reload" type="button">Refresh checklist</button>
+      </div>
+      <div class="checklist-items">
+        <h2>Tasks</h2>
         <ul id="tasks"></ul>
+      </div>
     </section>
     <section id="removal-panel" aria-labelledby="removal-heading" hidden>
       <h2 id="removal-heading">Removed tasks</h2>

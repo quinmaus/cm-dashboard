@@ -25,3 +25,11 @@ td { min-width: 4rem; background: #eff5f6; border-radius: .3rem; padding: .2rem;
 .slot { width: 100%; min-height: 2rem; padding: 0; background: #fff; border-color: var(--line); color: var(--accent); }
 .slot[aria-pressed="true"] { background: var(--accent); color: white; }
 [hidden] { display: none !important; }
+.poll-heading { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: .75rem; }
+.poll-actions p { margin: .25rem 0; }
+.poll-actions p:has(a[hidden]) { display: none; }
+@media (min-width: 76rem) {
+  #home { display: grid; grid-template-columns: minmax(0, .8fr) minmax(20rem, 1.3fr); gap: 2rem; align-items: start; }
+  #create { max-width: none; margin: 0; }
+  .schedule-intro { padding-top: 1rem; }
+}

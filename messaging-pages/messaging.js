@@ -3,6 +3,8 @@
 window.openMessaging = () => {
   const panel = document.getElementById("messaging");
   panel.innerHTML = `
+    <section class="compose-pane" aria-label="Write a message">
+    <h3>New message</h3>
     <form class="message-form">
       <label>Recipient’s Google account email
         <input name="to" type="email" maxlength="254" required>
@@ -13,9 +15,12 @@ window.openMessaging = () => {
       <button>Send message</button>
     </form>
     <p class="message-status" role="status"></p>
+    </section>
+    <section class="inbox-pane" aria-label="Inbox">
     <h3>Inbox</h3>
     <button type="button" class="message-refresh">Refresh inbox</button>
-    <ul class="messages"></ul>`;
+    <ul class="messages"></ul>
+    </section>`;
   const form = panel.querySelector("form");
   const send = form.querySelector("button");
   const status = panel.querySelector(".message-status");

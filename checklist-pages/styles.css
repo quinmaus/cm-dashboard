@@ -30,3 +30,10 @@ section + section { margin-top: 1rem; }
 .account-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .account-row span { overflow-wrap: anywhere; }
 .account-row button { border: 1px solid var(--line); }
+.checklist-entry, .checklist-items { min-width: 0; }
+.checklist-entry { border-bottom: 1px solid var(--line); padding-bottom: 1rem; margin-bottom: 1rem; }
+@media (min-width: 76rem) {
+  [data-app="checklist"] main { max-width: 76rem; padding: 2rem clamp(1rem, 4vw, 3rem); }
+  #checklist { display: grid; grid-template-columns: minmax(14rem, .9fr) minmax(0, 1.6fr); gap: 2rem; }
+  .checklist-entry { border: 0; border-inline-end: 1px solid var(--line); padding-inline-end: 1.5rem; margin: 0; }
+}

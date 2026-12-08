@@ -117,9 +117,40 @@ dialog::backdrop, .dashboard-dialog::backdrop, #capture::backdrop { background: 
 [data-app="messaging"] .login { width: min(calc(100% - 2rem), 48rem); margin: clamp(1.25rem, 5vw, 3rem) auto; display: block; }
 [data-app="messaging"] .card { padding: clamp(1rem, 4vw, 2rem); }
 [data-app="messaging"] .button { width: auto; max-width: 100%; }
+.compose-pane, .inbox-pane { min-width: 0; }
+.inbox-pane { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: .75rem; }
+@media (min-width: 72rem) {
+  [data-app="messaging"] #messaging { display: grid; grid-template-columns: minmax(14rem, .85fr) minmax(0, 1.3fr); gap: 2rem; }
+  [data-app="messaging"] .inbox-pane { border: 0; border-inline-start: 1px solid var(--line); margin: 0; padding: 0 0 0 1.5rem; }
+}
 
 @media (max-width: 36rem) {
   .site-header-inner { gap: .35rem; }
   .site-links { flex-basis: 100%; }
   .site-links a { padding-inline: .42rem; font-size: .83rem; }
+}
+
+.site-header-inner { align-content: start; }
+.site-links a[aria-current="page"] { box-shadow: inset 3px 0 var(--accent); }
+
+@media (min-width: 64rem) {
+  body {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr);
+    align-items: start;
+    min-height: 100vh;
+  }
+  .site-header {
+    position: sticky;
+    top: 0;
+    min-height: 100vh;
+    border: 0;
+    border-inline-end: 1px solid var(--line);
+  }
+  .site-header-inner { display: grid; gap: 1.7rem; padding: 1.4rem 1rem; }
+  .site-links { display: grid; gap: .35rem; }
+  .site-links a { min-height: 2.65rem; width: 100%; }
+  .site-action { margin-top: .65rem; }
+  body > main { min-width: 0; width: 100%; }
+  [data-app="messaging"] .login { width: min(calc(100% - 3rem), 76rem); }
 }

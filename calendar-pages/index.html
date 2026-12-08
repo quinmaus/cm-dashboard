@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Calendar | CM Apps</title>
-  <link rel="stylesheet" href="styles.css?v=cohesive">
+  <link rel="stylesheet" href="styles.css?v=workspace">
   <script src="config.js" defer></script>
   <script src="session.js?v=phase1" defer></script>
   <script src="calendar-dates.js" defer></script>
   <script src="calendar.js?v=phase3" defer></script>
-  <link rel="stylesheet" href="theme.css?v=cohesive">
+  <link rel="stylesheet" href="theme.css?v=workspace">
 </head>
 <body>
   <header class="site-header">
@@ -49,6 +49,7 @@
       </div>
       <h2 id="period"></h2>
       <p class="zone">Mountain time · America/Denver</p>
+      <div class="calendar-workspace">
       <div class="board">
         <div class="weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
         <div id="days" class="days" aria-label="Select a day"></div>
@@ -58,6 +59,7 @@
         <p id="agenda-empty" hidden></p>
         <ul id="events"></ul>
       </section>
+      </div>
     </section>
     <p role="status" id="status"></p>
     <button type="button" id="retry" hidden>Reload events</button>

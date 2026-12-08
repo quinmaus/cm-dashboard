@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>CM Schedule</title>
-  <link rel="stylesheet" href="styles.css?v=cohesive">
+  <link rel="stylesheet" href="styles.css?v=workspace">
   <script src="config.js" defer></script>
   <script src="session.js?v=phase1" defer></script>
   <script src="schedule.js?v=phase2" defer></script>
-  <link rel="stylesheet" href="theme.css?v=cohesive">
+  <link rel="stylesheet" href="theme.css?v=workspace">
 </head>
 <body>
   <header class="site-header">
@@ -29,9 +29,11 @@
     <p id="status" role="status"></p>
     <button id="poll-sign-in" type="button" hidden>Sign in to Schedule</button>
     <section id="home" hidden>
+      <div class="schedule-intro">
       <h1>Find a time together</h1>
       <p>Pick a few dates, share a link, and see when everyone is free.</p>
       <button id="sign-in" hidden>Continue with Google</button>
+      </div>
       <form id="create" hidden>
         <p id="poll-scope">Personal poll · anyone with the link can vote.</p>
         <label>Poll title <input name="title" required maxlength="100" placeholder="Team meetup"></label>
@@ -49,14 +51,20 @@
       </form>
     </section>
     <section id="poll" hidden>
+      <div class="poll-heading">
+      <div>
       <h1 id="title"></h1>
       <p id="zone"></p>
       <p id="confirmed" hidden></p>
+      </div>
+      <div class="poll-actions">
       <p><a id="confirmed-event" hidden>Open calendar event</a></p>
       <p><a id="source-message" hidden>Open source message</a></p>
       <p><a id="poll-space" hidden>Open Group Space</a></p>
       <p><a id="share-message" href="https://messaging.charlesmaus.com/">Share in Messages</a></p>
       <button id="copy" class="secondary">Copy poll link</button>
+      </div>
+      </div>
       <form id="vote">
         <h2>Your availability</h2>
         <p>Select each 30-minute slot when you can meet, then save. Use the same browser to edit your response.</p>

@@ -10,7 +10,7 @@
   <script src="config.js" defer></script>
   <script src="session.js?v=phase1" defer></script>
   <script src="checklist.js?v=admin1" defer></script>
-  <script src="messaging.js?v=phase1" defer></script>
+  <script src="messaging.js?v=workspace" defer></script>
   <script src="calendar-dates.js" defer></script>
   <script src="calendar-preview.js" defer></script>
   <script src="today.js?v=phase3" defer></script>
@@ -19,8 +19,8 @@
   <script src="everyday.js" defer></script>
   <script src="files.js?v=visible-card" defer></script>
   <script src="login.js?v=cohesive" defer></script>
-  <link rel="stylesheet" href="theme.css?v=cohesive">
-  <link rel="stylesheet" href="dashboard-layout.css?v=cohesive">
+  <link rel="stylesheet" href="theme.css?v=workspace">
+  <link rel="stylesheet" href="dashboard-layout.css?v=workspace">
 </head>
 <body>
   <header class="site-header">
@@ -28,7 +28,10 @@
       <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
       <nav class="site-links" aria-label="CM Apps">
         <a href="https://login.charlesmaus.com/" aria-current="page">Today</a>
-              <a href="https://schedule.charlesmaus.com/">Schedule</a>
+        <a href="https://cal.charlesmaus.com/">Calendar</a>
+        <a href="https://checklist.charlesmaus.com/">Checklist</a>
+        <a href="https://messaging.charlesmaus.com/">Messages</a>
+        <a href="https://schedule.charlesmaus.com/">Schedule</a>
       </nav>
     </div>
   </header>
@@ -80,7 +83,7 @@
         </form>
       </dialog>
     </section>
-    <div class="card-stack">
+    <aside class="card-stack dashboard-side" aria-label="Account and files">
       <section class="card account-card" aria-labelledby="heading">
         <h1 id="heading">Sign in</h1>
         <p id="account">Use your Google account to sign in to CM Apps.</p>
@@ -115,14 +118,9 @@
           <ul id="files-entries"></ul>
         </div>
       </section>
-      <section class="card" aria-labelledby="messaging-heading">
-        <h2 id="messaging-heading">Personal messages</h2>
-        <p><a href="https://messaging.charlesmaus.com/">Open Messaging</a></p>
-        <div id="messaging" hidden></div>
-      </section>
-    </div>
-    <div class="card-stack">
-      <section class="card" id="calendar-preview" aria-labelledby="calendar-preview-heading" hidden>
+    </aside>
+    <div class="dashboard-work">
+      <section class="card dashboard-week" id="calendar-preview" aria-labelledby="calendar-preview-heading" hidden>
         <h2 id="calendar-preview-heading">Personal calendar · This week</h2>
         <p id="calendar-preview-range"></p>
         <p id="calendar-preview-status" role="status"></p>
@@ -130,12 +128,15 @@
         <button id="calendar-preview-reload" type="button" hidden>Reload events</button>
         <p><a href="https://cal.charlesmaus.com/">Open my calendar</a></p>
       </section>
+      <section class="card dashboard-inbox" aria-labelledby="messaging-heading">
+        <h2 id="messaging-heading">Personal messages</h2>
+        <p><a href="https://messaging.charlesmaus.com/">Open Messaging</a></p>
+        <div id="messaging" hidden></div>
+      </section>
       <section class="card" aria-labelledby="schedule-heading">
         <h2 id="schedule-heading">Group scheduling</h2>
         <p><a href="https://schedule.charlesmaus.com/">Open CM Schedule</a></p>
       </section>
-    </div>
-    <div class="card-stack">
       <section class="card" id="checklist" aria-labelledby="checklist-heading" hidden>
         <h2 id="checklist-heading">Personal checklist</h2>
         <form id="add-task">
