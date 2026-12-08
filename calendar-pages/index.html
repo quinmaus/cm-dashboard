@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Calendar | CM Apps</title>
-  <link rel="stylesheet" href="styles.css?v=workspace">
+  <link rel="stylesheet" href="styles.css?v=invites">
   <script src="config.js" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
   <script src="calendar-dates.js" defer></script>
-  <script src="calendar.js?v=phase3" defer></script>
+  <script src="calendar.js?v=invites" defer></script>
   <link rel="stylesheet" href="theme.css?v=workspace">
 </head>
 <body>
@@ -34,6 +34,10 @@
     <h1>My calendar</h1>
     <p id="account">Sign in with Google to view and manage your calendar.</p>
     <button class="primary" type="button" id="sign-in" hidden>Continue with Google</button>
+    <section id="calendar-invitations" class="card" aria-labelledby="invitations-heading" hidden>
+      <h2 id="invitations-heading">Event invitations</h2>
+      <ul id="invitation-inbox"></ul>
+    </section>
     <section id="calendar" hidden aria-label="Calendar">
       <div class="toolbar">
         <div class="group">
@@ -88,6 +92,16 @@
         </div>
       </div>
     </form>
+    <section id="event-invitations" hidden>
+      <h3>Invite people</h3>
+      <p>Invitees can see this event’s details, including its notes.</p>
+      <form id="invite-form">
+        <label>Invitee’s Google account email<input name="email" type="email" maxlength="254" required></label>
+        <button type="submit" class="primary">Create invitation</button>
+      </form>
+      <p id="invite-status" role="status"></p>
+      <ul id="invite-links"></ul>
+    </section>
   </dialog>
 </body>
 </html>

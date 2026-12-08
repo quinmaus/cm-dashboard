@@ -6,6 +6,9 @@ const form = byId("event-form");
 const fields = form.elements;
 const editor = byId("editor");
 const status = byId("status");
+const invitationId = () => new URLSearchParams(location.search).get("invite");
+const inviteForm = byId("invite-form");
+let inviteRequest = 0;
 let selected = today();
 let events = [];
 let requestNumber = 0;
@@ -165,18 +168,108 @@ function openEditor(event) {
   fields.endTime.value = event && !event.allDay ? event.end.slice(11) : "10:00";
   fields.location.value = event?.location ?? "";
   fields.notes.value = event?.notes ?? "";
-  byId("editor-heading").textContent = event ? "Edit event" : "New event";
-  byId("editor-status").textContent = "";
-  byId("delete").hidden = !event;
+  const readOnly = Boolean(event?.readOnly);
+  byId("editor-heading").textContent = readOnly ? "Event invitation" : event ? "Edit event" : "New event";
+  byId("editor-status").textContent = readOnly ? "Organized by " + event.invitedBy : "";
+  byId("delete").hidden = !event || readOnly;
+  byId("save").hidden = readOnly;
+  byId("cancel").textContent = readOnly ? "Close" : "Cancel";
   const source = byId("event-source");
   const notes = byId("event-notes-link");
-  notes.hidden = !event;
+  notes.hidden = !event || readOnly;
   if (event) notes.href = "https://login.charlesmaus.com/?" + new URLSearchParams({ forEvent: event.id }) + "#planning";
   source.hidden = !event?.pollId;
   source.href = event?.pollId ? "https://schedule.charlesmaus.com/?" + new URLSearchParams({ poll: event.pollId }) : "#";
   toggleTimes();
-  editor.showModal();
-  fields.title.focus();
+  for (const input of [fields.title, fields.allDay, fields.startDate, fields.endDate, fields.location, fields.notes]) {
+    input.disabled = readOnly;
+  }
+  if (readOnly) fields.startTime.disabled = fields.endTime.disabled = true;
+  byId("event-invitations").hidden = !event || readOnly;
+  byId("invite-links").replaceChildren();
+  byId("invite-status").textContent = "";
+  inviteForm.reset();
+  inviteRequest++;
+  if (event && !readOnly) loadEventInvites();
+  if (!editor.open) editor.showModal();
+  (readOnly ? byId("cancel") : fields.title).focus();
+}
+
+function inviteButton(text, handler) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = text;
+  button.onclick = handler;
+  return button;
+}
+
+async function loadEventInvites(action = "calendar-invite-list", values = {}) {
+  const request = ++inviteRequest;
+  const feedback = byId("invite-status");
+  feedback.textContent = "Loading invitations…";
+  try {
+    const { invites } = await cmSession.request(action, { eventId: editing.id, ...values });
+    if (request !== inviteRequest) return;
+    const list = byId("invite-links");
+    list.replaceChildren();
+    for (const invite of invites) {
+      const row = document.createElement("li");
+      const url = new URL("/", location.origin);
+      url.searchParams.set("invite", invite.id);
+      const link = document.createElement("a");
+      link.href = url.href;
+      link.textContent = "Invitation link";
+      link.setAttribute("aria-label", "Invitation link for " + invite.email);
+      row.append(invite.email + (invite.accepted ? " · Accepted " : " · Pending "), link,
+        inviteButton("Copy link", async () => {
+          try { await navigator.clipboard.writeText(link.href); feedback.textContent = "Invitation link copied."; }
+          catch { feedback.textContent = "Copy the address from the invitation link."; }
+        }),
+        inviteButton("Remove", () => loadEventInvites("calendar-invite-remove", { id: invite.id })));
+      list.append(row);
+    }
+    feedback.textContent = invites.length ? "" : "No invitations yet.";
+    if (action === "calendar-invite-add") inviteForm.reset();
+  } catch (error) {
+    if (request === inviteRequest) feedback.textContent = error.message;
+  }
+}
+
+inviteForm.onsubmit = async event => {
+  event.preventDefault();
+  const button = event.submitter;
+  button.disabled = true;
+  try { await loadEventInvites("calendar-invite-add", { email: inviteForm.elements.email.value }); }
+  finally { button.disabled = false; }
+};
+
+async function refreshInvitations() {
+  const { invites } = await cmSession.request("calendar-invite-inbox");
+  const panel = byId("calendar-invitations");
+  const list = byId("invitation-inbox");
+  list.replaceChildren();
+  for (const invite of invites) {
+    const row = document.createElement("li");
+    const accept = inviteButton("Accept", async () => {
+      accept.disabled = true;
+      try { await acceptInvitation(invite.id); }
+      catch (error) { status.textContent = error.message; }
+      finally { accept.disabled = false; }
+    });
+    accept.setAttribute("aria-label", "Accept invitation to " + invite.event.title);
+    row.append(invite.event.title + " · " + summary(invite.event) + " · From " + invite.organizer + " ", accept);
+    list.append(row);
+  }
+  panel.hidden = !invites.length;
+}
+
+async function acceptInvitation(id) {
+  const { event } = await cmSession.request("calendar-invite-accept", { id });
+  if (invitationId() === id) history.replaceState(null, "", "/?" + new URLSearchParams({ event: event.id }));
+  selected = event.start.slice(0, 10);
+  wholePeriod = false;
+  await Promise.all([refresh(), refreshInvitations()]);
+  status.textContent = "Added to your calendar.";
 }
 
 async function mutate(action, value, nextDay) {
@@ -184,8 +277,10 @@ async function mutate(action, value, nextDay) {
   for (const id of ["save", "delete", "cancel"]) byId(id).disabled = true;
   byId("editor-status").textContent = "Working…";
   try {
-    await cmSession.request(action, value);
-    editor.close();
+    const creating = action === "calendar-save" && editing.revision === null;
+    const result = await cmSession.request(action, value);
+    if (creating) openEditor(result.event);
+    else editor.close();
     if (nextDay) selected = nextDay;
     await refresh();
   } catch (error) {
@@ -202,7 +297,7 @@ fields.startDate.addEventListener("change", () => {
 });
 form.addEventListener("submit", event => {
   event.preventDefault();
-  if (saving) return;
+  if (saving || editing.readOnly) return;
   const allDay = fields.allDay.checked;
   const start = fields.startDate.value + (allDay ? "" : "T" + fields.startTime.value);
   const end = fields.endDate.value + (allDay ? "" : "T" + fields.endTime.value);
@@ -243,6 +338,7 @@ signIn.addEventListener("click", () => {
 byId("sign-out").addEventListener("click", () => { cmSession.clear(); location.reload(); });
 cmSession.load().then(async session => {
   if (!session) {
+    if (invitationId()) byId("account").textContent = "Sign in or create a Google account using the invited email address. The event will be added after sign-in.";
     signIn.hidden = false;
     return;
   }
@@ -250,6 +346,12 @@ cmSession.load().then(async session => {
   byId("sign-out").hidden = false;
   byId("calendar").hidden = false;
   const params = new URLSearchParams(location.search);
+  if (invitationId()) {
+    try { await acceptInvitation(invitationId()); }
+    catch (error) { await refresh(); status.textContent = error.message; }
+    return;
+  }
+  refreshInvitations().catch(error => { status.textContent = error.message; });
   const day = params.get("day");
   if (day && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day)) &&
       new Date(day).toISOString().slice(0, 10) === day) selected = day;
@@ -266,4 +368,9 @@ cmSession.load().then(async session => {
   }
 }).catch(signInError);
 window.addEventListener("pageshow", event => { if (event.persisted && ready) refresh(); });
-document.addEventListener("visibilitychange", () => { if (!document.hidden && ready && !editor.open) refresh(); });
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && ready && !editor.open) {
+    refresh();
+    refreshInvitations().catch(error => { status.textContent = error.message; });
+  }
+});

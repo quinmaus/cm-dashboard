@@ -45,6 +45,11 @@ textarea { resize: vertical; }
   .count { font-size: .65rem; }
 }
 .calendar-workspace { display: grid; gap: 1rem; }
+#calendar-invitations { margin-block: 1rem; padding: 1rem; }
+#invitation-inbox, #invite-links { padding-inline-start: 1.25rem; }
+#invitation-inbox li, #invite-links li { margin-block: .55rem; overflow-wrap: anywhere; }
+#invitation-inbox button, #invite-links button { margin: .25rem; }
+#event-invitations { margin-top: 1rem; border-top: 1px solid var(--line); }
 @media (min-width: 76rem) {
   [data-app="cal"] main { max-width: 88rem; }
   .calendar-workspace { grid-template-columns: minmax(0, 1.6fr) minmax(15rem, 1fr); align-items: start; }

@@ -2,10 +2,13 @@ function calendarRequest_(claims, action, value = {}) {
   const store = PropertiesService.getScriptProperties();
   const prefix = calendarPrefix_(claims.email);
   if (action === "account") return { email: claims.email };
+  if (action.startsWith("calendar-invite-")) return calendarInvites_(store, claims.email, action, value);
   if (action === "calendar-get") {
     const saved = scheduleId_(value.id) && store.getProperty(prefix + value.id);
-    if (!saved) throw new Error("That event is unavailable.");
-    return { event: JSON.parse(saved) };
+    if (saved) return { event: JSON.parse(saved) };
+    const shared = calendarShared_(store.getProperties(), claims.email).find(event => event.id === value.id);
+    if (!shared) throw new Error("That event is unavailable.");
+    return { event: shared };
   }
   if (action === "calendar-list") {
     const { from, to } = value;
@@ -14,8 +17,8 @@ function calendarRequest_(claims, action, value = {}) {
       throw new Error("Choose a valid calendar range.");
     }
     const records = store.getProperties();
-    const events = Object.keys(records).filter(key => key.startsWith(prefix))
-      .map(key => JSON.parse(records[key]))
+    const own = Object.keys(records).filter(key => key.startsWith(prefix)).map(key => JSON.parse(records[key]));
+    const events = [...own, ...calendarShared_(records, claims.email)]
       .filter(event => event.start.slice(0, 10) <= to && calendarLastDay_(event) >= from)
       .sort((first, second) => first.start.localeCompare(second.start) || first.title.localeCompare(second.title));
     const tasks = readChecklist_(store, checklistKey_(claims.email))
@@ -33,7 +36,12 @@ function calendarRequest_(claims, action, value = {}) {
     const current = saved && JSON.parse(saved);
     if (action === "calendar-delete") {
       if (current && current.revision !== revision) throw new Error("This event changed. Refresh and try again.");
-      if (current) store.deleteProperty(key);
+      if (current) {
+        for (const invite of calendarInviteRecords_(store.getProperties()).filter(invite => invite.eventKey === key)) {
+          store.deleteProperty("calendar.invite." + invite.id);
+        }
+        store.deleteProperty(key);
+      }
       return { deleted: true };
     }
     const event = calendarEvent_(value);
@@ -45,6 +53,64 @@ function calendarRequest_(claims, action, value = {}) {
     event.revision = Utilities.getUuid();
     store.setProperty(key, JSON.stringify(event));
     return { event };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function calendarInviteRecords_(records) {
+  return Object.entries(records).filter(([key]) => key.startsWith("calendar.invite."))
+    .map(([, json]) => JSON.parse(json));
+}
+
+function calendarShared_(records, email) {
+  return calendarInviteRecords_(records)
+    .filter(invite => invite.email === email.toLowerCase() && invite.accepted && records[invite.eventKey])
+    .map(invite => ({ ...JSON.parse(records[invite.eventKey]), invitedBy: invite.owner, readOnly: true }));
+}
+
+function calendarInvites_(store, account, action, value) {
+  const email = account.toLowerCase();
+  const records = store.getProperties();
+  if (action === "calendar-invite-inbox") {
+    const invites = calendarInviteRecords_(records)
+      .filter(invite => invite.email === email && !invite.accepted && records[invite.eventKey])
+      .map(invite => ({ id: invite.id, organizer: invite.owner, event: JSON.parse(records[invite.eventKey]) }));
+    return { invites };
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    if (action === "calendar-invite-accept") {
+      const key = scheduleId_(value.id) && "calendar.invite." + value.id;
+      const invite = key && JSON.parse(store.getProperty(key) || "null");
+      const event = invite && invite.email === email && JSON.parse(store.getProperty(invite.eventKey) || "null");
+      if (!event) throw new Error("This invitation is unavailable for the signed-in account.");
+      if (!invite.accepted) {
+        invite.accepted = true;
+        store.setProperty(key, JSON.stringify(invite));
+      }
+      return { event: { ...event, invitedBy: invite.owner, readOnly: true } };
+    }
+    const eventKey = calendarPrefix_(account) + value.eventId;
+    if (!scheduleId_(value.eventId) || !store.getProperty(eventKey)) throw new Error("Save your event before inviting people.");
+    const invites = calendarInviteRecords_(store.getProperties()).filter(invite => invite.eventKey === eventKey);
+    if (action === "calendar-invite-add") {
+      const to = typeof value.email === "string" ? value.email.trim().toLowerCase() : "";
+      if (to.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(to) || to === email) {
+        throw new Error("Enter the invitee’s Google account email.");
+      }
+      if (!invites.some(invite => invite.email === to)) {
+        if (invites.length >= 25) throw new Error("This event has reached its limit of 25 invitees.");
+        const invite = { id: Utilities.getUuid(), owner: account, email: to, eventKey, accepted: false };
+        store.setProperty("calendar.invite." + invite.id, JSON.stringify(invite));
+        invites.push(invite);
+      }
+    } else if (action === "calendar-invite-remove") {
+      const index = invites.findIndex(invite => invite.id === value.id);
+      if (index >= 0) store.deleteProperty("calendar.invite." + invites.splice(index, 1)[0].id);
+    } else if (action !== "calendar-invite-list") throw new Error("Unknown invitation action.");
+    return { invites: invites.map(({ id, email, accepted }) => ({ id, email, accepted })) };
   } finally {
     lock.releaseLock();
   }
