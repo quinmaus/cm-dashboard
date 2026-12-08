@@ -14,7 +14,7 @@ window.openMessaging = () => {
       </label>
       <label class="message-email-option">
         <input name="gmail" type="checkbox">
-        <span>Also email via Gmail <small>Opens a draft for you to send.</small></span>
+        <span>Also email via Gmail <small>Google may ask you to authorize sending.</small></span>
       </label>
       <button>Send message</button>
     </form>
@@ -34,6 +34,7 @@ window.openMessaging = () => {
   const refresh = panel.querySelector(".message-refresh");
   const params = new URLSearchParams(location.search);
   let requestedMessage = params.get("message");
+  const loginHint = document.getElementById("account").textContent.trim();
   const pollId = params.get("sharePoll");
   const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
   const pollUrl = id => "https://schedule.charlesmaus.com/?poll=" + id;
@@ -148,36 +149,41 @@ window.openMessaging = () => {
     event.preventDefault();
     if (send.disabled) return;
     const { to, body, gmail } = Object.fromEntries(new FormData(form));
-    const draft = gmail ? new URL("https://mail.google.com/mail/") : null;
-    let popup;
-    if (draft) {
-      draft.search = new URLSearchParams({
-        view: "cm", fs: "1", to: to.trim(), su: "Message from CM Apps", body: body.trim()
-      });
-      popup = window.open("about:blank", "_blank");
-      if (popup) popup.opener = null;
+    const recipient = to.trim();
+    const content = body.trim();
+    if (gmail && (!content || !cmGmail.validRecipient(recipient))) {
+      status.textContent = "Enter one valid email address and a message.";
+      return;
     }
     send.disabled = true;
     status.textContent = "Sending…";
     try {
+      const token = gmail ? await cmGmail.authorize(loginHint) : undefined;
       await cmSession.request("messages-send", { to, body });
       form.reset();
       status.textContent = "Message sent.";
-      if (draft) {
-        const link = document.createElement("a");
-        link.href = draft.href;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.textContent = "Open Gmail draft";
-        emailStatus.replaceChildren("To send the email too, review the draft in Gmail. ", link);
-        emailStatus.hidden = false;
-        if (popup && !popup.closed) popup.location.replace(draft.href);
-      } else {
-        emailStatus.replaceChildren();
-        emailStatus.hidden = true;
+      if (token) {
+        const reportEmail = async accessToken => {
+          try {
+            await cmGmail.send(accessToken, recipient, content);
+            emailStatus.replaceChildren("Email sent through Gmail.");
+          } catch (error) {
+            const retry = document.createElement("button");
+            retry.type = "button";
+            retry.textContent = "Retry Gmail only";
+            retry.onclick = async () => {
+              retry.disabled = true;
+              try { await reportEmail(await cmGmail.authorize(loginHint)); }
+              catch (error) { emailStatus.replaceChildren("In-app message sent. " + error.message + " ", retry); }
+              finally { retry.disabled = false; }
+            };
+            emailStatus.replaceChildren("In-app message sent. " + error.message + " ", retry);
+          }
+          emailStatus.hidden = false;
+        };
+        await reportEmail(token);
       }
     } catch (error) {
-      if (popup && !popup.closed) popup.close();
       status.textContent = error.message;
     } finally {
       send.disabled = false;
