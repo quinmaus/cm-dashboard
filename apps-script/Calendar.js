@@ -66,31 +66,60 @@ function calendarInviteRecords_(records) {
 function calendarShared_(records, email) {
   return calendarInviteRecords_(records)
     .filter(invite => invite.email === email.toLowerCase() && invite.accepted && records[invite.eventKey])
-    .map(invite => ({ ...JSON.parse(records[invite.eventKey]), invitedBy: invite.owner, readOnly: true }));
+    .map(invite => calendarGuestEvent_(JSON.parse(records[invite.eventKey]), invite));
+}
+
+function calendarGuestEvent_(event, invite) {
+  return { ...event, invitedBy: invite.owner, invitationId: invite.id, readOnly: true };
 }
 
 function calendarInvites_(store, account, action, value) {
   const email = account.toLowerCase();
-  const records = store.getProperties();
   if (action === "calendar-invite-inbox") {
-    const invites = calendarInviteRecords_(records)
-      .filter(invite => invite.email === email && !invite.accepted && records[invite.eventKey])
+    const records = store.getProperties();
+    const entries = calendarInviteRecords_(records).filter(invite => records[invite.eventKey]);
+    const invites = entries
+      .filter(invite => invite.email === email && !invite.accepted && !invite.response)
       .map(invite => ({ id: invite.id, organizer: invite.owner, event: JSON.parse(records[invite.eventKey]) }));
-    return { invites };
+    const notices = entries
+      .filter(invite => invite.owner.toLowerCase() === email && invite.response && !invite.dismissed)
+      .map(invite => ({ id: invite.id, email: invite.email, response: invite.response,
+        title: JSON.parse(records[invite.eventKey]).title }));
+    return { invites, notices };
   }
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    if (action === "calendar-invite-accept") {
+    if (["calendar-invite-accept", "calendar-invite-decline", "calendar-invite-leave",
+      "calendar-invite-dismiss"].includes(action)) {
       const key = scheduleId_(value.id) && "calendar.invite." + value.id;
       const invite = key && JSON.parse(store.getProperty(key) || "null");
+      if (action === "calendar-invite-dismiss") {
+        if (invite?.owner.toLowerCase() === email && invite.response && !invite.dismissed) {
+          invite.dismissed = true;
+          store.setProperty(key, JSON.stringify(invite));
+        }
+        return {};
+      }
       const event = invite && invite.email === email && JSON.parse(store.getProperty(invite.eventKey) || "null");
       if (!event) throw new Error("This invitation is unavailable for the signed-in account.");
+      if (action !== "calendar-invite-accept") {
+        const response = action === "calendar-invite-leave" ? "removed" : "declined";
+        if (invite.response === response) return {};
+        if (invite.response || invite.accepted !== (response === "removed")) {
+          throw new Error("This invitation has changed. Refresh and try again.");
+        }
+        invite.accepted = false;
+        invite.response = response;
+        store.setProperty(key, JSON.stringify(invite));
+        return {};
+      }
+      if (invite.response) throw new Error("This invitation is closed. Ask the organizer for a new invitation.");
       if (!invite.accepted) {
         invite.accepted = true;
         store.setProperty(key, JSON.stringify(invite));
       }
-      return { event: { ...event, invitedBy: invite.owner, readOnly: true } };
+      return { event: calendarGuestEvent_(event, invite) };
     }
     const eventKey = calendarPrefix_(account) + value.eventId;
     if (!scheduleId_(value.eventId) || !store.getProperty(eventKey)) throw new Error("Save your event before inviting people.");
@@ -110,7 +139,7 @@ function calendarInvites_(store, account, action, value) {
       const index = invites.findIndex(invite => invite.id === value.id);
       if (index >= 0) store.deleteProperty("calendar.invite." + invites.splice(index, 1)[0].id);
     } else if (action !== "calendar-invite-list") throw new Error("Unknown invitation action.");
-    return { invites: invites.map(({ id, email, accepted }) => ({ id, email, accepted })) };
+    return { invites: invites.map(({ id, email, accepted, response }) => ({ id, email, accepted, response })) };
   } finally {
     lock.releaseLock();
   }

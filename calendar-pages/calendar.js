@@ -171,7 +171,8 @@ function openEditor(event) {
   const readOnly = Boolean(event?.readOnly);
   byId("editor-heading").textContent = readOnly ? "Event invitation" : event ? "Edit event" : "New event";
   byId("editor-status").textContent = readOnly ? "Organized by " + event.invitedBy : "";
-  byId("delete").hidden = !event || readOnly;
+  byId("delete").hidden = !event;
+  byId("delete").textContent = readOnly ? "Remove from my calendar" : "Delete";
   byId("save").hidden = readOnly;
   byId("cancel").textContent = readOnly ? "Close" : "Cancel";
   const source = byId("event-source");
@@ -214,6 +215,12 @@ async function loadEventInvites(action = "calendar-invite-list", values = {}) {
     list.replaceChildren();
     for (const invite of invites) {
       const row = document.createElement("li");
+      if (invite.response) {
+        row.append(invite.email + (invite.response === "removed" ? " · Removed from their calendar " : " · Declined "),
+          inviteButton("Clear response", () => loadEventInvites("calendar-invite-remove", { id: invite.id })));
+        list.append(row);
+        continue;
+      }
       const url = new URL("/", location.origin);
       url.searchParams.set("invite", invite.id);
       const link = document.createElement("a");
@@ -244,23 +251,51 @@ inviteForm.onsubmit = async event => {
 };
 
 async function refreshInvitations() {
-  const { invites } = await cmSession.request("calendar-invite-inbox");
+  const { invites, notices = [] } = await cmSession.request("calendar-invite-inbox");
   const panel = byId("calendar-invitations");
   const list = byId("invitation-inbox");
   list.replaceChildren();
   for (const invite of invites) {
     const row = document.createElement("li");
     const accept = inviteButton("Accept", async () => {
-      accept.disabled = true;
+      accept.disabled = decline.disabled = true;
       try { await acceptInvitation(invite.id); }
       catch (error) { status.textContent = error.message; }
-      finally { accept.disabled = false; }
+      finally { accept.disabled = decline.disabled = false; }
+    });
+    const decline = inviteButton("Decline", async () => {
+      accept.disabled = decline.disabled = true;
+      try {
+        await cmSession.request("calendar-invite-decline", { id: invite.id });
+        await refreshInvitations();
+        status.textContent = "Invitation declined.";
+      } catch (error) { status.textContent = error.message; }
+      finally { accept.disabled = decline.disabled = false; }
     });
     accept.setAttribute("aria-label", "Accept invitation to " + invite.event.title);
-    row.append(invite.event.title + " · " + summary(invite.event) + " · From " + invite.organizer + " ", accept);
+    decline.setAttribute("aria-label", "Decline invitation to " + invite.event.title);
+    row.append(invite.event.title + " · " + summary(invite.event) + " · From " + invite.organizer + " ", accept, decline);
     list.append(row);
   }
   panel.hidden = !invites.length;
+  const responses = byId("response-notices");
+  responses.replaceChildren();
+  for (const notice of notices) {
+    const row = document.createElement("li");
+    const dismiss = inviteButton("Dismiss", async () => {
+      dismiss.disabled = true;
+      try {
+        await cmSession.request("calendar-invite-dismiss", { id: notice.id });
+        await refreshInvitations();
+      } catch (error) { status.textContent = error.message; }
+      finally { dismiss.disabled = false; }
+    });
+    row.append(notice.email + (notice.response === "removed"
+      ? " removed “" + notice.title + "” from their calendar. "
+      : " declined “" + notice.title + "”. "), dismiss);
+    responses.append(row);
+  }
+  byId("calendar-responses").hidden = !notices.length;
 }
 
 async function acceptInvitation(id) {
@@ -279,6 +314,9 @@ async function mutate(action, value, nextDay) {
   try {
     const creating = action === "calendar-save" && editing.revision === null;
     const result = await cmSession.request(action, value);
+    if (action === "calendar-invite-leave" && new URLSearchParams(location.search).get("event") === editing.id) {
+      history.replaceState(null, "", "/");
+    }
     if (creating) openEditor(result.event);
     else editor.close();
     if (nextDay) selected = nextDay;
@@ -311,7 +349,12 @@ form.addEventListener("submit", event => {
   }, fields.startDate.value);
 });
 byId("delete").addEventListener("click", () => {
-  if (!saving && window.confirm("Delete this event?")) {
+  if (saving) return;
+  if (editing.readOnly) {
+    if (window.confirm("Remove this event from your calendar and notify the organizer?")) {
+      mutate("calendar-invite-leave", { id: editing.invitationId });
+    }
+  } else if (window.confirm("Delete this event?")) {
     mutate("calendar-delete", { id: editing.id, revision: editing.revision });
   }
 });
