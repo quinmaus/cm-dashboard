@@ -180,8 +180,8 @@ window.openFiles = () => {
 
   const nav = byId("files-nav");
   nav.hidden = false;
+  byId("files").hidden = false;
   function open() {
-    byId("files").hidden = false;
     if (initialized) return;
     run(async () => {
       const result = await connected((await request("status")).account);
@@ -190,5 +190,5 @@ window.openFiles = () => {
     });
   }
   nav.onclick = open;
-  if (location.hash === "#files") open();
+  open();
 };
