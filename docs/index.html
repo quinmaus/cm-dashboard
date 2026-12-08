@@ -20,7 +20,7 @@
   <script src="files.js?v=visible-card" defer></script>
   <script src="login.js?v=cohesive" defer></script>
   <link rel="stylesheet" href="theme.css?v=workspace">
-  <link rel="stylesheet" href="dashboard-layout.css?v=workspace">
+  <link rel="stylesheet" href="dashboard-layout.css?v=compact">
 </head>
 <body>
   <header class="site-header">
@@ -83,163 +83,165 @@
         </form>
       </dialog>
     </section>
-    <aside class="card-stack dashboard-side" aria-label="Account and files">
-      <section class="card account-card" aria-labelledby="heading">
-        <h1 id="heading">Sign in</h1>
-        <p id="account">Use your Google account to sign in to CM Apps.</p>
-        <button class="button" id="sign-in" type="button" hidden>Continue with Google</button>
-        <button class="button" id="sign-out" type="button" hidden>Sign out of CM Apps</button>
-        <p class="status" id="status" role="status" hidden></p>
-      </section>
-      <section class="card" id="files" aria-labelledby="files-heading" hidden>
-        <h2 id="files-heading">Files</h2>
-        <p id="files-account">Charles Cloud</p>
-        <p><a href="https://files.charlesmaus.com/" target="_blank" rel="noopener noreferrer">Open Charles Cloud</a></p>
-        <p id="files-status" role="status"></p>
-        <form id="files-connect" class="workspace-form" hidden>
-          <label>Seafile account API token <input name="token" type="password" autocomplete="off" maxlength="256" required></label>
-          <button>Verify account</button>
-          <button id="files-confirm" type="button" hidden>Connect this account</button>
-        </form>
-        <button id="files-disconnect" type="button" hidden>Disconnect</button>
-        <div id="files-browser" hidden>
-          <label>Library <select id="files-library"></select></label>
-          <p id="files-path"></p>
-          <button id="files-up" type="button">Up one folder</button>
-          <button id="files-refresh" type="button">Refresh</button>
-          <form id="files-create" class="workspace-form" hidden>
-            <label>Folder name <input name="name" maxlength="255" required></label>
-            <button>Create folder</button>
+    <div class="dashboard-columns">
+      <aside class="card-stack dashboard-side" aria-label="Account, files, and personal tools">
+        <section class="card account-card" aria-labelledby="heading">
+          <h1 id="heading">Sign in</h1>
+          <p id="account">Use your Google account to sign in to CM Apps.</p>
+          <button class="button" id="sign-in" type="button" hidden>Continue with Google</button>
+          <button class="button" id="sign-out" type="button" hidden>Sign out of CM Apps</button>
+          <p class="status" id="status" role="status" hidden></p>
+        </section>
+        <section class="card" id="files" aria-labelledby="files-heading" hidden>
+          <h2 id="files-heading">Files</h2>
+          <p id="files-account">Charles Cloud</p>
+          <p><a href="https://files.charlesmaus.com/" target="_blank" rel="noopener noreferrer">Open Charles Cloud</a></p>
+          <p id="files-status" role="status"></p>
+          <form id="files-connect" class="workspace-form" hidden>
+            <label>Seafile account API token <input name="token" type="password" autocomplete="off" maxlength="256" required></label>
+            <button>Verify account</button>
+            <button id="files-confirm" type="button" hidden>Connect this account</button>
           </form>
-          <form id="files-upload" class="workspace-form" hidden>
-            <label>File <input type="file" name="file" required></label>
-            <button>Upload</button>
+          <button id="files-disconnect" type="button" hidden>Disconnect</button>
+          <div id="files-browser" hidden>
+            <label>Library <select id="files-library"></select></label>
+            <p id="files-path"></p>
+            <button id="files-up" type="button">Up one folder</button>
+            <button id="files-refresh" type="button">Refresh</button>
+            <form id="files-create" class="workspace-form" hidden>
+              <label>Folder name <input name="name" maxlength="255" required></label>
+              <button>Create folder</button>
+            </form>
+            <form id="files-upload" class="workspace-form" hidden>
+              <label>File <input type="file" name="file" required></label>
+              <button>Upload</button>
+            </form>
+            <ul id="files-entries" tabindex="0" aria-label="Files and folders"></ul>
+          </div>
+        </section>
+        <section class="card workspace-panel" id="planning" aria-labelledby="planning-heading" hidden>
+          <h2 id="planning-heading">Notes &amp; Routines</h2>
+          <p>Personal</p>
+          <div id="planning-buttons"></div>
+          <p id="planning-status" role="status"></p>
+          <ul id="planning-items"></ul>
+          <details>
+            <summary>Checklist templates</summary>
+            <form id="template-form" class="workspace-form">
+              <label>Template <select name="template"><option value="weekly">Weekly reset</option><option value="groceries">Groceries</option><option value="packing">Packing</option><option value="project">Recurring project</option></select></label>
+              <label>Checklist name <input name="title" maxlength="100" required></label>
+              <button>Create checklist</button>
+            </form>
+            <div id="template-lists"></div>
+          </details>
+          <dialog id="planning-editor" class="dashboard-dialog">
+            <form id="planning-form">
+              <h2 id="planning-editor-heading"></h2>
+              <label>Title <input name="title" maxlength="160" required></label>
+              <div id="planning-note-fields" hidden>
+                <label>Note <textarea name="body" maxlength="650" rows="6"></textarea></label>
+                <label>Tag <input name="tag" maxlength="40"></label>
+                <label>Personal task or event link <input name="link" type="url"></label>
+                <label><input type="checkbox" name="pinned"> Pin note</label>
+              </div>
+              <label id="planning-day-field">Next date <input name="day" type="date"></label>
+              <div id="planning-routine-fields" hidden>
+                <label>Repeat mode <select name="mode"><option value="fixed">Fixed schedule</option><option value="completion">After completion</option></select></label>
+                <label>Repeat every (days) <input name="every" type="number" min="1" max="365" value="7"></label>
+                <label>Remind before (days) <input name="lead" type="number" min="0" max="30" value="0"></label>
+              </div>
+              <p id="planning-editor-status" role="status"></p>
+              <button>Save</button>
+              <button id="planning-close" type="button">Close</button>
+            </form>
+          </dialog>
+        </section>
+        <section class="card workspace-panel" id="money" aria-labelledby="money-heading" hidden>
+          <h2 id="money-heading">Money Tracker</h2>
+          <p>Personal · US dollars</p>
+          <div id="money-actions"></div>
+          <label>Month <input id="money-month" type="month"></label>
+          <label><input id="money-show-titles" type="checkbox"> Show bill names on Today</label>
+          <p id="money-status" role="status"></p>
+          <div id="money-items"></div>
+        </section>
+        <section class="card workspace-panel" id="home-errands" aria-labelledby="home-heading" hidden>
+          <h2 id="home-heading">Home &amp; Errands</h2>
+          <div id="home-actions"></div>
+          <label>Meal plan week of <input id="meal-week" type="date"></label>
+          <p id="home-status" role="status"></p>
+          <div id="home-items"></div>
+        </section>
+      </aside>
+      <div class="dashboard-work">
+        <section class="card dashboard-week" id="calendar-preview" aria-labelledby="calendar-preview-heading" hidden>
+          <h2 id="calendar-preview-heading">Personal calendar · This week</h2>
+          <p id="calendar-preview-range"></p>
+          <p id="calendar-preview-status" role="status"></p>
+          <ul id="calendar-preview-events"></ul>
+          <button id="calendar-preview-reload" type="button" hidden>Reload events</button>
+          <p><a href="https://cal.charlesmaus.com/">Open my calendar</a></p>
+        </section>
+        <section class="card dashboard-inbox" aria-labelledby="messaging-heading">
+          <h2 id="messaging-heading">Personal messages</h2>
+          <p><a href="https://messaging.charlesmaus.com/">Open Messaging</a></p>
+          <div id="messaging" hidden></div>
+        </section>
+        <section class="card" aria-labelledby="schedule-heading">
+          <h2 id="schedule-heading">Group scheduling</h2>
+          <p><a href="https://schedule.charlesmaus.com/">Open CM Schedule</a></p>
+        </section>
+        <section class="card" id="checklist" aria-labelledby="checklist-heading" hidden>
+          <h2 id="checklist-heading">Personal checklist</h2>
+          <form id="add-task">
+            <input id="task-title" type="text" aria-label="New task" placeholder="What needs doing?" maxlength="160" required disabled>
+            <button id="add-button" disabled>Add task</button>
           </form>
-          <ul id="files-entries"></ul>
-        </div>
-      </section>
-    </aside>
-    <div class="dashboard-work">
-      <section class="card dashboard-week" id="calendar-preview" aria-labelledby="calendar-preview-heading" hidden>
-        <h2 id="calendar-preview-heading">Personal calendar · This week</h2>
-        <p id="calendar-preview-range"></p>
-        <p id="calendar-preview-status" role="status"></p>
-        <ul id="calendar-preview-events"></ul>
-        <button id="calendar-preview-reload" type="button" hidden>Reload events</button>
-        <p><a href="https://cal.charlesmaus.com/">Open my calendar</a></p>
-      </section>
-      <section class="card dashboard-inbox" aria-labelledby="messaging-heading">
-        <h2 id="messaging-heading">Personal messages</h2>
-        <p><a href="https://messaging.charlesmaus.com/">Open Messaging</a></p>
-        <div id="messaging" hidden></div>
-      </section>
-      <section class="card" aria-labelledby="schedule-heading">
-        <h2 id="schedule-heading">Group scheduling</h2>
-        <p><a href="https://schedule.charlesmaus.com/">Open CM Schedule</a></p>
-      </section>
-      <section class="card" id="checklist" aria-labelledby="checklist-heading" hidden>
-        <h2 id="checklist-heading">Personal checklist</h2>
-        <form id="add-task">
-          <input id="task-title" type="text" aria-label="New task" placeholder="What needs doing?" maxlength="160" required disabled>
-          <button id="add-button" disabled>Add task</button>
-        </form>
-        <p id="checklist-status" role="status">Loading your checklist…</p>
-        <button id="reload" type="button" hidden>Reload checklist</button>
-        <ul id="tasks"></ul>
-        <div id="removal-panel" hidden>
-          <h3>Removed tasks</h3>
-          <ul id="removals"></ul>
-        </div>
-      </section>
+          <p id="checklist-status" role="status">Loading your checklist…</p>
+          <button id="reload" type="button" hidden>Reload checklist</button>
+          <ul id="tasks"></ul>
+          <div id="removal-panel" hidden>
+            <h3>Removed tasks</h3>
+            <ul id="removals"></ul>
+          </div>
+        </section>
+        <section class="card workspace-panel" id="search" aria-labelledby="search-heading" hidden>
+          <h2 id="search-heading">Search CM Apps</h2>
+          <form id="search-form" class="workspace-form">
+            <label>Search <input name="query" type="search" maxlength="100" required></label>
+            <label>Scope <select name="scope"><option value="all">All accessible</option><option value="personal">Personal</option></select></label>
+            <label>App <select name="type"><option value="all">All apps</option><option>Task</option><option>Event</option><option>Message</option><option>Poll</option><option>Space</option><option>Note</option></select></label>
+            <label>Day <input name="day" type="date"></label>
+            <label>Task status <select name="status"><option value="all">Any status</option><option value="open">Open</option><option value="completed">Completed</option></select></label>
+            <button>Search</button>
+          </form>
+          <p id="search-status" role="status"></p>
+          <ul id="search-results"></ul>
+        </section>
+        <section class="card workspace-panel" id="spaces" aria-labelledby="spaces-heading" hidden>
+          <h2 id="spaces-heading">Group Spaces</h2>
+          <form id="new-space" class="workspace-form">
+            <label>Space name <input name="title" maxlength="100" required></label>
+            <button>Create space</button>
+          </form>
+          <p id="spaces-status" role="status"></p>
+          <ul id="space-list"></ul>
+          <div id="space-details"></div>
+          <h3 id="space-invites-heading">Invitations</h3>
+          <ul id="space-invites" aria-labelledby="space-invites-heading"></ul>
+          <details>
+            <summary>Notification preferences</summary>
+            <form id="notification-preferences">
+              <label><input type="checkbox" name="invitations"> Show invitations in Today</label>
+              <label><input type="checkbox" name="assignments"> Show assignments in Today</label>
+              <label><input type="checkbox" name="polls"> Show unanswered shared polls in Today</label>
+              <button>Save preferences</button>
+            </form>
+            <p id="preferences-status" role="status"></p>
+          </details>
+        </section>
+      </div>
     </div>
-    <section class="card workspace-panel" id="search" aria-labelledby="search-heading" hidden>
-      <h2 id="search-heading">Search CM Apps</h2>
-      <form id="search-form" class="workspace-form">
-        <label>Search <input name="query" type="search" maxlength="100" required></label>
-        <label>Scope <select name="scope"><option value="all">All accessible</option><option value="personal">Personal</option></select></label>
-        <label>App <select name="type"><option value="all">All apps</option><option>Task</option><option>Event</option><option>Message</option><option>Poll</option><option>Space</option><option>Note</option></select></label>
-        <label>Day <input name="day" type="date"></label>
-        <label>Task status <select name="status"><option value="all">Any status</option><option value="open">Open</option><option value="completed">Completed</option></select></label>
-        <button>Search</button>
-      </form>
-      <p id="search-status" role="status"></p>
-      <ul id="search-results"></ul>
-    </section>
-    <section class="card workspace-panel" id="spaces" aria-labelledby="spaces-heading" hidden>
-      <h2 id="spaces-heading">Group Spaces</h2>
-      <form id="new-space" class="workspace-form">
-        <label>Space name <input name="title" maxlength="100" required></label>
-        <button>Create space</button>
-      </form>
-      <p id="spaces-status" role="status"></p>
-      <ul id="space-list"></ul>
-      <div id="space-details"></div>
-      <h3 id="space-invites-heading">Invitations</h3>
-      <ul id="space-invites" aria-labelledby="space-invites-heading"></ul>
-      <details>
-        <summary>Notification preferences</summary>
-        <form id="notification-preferences">
-          <label><input type="checkbox" name="invitations"> Show invitations in Today</label>
-          <label><input type="checkbox" name="assignments"> Show assignments in Today</label>
-          <label><input type="checkbox" name="polls"> Show unanswered shared polls in Today</label>
-          <button>Save preferences</button>
-        </form>
-        <p id="preferences-status" role="status"></p>
-      </details>
-    </section>
-    <section class="card workspace-panel" id="planning" aria-labelledby="planning-heading" hidden>
-      <h2 id="planning-heading">Notes &amp; Routines</h2>
-      <p>Personal</p>
-      <div id="planning-buttons"></div>
-      <p id="planning-status" role="status"></p>
-      <ul id="planning-items"></ul>
-      <details>
-        <summary>Checklist templates</summary>
-        <form id="template-form" class="workspace-form">
-          <label>Template <select name="template"><option value="weekly">Weekly reset</option><option value="groceries">Groceries</option><option value="packing">Packing</option><option value="project">Recurring project</option></select></label>
-          <label>Checklist name <input name="title" maxlength="100" required></label>
-          <button>Create checklist</button>
-        </form>
-        <div id="template-lists"></div>
-      </details>
-      <dialog id="planning-editor" class="dashboard-dialog">
-        <form id="planning-form">
-          <h2 id="planning-editor-heading"></h2>
-          <label>Title <input name="title" maxlength="160" required></label>
-          <div id="planning-note-fields" hidden>
-            <label>Note <textarea name="body" maxlength="650" rows="6"></textarea></label>
-            <label>Tag <input name="tag" maxlength="40"></label>
-            <label>Personal task or event link <input name="link" type="url"></label>
-            <label><input type="checkbox" name="pinned"> Pin note</label>
-          </div>
-          <label id="planning-day-field">Next date <input name="day" type="date"></label>
-          <div id="planning-routine-fields" hidden>
-            <label>Repeat mode <select name="mode"><option value="fixed">Fixed schedule</option><option value="completion">After completion</option></select></label>
-            <label>Repeat every (days) <input name="every" type="number" min="1" max="365" value="7"></label>
-            <label>Remind before (days) <input name="lead" type="number" min="0" max="30" value="0"></label>
-          </div>
-          <p id="planning-editor-status" role="status"></p>
-          <button>Save</button>
-          <button id="planning-close" type="button">Close</button>
-        </form>
-      </dialog>
-    </section>
-    <section class="card workspace-panel" id="money" aria-labelledby="money-heading" hidden>
-      <h2 id="money-heading">Money Tracker</h2>
-      <p>Personal · US dollars</p>
-      <div id="money-actions"></div>
-      <label>Month <input id="money-month" type="month"></label>
-      <label><input id="money-show-titles" type="checkbox"> Show bill names on Today</label>
-      <p id="money-status" role="status"></p>
-      <div id="money-items"></div>
-    </section>
-    <section class="card workspace-panel" id="home-errands" aria-labelledby="home-heading" hidden>
-      <h2 id="home-heading">Home &amp; Errands</h2>
-      <div id="home-actions"></div>
-      <label>Meal plan week of <input id="meal-week" type="date"></label>
-      <p id="home-status" role="status"></p>
-      <div id="home-items"></div>
-    </section>
     <dialog id="everyday-editor" class="dashboard-dialog">
       <form id="everyday-form">
         <h2 id="everyday-editor-heading"></h2>
