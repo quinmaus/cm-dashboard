@@ -385,3 +385,20 @@ assert.equal(grant.sub, crypto.createHash("sha256").update("space-owner@example.
 assert.ok(grant.exp > Date.now() && grant.exp <= Date.now() + 120000);
 assert.notEqual(fileGrant(memberLogin).grant.split(".")[0], payload);
 console.log("Passed: signed, expiring, account-specific Files grants.");
+
+const switchApp = (app, token, target) => call({ app, token, action: "app-session", value: { target } });
+const calendarFromHub = switchApp("login", portal.token, "cal");
+assert.equal(calendarFromHub.email, portal.email);
+assert.equal(cal("account", undefined, calendarFromHub.token).email, portal.email);
+assert.match(call({ app: "checklist", token: calendarFromHub.token, action: "account" }).error, /Sign in/);
+assert.match(switchApp("cal", calendarFromHub.token, "checklist").error, /Invalid app session/);
+assert.match(switchApp("login", login, "cal").error, /Finish/);
+assert.match(switchApp("schedule", scheduler, "login").error, /Invalid app session/);
+const manualSchedule = call({ app: "schedule", token: context.issueTicket_("organizer@example.com", "schedule", state),
+  action: "exchange", verifier, value: { share: true } });
+assert.equal(context.verifySession_(manualSchedule.hubToken, "login").email, "organizer@example.com");
+assert.equal(context.verifySession_(manualSchedule.hubToken, "login").expires, context.verifySession_(manualSchedule.token, "schedule").expires);
+assert.equal(switchApp("login", ownerPortal.token, "checklist").admin, true);
+loginAction("signout");
+assert.match(switchApp("login", portal.token, "checklist").error, /Sign in/);
+console.log("Passed: shared sign-in, app scopes, existing expiration, and signed-out token rejection.");

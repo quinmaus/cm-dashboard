@@ -5,6 +5,8 @@ window.cmSession = (() => {
   const sessionKey = "cm-apps.session";
   const verifierKey = "cm-apps.verifier";
   const returnKey = "cm-apps.return-search";
+  const skipKey = "cm-apps.skip-shared-signin";
+  const hub = "https://login.charlesmaus.com";
   const hex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
 
   async function request(action, value, token = sessionStorage.getItem(sessionKey), verifier) {
@@ -22,7 +24,8 @@ window.cmSession = (() => {
   async function start() {
     const verifier = hex(crypto.getRandomValues(new Uint8Array(32)));
     sessionStorage.setItem(verifierKey, verifier);
-    sessionStorage.setItem(returnKey, location.search);
+    sessionStorage.setItem(returnKey, location.search + location.hash);
+    sessionStorage.removeItem(skipKey);
     const popup = window.open("about:blank", "_blank", "popup,width=540,height=700");
     try {
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
@@ -58,19 +61,58 @@ window.cmSession = (() => {
     }
   }
 
+  function broker(type, token) {
+    return new Promise(resolve => {
+      const frame = document.createElement("iframe");
+      const id = crypto.randomUUID();
+      frame.hidden = true;
+      frame.src = hub + "/sso.html";
+      frame.title = "CM Apps sign-in";
+      const finish = session => {
+        clearTimeout(timer);
+        window.removeEventListener("message", receive);
+        frame.remove();
+        resolve(session);
+      };
+      const receive = event => {
+        if (event.origin === hub && event.source === frame.contentWindow &&
+            event.data?.type === "cm-sso-response" && event.data.id === id) finish(event.data.session);
+      };
+      const timer = setTimeout(() => finish(null), 4500);
+      window.addEventListener("message", receive);
+      frame.onload = () => frame.contentWindow.postMessage({ type, id, token }, hub);
+      document.body.append(frame);
+    });
+  }
+
   async function load() {
     const ticket = new URLSearchParams(location.hash.slice(1)).get("ticket");
     if (ticket) {
       const search = sessionStorage.getItem(returnKey);
       sessionStorage.removeItem(returnKey);
-      history.replaceState(null, "", location.pathname + (search?.startsWith("?") ? search : location.search));
+      history.replaceState(null, "", location.pathname + (search ?? location.search));
       const verifier = sessionStorage.getItem(verifierKey);
       sessionStorage.removeItem(verifierKey);
-      const session = await request("exchange", undefined, ticket, verifier);
+      const session = await request("exchange", { share: app !== "login" }, ticket, verifier);
       sessionStorage.setItem(sessionKey, session.token);
-      return session;
+      if (session.hubToken) await broker("cm-sso-store", session.hubToken);
+      return { email: session.email, admin: session.admin };
     }
-    if (sessionStorage.getItem(sessionKey)) return request("account");
+    if (sessionStorage.getItem(sessionKey)) {
+      try {
+        return await request("account");
+      } catch (error) {
+        if (error.message !== "Sign in again.") throw error;
+        sessionStorage.removeItem(sessionKey);
+      }
+    }
+    if (app !== "login" && !sessionStorage.getItem(skipKey)) {
+      const session = await broker("cm-sso-request");
+      if (session?.token) {
+        sessionStorage.setItem(sessionKey, session.token);
+        return session;
+      }
+    }
     return null;
   }
 
@@ -78,6 +120,7 @@ window.cmSession = (() => {
     sessionStorage.removeItem(sessionKey);
     sessionStorage.removeItem(verifierKey);
     sessionStorage.removeItem(returnKey);
+    sessionStorage.setItem(skipKey, "1");
   }
 
   return { start, load, clear, request };

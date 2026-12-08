@@ -48,6 +48,17 @@ function checklistKey_(email) {
   );
 }
 
+function newAppSession_(email, app, expires) {
+  const session = { email, app, expires };
+  if (app !== "schedule" && app !== "cal" && typeof isChecklistApi_ === "function" && isChecklistApi_()) {
+    session.sid = Utilities.getUuid();
+    checklistSession_(session, "exchange");
+  }
+  const response = { email, token: signSession_(session) };
+  if (app === "checklist") response.admin = checklistIsAdmin_(email);
+  return response;
+}
+
 function doPost(event) {
   let response;
   try {
@@ -69,16 +80,20 @@ function doPost(event) {
       const hash = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, verifier)
         .map(byte => (byte & 255).toString(16).padStart(2, "0")).join("");
       if (hash !== claims.state) throw new Error("Start sign-in from the app again.");
-      const session = { email: claims.email, app, expires: Date.now() + 8 * 60 * 60 * 1000 };
-      if (app !== "schedule" && app !== "cal" && typeof isChecklistApi_ === "function" && isChecklistApi_()) {
-        session.sid = Utilities.getUuid();
-        checklistSession_(session, "exchange");
+      const expires = Date.now() + 8 * 60 * 60 * 1000;
+      response = newAppSession_(claims.email, app, expires);
+      if (value?.share === true && app !== "login" && typeof isChecklistApi_ === "function" && isChecklistApi_()) {
+        response.hubToken = newAppSession_(claims.email, "login", expires).token;
       }
-      response = { email: claims.email, token: signSession_(session) };
-      if (app === "checklist") response.admin = checklistIsAdmin_(session.email);
     } else {
       if (claims.state) throw new Error("Finish signing in first.");
-      if (app === "login" && action.startsWith("spaces-")) {
+      if (action === "app-session") {
+        const target = value?.target;
+        if (app !== "login" || !claims.sid || typeof isChecklistApi_ !== "function" || !isChecklistApi_() ||
+            !["checklist", "messaging", "schedule", "cal"].includes(target)) throw new Error("Invalid app session request.");
+        checklistSession_(claims, action);
+        response = newAppSession_(claims.email, target, claims.expires);
+      } else if (app === "login" && action.startsWith("spaces-")) {
         response = spaceRequest_(claims, action, value);
       } else if (app === "login" && action.startsWith("planning-")) {
         response = planningRequest_(claims, action, value);
