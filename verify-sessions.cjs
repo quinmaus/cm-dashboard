@@ -488,3 +488,11 @@ assert.match(admin("delete", { email: managedEmail, confirm: "wrong" }).error, /
 assert.deepEqual(admin("delete", { email: managedEmail, confirm: managedEmail }), {});
 assert.equal(records.has(context.checklistKey_(managedEmail)), false);
 assert.match(signIn(managedEmail).error, /blocked/);
+const themeEmail = "theme-user@example.com";
+const themeLogin = signIn(themeEmail, "login").token;
+const themeCal = signIn(themeEmail, "cal").token;
+assert.equal(call({app:"login", token:themeLogin, action:"theme-get"}).theme, "light");
+assert.equal(call({app:"login", token:themeLogin, action:"theme-save", value:{theme:"dark"}}).theme, "dark");
+assert.equal(call({app:"cal", token:themeCal, action:"theme-get"}).theme, "dark");
+assert.equal(call({app:"login", token:platformOwner, action:"theme-get"}).theme, "light");
+assert.match(call({app:"login", token:themeLogin, action:"theme-save", value:{theme:"bad"}}).error, /Choose/);

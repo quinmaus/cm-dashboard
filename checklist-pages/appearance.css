@@ -1,0 +1,33 @@
+.cm-appearance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin-block: .5rem 1rem;
+  color: var(--muted);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e5eee8;
+  --muted: #b0c3ba;
+  --page: #151d1a;
+  --surface: #202b26;
+  --soft: #2c3b34;
+  --line: #40544a;
+  --accent: #8bd6bd;
+  --accent-hover: #b4e9d8;
+  --focus: #8bd6bd;
+  --shadow: 0 5px 20px #0003;
+}
+
+[data-theme="dark"] button.primary,
+[data-theme="dark"] .site-mark,
+[data-theme="dark"][data-app="cal"] .count,
+[data-theme="dark"][data-app="schedule"] .slot[aria-pressed="true"] {
+  color: #13271f;
+}
+
+[data-theme="dark"][data-app="cal"] .days .outside,
+[data-theme="dark"][data-app="schedule"] td { background: var(--soft); }
+[data-theme="dark"] #delete-account:not(:disabled) { color: #ffaaaa; }

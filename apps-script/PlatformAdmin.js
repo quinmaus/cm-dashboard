@@ -101,6 +101,7 @@ function platformDeletePrivateData_(store, email) {
   const exact = addresses.flatMap(address => [checklistKey_(address), checklistActivityKey_(address), inboxKey_(address),
     "messaging.session." + emailDigest_(address), "preferences." + emailDigest_(address)]);
   const prefixes = addresses.flatMap(address => [calendarPrefix_(address), "messaging.poll." + emailDigest_(address) + "."]);
+  exact.push("theme." + emailDigest_(normalized));
   prefixes.push(planningPrefix_(normalized), everydayPrefix_(normalized));
   const records = store.getProperties();
   for (const [key, json] of Object.entries(records)) {

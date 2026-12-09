@@ -99,7 +99,16 @@ function doPost(event) {
       if (app === "login" && ["list", "add", "remove", "complete", "reopen"].includes(action)) {
         platformAccess_(claims.email, "checklist", claims);
       }
-      if (app === "login" && action.startsWith("platform-admin-")) {
+      if (action === "theme-get" || action === "theme-save") {
+        if (claims.sid && typeof isChecklistApi_ === "function" && isChecklistApi_()) checklistSession_(claims, action);
+        const store = PropertiesService.getScriptProperties();
+        const key = "theme." + emailDigest_(claims.email.toLowerCase());
+        if (action === "theme-save") {
+          if (!["light", "dark"].includes(value?.theme)) throw new Error("Choose light or dark mode.");
+          store.setProperty(key, value.theme);
+        }
+        response = { theme: store.getProperty(key) || "light" };
+      } else if (app === "login" && action.startsWith("platform-admin-")) {
         response = platformAdmin_(claims.email, action, value);
       } else if (action === "app-session") {
         const target = value?.target;
