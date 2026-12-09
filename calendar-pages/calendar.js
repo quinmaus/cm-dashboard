@@ -375,13 +375,11 @@ async function mutate(action, value, nextDay) {
   for (const id of ["save", "delete", "cancel"]) byId(id).disabled = true;
   byId("editor-status").textContent = "Working…";
   try {
-    const creating = action === "calendar-save" && editing.revision === null;
-    const result = await cmSession.request(action, value);
+    await cmSession.request(action, value);
     if (action === "calendar-invite-leave" && new URLSearchParams(location.search).get("event") === editing.id) {
       history.replaceState(null, "", "/");
     }
-    if (creating) openEditor(result.event);
-    else editor.close();
+    editor.close();
     if (nextDay) selected = nextDay;
     await refresh();
   } catch (error) {
