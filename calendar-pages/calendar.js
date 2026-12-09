@@ -17,6 +17,7 @@ let ready = false;
 let editing;
 let saving = false;
 let tasks = [];
+let money = [];
 
 function monthShift(day, count) {
   const first = date(day.slice(0, 7) + "-01");
@@ -47,7 +48,7 @@ function render() {
   for (let day = from; day <= to; day = shift(day, 1)) {
     const targetDay = day;
     const count = events.filter(event => overlaps(event, day)).length +
-      tasks.filter(task => task.due === day).length;
+      tasks.filter(task => task.due === day).length + money.filter(entry => entry.day === day).length;
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.day = day;
@@ -118,6 +119,16 @@ function render() {
     item.append(anchor);
     agenda.append(item);
   }
+  for (const entry of money) {
+    if (!wholePeriod && entry.day !== selected) continue;
+    if (wholePeriod && monthView && entry.day.slice(0, 7) !== selected.slice(0, 7)) continue;
+    const item = document.createElement("li");
+    const anchor = document.createElement("a");
+    anchor.href = "https://login.charlesmaus.com/#money";
+    anchor.textContent = entry.title + " · " + short(entry.day);
+    item.append(anchor);
+    agenda.append(item);
+  }
   byId("agenda-empty").hidden = !ready || agenda.children.length > 0;
   byId("agenda-empty").textContent = wholePeriod ? "Nothing scheduled in this period." : "Nothing scheduled on this day.";
 }
@@ -127,6 +138,7 @@ async function refresh() {
   ready = false;
   events = [];
   tasks = [];
+  money = [];
   byId("retry").hidden = true;
   status.textContent = "Loading events…";
   render();
@@ -135,6 +147,7 @@ async function refresh() {
     if (request !== requestNumber) return;
     events = response.events;
     tasks = response.tasks || [];
+    money = response.money || [];
     ready = true;
     status.textContent = "";
     render();

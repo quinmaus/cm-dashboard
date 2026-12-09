@@ -23,7 +23,15 @@ function calendarRequest_(claims, action, value = {}) {
       .sort((first, second) => first.start.localeCompare(second.start) || first.title.localeCompare(second.title));
     const tasks = readChecklist_(store, checklistKey_(claims.email))
       .filter(task => task.due && task.due >= from && task.due <= to);
-    return { events, tasks };
+    const showBillTitles = JSON.parse(records["money-preferences." + emailDigest_(claims.email.toLowerCase())] || "{}").showBillTitles;
+    const moneyPrefix = everydayPrefix_(claims.email);
+    const money = Object.entries(records).filter(([key]) => key.startsWith(moneyPrefix))
+      .map(([, json]) => JSON.parse(json))
+      .filter(item => ["bill", "goal"].includes(item.type) && !item.done && item.day && item.day >= from && item.day <= to)
+      .map(item => ({ day: item.day, title: item.type === "goal" ? "Savings goal · " + item.title
+        : showBillTitles ? "Bill due · " + item.title : "Bill due" }))
+      .sort((a, b) => a.day.localeCompare(b.day) || a.title.localeCompare(b.title));
+    return { events, tasks, money };
   }
   if (!["calendar-save", "calendar-delete"].includes(action)) throw new Error("Invalid calendar action.");
   const { id, revision } = value;
