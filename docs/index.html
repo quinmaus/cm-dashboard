@@ -15,14 +15,14 @@
   <script src="messaging.js?v=gmail-send" defer></script>
   <script src="calendar-dates.js" defer></script>
   <script src="calendar-preview.js" defer></script>
-  <script src="today.js?v=phase3" defer></script>
+  <script src="today.js?v=day-picker" defer></script>
   <script src="spaces.js?v=phase4" defer></script>
   <script src="planning.js?v=link-picker" defer></script>
   <script src="everyday.js" defer></script>
   <script src="files.js?v=file-rows" defer></script>
   <script src="login.js?v=administration" defer></script>
   <link rel="stylesheet" href="theme.css?v=workspace">
-  <link rel="stylesheet" href="dashboard-layout.css?v=file-rows">
+  <link rel="stylesheet" href="dashboard-layout.css?v=day-picker">
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body>
@@ -52,7 +52,7 @@
     </nav>
     <section class="card today" id="today" aria-labelledby="today-heading" hidden>
       <div class="today-head">
-        <div><p id="today-date"></p><h1 id="today-heading">Today</h1></div>
+        <div><p id="today-date"></p><h1 id="today-heading"><select id="today-day" aria-label="Agenda day"><option value="0">Today</option><option value="1">Tomorrow</option></select></h1></div>
         <button id="quick-add" type="button">Quick Add</button>
       </div>
       <p id="capture-result" role="status"></p>

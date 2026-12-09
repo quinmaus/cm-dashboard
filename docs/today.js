@@ -8,6 +8,8 @@ window.openToday = () => {
   const fields = form.elements;
   const status = byId("today-status");
   const retry = byId("today-reload");
+  const dayPicker = byId("today-day");
+  const selectedDay = () => shift(today(), Number(dayPicker.value));
   const calendar = "https://cal.charlesmaus.com/";
   const checklist = "https://checklist.charlesmaus.com/";
   let draftId = crypto.randomUUID();
@@ -38,7 +40,8 @@ window.openToday = () => {
 
   async function refresh() {
     const request = ++generation;
-    const day = today();
+    const day = selectedDay();
+    const isToday = day === today();
     byId("today-date").textContent = format(day, { dateStyle: "full" });
     status.textContent = "Loading your day…";
     retry.hidden = true;
@@ -56,11 +59,11 @@ window.openToday = () => {
         timeZone: "America/Denver", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
       }).format(new Date());
       const todayEvents = calendarData.events.filter(event => overlaps(event, day));
-      const next = todayEvents.find(event => !event.allDay && event.end > day + "T" + now);
+      const next = isToday && todayEvents.find(event => !event.allDay && event.end > day + "T" + now);
       for (const event of todayEvents) {
         append(events, event === next ? "Next · " : "", eventLink(event, day), " · " + summary(event),
           event.location ? " · " + event.location : "",
-          !event.allDay && event.end <= day + "T" + now ? " · Ended" : "");
+          isToday && !event.allDay && event.end <= day + "T" + now ? " · Ended" : "");
       }
       for (const task of checklistData.tasks.filter(task => !task.done && (!task.due || task.due <= day))
         .sort((first, second) => (first.due || "9999").localeCompare(second.due || "9999"))) {
@@ -69,8 +72,8 @@ window.openToday = () => {
         complete.textContent = "Complete";
         const tomorrow = document.createElement("button");
         tomorrow.type = "button";
-        tomorrow.textContent = "Move to tomorrow";
-        const row = append(tasks, taskLink(task), task.due < day ? " · Overdue" : "", complete, tomorrow);
+        tomorrow.textContent = isToday ? "Move to tomorrow" : "Move to next day";
+        const row = append(tasks, taskLink(task), task.due && task.due < today() ? " · Overdue" : "", complete, tomorrow);
         for (const [button, action, value] of [
           [complete, "complete", task.id], [tomorrow, "due", { id: task.id, due: shift(day, 1) }]
         ]) {
@@ -96,8 +99,8 @@ window.openToday = () => {
       for (const entry of later.sort((first, second) => first.day.localeCompare(second.day))) {
         append(soon, format(entry.day, { month: "short", day: "numeric" }) + " · ", entry.item);
       }
-      if (!events.children.length) append(events, "No events today.");
-      if (!tasks.children.length) append(tasks, "No tasks need attention today.");
+      if (!events.children.length) append(events, isToday ? "No events today." : "No events tomorrow.");
+      if (!tasks.children.length) append(tasks, isToday ? "No tasks need attention today." : "No tasks need attention tomorrow.");
       if (!soon.children.length) append(soon, "Nothing scheduled in the next four days.");
       status.textContent = "";
     } catch (error) {
@@ -124,6 +127,7 @@ window.openToday = () => {
   }
 
   byId("quick-add").onclick = () => {
+    fields.day.value = selectedDay();
     setKind();
     dialog.showModal();
     fields.title.focus();
@@ -170,6 +174,7 @@ window.openToday = () => {
     }
   };
   retry.onclick = refresh;
+  dayPicker.onchange = refresh;
   window.addEventListener("pageshow", event => { if (event.persisted) refresh(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   window.refreshToday = refresh;
