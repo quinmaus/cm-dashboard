@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-app="login">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administration | CM Apps</title>
+  <link rel="stylesheet" href="theme.css?v=workspace">
+  <script src="config.js" defer></script>
+  <script src="session.js?v=shared-signin" defer></script>
+  <script src="admin.js" defer></script>
+</head>
+<body>
+  <main>
+    <a href="/">Back to CM Apps</a>
+    <h1>Administration</h1>
+    <p id="admin-status" role="status">Checking administrator access…</p>
+    <div id="admin-controls" hidden>
+      <section class="card">
+        <h2>App availability</h2>
+        <form id="app-policy">
+          <fieldset id="paused-apps"><legend>Temporarily disabled apps</legend></fieldset>
+          <button>Save availability</button>
+        </form>
+      </section>
+      <section class="card">
+        <h2>User accounts</h2>
+        <form id="user-policy">
+          <label>Account email <input type="email" name="email" list="known-accounts" maxlength="254" required></label>
+          <datalist id="known-accounts"></datalist>
+          <p id="account-state"></p>
+          <fieldset id="restricted-apps"><legend>Apps this user cannot access</legend></fieldset>
+          <p><label><input type="checkbox" name="banned"> Ban this account</label></p>
+          <button>Save user access</button>
+          <button type="button" id="revoke">Revoke sessions</button>
+          <button type="button" id="delete-account">Delete CM Apps account</button>
+          <p>Deletion blocks future sign-in and clears private CM Apps data. Shared content, Google accounts, and Seafile files are retained.</p>
+        </form>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

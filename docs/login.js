@@ -37,6 +37,12 @@ cmSession.load().then(session => {
   account.textContent = session.email;
   document.body.classList.add("is-signed-in");
   signOut.hidden = false;
+  const adminLink = document.getElementById("platform-admin-link");
+  if (adminLink) {
+    cmSession.request("account").then(account => {
+      adminLink.hidden = !account.platformAdmin;
+    }).catch(showError);
+  }
   window.openChecklist?.();
   window.openToday?.();
   window.openSpaces?.();

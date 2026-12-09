@@ -42,7 +42,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "Sessions.js"]) {
+for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 const verifier = crypto.randomBytes(32).toString("hex");
@@ -467,3 +467,24 @@ calendarInvite(invitedCalendar, "dismiss-update", deletionNotice);
 assert.deepEqual(calendarInvite(invitedCalendar, "inbox").updates, []);
 assert.match(calendarInvite(invitedCalendar, "accept", { id: pendingCancellation.id }).error, /unavailable/);
 console.log("Passed: event invites before first sign-in, recipient-only acceptance, live event updates, and revocation.");
+const platformOwner = signIn("owner@example.com", "login").token;
+const managedEmail = "managed@example.com";
+const managed = signIn(managedEmail).token;
+const admin = (action, value) => call({ app: "login", token: platformOwner, action: "platform-admin-" + action, value });
+assert.match(call({ app: "login", token: signIn(managedEmail, "login").token, action: "platform-admin-list" }).error, /Administrator/);
+assert.ok(admin("list").accounts.some(account => account.email === managedEmail));
+assert.deepEqual(admin("access", { email: managedEmail, banned: false, apps: ["checklist"] }), {});
+assert.match(call({ token: managed, action: "list" }).error, /access/);
+assert.deepEqual(admin("pause", { apps: ["schedule"] }), {});
+assert.match(call({ app: "schedule", action: "poll-read" }).error, /temporarily/);
+assert.deepEqual(admin("pause", { apps: [] }), {});
+assert.deepEqual(admin("access", { email: managedEmail, banned: true, apps: [] }), {});
+assert.match(call({ token: managed, action: "list" }).error, /blocked/);
+assert.deepEqual(admin("access", { email: managedEmail, banned: false, apps: [] }), {});
+assert.match(call({ token: managed, action: "list" }).error, /Sign in/);
+const freshManaged = signIn(managedEmail).token;
+call({ token: freshManaged, action: "add", value: { id: "private", title: "Private task" } });
+assert.match(admin("delete", { email: managedEmail, confirm: "wrong" }).error, /confirm/);
+assert.deepEqual(admin("delete", { email: managedEmail, confirm: managedEmail }), {});
+assert.equal(records.has(context.checklistKey_(managedEmail)), false);
+assert.match(signIn(managedEmail).error, /blocked/);

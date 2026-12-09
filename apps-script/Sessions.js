@@ -50,12 +50,15 @@ function checklistKey_(email) {
 
 function newAppSession_(email, app, expires) {
   const session = { email, app, expires };
+  const policy = platformAccess_(email, app);
+  if (policy.generation) session.generation = policy.generation;
   if (app !== "schedule" && app !== "cal" && typeof isChecklistApi_ === "function" && isChecklistApi_()) {
     session.sid = Utilities.getUuid();
     checklistSession_(session, "exchange");
   }
   const response = { email, token: signSession_(session) };
   if (app === "checklist") response.admin = checklistIsAdmin_(email);
+  if (app === "login") response.platformAdmin = checklistIsAdmin_(email);
   return response;
 }
 
@@ -70,6 +73,7 @@ function doPost(event) {
     if (app === "schedule" && ["poll-read", "poll-submit"].includes(action)) {
       const pollClaims = token ? verifySession_(token, app) : undefined;
       if (pollClaims?.state) throw new Error("Finish signing in first.");
+      platformAccess_(pollClaims?.email, app, pollClaims);
       return sessionResponse_(scheduleRequest_(action, value, pollClaims));
     }
     const claims = verifySession_(token, app);
@@ -80,6 +84,7 @@ function doPost(event) {
       const hash = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, verifier)
         .map(byte => (byte & 255).toString(16).padStart(2, "0")).join("");
       if (hash !== claims.state) throw new Error("Start sign-in from the app again.");
+      platformRegister_(claims.email);
       const expires = Date.now() + 8 * 60 * 60 * 1000;
       response = newAppSession_(claims.email, app, expires);
       if (value?.share === true && app !== "login" && typeof isChecklistApi_ === "function" && isChecklistApi_()) {
@@ -87,7 +92,16 @@ function doPost(event) {
       }
     } else {
       if (claims.state) throw new Error("Finish signing in first.");
-      if (action === "app-session") {
+      platformAccess_(claims.email, app, claims);
+      const linkedApp = action.startsWith("calendar-") ? "cal" :
+        action.startsWith("messages-") ? "messaging" : action === "files-grant" ? "files" : null;
+      if (app === "login" && linkedApp) platformAccess_(claims.email, linkedApp, claims);
+      if (app === "login" && ["list", "add", "remove", "complete", "reopen"].includes(action)) {
+        platformAccess_(claims.email, "checklist", claims);
+      }
+      if (app === "login" && action.startsWith("platform-admin-")) {
+        response = platformAdmin_(claims.email, action, value);
+      } else if (action === "app-session") {
         const target = value?.target;
         if (app !== "login" || !claims.sid || typeof isChecklistApi_ !== "function" || !isChecklistApi_() ||
             !["checklist", "messaging", "schedule", "cal"].includes(target)) throw new Error("Invalid app session request.");
@@ -109,9 +123,10 @@ function doPost(event) {
       } else if (app === "messaging" || (app === "login" && action.startsWith("messages-"))) {
         response = messagingRequest_(claims, action, value);
       } else if (app === "login" && !claims.sid && action === "account") {
-        response = { email: claims.email };
+        response = { email: claims.email, platformAdmin: checklistIsAdmin_(claims.email) };
       } else {
         response = checklistRequest_(claims, action, value);
+        if (app === "login" && action === "account") response.platformAdmin = checklistIsAdmin_(claims.email);
       }
     }
   } catch (error) {
