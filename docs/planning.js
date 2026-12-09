@@ -13,6 +13,9 @@ window.openPlanning = () => {
   let working = false;
   let current;
   let requested = params.get("planning");
+  const related = params.has("forTask") ? { kind: "task", id: params.get("forTask") }
+    : params.has("forEvent") ? { kind: "event", id: params.get("forEvent") } : null;
+  let targets = [];
 
   function node(tag, text) {
     const result = document.createElement(tag);
@@ -32,15 +35,22 @@ window.openPlanning = () => {
       new URLSearchParams({ [item.kind]: item.id });
   }
 
-  function sourceValue(text) {
-    if (!text.trim()) return undefined;
-    const url = new URL(text);
-    for (const [host, kind] of [["checklist.charlesmaus.com", "task"], ["cal.charlesmaus.com", "event"]]) {
-      const id = url.searchParams.get(kind);
-      if (url.protocol === "https:" && url.host === host && id) return { kind, id };
+  const targetKey = target => target ? JSON.stringify([target.kind, target.id]) : "";
+  function showTargets(selected) {
+    const query = fields.linkSearch.value.trim().toLowerCase();
+    fields.linkTarget.replaceChildren(new Option("No linked item", ""));
+    for (const target of targets) {
+      const key = targetKey(target);
+      const label = (target.kind === "task" ? "Checklist" : "Calendar") + " · " + target.title +
+        (target.date ? " · " + target.date.slice(0, 10) : "");
+      if (key === selected || label.toLowerCase().includes(query)) fields.linkTarget.add(new Option(label, key));
     }
-    throw new Error("Paste a direct link to a personal task or event.");
+    if (selected && !Array.from(fields.linkTarget.options).some(option => option.value === selected)) {
+      fields.linkTarget.add(new Option("Keep current link", selected));
+    }
+    fields.linkTarget.value = selected;
   }
+  fields.linkSearch.oninput = () => showTargets(fields.linkTarget.value);
 
   async function work(button, then, feedback = status) {
     if (working) return;
@@ -89,7 +99,19 @@ window.openPlanning = () => {
     fields.title.value = item?.title || "";
     fields.body.value = item?.body || "";
     fields.tag.value = item?.tag || "";
-    fields.link.value = item?.link ? source(item.link) : "";
+    targets = [];
+    showTargets(targetKey(item ? item.link : related));
+    const draft = editing;
+    const feedback = byId("planning-link-status");
+    feedback.textContent = "Loading tasks and events…";
+    cmSession.request("planning-targets").then(result => {
+      if (editing !== draft || !editor.open) return;
+      targets = result.targets.sort((a, b) => a.title.localeCompare(b.title));
+      showTargets(fields.linkTarget.value);
+      feedback.textContent = targets.length ? "" : "No personal tasks or events available.";
+    }).catch(error => {
+      if (editing === draft) feedback.textContent = error.message;
+    });
     fields.pinned.checked = Boolean(item?.pinned);
     fields.mode.value = item?.mode || "fixed";
     fields.every.value = item?.every || 7;
@@ -104,8 +126,6 @@ window.openPlanning = () => {
     const due = byId("planning-due");
     list.replaceChildren();
     due.replaceChildren();
-    const related = params.has("forTask") ? { kind: "task", id: params.get("forTask") }
-      : params.has("forEvent") ? { kind: "event", id: params.get("forEvent") } : null;
     const visible = related ? items.filter(item => item.link?.kind === related.kind && item.link.id === related.id) : items;
     for (const item of visible.slice().sort((a, b) =>
       Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || a.title.localeCompare(b.title))) {
@@ -114,14 +134,15 @@ window.openPlanning = () => {
       const title = node("strong", item.title);
       row.append(title, node("small", names[item.kind] + (item.archived ? " · Archived" : "")));
       row.append(button("Edit", () => showEditor(item.kind, item)));
+      if (item.link) {
+        const anchor = node("a", item.link.kind === "task" ? "Open linked task" : "Open linked event");
+        anchor.href = source(item.link);
+        row.append(anchor);
+      }
       if (item.kind === "note") {
         if (item.tag) row.append(node("small", item.tag));
         if (item.body) row.append(node("p", item.body));
-        if (item.link) {
-          const related = node("a", "Open linked " + item.link.kind);
-          related.href = source(item.link);
-          row.append(related);
-        } else if (!item.archived) {
+        if (!item.link && !item.archived) {
           const create = node("form");
           const label = node("label", "Task title");
           const input = node("input");
@@ -171,7 +192,7 @@ window.openPlanning = () => {
         requested = null;
       }
     }
-    if (!list.children.length) list.append(node("li", related ? "No notes linked to this item." : "No notes, reminders, or routines yet."));
+    if (!list.children.length) list.append(node("li", related ? "No notes, reminders, or routines linked to this item." : "No notes, reminders, or routines yet."));
     for (const item of items.filter(item => item.day && !item.paused && !item.done &&
       (item.snoozed || "") <= today && cmCalendar.shift(item.day, -(item.lead || 0)) <= today)
       .sort((a, b) => a.day.localeCompare(b.day))) {
@@ -231,8 +252,10 @@ window.openPlanning = () => {
     work(event.submitter, async () => {
       const { id, revision, kind } = editing;
       const value = { id, revision, kind, title: fields.title.value, day: fields.day.value };
+      const [targetKind, targetId] = JSON.parse(fields.linkTarget.value || "[]");
+      value.link = targetKind ? { kind: targetKind, id: targetId } : null;
       if (kind === "note") Object.assign(value, { body: fields.body.value, tag: fields.tag.value,
-        pinned: fields.pinned.checked, link: sourceValue(fields.link.value) });
+        pinned: fields.pinned.checked });
       if (kind === "routine") Object.assign(value, { mode: fields.mode.value, every: Number(fields.every.value), lead: Number(fields.lead.value) });
       await cmSession.request("planning-save", value);
       editor.close();

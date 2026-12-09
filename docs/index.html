@@ -17,7 +17,7 @@
   <script src="calendar-preview.js" defer></script>
   <script src="today.js?v=phase3" defer></script>
   <script src="spaces.js?v=phase4" defer></script>
-  <script src="planning.js" defer></script>
+  <script src="planning.js?v=link-picker" defer></script>
   <script src="everyday.js" defer></script>
   <script src="files.js?v=file-rows" defer></script>
   <script src="login.js?v=administration" defer></script>
@@ -145,7 +145,6 @@
               <div id="planning-note-fields" hidden>
                 <label>Note <textarea name="body" maxlength="650" rows="6"></textarea></label>
                 <label>Tag <input name="tag" maxlength="40"></label>
-                <label>Personal task or event link <input name="link" type="url"></label>
                 <label><input type="checkbox" name="pinned"> Pin note</label>
               </div>
               <label id="planning-day-field">Next date <input name="day" type="date"></label>
@@ -154,6 +153,12 @@
                 <label>Repeat every (days) <input name="every" type="number" min="1" max="365" value="7"></label>
                 <label>Remind before (days) <input name="lead" type="number" min="0" max="30" value="0"></label>
               </div>
+              <fieldset>
+                <legend>Link a checklist task or calendar event</legend>
+                <label>Find an item <input name="linkSearch" type="search" placeholder="Search by title or date"></label>
+                <label>Linked item <select name="linkTarget"></select></label>
+                <p id="planning-link-status" role="status"></p>
+              </fieldset>
               <p id="planning-editor-status" role="status"></p>
               <button>Save</button>
               <button id="planning-close" type="button">Close</button>

@@ -30,6 +30,17 @@ function planningRequest_(claims, action, value = {}) {
   const prefix = planningPrefix_(claims.email);
   const today = planningDay_();
   if (action === "planning-list") return { items: planningItems_(store.getProperties(), claims.email), today };
+  if (action === "planning-targets") {
+    const targets = [];
+    for (const [app, kind] of [["checklist", "task"], ["cal", "event"]]) {
+      try { platformAccess_(claims.email, app, claims); } catch { continue; }
+      const prefix = calendarPrefix_(claims.email);
+      const items = kind === "task" ? readChecklist_(store, checklistKey_(claims.email))
+        : Object.entries(store.getProperties()).filter(([key]) => key.startsWith(prefix)).map(([, json]) => JSON.parse(json));
+      targets.push(...items.map(item => ({ kind, id: item.id, title: item.title, date: item.due || item.start })));
+    }
+    return { targets };
+  }
   if (action === "planning-template" || action === "planning-template-status") {
     return planningTemplates_(claims.email, action, value);
   }
@@ -47,13 +58,18 @@ function planningRequest_(claims, action, value = {}) {
       }
       const title = scheduleText_(value.title, 160);
       const updated = { ...item, id: value.id, kind: value.kind, title, revision: Utilities.getUuid() };
+      if (Object.prototype.hasOwnProperty.call(value, "link")) {
+        if (!value.link) delete updated.link;
+        else if (item?.link?.kind !== value.link.kind || item.link.id !== value.link.id) {
+          platformAccess_(claims.email, value.link.kind === "task" ? "checklist" : "cal", claims);
+          updated.link = planningLink_(store, claims.email, value.link);
+        }
+      }
       if (value.kind === "note") {
         if (typeof value.body !== "string" || value.body.length > 650) throw new Error("Use up to 650 characters for the note.");
         updated.body = value.body;
         updated.tag = calendarText_(value.tag || "", 40);
         updated.pinned = value.pinned === true;
-        if (value.link) updated.link = planningLink_(store, claims.email, value.link);
-        else delete updated.link;
       } else {
         if (!scheduleDate_(value.day)) throw new Error("Choose a valid date.");
         if (updated.day !== value.day) delete updated.snoozed;
