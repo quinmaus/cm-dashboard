@@ -31,7 +31,12 @@ function calendarRequest_(claims, action, value = {}) {
       .map(item => ({ day: item.day, title: item.type === "goal" ? "Savings goal · " + item.title
         : showBillTitles ? "Bill due · " + item.title : "Bill due" }))
       .sort((a, b) => a.day.localeCompare(b.day) || a.title.localeCompare(b.title));
-    return { events, tasks, money };
+    const planning = planningItems_(records, claims.email)
+      .filter(item => ["reminder", "routine"].includes(item.kind) && !item.done && !item.paused)
+      .map(item => ({ id: item.id, kind: item.kind, title: item.title, day: item.snoozed || item.day }))
+      .filter(item => item.day && item.day >= from && item.day <= to)
+      .sort((a, b) => a.day.localeCompare(b.day) || a.title.localeCompare(b.title));
+    return { events, tasks, money, planning };
   }
   if (!["calendar-save", "calendar-delete"].includes(action)) throw new Error("Invalid calendar action.");
   const { id, revision } = value;

@@ -18,6 +18,7 @@ let editing;
 let saving = false;
 let tasks = [];
 let money = [];
+let planning = [];
 
 function monthShift(day, count) {
   const first = date(day.slice(0, 7) + "-01");
@@ -48,7 +49,8 @@ function render() {
   for (let day = from; day <= to; day = shift(day, 1)) {
     const targetDay = day;
     const count = events.filter(event => overlaps(event, day)).length +
-      tasks.filter(task => task.due === day).length + money.filter(entry => entry.day === day).length;
+      tasks.filter(task => task.due === day).length +
+      [...money, ...planning].filter(entry => entry.day === day).length;
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.day = day;
@@ -119,13 +121,16 @@ function render() {
     item.append(anchor);
     agenda.append(item);
   }
-  for (const entry of money) {
+  for (const entry of [...money, ...planning]) {
     if (!wholePeriod && entry.day !== selected) continue;
     if (wholePeriod && monthView && entry.day.slice(0, 7) !== selected.slice(0, 7)) continue;
     const item = document.createElement("li");
     const anchor = document.createElement("a");
-    anchor.href = "https://login.charlesmaus.com/#money";
-    anchor.textContent = entry.title + " · " + short(entry.day);
+    anchor.href = entry.kind
+      ? "https://login.charlesmaus.com/?" + new URLSearchParams({ planning: entry.id }) + "#planning"
+      : "https://login.charlesmaus.com/#money";
+    const label = entry.kind === "routine" ? "Routine · " : entry.kind === "reminder" ? "Reminder · " : "";
+    anchor.textContent = label + entry.title + " · " + short(entry.day);
     item.append(anchor);
     agenda.append(item);
   }
@@ -139,6 +144,7 @@ async function refresh() {
   events = [];
   tasks = [];
   money = [];
+  planning = [];
   byId("retry").hidden = true;
   status.textContent = "Loading events…";
   render();
@@ -148,6 +154,7 @@ async function refresh() {
     events = response.events;
     tasks = response.tasks || [];
     money = response.money || [];
+    planning = response.planning || [];
     ready = true;
     status.textContent = "";
     render();
