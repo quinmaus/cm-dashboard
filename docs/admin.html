@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Administration | CM Apps</title>
   <link rel="stylesheet" href="theme.css?v=workspace">
+  <link rel="stylesheet" href="admin.css?v=layout">
   <script src="config.js" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
   <script src="admin.js" defer></script>
 </head>
-<body>
+<body class="admin-page">
   <main>
     <a href="/">Back to CM Apps</a>
     <h1>Administration</h1>
@@ -19,7 +20,7 @@
         <h2>App availability</h2>
         <form id="app-policy">
           <fieldset id="paused-apps"><legend>Temporarily disabled apps</legend></fieldset>
-          <button>Save availability</button>
+          <button class="primary">Save availability</button>
         </form>
       </section>
       <section class="card">
@@ -30,10 +31,14 @@
           <p id="account-state"></p>
           <fieldset id="restricted-apps"><legend>Apps this user cannot access</legend></fieldset>
           <p><label><input type="checkbox" name="banned"> Ban this account</label></p>
-          <button>Save user access</button>
-          <button type="button" id="revoke">Revoke sessions</button>
-          <button type="button" id="delete-account">Delete CM Apps account</button>
-          <p>Deletion blocks future sign-in and clears private CM Apps data. Shared content, Google accounts, and Seafile files are retained.</p>
+          <div class="admin-actions">
+            <button class="primary">Save user access</button>
+            <button type="button" id="revoke">Revoke sessions</button>
+          </div>
+          <div class="admin-delete">
+            <button type="button" id="delete-account">Delete CM Apps account</button>
+            <p>Deletion blocks future sign-in and clears private CM Apps data. Shared content, Google accounts, and Seafile files are retained.</p>
+          </div>
         </form>
       </section>
     </div>

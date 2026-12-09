@@ -1,0 +1,58 @@
+body.admin-page { display: block; }
+
+.admin-page main {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: clamp(1rem, 4vw, 3rem);
+}
+
+.admin-page h1 {
+  margin: .55em 0 .4em;
+  font-size: clamp(1.8rem, 5vw, 3.5rem);
+}
+
+#admin-controls:not([hidden]) {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+
+#admin-controls > .card {
+  min-width: 0;
+  padding: clamp(1rem, 2.5vw, 1.75rem);
+}
+
+#admin-controls h2 { margin-top: 0; }
+#admin-controls form { display: grid; gap: 1rem; }
+#admin-controls form > button { justify-self: start; }
+#admin-controls form > p, .admin-delete p { margin: 0; }
+#account-state:empty, #admin-status:empty { display: none; }
+
+#admin-controls fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: .65rem .9rem;
+  border: 1px solid var(--line);
+  border-radius: .7rem;
+}
+
+#admin-controls input[type="email"] {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: .35rem;
+}
+
+#admin-controls input[type="checkbox"] { margin: 0 .35rem 0 0; }
+#admin-controls label { cursor: pointer; }
+#admin-controls fieldset label { display: block; padding-block: .25rem; }
+.admin-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.admin-delete { border-top: 1px solid var(--line); padding-top: 1rem; }
+.admin-delete p { margin-top: .5rem; font-size: .9rem; }
+#delete-account:not(:disabled) { color: #8c2f2f; }
+
+@media (min-width: 48rem) {
+  #admin-controls:not([hidden]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); }
+}
