@@ -41,6 +41,13 @@ body:not(.is-signed-in) .app-nav { display: none; }
 .today-head h1 { margin: 0; font-size: clamp(2.5rem, 5.5vw, 4.25rem); }
 #today-date { margin: 0 0 .15rem; color: var(--accent); font-size: .92rem; font-weight: 700; }
 .today-head #quick-add { padding: .6rem 1rem; }
+[data-theme="dark"] .today {
+  background: var(--surface);
+  border-color: var(--line);
+}
+[data-theme="dark"] .today-grid section { background: var(--page); }
+[data-theme="dark"] .today details { border-color: var(--line); }
+[data-theme="dark"] :is(#quick-add, #capture button:not([type])) { color: var(--page); }
 .today-grid { display: grid; gap: .85rem; margin-block: 1rem; }
 .dashboard-columns, .dashboard-work { display: grid; gap: .85rem; min-width: 0; align-self: start; }
 .dashboard-columns { grid-column: 1 / -1; }
