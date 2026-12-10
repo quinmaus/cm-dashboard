@@ -4,9 +4,9 @@ const id = name => document.getElementById(name);
 const status = id("status");
 const readScope = "https://www.googleapis.com/auth/gmail.readonly";
 const sendScope = "https://www.googleapis.com/auth/gmail.send";
-const trashScope = "https://www.googleapis.com/auth/gmail.modify";
+const modifyScope = "https://www.googleapis.com/auth/gmail.modify";
 let email, token, page, request = 0, folder = "INBOX", query = "";
-let trashToken, trashExpires = 0;
+let modifyToken, modifyExpires = 0;
 let replyTo;
 
 async function gmail(path, options = {}, accessToken = token) {
@@ -32,8 +32,8 @@ async function gmail(path, options = {}, accessToken = token) {
 
 function lock(error) {
   token = undefined;
-  trashToken = undefined;
-  trashExpires = 0;
+  modifyToken = undefined;
+  modifyExpires = 0;
   id("mailbox").hidden = true;
   id("messages").replaceChildren();
   id("message").textContent = "Select a message to read it.";
@@ -132,23 +132,27 @@ async function openMessage(messageId) {
   reply.onclick = () => compose(message);
   const remove = document.createElement("button");
   remove.textContent = "Delete";
-  remove.onclick = () => trashMessage(message, remove);
-  id("message").replaceChildren(title, sender, body, reply, " ", remove, " ", original);
+  remove.onclick = () => changeMessage(message, remove, "trash");
+  const archive = document.createElement("button");
+  archive.textContent = "Archive";
+  archive.hidden = !message.labelIds?.includes("INBOX");
+  archive.onclick = () => changeMessage(message, archive, "archive");
+  id("message").replaceChildren(title, sender, body, reply, " ", archive, " ", remove, " ", original);
 }
 
-function authorizeTrash() {
+function authorizeModify() {
   const oauth = window.google?.accounts?.oauth2;
   if (!oauth) return Promise.reject(new Error("Gmail authorization is unavailable. Refresh and try again."));
   return new Promise((resolve, reject) => {
     const client = oauth.initTokenClient({
       client_id: window.CM_GMAIL_CLIENT_ID,
-      scope: trashScope,
+      scope: modifyScope,
       include_granted_scopes: false,
       login_hint: email,
       error_callback: () => reject(new Error("Gmail authorization was closed or blocked.")),
       callback: result => {
-        if (!result.access_token || !oauth.hasGrantedAllScopes(result, trashScope)) {
-          reject(new Error(result.error_description || "Gmail permission to move messages to Trash was declined."));
+        if (!result.access_token || !oauth.hasGrantedAllScopes(result, modifyScope)) {
+          reject(new Error(result.error_description || "Permission to change Gmail messages was declined."));
         } else resolve(result);
       }
     });
@@ -156,29 +160,33 @@ function authorizeTrash() {
   });
 }
 
-async function trashMessage(message, button) {
-  if (!window.confirm("Move this message to Gmail Trash?")) return;
-  button.disabled = true;
+async function changeMessage(message, button, action) {
+  const trash = action === "trash";
+  if (trash && !window.confirm("Move this message to Gmail Trash?")) return;
+  const buttons = [...id("message").querySelectorAll("button")];
+  for (const control of buttons) control.disabled = true;
   try {
-    if (!trashToken || Date.now() >= trashExpires) {
-      const result = await authorizeTrash();
+    if (!modifyToken || Date.now() >= modifyExpires) {
+      const result = await authorizeModify();
       const profile = await gmail("profile", {}, result.access_token);
       if (profile.emailAddress.toLowerCase() !== email.toLowerCase()) {
-        throw new Error("Authorize Trash using your invited email address.");
+        throw new Error("Authorize Gmail using your invited email address.");
       }
-      trashToken = result.access_token;
-      trashExpires = Date.now() + Number(result.expires_in) * 1000 - 30000;
+      modifyToken = result.access_token;
+      modifyExpires = Date.now() + Number(result.expires_in) * 1000 - 30000;
     }
     await checkAccess();
-    await gmail("messages/" + encodeURIComponent(message.id) + "/trash", { method: "POST" }, trashToken);
+    const options = { method: "POST" };
+    if (!trash) options.body = JSON.stringify({ removeLabelIds: ["INBOX"] });
+    await gmail("messages/" + encodeURIComponent(message.id) + (trash ? "/trash" : "/modify"), options, modifyToken);
     if (button.isConnected) id("message").textContent = "Select a message to read it.";
     await list();
-    status.textContent = "Moved to Gmail Trash.";
+    status.textContent = trash ? "Moved to Gmail Trash." : "Archived.";
   } catch (error) {
-    trashToken = undefined;
+    modifyToken = undefined;
     report(error);
   } finally {
-    button.disabled = false;
+    for (const control of buttons) control.disabled = false;
   }
 }
 
