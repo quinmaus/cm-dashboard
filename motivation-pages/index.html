@@ -6,11 +6,11 @@
   <title>Motivation | CM Apps</title>
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="appearance.css">
-  <link rel="stylesheet" href="motivation.css">
+  <link rel="stylesheet" href="motivation.css?v=checklist-import">
   <script src="config.js" defer></script>
   <script src="session.js" defer></script>
   <script src="appearance.js?v=app-access" defer></script>
-  <script src="motivation.js" defer></script>
+  <script src="motivation.js?v=checklist-import" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -49,6 +49,7 @@
       <div class="task-columns">
         <section class="card panel">
           <h2>Task store</h2>
+          <button id="import-checklist" type="button">Add from Checklist</button>
           <form id="create">
             <label>Task <input name="title" maxlength="80" required></label>
             <label>Points <input name="points" type="number" min="1" max="10000" required></label>
@@ -62,6 +63,18 @@
         </section>
       </div>
     </div>
+    <dialog id="import-dialog" aria-labelledby="import-heading">
+      <form id="import-form">
+        <h2 id="import-heading">Add from Checklist</h2>
+        <p>Select unfinished tasks and set their points.</p>
+        <p id="import-status" role="status"></p>
+        <div id="import-tasks"></div>
+        <div class="task-actions">
+          <button id="import-submit" class="primary" disabled>Add selected tasks</button>
+          <button id="import-cancel" type="button">Cancel</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="claim-dialog">
       <form id="claim">
         <h2 id="claim-title"></h2>

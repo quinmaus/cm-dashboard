@@ -17,7 +17,27 @@ function motivationRequest_(claims, action, value = {}) {
       if (state.scores[period]?.date !== date) state.scores[period] = { date, points: 0 };
     }
     const integer = (number, max) => Number.isInteger(number) && number >= 1 && number <= max;
-    if (action === "motivation-goals") {
+    if (action === "motivation-checklist" || action === "motivation-import") {
+      platformAccess_(claims.email, "checklist", claims);
+      const tasks = readChecklist_(store, checklistKey_(claims.email)).filter(task => !task.done);
+      const imported = new Set(state.tasks.map(task => task.checklistId));
+      const available = new Map(tasks.filter(task => !imported.has(task.id)).map(task => [task.id, task]));
+      if (action === "motivation-checklist") {
+        return { tasks: [...available.values()].map(({ id, title }) => ({ id, title })), slots: 12 - state.tasks.length };
+      }
+      const entries = value.entries;
+      if (!Array.isArray(entries) || !entries.length || entries.length > 12 - state.tasks.length) {
+        throw new Error("Select tasks that fit in the available store slots.");
+      }
+      for (const entry of entries) {
+        const task = entry && available.get(entry.id);
+        if (!task || !integer(entry.points, 10000)) {
+          throw new Error("Choose available Checklist tasks and enter 1 to 10,000 points for each.");
+        }
+        available.delete(task.id);
+        state.tasks.push({ id: Utilities.getUuid(), title: task.title.slice(0, 80), points: entry.points, checklistId: task.id });
+      }
+    } else if (action === "motivation-goals") {
       for (const period of Object.keys(periods)) {
         if (!integer(value[period], 1000000)) throw new Error("Enter positive point goals up to 1,000,000.");
         state.goals[period] = value[period];

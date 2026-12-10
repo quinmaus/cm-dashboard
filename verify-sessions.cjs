@@ -584,3 +584,20 @@ for (const [operation, fields] of [["access", { banned: false, apps: ["cal"] }],
   assert.match(delegated(operation, { email: delegate.toUpperCase(), ...fields }).error, /Only the owner/);
   assert.match(admin(operation, { email: "OWNER@example.com", ...fields }).error, /other than the owner/);
 }
+const importEmail = "owner@example.com";
+const importChecklist = signIn(importEmail, "checklist").token;
+const importMotivation = signIn(importEmail, "motivation").token;
+const checklistSource = crypto.randomUUID();
+const checklistDone = crypto.randomUUID();
+for (const [id, title] of [[checklistSource, "Clean the desk"], [checklistDone, "Already finished"]]) {
+  call({token:importChecklist, action:"add", value:{id, title}});
+}
+call({token:importChecklist, action:"complete", value:checklistDone});
+const importing = (action, value) => call({app:"motivation", token:importMotivation, action:"motivation-"+action, value});
+assert.ok(importing("checklist").tasks.some(task => task.id === checklistSource));
+assert.ok(!importing("checklist").tasks.some(task => task.id === checklistDone));
+assert.match(importing("import", {entries:[{id:checklistSource,points:7},{id:checklistDone,points:7}]}).error, /available/);
+assert.equal(importing("list").tasks.length, 0);
+assert.equal(importing("import", {entries:[{id:checklistSource,points:7}]}).tasks[0].points, 7);
+assert.ok(call({token:importChecklist, action:"list"}).tasks.some(task => task.id === checklistSource));
+assert.match(importing("import", {entries:[{id:checklistSource,points:7}]}).error, /available/);

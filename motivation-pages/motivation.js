@@ -5,6 +5,10 @@ const status = byId("status");
 const workspace = byId("workspace");
 const goals = byId("goals");
 const claimDialog = byId("claim-dialog");
+const importDialog = byId("import-dialog");
+const importStatus = byId("import-status");
+const importSubmit = byId("import-submit");
+let importSlots = 0;
 const periods = { daily: "Daily", weekly: "Weekly", monthly: "Monthly" };
 let state, claimId, busy = false, clockOffset = 0, loadedDay;
 
@@ -75,11 +79,11 @@ const mountainDay = date => new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit"
 }).format(date);
 
-async function save(action, value, after) {
+async function save(action, value, after, feedback = status) {
   if (busy) return;
   busy = true;
-  workspace.inert = claimDialog.inert = true;
-  status.textContent = "";
+  workspace.inert = claimDialog.inert = importDialog.inert = true;
+  feedback.textContent = "";
   try {
     state = await cmSession.request("motivation-" + action, value);
     clockOffset = state.now - Date.now();
@@ -87,12 +91,70 @@ async function save(action, value, after) {
     after?.();
     render();
   } catch (error) {
-    status.textContent = error.message;
+    feedback.textContent = error.message;
   } finally {
-    workspace.inert = claimDialog.inert = false;
+    workspace.inert = claimDialog.inert = importDialog.inert = false;
     busy = false;
   }
 }
+
+const selectedImports = () => [...byId("import-tasks").querySelectorAll("input[type=checkbox]:checked")];
+byId("import-checklist").onclick = async () => {
+  const list = byId("import-tasks");
+  list.replaceChildren();
+  importSubmit.disabled = true;
+  importStatus.textContent = "Loading Checklist tasks…";
+  importDialog.showModal();
+  try {
+    const { tasks, slots } = await cmSession.request("motivation-checklist");
+    importSlots = slots;
+    for (const task of tasks) {
+      const row = element("div");
+      row.className = "import-task";
+      const pick = element("input");
+      pick.type = "checkbox";
+      pick.value = task.id;
+      pick.disabled = slots <= 0;
+      const name = element("label");
+      name.append(pick, task.title);
+      const points = element("input");
+      points.type = "number";
+      points.min = 1;
+      points.max = 10000;
+      points.required = true;
+      points.value = 5;
+      points.disabled = true;
+      points.setAttribute("aria-label", "Points for " + task.title);
+      const award = element("label", "Points");
+      award.append(points);
+      pick.onchange = () => {
+        points.disabled = !pick.checked;
+        const count = selectedImports().length;
+        importSubmit.disabled = !count || count > importSlots;
+        importStatus.textContent = count > importSlots ? "Choose up to " + importSlots + " tasks." : "";
+      };
+      row.append(name, award);
+      list.append(row);
+    }
+    importStatus.textContent = slots <= 0 ? "Your task store is full." :
+      tasks.length ? "" : "No unfinished Checklist tasks are available to add.";
+  } catch (error) {
+    importStatus.textContent = error.message;
+  }
+};
+byId("import-form").onsubmit = event => {
+  event.preventDefault();
+  const entries = selectedImports().map(pick => ({
+    id: pick.value, points: pick.closest(".import-task").querySelector('input[type="number"]').valueAsNumber
+  }));
+  if (!entries.length || entries.length > importSlots) return;
+  save("import", { entries }, () => {
+    importDialog.close();
+    status.textContent = entries.length === 1 ? "Added 1 task from Checklist." : "Added " + entries.length + " tasks from Checklist.";
+  }, importStatus);
+};
+byId("import-cancel").onclick = () => importDialog.close();
+importDialog.addEventListener("cancel", event => { if (busy) event.preventDefault(); });
 
 function updateTimers() {
   const now = Date.now() + clockOffset;
