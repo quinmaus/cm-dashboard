@@ -48,13 +48,61 @@ const header = (message, key) => message.payload?.headers?.find(item => item.nam
 const decode = raw => new TextDecoder().decode(Uint8Array.from(
   atob(raw.replace(/-/g, "+").replace(/_/g, "/")), char => char.charCodeAt(0)));
 
-function plainPart(part) {
-  if (!part.filename && part.mimeType === "text/plain" && part.body?.data) return decode(part.body.data);
+function messagePart(part, mimeType) {
+  if (part.filename || part.mimeType === "message/rfc822") return "";
+  if (part.mimeType === mimeType && part.body?.data) return decode(part.body.data);
   for (const child of part.parts || []) {
-    const text = plainPart(child);
+    const text = messagePart(child, mimeType);
     if (text) return text;
   }
   return "";
+}
+
+function formattedBody(html) {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  const allowed = new Set("a b blockquote br caption code dd div dl dt em h1 h2 h3 h4 h5 h6 hr i li ol p pre s small span strong sub sup table tbody td th thead tr u ul".split(" "));
+  const omitted = new Set(["script", "style", "head", "iframe", "object", "form", "svg", "math", "template"]);
+  function appendSafe(parent, children) {
+    for (const child of children) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        parent.append(child.textContent);
+      } else if (child.nodeType === Node.ELEMENT_NODE && !omitted.has(child.localName)) {
+        const tag = child.localName;
+        const element = allowed.has(tag) ? document.createElement(tag) : parent;
+        if (tag === "a") {
+          const href = child.getAttribute("href")?.trim();
+          if (/^https?:\/\//i.test(href || "")) {
+            element.href = href;
+            element.target = "_blank";
+            element.rel = "noopener noreferrer";
+          }
+        }
+        appendSafe(element, child.childNodes);
+        if (element !== parent) parent.append(element);
+      }
+    }
+  }
+  const body = document.createElement("div");
+  body.className = "mail-body";
+  appendSafe(body, template.content.childNodes);
+  return body;
+}
+
+function plainBody(text) {
+  const body = document.createElement("pre");
+  let offset = 0;
+  for (const match of text.matchAll(/\[([^\]\r\n]+)\]\((https?:\/\/[^\s)]+)\)/gi)) {
+    const link = document.createElement("a");
+    link.textContent = match[1];
+    link.href = match[2];
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    body.append(text.slice(offset, match.index), link);
+    offset = match.index + match[0].length;
+  }
+  body.append(text.slice(offset));
+  return body;
 }
 
 async function openMessage(messageId) {
@@ -64,8 +112,12 @@ async function openMessage(messageId) {
   title.textContent = header(message, "subject") || "(No subject)";
   const sender = document.createElement("p");
   sender.textContent = header(message, "from");
-  const body = document.createElement("pre");
-  body.textContent = plainPart(message.payload || {}) || message.snippet || "No plain-text preview.";
+  const payload = message.payload || {};
+  const html = messagePart(payload, "text/html");
+  let body = html ? formattedBody(html) : null;
+  if (!body?.textContent.trim()) {
+    body = plainBody(messagePart(payload, "text/plain") || message.snippet || "No message preview.");
+  }
   const original = document.createElement("a");
   original.href = "https://mail.google.com/mail/?authuser=" + encodeURIComponent(email) + "#all/" + encodeURIComponent(message.id);
   original.textContent = "Open in Gmail";

@@ -7,6 +7,9 @@
 #messages { list-style: none; padding: 0; margin: 0; }
 #messages button { text-align: left; width: 100%; margin-bottom: .4rem; overflow-wrap: anywhere; }
 #message pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+.mail-body { margin-block: 1rem; overflow-wrap: anywhere; overflow-x: auto; }
+.mail-body table { max-width: 100%; border-collapse: collapse; }
+.mail-body td, .mail-body th { padding: .25rem; vertical-align: top; }
 #composer { width: min(36rem, 95vw); }
 #composer label { display: grid; margin-block: .6rem; }
 @media (min-width: 48rem) {
