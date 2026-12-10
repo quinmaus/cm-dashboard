@@ -9,7 +9,7 @@
   <script src="config.js" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
   <script src="appearance.js" defer></script>
-  <script src="admin.js?v=admin-audit" defer></script>
+  <script src="admin.js?v=admin-levels" defer></script>
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body class="admin-page">
@@ -18,7 +18,12 @@
     <h1>Administration</h1>
     <p id="admin-status" role="status">Checking administrator access…</p>
     <div id="admin-controls" hidden>
-      <section class="card">
+      <section class="card admin-wide" id="system-availability" hidden>
+        <h2>CM Apps availability</h2>
+        <p id="system-status"></p>
+        <button type="button" id="system-toggle"></button>
+      </section>
+      <section class="card" id="app-availability">
         <h2>App availability</h2>
         <form id="app-policy">
           <fieldset id="paused-apps"><legend>Temporarily disabled apps</legend></fieldset>
@@ -34,12 +39,12 @@
           <label><input type="checkbox" name="emailInvited"> Invite to CM Email</label>
           <label><input type="checkbox" name="motivationInvited"> Invite to Motivation</label>
           <fieldset id="restricted-apps"><legend>Apps this user cannot access</legend></fieldset>
-          <p><label><input type="checkbox" name="banned"> Ban this account</label></p>
+          <p id="ban-control"><label><input type="checkbox" name="banned"> Ban this account</label></p>
           <div class="admin-actions">
             <button class="primary">Save user access</button>
             <button type="button" id="revoke">Revoke sessions</button>
           </div>
-          <div class="admin-delete">
+          <div class="admin-delete" id="delete-control">
             <button type="button" id="delete-account">Delete CM Apps account</button>
             <p>Deletion blocks future sign-in and clears private CM Apps data. Shared content, Google accounts, and Seafile files are retained.</p>
           </div>
@@ -50,7 +55,13 @@
         <ul id="administrator-list"></ul>
         <form id="administrator-form">
           <label>Account email <input type="email" name="email" list="known-accounts" maxlength="254" required></label>
-          <button class="primary">Grant administrator access</button>
+          <label>Level <select name="level" id="administrator-level">
+            <option value="1">Level 1</option>
+            <option value="2">Level 2</option>
+            <option value="3">Level 3</option>
+            <option value="4">Level 4</option>
+          </select></label>
+          <button class="primary">Save administrator level</button>
         </form>
       </section>
       <section class="card admin-wide" id="admin-audit" hidden>

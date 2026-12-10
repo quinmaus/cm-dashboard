@@ -92,7 +92,7 @@ function doPost(event) {
       }
     } else {
       if (claims.state) throw new Error("Finish signing in first.");
-      platformAccess_(claims.email, app, claims);
+      platformAccess_(claims.email, app, claims, action);
       const linkedApp = action.startsWith("calendar-") ? "cal" :
         action.startsWith("messages-") ? "messaging" : action === "files-grant" ? "files" : null;
       if (app === "login" && linkedApp) platformAccess_(claims.email, linkedApp, claims);

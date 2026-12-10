@@ -2,14 +2,23 @@ const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "files", "em
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
 const PLATFORM_AUDIT_PREFIX = "platform.audit.";
+const PLATFORM_MAINTENANCE_KEY = "platform.maintenance";
 
-function platformIsAdmin_(email) {
-  if (checklistIsAdmin_(email)) return true;
-  const store = PropertiesService.getScriptProperties();
-  const account = JSON.parse(store.getProperty(platformUserKey_(email)) || "{}");
-  return account.administrator === true && !account.banned && !account.deleted;
+function platformAccountLevel_(account) {
+  return Number.isInteger(account.adminLevel) ? account.adminLevel : account.administrator === true ? 1 : 0;
 }
 
+function platformAdminLevel_(email) {
+  if (!email) return 0;
+  if (checklistIsAdmin_(email)) return 5;
+  const store = PropertiesService.getScriptProperties();
+  const account = JSON.parse(store.getProperty(platformUserKey_(email)) || "{}");
+  return account.banned || account.deleted ? 0 : platformAccountLevel_(account);
+}
+
+function platformIsAdmin_(email) {
+  return platformAdminLevel_(email) > 0;
+}
 function platformAuditEntry_(actor, action, target = "", details = {}) {
   const at = new Date().toISOString();
   const id = at + "." + Utilities.getUuid();
@@ -20,11 +29,16 @@ function platformUserKey_(email) {
   return PLATFORM_USER_PREFIX + emailDigest_(email.toLowerCase());
 }
 
-function platformAccess_(email, app, claims) {
+function platformAccess_(email, app, claims, action) {
   const store = PropertiesService.getScriptProperties();
   const policy = email ? JSON.parse(store.getProperty(platformUserKey_(email)) || "{}") : {};
   if (policy.banned || policy.deleted) throw new Error("This CM Apps account is blocked.");
   if (claims && claims.generation !== policy.generation) throw new Error("Sign in again.");
+  if (store.getProperty(PLATFORM_MAINTENANCE_KEY) === "true") {
+    const recovery = app === "login" && platformAdminLevel_(email) >= 3 &&
+      (!claims || action === "account" || action === "signout" || action?.startsWith("platform-admin-"));
+    if (!recovery) throw new Error("CM Apps is temporarily disabled.");
+  }
   if (JSON.parse(store.getProperty(PLATFORM_PAUSED_KEY) || "[]").includes(app)) {
     throw new Error("This app is temporarily unavailable.");
   }
@@ -57,8 +71,18 @@ function platformAdmin_(actor, action, value = {}) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const owner = checklistIsAdmin_(actor);
-    if (!platformIsAdmin_(actor)) throw new Error("Administrator access is required.");
+    const level = platformAdminLevel_(actor);
+    const owner = level === 5;
+    if (!level) throw new Error("Administrator access is required.");
+    const maintenance = store.getProperty(PLATFORM_MAINTENANCE_KEY) === "true";
+    if (maintenance && level < 3) throw new Error("CM Apps is temporarily disabled.");
+    if (action === "platform-admin-maintenance") {
+      if (level < 3) throw new Error("Level 3 administrator access is required.");
+      if (typeof value.disabled !== "boolean") throw new Error("Choose a valid system status.");
+      store.setProperties({ [PLATFORM_MAINTENANCE_KEY]: String(value.disabled),
+        ...platformAuditEntry_(actor, value.disabled ? "Disabled CM Apps" : "Re-enabled CM Apps") });
+      return {};
+    }
     if (action === "platform-admin-audit") {
       if (!owner) throw new Error("Only the owner can view the audit log.");
       const records = store.getProperties();
@@ -85,11 +109,14 @@ function platformAdmin_(actor, action, value = {}) {
         }
       }
       store.setProperties(platformAuditEntry_(actor, "Opened user management"));
-      return { owner, accounts: [...accounts.values()].filter(account => !checklistIsAdmin_(account.email))
+      return { owner, level, maintenance, accounts: [...accounts.values()].filter(account => !checklistIsAdmin_(account.email))
+        .map(({ generation, ...account }) => ({ ...account, adminLevel: platformAccountLevel_(account) }))
         .sort((a, b) => a.email.localeCompare(b.email)), paused: JSON.parse(store.getProperty(PLATFORM_PAUSED_KEY) || "[]") };
     }
     if (action === "platform-admin-pause") {
+      if (level < 2) throw new Error("Level 2 administrator access is required.");
       const paused = platformValidateApps_(value.apps);
+      if (!owner && paused.length > 2) throw new Error("You can disable up to two apps at a time.");
       const previous = JSON.parse(store.getProperty(PLATFORM_PAUSED_KEY) || "[]");
       store.setProperties({ [PLATFORM_PAUSED_KEY]: JSON.stringify(paused),
         ...platformAuditEntry_(actor, "Changed app availability", "", { previous, paused }) });
@@ -100,34 +127,46 @@ function platformAdmin_(actor, action, value = {}) {
         checklistIsAdmin_(email)) throw new Error("Choose a valid email other than the owner.");
     const key = platformUserKey_(email);
     const account = JSON.parse(store.getProperty(key) || JSON.stringify({ email }));
-    if (!owner && (account.administrator || email.toLowerCase() === actor.toLowerCase())) {
+    const targetLevel = platformAccountLevel_(account);
+    if (!owner && (targetLevel || email.toLowerCase() === actor.toLowerCase())) {
       throw new Error("Only the owner can manage administrator accounts.");
     }
     if (action === "platform-admin-role") {
-      if (!owner) throw new Error("Only the owner can manage administrator roles.");
-      if (typeof value.administrator !== "boolean") throw new Error("Choose an administrator role.");
-      if (value.administrator && (account.banned || account.deleted)) throw new Error("Choose an active account.");
-      account.administrator = value.administrator;
+      const nextLevel = value.level;
+      if (!Number.isInteger(nextLevel) || nextLevel < 0 || nextLevel > 4) throw new Error("Choose a valid administrator level.");
+      if (!owner && (level < 4 || nextLevel < 1 || nextLevel > 2)) {
+        throw new Error("Only the owner can change roles or grant levels above 2.");
+      }
+      if (nextLevel && (account.banned || account.deleted)) throw new Error("Choose an active account.");
+      account.adminLevel = nextLevel;
+      delete account.administrator;
       store.setProperties({ [key]: JSON.stringify(account), ...platformAuditEntry_(actor,
-        account.administrator ? "Granted administrator access" : "Revoked administrator access", account.email) });
+        nextLevel ? "Set administrator level" : "Revoked administrator access", account.email,
+        { previousLevel: targetLevel, level: nextLevel }) });
       return {};
     }
     if (action === "platform-admin-access") {
       if (account.deleted) throw new Error("This account has been deleted.");
       if (typeof value.banned !== "boolean") throw new Error("Choose an account status.");
+      if (!owner && value.banned !== Boolean(account.banned)) throw new Error("Only the owner can ban or unban users.");
+      for (const invite of ["emailInvited", "motivationInvited"]) {
+        if (typeof value[invite] !== "boolean" || value[invite] === Boolean(account[invite])) continue;
+        if (level < (value[invite] ? 2 : 3)) throw new Error("Your level cannot change this invitation.");
+        account[invite] = value[invite];
+      }
       account.restricted = platformValidateApps_(value.apps);
       if (value.banned && !account.banned) account.generation = Utilities.getUuid();
-      if (typeof value.motivationInvited === "boolean") account.motivationInvited = value.motivationInvited;
       account.banned = value.banned;
-      if (typeof value.emailInvited === "boolean") account.emailInvited = value.emailInvited;
       store.setProperties({ [key]: JSON.stringify(account), ...platformAuditEntry_(actor, "Changed user access", account.email, {
         banned: account.banned, restricted: account.restricted, emailInvited: Boolean(account.emailInvited),
         motivationInvited: Boolean(account.motivationInvited)
       }) });
     } else if (action === "platform-admin-delete") {
+      if (!owner) throw new Error("Only the owner can delete users.");
       if (value.confirm !== account.email) throw new Error("Type the account email to confirm deletion.");
       account.deleted = account.banned = true;
-      account.administrator = false;
+      account.adminLevel = 0;
+      delete account.administrator;
       account.generation = Utilities.getUuid();
       store.setProperties({ [key]: JSON.stringify(account), ...platformAuditEntry_(actor, "Deleted account", account.email) });
       platformDeletePrivateData_(store, account.email);

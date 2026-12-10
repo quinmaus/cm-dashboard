@@ -8,6 +8,8 @@ const status = byId("admin-status");
 const apps = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", files: "Files", email: "Email", motivation: "Motivation" };
 let accounts = [];
 let owner = false;
+let level = 0;
+let maintenance = false;
 let auditCursor;
 
 for (const group of ["paused-apps", "restricted-apps"]) {
@@ -36,13 +38,19 @@ function showAccount() {
   userForm.elements.emailInvited.checked = Boolean(account?.emailInvited);
   userForm.elements.banned.checked = Boolean(account?.banned);
   byId("account-state").textContent = account?.deleted ? "Deleted" : account?.banned ? "Banned" :
-    account?.administrator ? "Administrator" : account ? "Active" : "";
+    account?.adminLevel ? "Administrator · Level " + account.adminLevel : account ? "Active" : "";
+  for (const field of ["emailInvited", "motivationInvited"]) {
+    const input = userForm.elements[field];
+    input.disabled = level < (input.checked ? 3 : 2);
+  }
   byId("delete-account").disabled = !account || Boolean(account.deleted);
 }
 
 async function refresh() {
   const data = await cmSession.request("platform-admin-list");
   owner = data.owner;
+  level = data.level;
+  maintenance = data.maintenance;
   accounts = data.accounts;
   byId("known-accounts").replaceChildren(...accounts.map(account => {
     const option = document.createElement("option");
@@ -51,15 +59,24 @@ async function refresh() {
   }));
   showApps("paused-apps", data.paused);
   showAccount();
-  byId("admin-roles").hidden = byId("admin-audit").hidden = !owner;
-  if (owner) {
-    const rows = accounts.filter(account => account.administrator).map(account => {
+  byId("app-availability").hidden = level < 2;
+  byId("system-availability").hidden = level < 3;
+  byId("system-toggle").textContent = maintenance ? "Re-enable CM Apps" : "Temporarily disable CM Apps";
+  byId("system-status").textContent = maintenance ? "CM Apps is temporarily disabled." : "CM Apps is available.";
+  byId("ban-control").hidden = byId("delete-control").hidden = !owner;
+  byId("admin-audit").hidden = !owner;
+  byId("admin-roles").hidden = level < 4;
+  for (const option of byId("administrator-level").options) option.hidden = !owner && Number(option.value) > 2;
+  if (level >= 4) {
+    const rows = accounts.filter(account => account.adminLevel).map(account => {
       const row = document.createElement("li");
+      row.append(account.email + " · Level " + account.adminLevel + " ");
+      if (!owner) return row;
       const revoke = document.createElement("button");
       revoke.type = "button";
       revoke.textContent = "Remove administrator role";
-      revoke.onclick = () => save("role", { email: account.email, administrator: false });
-      row.append(account.email + " ", revoke);
+      revoke.onclick = () => save("role", { email: account.email, level: 0 });
+      row.append(revoke);
       return row;
     });
     byId("administrator-list").replaceChildren(...rows);
@@ -83,9 +100,11 @@ async function refreshAudit(older = false) {
       for (const [key, value] of Object.entries(entry.details || {})) {
         const detail = document.createElement("small");
         const labels = { previous: "Previously paused", paused: "Paused", restricted: "Restricted",
-          banned: "Banned", emailInvited: "Email invite", motivationInvited: "Motivation invite" };
+          banned: "Banned", emailInvited: "Email invite", motivationInvited: "Motivation invite",
+          previousLevel: "Previous level", level: "Level" };
         detail.textContent = (labels[key] || key) + " · " + (Array.isArray(value)
-          ? value.map(app => apps[app] || app).join(", ") || "None" : value ? "Yes" : "No");
+          ? value.map(app => apps[app] || app).join(", ") || "None"
+          : typeof value === "boolean" ? value ? "Yes" : "No" : String(value));
         row.append(detail);
       }
       list.append(row);
@@ -113,11 +132,16 @@ async function save(action, data) {
 }
 
 email.addEventListener("input", showAccount);
+byId("system-toggle").onclick = () => {
+  if (maintenance || window.confirm("Temporarily disable CM Apps for all users? Level 3 and higher administrators can re-enable it.")) {
+    save("maintenance", { disabled: !maintenance });
+  }
+};
 byId("administrator-form").onsubmit = event => {
   event.preventDefault();
   const address = event.currentTarget.elements.email.value;
   if (window.confirm("Grant administrator access to " + address + "?")) {
-    save("role", { email: address, administrator: true });
+    save("role", { email: address, level: Number(event.currentTarget.elements.level.value) });
   }
 };
 byId("audit-reload").onclick = () => refreshAudit().catch(error => { status.textContent = error.message; });
