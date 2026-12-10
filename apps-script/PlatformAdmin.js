@@ -14,7 +14,9 @@ function platformAccess_(email, app, claims) {
   if (JSON.parse(store.getProperty(PLATFORM_PAUSED_KEY) || "[]").includes(app)) {
     throw new Error("This app is temporarily unavailable.");
   }
-  if (app === "email" && policy.emailInvited !== true) throw new Error("Email is invite-only. Ask the CM Apps administrator for access.");
+  if (app === "email" && policy.emailInvited !== true && (!email || !checklistIsAdmin_(email))) {
+    throw new Error("Email is invite-only. Ask the CM Apps administrator for access.");
+  }
   if (policy.restricted?.includes(app)) throw new Error("Your account does not have access to this app.");
   return policy;
 }
