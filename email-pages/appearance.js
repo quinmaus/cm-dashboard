@@ -34,6 +34,17 @@
       theme = result.theme;
       document.documentElement.dataset.theme = theme;
       select.value = theme;
+      const navigation = document.querySelector(".site-links");
+      const emailLink = navigation?.querySelector("[data-email-link]");
+      if (!result.emailAvailable) emailLink?.remove();
+      else if (navigation && !emailLink) {
+        const link = document.createElement("a");
+        link.href = "https://email.charlesmaus.com/";
+        link.textContent = "Email";
+        link.dataset.emailLink = "";
+        if (location.hostname === "email.charlesmaus.com") link.setAttribute("aria-current", "page");
+        navigation.append(link);
+      }
     };
     async function sync() {
       if (select.disabled) return;

@@ -87,13 +87,13 @@ async function list(append = false) {
   status.textContent = "Loading mail…";
   const result = await gmail("messages?" + params);
   const messages = await Promise.all((result.messages || []).map(item =>
-    gmail("messages/" + encodeURIComponent(item.id) + "?format=metadata&metadataHeaders=Subject&metadataHeaders=From")));
+    gmail("messages/" + encodeURIComponent(item.id) + "?format=metadata&metadataHeaders=Subject")));
   if (current !== request || !token) return;
   if (!append) id("messages").replaceChildren();
   for (const message of messages) {
     const row = document.createElement("li");
     const button = document.createElement("button");
-    button.textContent = (header(message, "subject") || "(No subject)") + " · " + header(message, "from");
+    button.textContent = header(message, "subject") || "(No subject)";
     button.onclick = () => openMessage(message.id).catch(report);
     row.append(button);
     id("messages").append(row);

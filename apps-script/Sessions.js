@@ -107,7 +107,12 @@ function doPost(event) {
           if (!["light", "dark"].includes(value?.theme)) throw new Error("Choose light or dark mode.");
           store.setProperty(key, value.theme);
         }
-        response = { theme: store.getProperty(key) || "light" };
+        let emailAvailable = false;
+        try {
+          platformAccess_(claims.email, "email", claims);
+          emailAvailable = true;
+        } catch {}
+        response = { theme: store.getProperty(key) || "light", emailAvailable };
       } else if (app === "login" && action.startsWith("platform-admin-")) {
         response = platformAdmin_(claims.email, action, value);
       } else if (action === "app-session") {

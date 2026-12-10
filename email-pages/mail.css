@@ -1,4 +1,3 @@
-html[data-app="email"] body { display: block; }
 .mail { max-width: 78rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
 .mail header, #search { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
 .mail header { justify-content: space-between; }
