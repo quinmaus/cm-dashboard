@@ -180,6 +180,13 @@ function platformAdmin_(actor, action, value = {}) {
       account.generation = Utilities.getUuid();
       store.setProperties({ [key]: JSON.stringify(account), ...platformAuditEntry_(actor, "Deleted account", account.email) });
       platformDeletePrivateData_(store, account.email);
+    } else if (action === "platform-admin-allow-recreation") {
+      if (!owner) throw new Error("Only the owner can allow account recreation.");
+      if (!account.deleted) throw new Error("Choose a deleted account.");
+      platformDeletePrivateData_(store, account.email);
+      const fresh = { email: account.email, generation: Utilities.getUuid() };
+      store.setProperties({ [key]: JSON.stringify(fresh),
+        ...platformAuditEntry_(actor, "Allowed account recreation", account.email) });
     } else if (action === "platform-admin-revoke") {
       account.generation = Utilities.getUuid();
       store.setProperties({ [key]: JSON.stringify(account), ...platformAuditEntry_(actor, "Revoked sessions", account.email) });

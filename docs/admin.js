@@ -60,6 +60,7 @@ function showAccount() {
   byId("restricted-apps").disabled = userForm.elements.banned.disabled =
     byId("save-user-access").disabled = byId("revoke").disabled = Boolean(restriction);
   byId("delete-account").disabled = Boolean(restriction) || !account || Boolean(account.deleted);
+  byId("allow-recreation").hidden = !owner || Boolean(restriction) || !account?.deleted;
 }
 
 function showInvites() {
@@ -207,6 +208,12 @@ byId("delete-account").addEventListener("click", () => {
   if (!email.reportValidity()) return;
   const confirm = window.prompt("Permanently delete this CM Apps account and its private data. Type the account email to confirm.");
   if (confirm !== null) save("delete", { email: email.value, confirm });
+});
+byId("allow-recreation").addEventListener("click", () => {
+  if (!email.reportValidity() || accountRestriction(email.value)) return;
+  if (window.confirm("Allow " + email.value.trim() + " to create a new CM Apps account? Deleted data won’t be restored.")) {
+    save("allow-recreation", { email: email.value });
+  }
 });
 
 cmSession.load().then(async session => {

@@ -618,3 +618,9 @@ const afterInvite = admin("list").accounts.find(account=>account.email===restric
 assert.equal(afterInvite.emailInvited,true);
 assert.deepEqual(afterInvite.restricted,["money","planning","spaces"]);
 assert.equal(toolsRequest("theme-get").appAccess.money,false);
+assert.match(delegated("allow-recreation", {email:managedEmail}).error, /Only the owner/);
+assert.deepEqual(admin("allow-recreation", {email:managedEmail}), {});
+assert.match(call({token:freshManaged,action:"list"}).error, /Sign in/);
+const recreated = signIn(managedEmail).token;
+assert.equal(call({token:recreated,action:"list"}).tasks.length,0);
+assert.ok(admin("audit").entries.some(entry=>entry.action==="Allowed account recreation" && entry.target===managedEmail));

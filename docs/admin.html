@@ -9,7 +9,7 @@
   <script src="config.js" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
   <script src="appearance.js" defer></script>
-  <script src="admin.js?v=app-invites" defer></script>
+  <script src="admin.js?v=allow-recreation" defer></script>
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body class="admin-page">
@@ -44,6 +44,7 @@
           </div>
           <div class="admin-delete" id="delete-control">
             <button type="button" id="delete-account">Delete CM Apps account</button>
+            <button type="button" id="allow-recreation" hidden>Allow account recreation</button>
             <p>Deletion blocks future sign-in and clears private CM Apps data. Shared content, Google accounts, and Seafile files are retained.</p>
           </div>
         </form>
