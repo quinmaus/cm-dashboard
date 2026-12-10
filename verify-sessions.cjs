@@ -496,3 +496,11 @@ assert.equal(call({app:"login", token:themeLogin, action:"theme-save", value:{th
 assert.equal(call({app:"cal", token:themeCal, action:"theme-get"}).theme, "dark");
 assert.equal(call({app:"login", token:platformOwner, action:"theme-get"}).theme, "light");
 assert.match(call({app:"login", token:themeLogin, action:"theme-save", value:{theme:"bad"}}).error, /Choose/);
+const mailUser = "mail-user@example.com";
+assert.match(signIn(mailUser, "email").error, /invite-only/);
+assert.deepEqual(admin("access", { email: mailUser, banned: false, apps: [], emailInvited: true }), {});
+const mailSession = signIn(mailUser, "email").token;
+assert.equal(call({ app: "email", token: mailSession, action: "account" }).email, mailUser);
+assert.match(call({ app: "email", token: mailSession, action: "list" }).error, /Invalid Email/);
+assert.deepEqual(admin("access", { email: mailUser, banned: false, apps: [], emailInvited: false }), {});
+assert.match(call({ app: "email", token: mailSession, action: "account" }).error, /invite-only/);

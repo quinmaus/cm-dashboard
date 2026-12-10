@@ -1,0 +1,15 @@
+html[data-app="email"] body { display: block; }
+.mail { max-width: 78rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+.mail header, #search { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
+.mail header { justify-content: space-between; }
+.mail h1 { margin: .6em 0 .25em; }
+.mail-columns { display: grid; gap: 1rem; margin-block: 1rem; }
+.mail-columns > * { min-width: 0; padding: 1rem; }
+#messages { list-style: none; padding: 0; margin: 0; }
+#messages button { text-align: left; width: 100%; margin-bottom: .4rem; overflow-wrap: anywhere; }
+#message pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+#composer { width: min(36rem, 95vw); }
+#composer label { display: grid; margin-block: .6rem; }
+@media (min-width: 48rem) {
+  .mail-columns { grid-template-columns: minmax(15rem, 1fr) minmax(0, 1.8fr); }
+}

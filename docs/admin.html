@@ -9,7 +9,7 @@
   <script src="config.js" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
   <script src="appearance.js" defer></script>
-  <script src="admin.js" defer></script>
+  <script src="admin.js?v=email" defer></script>
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body class="admin-page">
@@ -31,6 +31,7 @@
           <label>Account email <input type="email" name="email" list="known-accounts" maxlength="254" required></label>
           <datalist id="known-accounts"></datalist>
           <p id="account-state"></p>
+          <label><input type="checkbox" name="emailInvited"> Invite to CM Email</label>
           <fieldset id="restricted-apps"><legend>Apps this user cannot access</legend></fieldset>
           <p><label><input type="checkbox" name="banned"> Ban this account</label></p>
           <div class="admin-actions">

@@ -1,0 +1,174 @@
+"use strict";
+
+const id = name => document.getElementById(name);
+const status = id("status");
+const readScope = "https://www.googleapis.com/auth/gmail.readonly";
+const sendScope = "https://www.googleapis.com/auth/gmail.send";
+let email, token, page, request = 0, folder = "INBOX", query = "";
+
+async function gmail(path, options = {}, accessToken = token) {
+  const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/" + path, {
+    ...options, credentials: "omit", cache: "no-store",
+    headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" }
+  });
+  if (response.status === 401) throw new Error("Gmail connection expired. Reconnect Gmail.");
+  if (!response.ok) throw new Error("Gmail could not complete the request.");
+  return response.json();
+}
+
+function lock(error) {
+  token = undefined;
+  id("mailbox").hidden = true;
+  id("messages").replaceChildren();
+  id("message").textContent = "Select a message to read it.";
+  if (id("composer").open) id("composer").close();
+  status.textContent = error.message;
+}
+
+async function checkAccess() {
+  try { await cmSession.request("account"); }
+  catch (error) { lock(error); throw error; }
+}
+
+function report(error) { status.textContent = error.message; }
+const header = (message, key) => message.payload?.headers?.find(item => item.name.toLowerCase() === key)?.value || "";
+const decode = raw => new TextDecoder().decode(Uint8Array.from(
+  atob(raw.replace(/-/g, "+").replace(/_/g, "/")), char => char.charCodeAt(0)));
+
+function plainPart(part) {
+  if (!part.filename && part.mimeType === "text/plain" && part.body?.data) return decode(part.body.data);
+  for (const child of part.parts || []) {
+    const text = plainPart(child);
+    if (text) return text;
+  }
+  return "";
+}
+
+async function openMessage(messageId) {
+  await checkAccess();
+  const message = await gmail("messages/" + encodeURIComponent(messageId) + "?format=full");
+  const title = document.createElement("h2");
+  title.textContent = header(message, "subject") || "(No subject)";
+  const sender = document.createElement("p");
+  sender.textContent = header(message, "from");
+  const body = document.createElement("pre");
+  body.textContent = plainPart(message.payload || {}) || message.snippet || "No plain-text preview.";
+  const original = document.createElement("a");
+  original.href = "https://mail.google.com/mail/?authuser=" + encodeURIComponent(email) + "#all/" + encodeURIComponent(message.id);
+  original.textContent = "Open in Gmail";
+  original.target = "_blank";
+  original.rel = "noopener noreferrer";
+  id("message").replaceChildren(title, sender, body, original);
+}
+
+async function list(append = false) {
+  const current = ++request;
+  await checkAccess();
+  const params = new URLSearchParams({ maxResults: 15 });
+  if (folder) params.append("labelIds", folder);
+  if (query) params.set("q", query);
+  if (append && page) params.set("pageToken", page);
+  status.textContent = "Loading mail…";
+  const result = await gmail("messages?" + params);
+  const messages = await Promise.all((result.messages || []).map(item =>
+    gmail("messages/" + encodeURIComponent(item.id) + "?format=metadata&metadataHeaders=Subject&metadataHeaders=From")));
+  if (current !== request || !token) return;
+  if (!append) id("messages").replaceChildren();
+  for (const message of messages) {
+    const row = document.createElement("li");
+    const button = document.createElement("button");
+    button.textContent = (header(message, "subject") || "(No subject)") + " · " + header(message, "from");
+    button.onclick = () => openMessage(message.id).catch(report);
+    row.append(button);
+    id("messages").append(row);
+  }
+  page = result.nextPageToken;
+  id("more").hidden = !page;
+  status.textContent = messages.length ? "" : "No messages found.";
+}
+
+id("connect").onclick = () => {
+  const oauth = window.google?.accounts?.oauth2;
+  if (!oauth || !window.CM_GMAIL_CLIENT_ID) return report(new Error("Gmail connection is unavailable."));
+  const client = oauth.initTokenClient({
+    client_id: window.CM_GMAIL_CLIENT_ID,
+    scope: readScope + " " + sendScope,
+    include_granted_scopes: false,
+    login_hint: email,
+    error_callback: () => report(new Error("Gmail authorization was closed or blocked.")),
+    callback: async result => {
+      try {
+        await checkAccess();
+        if (!result.access_token || !oauth.hasGrantedAllScopes(result, readScope, sendScope)) {
+          throw new Error("Gmail read and send permissions are required.");
+        }
+        const profile = await gmail("profile", {}, result.access_token);
+        if (profile.emailAddress.toLowerCase() !== email.toLowerCase()) throw new Error("Connect Gmail using your invited email address.");
+        token = result.access_token;
+        id("mailbox").hidden = false;
+        await list();
+      } catch (error) { lock(error); }
+    }
+  });
+  client.requestAccessToken();
+};
+
+for (const [button, label] of [["inbox", "INBOX"], ["sent", "SENT"]]) {
+  id(button).onclick = () => { folder = label; query = ""; id("search").reset(); list().catch(report); };
+}
+id("search").onsubmit = event => {
+  event.preventDefault();
+  folder = "";
+  query = event.currentTarget.elements.query.value.trim();
+  list().catch(report);
+};
+id("more").onclick = () => {
+  const more = id("more");
+  more.disabled = true;
+  list(true).catch(report).finally(() => { more.disabled = false; });
+};
+id("compose").onclick = () => id("composer").showModal();
+id("close-compose").onclick = () => id("composer").close();
+id("send").onsubmit = async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = event.submitter;
+  const { to, subject, body } = Object.fromEntries(new FormData(form));
+  if (!/^[^\s@<>\r\n]+@[^\s@<>\r\n]+\.[^\s@<>\r\n]+$/.test(to)) return;
+  const encode = value => btoa(Array.from(new TextEncoder().encode(value), byte => String.fromCharCode(byte)).join(""));
+  const text = encode(body).match(/.{1,76}/g).join("\r\n");
+  const mime = ["To: " + to, "Subject: =?UTF-8?B?" + encode(subject) + "?=", "MIME-Version: 1.0",
+    "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", text].join("\r\n");
+  button.disabled = true;
+  try {
+    await checkAccess();
+    await gmail("messages/send", { method: "POST", body: JSON.stringify({
+      raw: encode(mime).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
+    }) });
+    form.reset();
+    id("send-status").textContent = "";
+    id("composer").close();
+    status.textContent = "Email sent.";
+  } catch (error) {
+    id("send-status").textContent = error.message;
+  } finally { button.disabled = false; }
+};
+
+id("sign-in").onclick = () => cmSession.start().catch(report);
+id("logout").onclick = async () => {
+  try { await cmSession.request("signout"); }
+  finally { cmSession.clear(); location.reload(); }
+};
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && token) checkAccess().catch(report);
+});
+cmSession.load().then(session => {
+  id("sign-in").hidden = Boolean(session);
+  if (!session) return;
+  email = session.email;
+  id("identity").textContent = email;
+  id("logout").hidden = id("connect").hidden = false;
+}).catch(error => {
+  report(error);
+  id("sign-in").hidden = false;
+});

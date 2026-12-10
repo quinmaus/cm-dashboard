@@ -68,7 +68,7 @@ function doPost(event) {
     const raw = event && event.postData && event.postData.contents;
     if (!raw || raw.length > 4096) throw new Error("Invalid request.");
     const { app, token, verifier, action, value } = JSON.parse(raw);
-    if (!["login", "checklist", "messaging", "schedule", "cal"].includes(app)) throw new Error("Invalid application.");
+    if (!["login", "checklist", "messaging", "schedule", "cal", "email"].includes(app)) throw new Error("Invalid application.");
     if (typeof action !== "string") throw new Error("Invalid request.");
     if (app === "schedule" && ["poll-read", "poll-submit"].includes(action)) {
       const pollClaims = token ? verifySession_(token, app) : undefined;
@@ -124,6 +124,10 @@ function doPost(event) {
         response = everydayRequest_(claims, action, value);
       } else if (app === "login" && action === "files-grant") {
         response = filesGrant_(claims);
+      } else if (app === "email") {
+        if (!["account", "signout"].includes(action)) throw new Error("Invalid Email action.");
+        checklistSession_(claims, action);
+        response = { email: claims.email };
       } else if (app === "schedule") {
         response = action === "account" ? { email: claims.email } : scheduleRequest_(action, value, claims);
       } else if (app === "cal" || (app === "login" && ["calendar-list", "calendar-save"].includes(action))) {

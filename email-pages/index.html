@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-app="email">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Email | CM Apps</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css">
+  <link rel="stylesheet" href="mail.css">
+  <script src="config.js" defer></script>
+  <script src="session.js" defer></script>
+  <script src="appearance.js" defer></script>
+  <script src="https://accounts.google.com/gsi/client" defer></script>
+  <script src="mail.js" defer></script>
+</head>
+<body>
+  <main class="mail">
+    <header><a href="https://login.charlesmaus.com/">CM Apps</a><button id="logout" hidden>Sign out</button></header>
+    <h1>Email</h1>
+    <p id="identity"></p>
+    <button id="sign-in" class="primary" hidden>Sign in to CM Apps</button>
+    <button id="connect" class="primary" hidden>Connect Gmail</button>
+    <p id="status" role="status"></p>
+    <section id="mailbox" hidden>
+      <form id="search">
+        <label>Search mail <input name="query" type="search"></label>
+        <button>Search</button>
+        <button type="button" id="inbox">Inbox</button>
+        <button type="button" id="sent">Sent</button>
+        <button type="button" id="compose" class="primary">Compose</button>
+      </form>
+      <div class="mail-columns">
+        <section class="card" aria-label="Messages">
+          <ul id="messages"></ul>
+          <button id="more" hidden>Load more</button>
+        </section>
+        <article class="card" id="message" aria-live="polite">Select a message to read it.</article>
+      </div>
+    </section>
+    <dialog id="composer">
+      <form id="send">
+        <h2>New message</h2>
+        <label>To <input name="to" type="email" required maxlength="254"></label>
+        <label>Subject <input name="subject" maxlength="200"></label>
+        <label>Message <textarea name="body" rows="8" maxlength="50000" required></textarea></label>
+        <p id="send-status" role="status"></p>
+        <button class="primary">Send</button>
+        <button type="button" id="close-compose">Close</button>
+      </form>
+    </dialog>
+  </main>
+</body>
+</html>

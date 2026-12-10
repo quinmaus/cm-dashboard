@@ -1,4 +1,4 @@
-const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "files"];
+const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "files", "email"];
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
 
@@ -14,6 +14,7 @@ function platformAccess_(email, app, claims) {
   if (JSON.parse(store.getProperty(PLATFORM_PAUSED_KEY) || "[]").includes(app)) {
     throw new Error("This app is temporarily unavailable.");
   }
+  if (app === "email" && policy.emailInvited !== true) throw new Error("Email is invite-only. Ask the CM Apps administrator for access.");
   if (policy.restricted?.includes(app)) throw new Error("Your account does not have access to this app.");
   return policy;
 }
@@ -71,6 +72,7 @@ function platformAdmin_(owner, action, value = {}) {
       account.restricted = platformValidateApps_(value.apps);
       if (value.banned && !account.banned) account.generation = Utilities.getUuid();
       account.banned = value.banned;
+      if (typeof value.emailInvited === "boolean") account.emailInvited = value.emailInvited;
       store.setProperty(key, JSON.stringify(account));
     } else if (action === "platform-admin-delete") {
       if (value.confirm !== account.email) throw new Error("Type the account email to confirm deletion.");

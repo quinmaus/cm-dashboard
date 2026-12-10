@@ -5,7 +5,7 @@ const appForm = byId("app-policy");
 const userForm = byId("user-policy");
 const email = userForm.elements.email;
 const status = byId("admin-status");
-const apps = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", files: "Files" };
+const apps = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", files: "Files", email: "Email" };
 let accounts = [];
 
 for (const group of ["paused-apps", "restricted-apps"]) {
@@ -30,6 +30,7 @@ function showApps(group, selected) {
 function showAccount() {
   const account = accounts.find(user => user.email.toLowerCase() === email.value.trim().toLowerCase());
   showApps("restricted-apps", account?.restricted || []);
+  userForm.elements.emailInvited.checked = Boolean(account?.emailInvited);
   userForm.elements.banned.checked = Boolean(account?.banned);
   byId("account-state").textContent = account?.deleted ? "Deleted" : account?.banned ? "Banned" : account ? "Active" : "";
   byId("delete-account").disabled = !account || Boolean(account.deleted);
@@ -68,7 +69,7 @@ appForm.addEventListener("submit", event => {
 });
 userForm.addEventListener("submit", event => {
   event.preventDefault();
-  save("access", { email: email.value, banned: userForm.elements.banned.checked, apps: readApps("restricted-apps") });
+  save("access", { email: email.value, banned: userForm.elements.banned.checked, emailInvited: userForm.elements.emailInvited.checked, apps: readApps("restricted-apps") });
 });
 byId("revoke").addEventListener("click", () => {
   if (email.reportValidity()) save("revoke", { email: email.value });
