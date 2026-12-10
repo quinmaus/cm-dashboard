@@ -34,6 +34,8 @@
       theme = result.theme;
       document.documentElement.dataset.theme = theme;
       select.value = theme;
+      const motivation = document.getElementById("motivation-card");
+      if (motivation) motivation.hidden = !result.motivationAvailable;
       const navigation = document.querySelector(".site-links");
       const emailLink = navigation?.querySelector("[data-email-link]");
       if (!result.emailAvailable) emailLink?.remove();

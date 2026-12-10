@@ -1,0 +1,16 @@
+.motivation { max-width: 76rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+.motivation h1 { margin: .45em 0 .2em; }
+.panel { padding: clamp(1rem, 2.5vw, 1.75rem); min-width: 0; }
+.panel h2 { margin-top: 0; }
+.goals { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.goal { display: grid; gap: .4rem; padding: .8rem; border-radius: .75rem; background: var(--soft); }
+.goal progress { width: 100%; accent-color: var(--accent); }
+.task-columns { display: grid; gap: 1rem; margin-top: 1rem; }
+.motivation form, .task-actions { display: flex; flex-wrap: wrap; gap: .55rem; align-items: end; }
+.motivation form label { display: grid; }
+.motivation form h2 { flex-basis: 100%; }
+.motivation input[type=number] { width: 8rem; }
+#store, #active { list-style: none; padding: 0; margin-bottom: 0; }
+#store li, #active li { display: grid; gap: .4rem; padding: .8rem 0; border-top: 1px solid var(--line); }
+#claim-dialog { max-width: calc(100% - 2rem); }
+@media (min-width: 52rem) { .task-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

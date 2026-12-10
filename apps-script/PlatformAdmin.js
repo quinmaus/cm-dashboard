@@ -1,4 +1,4 @@
-const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "files", "email"];
+const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "files", "email", "motivation"];
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
 
@@ -16,6 +16,9 @@ function platformAccess_(email, app, claims) {
   }
   if (app === "email" && policy.emailInvited !== true && (!email || !checklistIsAdmin_(email))) {
     throw new Error("Email is invite-only. Ask the CM Apps administrator for access.");
+  }
+  if (app === "motivation" && policy.motivationInvited !== true && (!email || !checklistIsAdmin_(email))) {
+    throw new Error("Motivation is invite-only. Ask the CM Apps administrator for access.");
   }
   if (policy.restricted?.includes(app)) throw new Error("Your account does not have access to this app.");
   return policy;
@@ -73,6 +76,7 @@ function platformAdmin_(owner, action, value = {}) {
       if (typeof value.banned !== "boolean") throw new Error("Choose an account status.");
       account.restricted = platformValidateApps_(value.apps);
       if (value.banned && !account.banned) account.generation = Utilities.getUuid();
+      if (typeof value.motivationInvited === "boolean") account.motivationInvited = value.motivationInvited;
       account.banned = value.banned;
       if (typeof value.emailInvited === "boolean") account.emailInvited = value.emailInvited;
       store.setProperty(key, JSON.stringify(account));
@@ -105,7 +109,7 @@ function platformDeletePrivateData_(store, email) {
   const exact = addresses.flatMap(address => [checklistKey_(address), checklistActivityKey_(address), inboxKey_(address),
     "messaging.session." + emailDigest_(address), "preferences." + emailDigest_(address)]);
   const prefixes = addresses.flatMap(address => [calendarPrefix_(address), "messaging.poll." + emailDigest_(address) + "."]);
-  exact.push("theme." + emailDigest_(normalized));
+  exact.push("theme." + emailDigest_(normalized), "motivation." + emailDigest_(normalized));
   prefixes.push(planningPrefix_(normalized), everydayPrefix_(normalized));
   const records = store.getProperties();
   for (const [key, json] of Object.entries(records)) {

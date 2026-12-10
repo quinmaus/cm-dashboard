@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" data-app="motivation">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Motivation | CM Apps</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css">
+  <link rel="stylesheet" href="motivation.css">
+  <script src="config.js" defer></script>
+  <script src="session.js" defer></script>
+  <script src="appearance.js" defer></script>
+  <script src="motivation.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Today</a>
+        <a href="https://cal.charlesmaus.com/">Calendar</a>
+        <a href="https://checklist.charlesmaus.com/">Checklist</a>
+        <a href="https://messaging.charlesmaus.com/">Messages</a>
+        <a href="https://schedule.charlesmaus.com/">Schedule</a>
+      </nav>
+    </div>
+  </header>
+  <main class="motivation">
+    <h1>Motivation</h1>
+    <p id="identity"></p>
+    <button id="sign-in" hidden>Sign in with Google</button>
+    <button id="sign-out" hidden>Sign out</button>
+    <p id="status" role="status"></p>
+    <div id="workspace" hidden>
+      <section class="card panel">
+        <h2>Point goals</h2>
+        <div class="goals" id="scores"></div>
+        <details>
+          <summary>Edit goals</summary>
+          <form id="goals">
+            <label>Daily <input name="daily" type="number" min="1" max="1000000" required></label>
+            <label>Weekly <input name="weekly" type="number" min="1" max="1000000" required></label>
+            <label>Monthly <input name="monthly" type="number" min="1" max="1000000" required></label>
+            <button>Save goals</button>
+          </form>
+        </details>
+      </section>
+      <div class="task-columns">
+        <section class="card panel">
+          <h2>Task store</h2>
+          <form id="create">
+            <label>Task <input name="title" maxlength="80" required></label>
+            <label>Points <input name="points" type="number" min="1" max="10000" required></label>
+            <button>Add task</button>
+          </form>
+          <ul id="store"></ul>
+        </section>
+        <section class="card panel">
+          <h2>In progress</h2>
+          <ul id="active"></ul>
+        </section>
+      </div>
+    </div>
+    <dialog id="claim-dialog">
+      <form id="claim">
+        <h2 id="claim-title"></h2>
+        <label>Estimated time in minutes <input name="minutes" type="number" min="1" max="10080" required></label>
+        <button>Claim task</button>
+        <button id="cancel" type="button">Cancel</button>
+      </form>
+    </dialog>
+  </main>
+</body>
+</html>

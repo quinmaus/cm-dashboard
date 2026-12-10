@@ -68,7 +68,7 @@ function doPost(event) {
     const raw = event && event.postData && event.postData.contents;
     if (!raw || raw.length > 4096) throw new Error("Invalid request.");
     const { app, token, verifier, action, value } = JSON.parse(raw);
-    if (!["login", "checklist", "messaging", "schedule", "cal", "email"].includes(app)) throw new Error("Invalid application.");
+    if (!["login", "checklist", "messaging", "schedule", "cal", "email", "motivation"].includes(app)) throw new Error("Invalid application.");
     if (typeof action !== "string") throw new Error("Invalid request.");
     if (app === "schedule" && ["poll-read", "poll-submit"].includes(action)) {
       const pollClaims = token ? verifySession_(token, app) : undefined;
@@ -112,7 +112,12 @@ function doPost(event) {
           platformAccess_(claims.email, "email", claims);
           emailAvailable = true;
         } catch {}
-        response = { theme: store.getProperty(key) || "light", emailAvailable };
+        let motivationAvailable = false;
+        try {
+          platformAccess_(claims.email, "motivation", claims);
+          motivationAvailable = true;
+        } catch {}
+        response = { theme: store.getProperty(key) || "light", emailAvailable, motivationAvailable };
       } else if (app === "login" && action.startsWith("platform-admin-")) {
         response = platformAdmin_(claims.email, action, value);
       } else if (action === "app-session") {
@@ -129,6 +134,10 @@ function doPost(event) {
         response = everydayRequest_(claims, action, value);
       } else if (app === "login" && action === "files-grant") {
         response = filesGrant_(claims);
+      } else if (app === "motivation") {
+        checklistSession_(claims, action);
+        response = action === "account" ? { email: claims.email } :
+          action === "signout" ? {} : motivationRequest_(claims, action, value);
       } else if (app === "email") {
         if (!["account", "signout"].includes(action)) throw new Error("Invalid Email action.");
         checklistSession_(claims, action);

@@ -42,7 +42,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Sessions.js"]) {
+for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Motivation.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 const verifier = crypto.randomBytes(32).toString("hex");
@@ -506,3 +506,25 @@ assert.equal(call({ app: "email", token: mailSession, action: "account" }).email
 assert.match(call({ app: "email", token: mailSession, action: "list" }).error, /Invalid Email/);
 assert.deepEqual(admin("access", { email: mailUser, banned: false, apps: [], emailInvited: false }), {});
 assert.match(call({ app: "email", token: mailSession, action: "account" }).error, /invite-only/);
+const motivationEmail = "motivation-user@example.com";
+assert.match(signIn(motivationEmail, "motivation").error, /invite-only/);
+assert.deepEqual(admin("access", { email: motivationEmail, banned: false, apps: [], motivationInvited: true }), {});
+const motivationToken = signIn(motivationEmail, "motivation").token;
+const motivation = (action, value) => call({ app: "motivation", token: motivationToken, action: "motivation-" + action, value });
+assert.equal(motivation("goals", {daily: 5, weekly: 20, monthly: 80}).goals.daily, 5);
+const motivationTask = {id: crypto.randomUUID(), title: "Clear desk", points: 5};
+assert.equal(motivation("create", motivationTask).tasks.length, 1);
+let claim = motivation("claim", { id: motivationTask.id, minutes: 2 }).tasks[0].claim;
+const motivationKey = "motivation." + context.emailDigest_(motivationEmail);
+const expiredMotivation = JSON.parse(records.get(motivationKey));
+expiredMotivation.tasks[0].claim.until = Date.now() - 1;
+records.set(motivationKey, JSON.stringify(expiredMotivation));
+assert.match(motivation("complete", { id: motivationTask.id, claimId: claim.id }).error, /expired/);
+assert.equal(motivation("list").tasks[0].claim, undefined);
+claim = motivation("claim", { id: motivationTask.id, minutes: 2 }).tasks[0].claim;
+const finishedMotivation = motivation("complete", { id: motivationTask.id, claimId: claim.id });
+assert.deepEqual(Object.values(finishedMotivation.scores).map(score => score.points), [5, 5, 5]);
+assert.equal(finishedMotivation.tasks.length, 0);
+assert.match(motivation("complete", { id: motivationTask.id, claimId: claim.id }).error, /no longer/);
+assert.deepEqual(admin("access", { email: motivationEmail, banned: false, apps: [], motivationInvited: false }), {});
+assert.match(motivation("list").error, /invite-only/);
