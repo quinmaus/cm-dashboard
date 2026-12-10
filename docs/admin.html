@@ -9,7 +9,7 @@
   <script src="config.js" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
   <script src="appearance.js" defer></script>
-  <script src="admin.js?v=self-edit" defer></script>
+  <script src="admin.js?v=app-invites" defer></script>
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body class="admin-page">
@@ -36,8 +36,6 @@
           <label>Account email <input type="email" name="email" list="known-accounts" maxlength="254" required></label>
           <datalist id="known-accounts"></datalist>
           <p id="account-state"></p>
-          <label><input type="checkbox" name="emailInvited"> Invite to CM Email</label>
-          <label><input type="checkbox" name="motivationInvited"> Invite to Motivation</label>
           <fieldset id="restricted-apps"><legend>Apps this user cannot access</legend></fieldset>
           <p id="ban-control"><label><input type="checkbox" name="banned"> Ban this account</label></p>
           <div class="admin-actions">
@@ -48,6 +46,16 @@
             <button type="button" id="delete-account">Delete CM Apps account</button>
             <p>Deletion blocks future sign-in and clears private CM Apps data. Shared content, Google accounts, and Seafile files are retained.</p>
           </div>
+        </form>
+      </section>
+      <section class="card" id="invite-only-apps" hidden>
+        <h2>Invite-only apps</h2>
+        <form id="invite-policy">
+          <label>Account email <input type="email" name="email" list="known-accounts" maxlength="254" required></label>
+          <p id="invite-account-status" role="status"></p>
+          <label><input type="checkbox" name="emailInvited"> Invite to CM Email</label>
+          <label><input type="checkbox" name="motivationInvited"> Invite to Motivation</label>
+          <button class="primary" id="save-app-invites">Save invitations</button>
         </form>
       </section>
       <section class="card admin-wide" id="admin-roles" hidden>

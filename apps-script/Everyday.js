@@ -1,5 +1,9 @@
 const EVERYDAY_TYPES = ["bill", "goal", "spending", "meal", "maintenance", "errand"];
 
+function everydayApp_(type) {
+  return ["bill", "goal", "spending", "payment", "contribution"].includes(type) ? "money" : "home";
+}
+
 function everydayPrefix_(email) {
   return "everyday." + emailDigest_(email.toLowerCase()) + ".";
 }
@@ -63,15 +67,22 @@ function everydayRequest_(claims, action, value = {}) {
   const prefix = everydayPrefix_(claims.email);
   const settingsKey = "money-preferences." + emailDigest_(claims.email.toLowerCase());
   if (action === "everyday-preferences") {
+    platformAccess_(claims.email, "money", claims);
     if (typeof value.showBillTitles !== "boolean") throw new Error("Choose how to display bill reminders.");
     store.setProperty(settingsKey, JSON.stringify({ showBillTitles: value.showBillTitles }));
     return { showBillTitles: value.showBillTitles };
   }
   if (action === "everyday-list") {
+    const access = {
+      money: platformCanUse_(claims.email, "money", claims),
+      home: platformCanUse_(claims.email, "home", claims)
+    };
+    if (!access.money && !access.home) platformAccess_(claims.email, "money", claims);
     const records = Object.entries(store.getProperties()).filter(([key]) => key.startsWith(prefix))
-      .map(([, json]) => JSON.parse(json)).filter(item => item.type !== "grocery-transfer");
-    const preferences = JSON.parse(store.getProperty(settingsKey) || '{"showBillTitles":false}');
-    return { items: records, preferences, today: planningDay_(), tasks: readChecklist_(store, checklistKey_(claims.email)) };
+      .map(([, json]) => JSON.parse(json)).filter(item => item.type !== "grocery-transfer" && access[everydayApp_(item.type)]);
+    const preferences = access.money ? JSON.parse(store.getProperty(settingsKey) || '{"showBillTitles":false}') : {};
+    return { items: records, preferences, today: planningDay_(), tasks: access.home && platformCanUse_(claims.email, "checklist", claims)
+      ? readChecklist_(store, checklistKey_(claims.email)) : [] };
   }
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -79,6 +90,7 @@ function everydayRequest_(claims, action, value = {}) {
     if (!scheduleId_(value.id)) throw new Error("Choose a valid item.");
     const key = prefix + value.id;
     const item = JSON.parse(store.getProperty(key) || "null");
+    platformAccess_(claims.email, everydayApp_(item?.type || value.type), claims);
     if (action === "everyday-save") {
       if ((item?.revision || null) !== (value.revision || null)) {
         if (item && !value.revision && item.type === value.type) return { item };
@@ -90,6 +102,7 @@ function everydayRequest_(claims, action, value = {}) {
     }
     if (!item) throw new Error("This item is unavailable.");
     if (action === "everyday-groceries" && item.type === "meal") {
+      platformAccess_(claims.email, "spaces", claims);
       const space = spaceGet_(store, value.spaceId);
       spaceRequire_(space, claims.email);
       if (!scheduleId_(value.entryId)) throw new Error("Invalid grocery transfer ID.");

@@ -1,4 +1,5 @@
-const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "files", "email", "motivation"];
+const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "files", "email", "motivation",
+  "planning", "money", "spaces", "home"];
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
 const PLATFORM_AUDIT_PREFIX = "platform.audit.";
@@ -63,6 +64,13 @@ function platformRegister_(email) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function platformCanUse_(email, app, claims) {
+  try {
+    platformAccess_(email, app, claims);
+    return true;
+  } catch { return false; }
 }
 
 function platformAdmin_(actor, action, value = {}) {
@@ -145,15 +153,17 @@ function platformAdmin_(actor, action, value = {}) {
         { previousLevel: targetLevel, level: nextLevel }) });
       return {};
     }
-    if (action === "platform-admin-access") {
+    if (action === "platform-admin-invites") {
+      if (level < 2) throw new Error("Level 2 administrator access is required.");
+      if (account.deleted) throw new Error("This account has been deleted.");
+      const updates = platformUpdateInvites_(account, value, level);
+      store.setProperties({ [key]: JSON.stringify(account),
+        ...platformAuditEntry_(actor, "Changed app invitations", account.email, updates) });
+    } else if (action === "platform-admin-access") {
       if (account.deleted) throw new Error("This account has been deleted.");
       if (typeof value.banned !== "boolean") throw new Error("Choose an account status.");
       if (!owner && value.banned !== Boolean(account.banned)) throw new Error("Only the owner can ban or unban users.");
-      for (const invite of ["emailInvited", "motivationInvited"]) {
-        if (typeof value[invite] !== "boolean" || value[invite] === Boolean(account[invite])) continue;
-        if (level < (value[invite] ? 2 : 3)) throw new Error("Your level cannot change this invitation.");
-        account[invite] = value[invite];
-      }
+      platformUpdateInvites_(account, value, level);
       account.restricted = platformValidateApps_(value.apps);
       if (value.banned && !account.banned) account.generation = Utilities.getUuid();
       account.banned = value.banned;
@@ -178,6 +188,16 @@ function platformAdmin_(actor, action, value = {}) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function platformUpdateInvites_(account, value, level) {
+  const updates = {};
+  for (const invite of ["emailInvited", "motivationInvited"]) {
+    if (typeof value[invite] !== "boolean" || value[invite] === Boolean(account[invite])) continue;
+    if (level < (value[invite] ? 2 : 3)) throw new Error("Your level cannot change this invitation.");
+    updates[invite] = account[invite] = value[invite];
+  }
+  return updates;
 }
 
 function platformValidateApps_(apps) {

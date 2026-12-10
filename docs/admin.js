@@ -3,10 +3,12 @@
 const byId = id => document.getElementById(id);
 const appForm = byId("app-policy");
 const userForm = byId("user-policy");
+const inviteForm = byId("invite-policy");
 const roleForm = byId("administrator-form");
 const email = userForm.elements.email;
 const status = byId("admin-status");
-const apps = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", files: "Files", email: "Email", motivation: "Motivation" };
+const apps = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", files: "Files",
+  email: "Email", motivation: "Motivation", planning: "Notes & Routines", money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands" };
 let accounts = [];
 let owner = false;
 let level = 0;
@@ -52,18 +54,25 @@ function showAccount() {
   const restriction = accountRestriction(email.value);
   const account = accounts.find(user => user.email.toLowerCase() === email.value.trim().toLowerCase());
   showApps("restricted-apps", account?.restricted || []);
-  userForm.elements.motivationInvited.checked = Boolean(account?.motivationInvited);
-  userForm.elements.emailInvited.checked = Boolean(account?.emailInvited);
   userForm.elements.banned.checked = Boolean(account?.banned);
   byId("account-state").textContent = restriction || (account?.deleted ? "Deleted" : account?.banned ? "Banned" :
     account?.adminLevel ? "Administrator · Level " + account.adminLevel : account ? "Active" : "");
-  for (const field of ["emailInvited", "motivationInvited"]) {
-    const input = userForm.elements[field];
-    input.disabled = Boolean(restriction) || level < (input.checked ? 3 : 2);
-  }
   byId("restricted-apps").disabled = userForm.elements.banned.disabled =
     byId("save-user-access").disabled = byId("revoke").disabled = Boolean(restriction);
   byId("delete-account").disabled = Boolean(restriction) || !account || Boolean(account.deleted);
+}
+
+function showInvites() {
+  const address = inviteForm.elements.email.value;
+  const account = accounts.find(user => user.email.toLowerCase() === address.trim().toLowerCase());
+  const restriction = accountRestriction(address) || (account?.deleted ? "This account has been deleted." : "");
+  byId("invite-account-status").textContent = restriction;
+  for (const field of ["emailInvited", "motivationInvited"]) {
+    const input = inviteForm.elements[field];
+    input.checked = Boolean(account?.[field]);
+    input.disabled = Boolean(restriction) || level < (input.checked ? 3 : 2);
+  }
+  byId("save-app-invites").disabled = Boolean(restriction);
 }
 
 async function refresh() {
@@ -79,8 +88,10 @@ async function refresh() {
   }));
   showApps("paused-apps", data.paused);
   showAccount();
+  showInvites();
   showRoleRestriction();
   byId("app-availability").hidden = level < 2;
+  byId("invite-only-apps").hidden = level < 2;
   byId("system-availability").hidden = level < 3;
   byId("system-toggle").textContent = maintenance ? "Re-enable CM Apps" : "Temporarily disable CM Apps";
   byId("system-status").textContent = maintenance ? "CM Apps is temporarily disabled." : "CM Apps is available.";
@@ -176,8 +187,19 @@ appForm.addEventListener("submit", event => {
 userForm.addEventListener("submit", event => {
   event.preventDefault();
   if (accountRestriction(email.value)) return;
-  save("access", { email: email.value, banned: userForm.elements.banned.checked, emailInvited: userForm.elements.emailInvited.checked, motivationInvited: userForm.elements.motivationInvited.checked, apps: readApps("restricted-apps") });
+  save("access", { email: email.value, banned: userForm.elements.banned.checked, apps: readApps("restricted-apps") });
 });
+inviteForm.elements.email.addEventListener("input", showInvites);
+inviteForm.onsubmit = event => {
+  event.preventDefault();
+  if (byId("save-app-invites").disabled) return;
+  const data = Object.fromEntries(new FormData(inviteForm));
+  for (const key of ["emailInvited", "motivationInvited"]) {
+    const input = inviteForm.elements[key];
+    if (!input.disabled) data[key] = input.checked;
+  }
+  save("invites", data);
+};
 byId("revoke").addEventListener("click", () => {
   if (email.reportValidity()) save("revoke", { email: email.value });
 });

@@ -118,11 +118,8 @@ function doPost(event) {
           motivationAvailable = true;
         } catch {}
         const appAccess = { email: emailAvailable, motivation: motivationAvailable };
-        for (const target of ["cal", "checklist", "messaging", "schedule", "files"]) {
-          try {
-            platformAccess_(claims.email, target, claims);
-            appAccess[target] = true;
-          } catch { appAccess[target] = false; }
+        for (const target of PLATFORM_APPS) {
+          if (!(target in appAccess)) appAccess[target] = platformCanUse_(claims.email, target, claims);
         }
         response = { theme: store.getProperty(key) || "light", emailAvailable, motivationAvailable, appAccess };
       } else if (app === "login" && action.startsWith("platform-admin-")) {
@@ -134,8 +131,10 @@ function doPost(event) {
         checklistSession_(claims, action);
         response = newAppSession_(claims.email, target, claims.expires);
       } else if (app === "login" && action.startsWith("spaces-")) {
+        platformAccess_(claims.email, "spaces", claims);
         response = spaceRequest_(claims, action, value);
       } else if (app === "login" && action.startsWith("planning-")) {
+        platformAccess_(claims.email, "planning", claims);
         response = planningRequest_(claims, action, value);
       } else if (app === "login" && action.startsWith("everyday-")) {
         response = everydayRequest_(claims, action, value);

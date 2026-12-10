@@ -81,10 +81,16 @@
             const kinds = capture.elements.kind;
             for (const option of kinds.options) {
               option.disabled = (option.value === "task" && !access.checklist) ||
-                (option.value === "event" && !access.cal);
+                (option.value === "event" && !access.cal) ||
+                (["note", "reminder"].includes(option.value) && !access.planning);
             }
-            if (kinds.selectedOptions[0]?.disabled) {
-              kinds.value = [...kinds.options].find(option => !option.disabled).value;
+            const available = [...kinds.options].find(option => !option.disabled);
+            document.getElementById("quick-add").hidden = !available;
+            const shortcut = document.querySelector(".site-links .site-action");
+            if (shortcut) shortcut.hidden = !available;
+            if (!available) document.getElementById("capture").close();
+            else if (kinds.selectedOptions[0]?.disabled) {
+              kinds.value = available.value;
               kinds.dispatchEvent(new Event("change"));
             }
           }

@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="styles.css?v=gmail-draft">
   <script src="config.js?v=gmail-send" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
-  <script src="appearance.js?v=app-access" defer></script>
+  <script src="appearance.js?v=dashboard-tools" defer></script>
   <script src="checklist.js?v=admin1" defer></script>
   <script src="gmail.js" defer></script>
   <script src="messaging.js?v=gmail-send" defer></script>
@@ -41,13 +41,13 @@
   </header>
   <main class="login">
     <nav class="app-nav" aria-label="Dashboard tools">
-      <a href="#search" id="search-nav" hidden>Search</a>
+      <a href="#search" id="search-nav" data-requires-app="spaces" hidden>Search</a>
       <details>
         <summary>More</summary>
-        <a href="#spaces" id="spaces-nav" hidden>Group Spaces</a>
-        <a href="#planning" id="planning-nav" hidden>Notes &amp; Routines</a>
-        <a href="#money" id="money-nav" hidden>Money Tracker</a>
-        <a href="#home-errands" id="home-nav" hidden>Home &amp; Errands</a>
+        <a href="#spaces" id="spaces-nav" data-requires-app="spaces" hidden>Group Spaces</a>
+        <a href="#planning" id="planning-nav" data-requires-app="planning" hidden>Notes &amp; Routines</a>
+        <a href="#money" id="money-nav" data-requires-app="money" hidden>Money Tracker</a>
+        <a href="#home-errands" id="home-nav" data-requires-app="home" hidden>Home &amp; Errands</a>
         <a href="#files" id="files-nav" data-requires-app="files" hidden>Files</a>
       </details>
     </nav>
@@ -62,9 +62,9 @@
       <div class="today-grid">
         <section aria-labelledby="today-agenda-title" data-requires-app="cal"><h2 id="today-agenda-title">Up next</h2><ul id="today-events"></ul></section>
         <section aria-labelledby="today-tasks-title" data-requires-app="checklist"><h2 id="today-tasks-title">Tasks</h2><ul id="today-tasks"></ul></section>
-        <section aria-labelledby="today-waiting-title"><h2 id="today-waiting-title">Waiting on me</h2><ul id="waiting"></ul></section>
+        <section aria-labelledby="today-waiting-title" data-requires-app="spaces"><h2 id="today-waiting-title">Waiting on me</h2><ul id="waiting"></ul></section>
       </div>
-      <div id="planning-today" hidden>
+      <div id="planning-today" data-requires-app="planning" hidden>
         <h2>Reminders and routines</h2>
         <ul id="planning-due"></ul>
       </div>
@@ -124,7 +124,7 @@
             <ul id="files-entries" tabindex="0" aria-label="Files and folders"></ul>
           </div>
         </section>
-        <section class="card workspace-panel" id="planning" aria-labelledby="planning-heading" hidden>
+        <section class="card workspace-panel" id="planning" data-requires-app="planning" aria-labelledby="planning-heading" hidden>
           <h2 id="planning-heading">Notes &amp; Routines</h2>
           <p>Personal</p>
           <div id="planning-buttons"></div>
@@ -166,7 +166,7 @@
             </form>
           </dialog>
         </section>
-        <section class="card workspace-panel" id="money" aria-labelledby="money-heading" hidden>
+        <section class="card workspace-panel" id="money" data-requires-app="money" aria-labelledby="money-heading" hidden>
           <h2 id="money-heading">Money Tracker</h2>
           <p>Personal · US dollars</p>
           <div id="money-actions"></div>
@@ -175,7 +175,7 @@
           <p id="money-status" role="status"></p>
           <div id="money-items"></div>
         </section>
-        <section class="card workspace-panel" id="home-errands" aria-labelledby="home-heading" hidden>
+        <section class="card workspace-panel" id="home-errands" data-requires-app="home" aria-labelledby="home-heading" hidden>
           <h2 id="home-heading">Home &amp; Errands</h2>
           <div id="home-actions"></div>
           <label>Meal plan week of <input id="meal-week" type="date"></label>
@@ -221,7 +221,7 @@
             <ul id="removals"></ul>
           </div>
         </section>
-        <section class="card workspace-panel" id="search" aria-labelledby="search-heading" hidden>
+        <section class="card workspace-panel" id="search" data-requires-app="spaces" aria-labelledby="search-heading" hidden>
           <h2 id="search-heading">Search CM Apps</h2>
           <form id="search-form" class="workspace-form">
             <label>Search <input name="query" type="search" maxlength="100" required></label>
@@ -234,7 +234,7 @@
           <p id="search-status" role="status"></p>
           <ul id="search-results"></ul>
         </section>
-        <section class="card workspace-panel" id="spaces" aria-labelledby="spaces-heading" hidden>
+        <section class="card workspace-panel" id="spaces" data-requires-app="spaces" aria-labelledby="spaces-heading" hidden>
           <h2 id="spaces-heading">Group Spaces</h2>
           <form id="new-space" class="workspace-form">
             <label>Space name <input name="title" maxlength="100" required></label>

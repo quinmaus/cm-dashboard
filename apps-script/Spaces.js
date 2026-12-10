@@ -212,7 +212,8 @@ function spaceSearch_(store, email, { query, scope = "all", type = "all", status
     if ((item.title + "\n" + text).toLowerCase().includes(term)) items.push(item);
   }
   if (scope === "personal" || scope === "all") {
-    for (const note of planningItems_(records, email).filter(item => item.kind === "note" && !item.archived)) {
+    const personalNotes = platformCanUse_(email, "planning") ? planningItems_(records, email) : [];
+    for (const note of personalNotes.filter(item => item.kind === "note" && !item.archived)) {
       add({ id: note.id, title: note.title, type: "Note", scope: "Personal" }, note.body + "\n" + note.tag);
     }
     for (const task of readChecklist_(store, checklistKey_(email))) {

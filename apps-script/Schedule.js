@@ -10,6 +10,7 @@ function scheduleRequest_(action, value, claims) {
   }
   if (action === "poll-manage") {
     const poll = schedulePoll_(store, input.id);
+    if (poll.spaceId) platformAccess_(claims?.email, "spaces", claims);
     const member = poll.spaceId && spaceRole_(spaceGet_(store, poll.spaceId), claims?.email);
     if (poll.spaceId && !member) return { organizer: false };
     const organizer = Boolean(claims && poll.owner === claims.email);
@@ -47,6 +48,7 @@ function scheduleRequest_(action, value, claims) {
       const saved = { id, title, zone, dates: dates.slice().sort(), start, end, replyKeys: [], owner: claims.email };
       const updates = {};
       if (input.spaceId !== undefined) {
+        platformAccess_(claims.email, "spaces", claims);
         const space = spaceGet_(store, input.spaceId);
         spaceRequire_(space, claims.email);
         saved.spaceId = space.id;
@@ -164,6 +166,7 @@ function schedulePublic_(poll) {
 
 function scheduleAccess_(store, poll, claims, guest) {
   if (!poll.spaceId) return;
+  platformAccess_(claims?.email, "spaces", claims);
   if (scheduleId_(guest) && guest === poll.guestKey) return;
   const space = spaceGet_(store, poll.spaceId);
   if (!spaceRole_(space, claims?.email)) throw new Error("This poll is unavailable. Sign in as a member or use a current guest invitation.");
