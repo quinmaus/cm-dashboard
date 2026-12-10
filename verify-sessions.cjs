@@ -528,3 +528,13 @@ assert.equal(finishedMotivation.tasks.length, 0);
 assert.match(motivation("complete", { id: motivationTask.id, claimId: claim.id }).error, /no longer/);
 assert.deepEqual(admin("access", { email: motivationEmail, banned: false, apps: [], motivationInvited: false }), {});
 assert.match(motivation("list").error, /invite-only/);
+const ownerHub = signIn("owner@example.com", "login").token;
+const hubAction = (action, value) => call({ app: "login", token: ownerHub, action, value });
+for (const target of ["email", "motivation"]) {
+  const shared = hubAction("app-session", { target });
+  assert.equal(call({ app: target, token: shared.token, action: "account" }).email, "owner@example.com");
+}
+assert.deepEqual(hubAction("motivation-list").tasks, []);
+const revokedHub = signIn(motivationEmail, "login").token;
+assert.match(call({ app: "login", token: revokedHub, action: "app-session", value: { target: "motivation" } }).error, /invite-only/);
+assert.match(call({ app: "login", token: revokedHub, action: "motivation-list" }).error, /invite-only/);

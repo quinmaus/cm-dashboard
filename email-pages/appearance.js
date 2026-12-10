@@ -30,20 +30,55 @@
     if (heading) heading.after(bar);
     else main.prepend(bar);
     let theme = "light";
+    let previewTimer;
+    let previewRequest = 0;
+    async function refreshClaims(available) {
+      const card = document.getElementById("motivation-card");
+      if (!card) return;
+      const request = ++previewRequest;
+      clearTimeout(previewTimer);
+      card.hidden = !available;
+      if (!available) return;
+      const list = document.getElementById("motivation-claimed");
+      const status = document.getElementById("motivation-preview-status");
+      try {
+        const { tasks, now } = await cmSession.request("motivation-list");
+        if (request !== previewRequest) return;
+        const claimed = tasks.filter(task => task.claim).sort((a, b) => a.claim.until - b.claim.until);
+        list.replaceChildren(...claimed.map(task => {
+          const row = document.createElement("li");
+          row.textContent = task.title + " · " + task.points + " points · Due " +
+            new Date(task.claim.until).toLocaleString(undefined, {
+              timeZone: "America/Denver", dateStyle: "medium", timeStyle: "short"
+            }) + " MT";
+          return row;
+        }));
+        status.textContent = claimed.length ? "" : "No tasks currently claimed.";
+        if (claimed.length) previewTimer = setTimeout(() => refreshClaims(true), Math.max(500, claimed[0].claim.until - now));
+      } catch {
+        if (request !== previewRequest) return;
+        list.replaceChildren();
+        status.textContent = "Could not load claimed tasks.";
+      }
+    }
     const apply = result => {
       theme = result.theme;
       document.documentElement.dataset.theme = theme;
       select.value = theme;
+      refreshClaims(result.motivationAvailable);
       const navigation = document.querySelector(".site-links");
-      const emailLink = navigation?.querySelector("[data-email-link]");
-      if (!result.emailAvailable) emailLink?.remove();
-      else if (navigation && !emailLink) {
-        const link = document.createElement("a");
-        link.href = "https://email.charlesmaus.com/";
-        link.textContent = "Email";
-        link.dataset.emailLink = "";
-        if (location.hostname === "email.charlesmaus.com") link.setAttribute("aria-current", "page");
-        navigation.append(link);
+      if (!navigation) return;
+      for (const [app, title] of [["email", "Email"], ["motivation", "Motivation"]]) {
+        const existing = navigation.querySelector('[data-app-link="' + app + '"]');
+        if (!result[app + "Available"]) existing?.remove();
+        else if (!existing) {
+          const link = document.createElement("a");
+          link.href = "https://" + app + ".charlesmaus.com/";
+          link.textContent = title;
+          link.dataset.appLink = app;
+          if (location.hostname === new URL(link.href).hostname) link.setAttribute("aria-current", "page");
+          navigation.append(link);
+        }
       }
     };
     async function sync() {

@@ -123,7 +123,7 @@ function doPost(event) {
       } else if (action === "app-session") {
         const target = value?.target;
         if (app !== "login" || !claims.sid || typeof isChecklistApi_ !== "function" || !isChecklistApi_() ||
-            !["checklist", "messaging", "schedule", "cal"].includes(target)) throw new Error("Invalid app session request.");
+            !["checklist", "messaging", "schedule", "cal", "email", "motivation"].includes(target)) throw new Error("Invalid app session request.");
         checklistSession_(claims, action);
         response = newAppSession_(claims.email, target, claims.expires);
       } else if (app === "login" && action.startsWith("spaces-")) {
@@ -134,7 +134,7 @@ function doPost(event) {
         response = everydayRequest_(claims, action, value);
       } else if (app === "login" && action === "files-grant") {
         response = filesGrant_(claims);
-      } else if (app === "motivation") {
+      } else if (app === "motivation" || (app === "login" && action === "motivation-list")) {
         checklistSession_(claims, action);
         response = action === "account" ? { email: claims.email } :
           action === "signout" ? {} : motivationRequest_(claims, action, value);
