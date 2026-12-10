@@ -13,7 +13,18 @@ async function gmail(path, options = {}, accessToken = token) {
     headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" }
   });
   if (response.status === 401) throw new Error("Gmail connection expired. Reconnect Gmail.");
-  if (!response.ok) throw new Error("Gmail could not complete the request.");
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    const reasons = [...(result?.error?.errors || []), ...(result?.error?.details || [])].map(entry => entry.reason);
+    if (reasons.some(reason => ["ACCESS_TOKEN_SCOPE_INSUFFICIENT", "insufficientPermissions"].includes(reason))) {
+      throw new Error("Gmail did not grant the required permission. Reconnect Gmail and allow the requested access.");
+    }
+    if (reasons.some(reason => ["SERVICE_DISABLED", "accessNotConfigured"].includes(reason))) {
+      throw new Error("The Gmail API is disabled for CM Email. Contact the CM Apps administrator.");
+    }
+    const detail = result?.error?.message;
+    throw new Error(`Gmail rejected the request (HTTP ${response.status}).${typeof detail === "string" ? " " + detail : ""}`);
+  }
   return response.json();
 }
 
@@ -104,6 +115,7 @@ id("connect").onclick = () => {
     callback: async result => {
       try {
         await checkAccess();
+        if (result.error) throw new Error("Google declined Gmail authorization: " + (result.error_description || result.error));
         if (!result.access_token || !oauth.hasGrantedAllScopes(result, readScope, sendScope)) {
           throw new Error("Gmail read and send permissions are required.");
         }
