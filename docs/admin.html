@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Administration | CM Apps</title>
   <link rel="stylesheet" href="theme.css?v=workspace">
-  <link rel="stylesheet" href="admin.css?v=layout">
+  <link rel="stylesheet" href="admin.css?v=audit">
   <script src="config.js" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
   <script src="appearance.js" defer></script>
-  <script src="admin.js?v=motivation" defer></script>
+  <script src="admin.js?v=admin-audit" defer></script>
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body class="admin-page">
@@ -44,6 +44,20 @@
             <p>Deletion blocks future sign-in and clears private CM Apps data. Shared content, Google accounts, and Seafile files are retained.</p>
           </div>
         </form>
+      </section>
+      <section class="card admin-wide" id="admin-roles" hidden>
+        <h2>Administrators</h2>
+        <ul id="administrator-list"></ul>
+        <form id="administrator-form">
+          <label>Account email <input type="email" name="email" list="known-accounts" maxlength="254" required></label>
+          <button class="primary">Grant administrator access</button>
+        </form>
+      </section>
+      <section class="card admin-wide" id="admin-audit" hidden>
+        <h2>Administrator activity</h2>
+        <ol id="audit-entries"></ol>
+        <button type="button" id="audit-reload">Refresh log</button>
+        <button type="button" id="audit-more" hidden>Older entries</button>
       </section>
     </div>
   </main>

@@ -24,6 +24,10 @@ body.admin-page { display: block; }
   padding: clamp(1rem, 2.5vw, 1.75rem);
 }
 
+.admin-wide { grid-column: 1 / -1; overflow-wrap: anywhere; }
+#audit-entries li, #administrator-list li { margin-block: .65rem; }
+#audit-entries small { display: block; }
+
 #admin-controls h2 { margin-top: 0; }
 #admin-controls form { display: grid; gap: 1rem; }
 #admin-controls form > button { justify-self: start; }

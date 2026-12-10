@@ -1,6 +1,20 @@
 const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "files", "email", "motivation"];
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
+const PLATFORM_AUDIT_PREFIX = "platform.audit.";
+
+function platformIsAdmin_(email) {
+  if (checklistIsAdmin_(email)) return true;
+  const store = PropertiesService.getScriptProperties();
+  const account = JSON.parse(store.getProperty(platformUserKey_(email)) || "{}");
+  return account.administrator === true && !account.banned && !account.deleted;
+}
+
+function platformAuditEntry_(actor, action, target = "", details = {}) {
+  const at = new Date().toISOString();
+  const id = at + "." + Utilities.getUuid();
+  return { [PLATFORM_AUDIT_PREFIX + id]: JSON.stringify({ id, at, actor, action, target, details }) };
+}
 
 function platformUserKey_(email) {
   return PLATFORM_USER_PREFIX + emailDigest_(email.toLowerCase());
@@ -37,40 +51,67 @@ function platformRegister_(email) {
   }
 }
 
-function platformAdmin_(owner, action, value = {}) {
-  if (!checklistIsAdmin_(owner)) throw new Error("Administrator access is required.");
+function platformAdmin_(actor, action, value = {}) {
+  if (typeof isChecklistApi_ !== "function" || !isChecklistApi_()) throw new Error("Administrator access is required.");
   const store = PropertiesService.getScriptProperties();
-  if (action === "platform-admin-list") {
-    const accounts = new Map();
-    for (const [key, json] of Object.entries(store.getProperties())) {
-      if (key.startsWith(CHECKLIST_ACTIVITY_PREFIX) || key.startsWith("messaging.session.")) {
-        const { email, lastSignIn } = JSON.parse(json);
-        const id = email.toLowerCase();
-        accounts.set(id, { email, lastSignIn: Math.max(lastSignIn || 0, accounts.get(id)?.lastSignIn || 0) });
-      }
-    }
-    for (const [key, json] of Object.entries(store.getProperties())) {
-      if (key.startsWith(PLATFORM_USER_PREFIX)) {
-        const policy = JSON.parse(json);
-        const id = policy.email.toLowerCase();
-        accounts.set(id, { ...accounts.get(id), ...policy });
-      }
-    }
-    return { accounts: [...accounts.values()].filter(account => account.email.toLowerCase() !== owner.toLowerCase())
-      .sort((a, b) => a.email.localeCompare(b.email)), paused: JSON.parse(store.getProperty(PLATFORM_PAUSED_KEY) || "[]") };
-  }
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
+    const owner = checklistIsAdmin_(actor);
+    if (!platformIsAdmin_(actor)) throw new Error("Administrator access is required.");
+    if (action === "platform-admin-audit") {
+      if (!owner) throw new Error("Only the owner can view the audit log.");
+      const records = store.getProperties();
+      const keys = Object.keys(records).filter(key => key.startsWith(PLATFORM_AUDIT_PREFIX) &&
+        (!value.before || key < PLATFORM_AUDIT_PREFIX + value.before)).sort().reverse();
+      const entries = keys.slice(0, 30).map(key => JSON.parse(records[key]));
+      store.setProperties(platformAuditEntry_(actor, "Viewed audit log"));
+      return { entries, next: keys.length > 30 ? entries[entries.length - 1].id : null };
+    }
+    if (action === "platform-admin-list") {
+      const accounts = new Map();
+      for (const [key, json] of Object.entries(store.getProperties())) {
+        if (key.startsWith(CHECKLIST_ACTIVITY_PREFIX) || key.startsWith("messaging.session.")) {
+          const { email, lastSignIn } = JSON.parse(json);
+          const id = email.toLowerCase();
+          accounts.set(id, { email, lastSignIn: Math.max(lastSignIn || 0, accounts.get(id)?.lastSignIn || 0) });
+        }
+      }
+      for (const [key, json] of Object.entries(store.getProperties())) {
+        if (key.startsWith(PLATFORM_USER_PREFIX)) {
+          const policy = JSON.parse(json);
+          const id = policy.email.toLowerCase();
+          accounts.set(id, { ...accounts.get(id), ...policy });
+        }
+      }
+      store.setProperties(platformAuditEntry_(actor, "Opened user management"));
+      return { owner, accounts: [...accounts.values()].filter(account => !checklistIsAdmin_(account.email))
+        .sort((a, b) => a.email.localeCompare(b.email)), paused: JSON.parse(store.getProperty(PLATFORM_PAUSED_KEY) || "[]") };
+    }
     if (action === "platform-admin-pause") {
-      store.setProperty(PLATFORM_PAUSED_KEY, JSON.stringify(platformValidateApps_(value.apps)));
+      const paused = platformValidateApps_(value.apps);
+      const previous = JSON.parse(store.getProperty(PLATFORM_PAUSED_KEY) || "[]");
+      store.setProperties({ [PLATFORM_PAUSED_KEY]: JSON.stringify(paused),
+        ...platformAuditEntry_(actor, "Changed app availability", "", { previous, paused }) });
       return {};
     }
     const email = typeof value.email === "string" ? value.email.trim() : "";
     if (email.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email) ||
-        email.toLowerCase() === owner.toLowerCase()) throw new Error("Choose a valid email other than the administrator.");
+        checklistIsAdmin_(email)) throw new Error("Choose a valid email other than the owner.");
     const key = platformUserKey_(email);
     const account = JSON.parse(store.getProperty(key) || JSON.stringify({ email }));
+    if (!owner && (account.administrator || email.toLowerCase() === actor.toLowerCase())) {
+      throw new Error("Only the owner can manage administrator accounts.");
+    }
+    if (action === "platform-admin-role") {
+      if (!owner) throw new Error("Only the owner can manage administrator roles.");
+      if (typeof value.administrator !== "boolean") throw new Error("Choose an administrator role.");
+      if (value.administrator && (account.banned || account.deleted)) throw new Error("Choose an active account.");
+      account.administrator = value.administrator;
+      store.setProperties({ [key]: JSON.stringify(account), ...platformAuditEntry_(actor,
+        account.administrator ? "Granted administrator access" : "Revoked administrator access", account.email) });
+      return {};
+    }
     if (action === "platform-admin-access") {
       if (account.deleted) throw new Error("This account has been deleted.");
       if (typeof value.banned !== "boolean") throw new Error("Choose an account status.");
@@ -79,16 +120,20 @@ function platformAdmin_(owner, action, value = {}) {
       if (typeof value.motivationInvited === "boolean") account.motivationInvited = value.motivationInvited;
       account.banned = value.banned;
       if (typeof value.emailInvited === "boolean") account.emailInvited = value.emailInvited;
-      store.setProperty(key, JSON.stringify(account));
+      store.setProperties({ [key]: JSON.stringify(account), ...platformAuditEntry_(actor, "Changed user access", account.email, {
+        banned: account.banned, restricted: account.restricted, emailInvited: Boolean(account.emailInvited),
+        motivationInvited: Boolean(account.motivationInvited)
+      }) });
     } else if (action === "platform-admin-delete") {
       if (value.confirm !== account.email) throw new Error("Type the account email to confirm deletion.");
       account.deleted = account.banned = true;
+      account.administrator = false;
       account.generation = Utilities.getUuid();
-      store.setProperty(key, JSON.stringify(account));
+      store.setProperties({ [key]: JSON.stringify(account), ...platformAuditEntry_(actor, "Deleted account", account.email) });
       platformDeletePrivateData_(store, account.email);
     } else if (action === "platform-admin-revoke") {
       account.generation = Utilities.getUuid();
-      store.setProperty(key, JSON.stringify(account));
+      store.setProperties({ [key]: JSON.stringify(account), ...platformAuditEntry_(actor, "Revoked sessions", account.email) });
     } else throw new Error("Unknown administration action.");
     return {};
   } finally {

@@ -69,14 +69,24 @@ function checklistRequest_(session, action, value) {
   const store = PropertiesService.getScriptProperties();
   if (action.startsWith("admin-")) {
     if (!admin) throw new Error("Administrator access is required.");
-    if (action === "admin-users") return { accounts: checklistAccounts_(store) };
+    if (action === "admin-users") {
+      const accounts = checklistAccounts_(store);
+      store.setProperties(platformAuditEntry_(session.email, "Opened Checklist administration"));
+      return { accounts };
+    }
     if (!value || typeof value.email !== "string" || !store.getProperty(checklistActivityKey_(value.email))) {
       throw new Error("Choose a checklist account.");
     }
     const key = checklistKey_(value.email);
-    if (action === "admin-list") return { tasks: readChecklist_(store, key) };
+    if (action === "admin-list") {
+      const tasks = readChecklist_(store, key);
+      store.setProperties(platformAuditEntry_(session.email, "Viewed user checklist", value.email));
+      return { tasks };
+    }
     if (action === "admin-add" || action === "admin-remove") {
-      return { tasks: changeChecklistRecord_(store, key, action.slice(6), value.task, true).tasks };
+      const audit = platformAuditEntry_(session.email,
+        action === "admin-add" ? "Added checklist task" : "Removed checklist task", value.email);
+      return { tasks: changeChecklistRecord_(store, key, action.slice(6), value.task, true, undefined, audit).tasks };
     }
     throw new Error("Unknown admin action.");
   }
@@ -85,7 +95,7 @@ function checklistRequest_(session, action, value) {
   return changeChecklistRecord_(store, key, action, value, false);
 }
 
-function changeChecklistRecord_(store, key, action, value, admin, sourceEmail) {
+function changeChecklistRecord_(store, key, action, value, admin, sourceEmail, audit) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
@@ -127,7 +137,8 @@ function changeChecklistRecord_(store, key, action, value, admin, sourceEmail) {
     if (Utilities.newBlob(serialized).getBytes().length > 8950) {
       throw new Error("This checklist is full. The checklist owner can acknowledge previous removals to make room.");
     }
-    store.setProperty(key, serialized);
+    if (audit) store.setProperties({ [key]: serialized, ...audit });
+    else store.setProperty(key, serialized);
     return record;
   } finally {
     lock.releaseLock();

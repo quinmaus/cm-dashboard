@@ -58,7 +58,7 @@ function newAppSession_(email, app, expires) {
   }
   const response = { email, token: signSession_(session) };
   if (app === "checklist") response.admin = checklistIsAdmin_(email);
-  if (app === "login") response.platformAdmin = checklistIsAdmin_(email);
+  if (app === "login") response.platformAdmin = platformIsAdmin_(email);
   return response;
 }
 
@@ -150,10 +150,10 @@ function doPost(event) {
       } else if (app === "messaging" || (app === "login" && action.startsWith("messages-"))) {
         response = messagingRequest_(claims, action, value);
       } else if (app === "login" && !claims.sid && action === "account") {
-        response = { email: claims.email, platformAdmin: checklistIsAdmin_(claims.email) };
+        response = { email: claims.email, platformAdmin: platformIsAdmin_(claims.email) };
       } else {
         response = checklistRequest_(claims, action, value);
-        if (app === "login" && action === "account") response.platformAdmin = checklistIsAdmin_(claims.email);
+        if (app === "login" && action === "account") response.platformAdmin = platformIsAdmin_(claims.email);
       }
     }
   } catch (error) {
