@@ -68,6 +68,7 @@
       refreshClaims(result.motivationAvailable);
       const navigation = document.querySelector(".site-links");
       if (!navigation) return;
+      const quickAdd = navigation.querySelector(".site-action");
       for (const [app, title] of [["email", "Email"], ["motivation", "Motivation"]]) {
         const existing = navigation.querySelector('[data-app-link="' + app + '"]');
         if (!result[app + "Available"]) existing?.remove();
@@ -77,7 +78,7 @@
           link.textContent = title;
           link.dataset.appLink = app;
           if (location.hostname === new URL(link.href).hostname) link.setAttribute("aria-current", "page");
-          navigation.append(link);
+          navigation.insertBefore(link, quickAdd);
         }
       }
     };
