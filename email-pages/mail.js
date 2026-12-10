@@ -4,7 +4,9 @@ const id = name => document.getElementById(name);
 const status = id("status");
 const readScope = "https://www.googleapis.com/auth/gmail.readonly";
 const sendScope = "https://www.googleapis.com/auth/gmail.send";
+const trashScope = "https://www.googleapis.com/auth/gmail.modify";
 let email, token, page, request = 0, folder = "INBOX", query = "";
+let trashToken, trashExpires = 0;
 let replyTo;
 
 async function gmail(path, options = {}, accessToken = token) {
@@ -30,6 +32,8 @@ async function gmail(path, options = {}, accessToken = token) {
 
 function lock(error) {
   token = undefined;
+  trashToken = undefined;
+  trashExpires = 0;
   id("mailbox").hidden = true;
   id("messages").replaceChildren();
   id("message").textContent = "Select a message to read it.";
@@ -126,7 +130,56 @@ async function openMessage(messageId) {
   const reply = document.createElement("button");
   reply.textContent = "Reply";
   reply.onclick = () => compose(message);
-  id("message").replaceChildren(title, sender, body, reply, " ", original);
+  const remove = document.createElement("button");
+  remove.textContent = "Delete";
+  remove.onclick = () => trashMessage(message, remove);
+  id("message").replaceChildren(title, sender, body, reply, " ", remove, " ", original);
+}
+
+function authorizeTrash() {
+  const oauth = window.google?.accounts?.oauth2;
+  if (!oauth) return Promise.reject(new Error("Gmail authorization is unavailable. Refresh and try again."));
+  return new Promise((resolve, reject) => {
+    const client = oauth.initTokenClient({
+      client_id: window.CM_GMAIL_CLIENT_ID,
+      scope: trashScope,
+      include_granted_scopes: false,
+      login_hint: email,
+      error_callback: () => reject(new Error("Gmail authorization was closed or blocked.")),
+      callback: result => {
+        if (!result.access_token || !oauth.hasGrantedAllScopes(result, trashScope)) {
+          reject(new Error(result.error_description || "Gmail permission to move messages to Trash was declined."));
+        } else resolve(result);
+      }
+    });
+    client.requestAccessToken();
+  });
+}
+
+async function trashMessage(message, button) {
+  if (!window.confirm("Move this message to Gmail Trash?")) return;
+  button.disabled = true;
+  try {
+    if (!trashToken || Date.now() >= trashExpires) {
+      const result = await authorizeTrash();
+      const profile = await gmail("profile", {}, result.access_token);
+      if (profile.emailAddress.toLowerCase() !== email.toLowerCase()) {
+        throw new Error("Authorize Trash using your invited email address.");
+      }
+      trashToken = result.access_token;
+      trashExpires = Date.now() + Number(result.expires_in) * 1000 - 30000;
+    }
+    await checkAccess();
+    await gmail("messages/" + encodeURIComponent(message.id) + "/trash", { method: "POST" }, trashToken);
+    if (button.isConnected) id("message").textContent = "Select a message to read it.";
+    await list();
+    status.textContent = "Moved to Gmail Trash.";
+  } catch (error) {
+    trashToken = undefined;
+    report(error);
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function list(append = false) {
