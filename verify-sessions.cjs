@@ -580,3 +580,7 @@ assert.match(delegated("role", {email:"junior@example.com",level:3}).error, /Onl
 assert.deepEqual(delegated("role", {email:"junior@example.com",level:2}), {});
 assert.match(delegated("role", {email:"junior@example.com",level:0}).error, /Only the owner/);
 assert.ok(admin("audit").entries.some(entry => entry.actor === delegate && entry.action === "Disabled CM Apps"));
+for (const [operation, fields] of [["access", { banned: false, apps: ["cal"] }], ["revoke", {}], ["delete", { confirm: delegate }], ["role", { level: 2 }]]) {
+  assert.match(delegated(operation, { email: delegate.toUpperCase(), ...fields }).error, /Only the owner/);
+  assert.match(admin(operation, { email: "OWNER@example.com", ...fields }).error, /other than the owner/);
+}

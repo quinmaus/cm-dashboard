@@ -3,6 +3,7 @@
 const byId = id => document.getElementById(id);
 const appForm = byId("app-policy");
 const userForm = byId("user-policy");
+const roleForm = byId("administrator-form");
 const email = userForm.elements.email;
 const status = byId("admin-status");
 const apps = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", files: "Files", email: "Email", motivation: "Motivation" };
@@ -11,6 +12,22 @@ let owner = false;
 let level = 0;
 let maintenance = false;
 let auditCursor;
+let signedInEmail = "";
+
+function accountRestriction(address) {
+  const normalized = address.trim().toLowerCase();
+  if (normalized === signedInEmail) return "You can’t edit your own account in Administration.";
+  if (!owner && accounts.some(account => account.adminLevel && account.email.toLowerCase() === normalized)) {
+    return "Only the owner can edit another administrator’s account.";
+  }
+  return "";
+}
+
+function showRoleRestriction() {
+  const restriction = accountRestriction(roleForm.elements.email.value);
+  byId("administrator-role-status").textContent = restriction;
+  byId("save-administrator-level").disabled = Boolean(restriction);
+}
 
 for (const group of ["paused-apps", "restricted-apps"]) {
   for (const [value, title] of Object.entries(apps)) {
@@ -32,18 +49,21 @@ function showApps(group, selected) {
 }
 
 function showAccount() {
+  const restriction = accountRestriction(email.value);
   const account = accounts.find(user => user.email.toLowerCase() === email.value.trim().toLowerCase());
   showApps("restricted-apps", account?.restricted || []);
   userForm.elements.motivationInvited.checked = Boolean(account?.motivationInvited);
   userForm.elements.emailInvited.checked = Boolean(account?.emailInvited);
   userForm.elements.banned.checked = Boolean(account?.banned);
-  byId("account-state").textContent = account?.deleted ? "Deleted" : account?.banned ? "Banned" :
-    account?.adminLevel ? "Administrator · Level " + account.adminLevel : account ? "Active" : "";
+  byId("account-state").textContent = restriction || (account?.deleted ? "Deleted" : account?.banned ? "Banned" :
+    account?.adminLevel ? "Administrator · Level " + account.adminLevel : account ? "Active" : "");
   for (const field of ["emailInvited", "motivationInvited"]) {
     const input = userForm.elements[field];
-    input.disabled = level < (input.checked ? 3 : 2);
+    input.disabled = Boolean(restriction) || level < (input.checked ? 3 : 2);
   }
-  byId("delete-account").disabled = !account || Boolean(account.deleted);
+  byId("restricted-apps").disabled = userForm.elements.banned.disabled =
+    byId("save-user-access").disabled = byId("revoke").disabled = Boolean(restriction);
+  byId("delete-account").disabled = Boolean(restriction) || !account || Boolean(account.deleted);
 }
 
 async function refresh() {
@@ -59,6 +79,7 @@ async function refresh() {
   }));
   showApps("paused-apps", data.paused);
   showAccount();
+  showRoleRestriction();
   byId("app-availability").hidden = level < 2;
   byId("system-availability").hidden = level < 3;
   byId("system-toggle").textContent = maintenance ? "Re-enable CM Apps" : "Temporarily disable CM Apps";
@@ -137,9 +158,11 @@ byId("system-toggle").onclick = () => {
     save("maintenance", { disabled: !maintenance });
   }
 };
-byId("administrator-form").onsubmit = event => {
+roleForm.elements.email.addEventListener("input", showRoleRestriction);
+roleForm.onsubmit = event => {
   event.preventDefault();
   const address = event.currentTarget.elements.email.value;
+  if (accountRestriction(address)) return;
   if (window.confirm("Grant administrator access to " + address + "?")) {
     save("role", { email: address, level: Number(event.currentTarget.elements.level.value) });
   }
@@ -152,6 +175,7 @@ appForm.addEventListener("submit", event => {
 });
 userForm.addEventListener("submit", event => {
   event.preventDefault();
+  if (accountRestriction(email.value)) return;
   save("access", { email: email.value, banned: userForm.elements.banned.checked, emailInvited: userForm.elements.emailInvited.checked, motivationInvited: userForm.elements.motivationInvited.checked, apps: readApps("restricted-apps") });
 });
 byId("revoke").addEventListener("click", () => {
@@ -168,6 +192,7 @@ cmSession.load().then(async session => {
     status.textContent = "Sign in on the CM Apps homepage, then return here.";
     return;
   }
+  signedInEmail = session.email.toLowerCase();
   await refresh();
   status.textContent = "";
   byId("admin-controls").hidden = false;

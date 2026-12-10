@@ -9,7 +9,7 @@
   <script src="config.js" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
   <script src="appearance.js" defer></script>
-  <script src="admin.js?v=admin-levels" defer></script>
+  <script src="admin.js?v=self-edit" defer></script>
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body class="admin-page">
@@ -41,7 +41,7 @@
           <fieldset id="restricted-apps"><legend>Apps this user cannot access</legend></fieldset>
           <p id="ban-control"><label><input type="checkbox" name="banned"> Ban this account</label></p>
           <div class="admin-actions">
-            <button class="primary">Save user access</button>
+            <button class="primary" id="save-user-access">Save user access</button>
             <button type="button" id="revoke">Revoke sessions</button>
           </div>
           <div class="admin-delete" id="delete-control">
@@ -61,7 +61,8 @@
             <option value="3">Level 3</option>
             <option value="4">Level 4</option>
           </select></label>
-          <button class="primary">Save administrator level</button>
+          <p id="administrator-role-status" role="status"></p>
+          <button class="primary" id="save-administrator-level">Save administrator level</button>
         </form>
       </section>
       <section class="card admin-wide" id="admin-audit" hidden>
