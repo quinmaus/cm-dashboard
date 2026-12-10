@@ -47,8 +47,8 @@ window.openToday = () => {
     retry.hidden = true;
     try {
       const [calendarData, checklistData] = await Promise.all([
-        cmSession.request("calendar-list", { from: day, to: shift(day, 4) }),
-        cmSession.request("list")
+        window.cmAppAccess?.cal === false ? { events: [] } : cmSession.request("calendar-list", { from: day, to: shift(day, 4) }),
+        window.cmAppAccess?.checklist === false ? { tasks: [] } : cmSession.request("list")
       ]);
       if (request !== generation) return;
       const events = byId("today-events");

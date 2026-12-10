@@ -117,7 +117,14 @@ function doPost(event) {
           platformAccess_(claims.email, "motivation", claims);
           motivationAvailable = true;
         } catch {}
-        response = { theme: store.getProperty(key) || "light", emailAvailable, motivationAvailable };
+        const appAccess = { email: emailAvailable, motivation: motivationAvailable };
+        for (const target of ["cal", "checklist", "messaging", "schedule", "files"]) {
+          try {
+            platformAccess_(claims.email, target, claims);
+            appAccess[target] = true;
+          } catch { appAccess[target] = false; }
+        }
+        response = { theme: store.getProperty(key) || "light", emailAvailable, motivationAvailable, appAccess };
       } else if (app === "login" && action.startsWith("platform-admin-")) {
         response = platformAdmin_(claims.email, action, value);
       } else if (action === "app-session") {

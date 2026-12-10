@@ -65,6 +65,35 @@
       theme = result.theme;
       document.documentElement.dataset.theme = theme;
       select.value = theme;
+      if (result.appAccess) {
+        const access = result.appAccess;
+        window.cmAppAccess = access;
+        for (const app of ["cal", "checklist", "messaging", "schedule"]) {
+          const link = document.querySelector('.site-links a[href="https://' + app + '.charlesmaus.com/"]');
+          if (link) link.hidden = !access[app];
+        }
+        for (const section of document.querySelectorAll("[data-requires-app]")) {
+          section.style.display = access[section.dataset.requiresApp] ? "" : "none";
+        }
+        if (location.hostname === "login.charlesmaus.com") {
+          const capture = document.getElementById("capture-form");
+          if (capture) {
+            const kinds = capture.elements.kind;
+            for (const option of kinds.options) {
+              option.disabled = (option.value === "task" && !access.checklist) ||
+                (option.value === "event" && !access.cal);
+            }
+            if (kinds.selectedOptions[0]?.disabled) {
+              kinds.value = [...kinds.options].find(option => !option.disabled).value;
+              kinds.dispatchEvent(new Event("change"));
+            }
+          }
+        }
+        if (JSON.stringify(access) !== lastAccess) {
+          lastAccess = JSON.stringify(access);
+          window.refreshToday?.();
+        }
+      }
       refreshClaims(result.motivationAvailable);
       const navigation = document.querySelector(".site-links");
       if (!navigation) return;
@@ -82,6 +111,7 @@
         }
       }
     };
+    let lastAccess;
     async function sync() {
       if (select.disabled) return;
       select.disabled = true;

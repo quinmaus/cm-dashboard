@@ -9,13 +9,13 @@
   <link rel="stylesheet" href="styles.css?v=gmail-draft">
   <script src="config.js?v=gmail-send" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
-  <script src="appearance.js?v=quick-add-order" defer></script>
+  <script src="appearance.js?v=app-access" defer></script>
   <script src="checklist.js?v=admin1" defer></script>
   <script src="gmail.js" defer></script>
   <script src="messaging.js?v=gmail-send" defer></script>
   <script src="calendar-dates.js" defer></script>
   <script src="calendar-preview.js?v=upcoming" defer></script>
-  <script src="today.js?v=day-picker" defer></script>
+  <script src="today.js?v=app-access" defer></script>
   <script src="spaces.js?v=phase4" defer></script>
   <script src="planning.js?v=link-picker" defer></script>
   <script src="everyday.js" defer></script>
@@ -48,7 +48,7 @@
         <a href="#planning" id="planning-nav" hidden>Notes &amp; Routines</a>
         <a href="#money" id="money-nav" hidden>Money Tracker</a>
         <a href="#home-errands" id="home-nav" hidden>Home &amp; Errands</a>
-        <a href="#files" id="files-nav" hidden>Files</a>
+        <a href="#files" id="files-nav" data-requires-app="files" hidden>Files</a>
       </details>
     </nav>
     <section class="card today" id="today" aria-labelledby="today-heading" hidden>
@@ -60,8 +60,8 @@
       <p id="today-status" role="status"></p>
       <button type="button" id="today-reload" hidden>Retry</button>
       <div class="today-grid">
-        <section aria-labelledby="today-agenda-title"><h2 id="today-agenda-title">Up next</h2><ul id="today-events"></ul></section>
-        <section aria-labelledby="today-tasks-title"><h2 id="today-tasks-title">Tasks</h2><ul id="today-tasks"></ul></section>
+        <section aria-labelledby="today-agenda-title" data-requires-app="cal"><h2 id="today-agenda-title">Up next</h2><ul id="today-events"></ul></section>
+        <section aria-labelledby="today-tasks-title" data-requires-app="checklist"><h2 id="today-tasks-title">Tasks</h2><ul id="today-tasks"></ul></section>
         <section aria-labelledby="today-waiting-title"><h2 id="today-waiting-title">Waiting on me</h2><ul id="waiting"></ul></section>
       </div>
       <div id="planning-today" hidden>
@@ -97,7 +97,7 @@
           <a href="/admin.html" id="platform-admin-link" hidden>Administration</a>
           <p class="status" id="status" role="status" hidden></p>
         </section>
-        <section class="card" id="files" aria-labelledby="files-heading" hidden>
+        <section class="card" id="files" data-requires-app="files" aria-labelledby="files-heading" hidden>
           <h2 id="files-heading">Files</h2>
           <p id="files-account">Charles Cloud</p>
           <p><a href="https://files.charlesmaus.com/" target="_blank" rel="noopener noreferrer">Open Charles Cloud</a></p>
@@ -190,7 +190,7 @@
           <p id="motivation-preview-status" role="status"></p>
           <a href="https://motivation.charlesmaus.com/">Open Motivation</a>
         </section>
-        <section class="card dashboard-week" id="calendar-preview" aria-labelledby="calendar-preview-heading" hidden>
+        <section class="card dashboard-week" id="calendar-preview" data-requires-app="cal" aria-labelledby="calendar-preview-heading" hidden>
           <h2 id="calendar-preview-heading">Personal calendar · This week</h2>
           <p id="calendar-preview-range"></p>
           <p id="calendar-preview-status" role="status"></p>
@@ -198,16 +198,16 @@
           <button id="calendar-preview-reload" type="button" hidden>Reload events</button>
           <p><a href="https://cal.charlesmaus.com/">Open my calendar</a></p>
         </section>
-        <section class="card dashboard-inbox" aria-labelledby="messaging-heading">
+        <section class="card dashboard-inbox" aria-labelledby="messaging-heading" data-requires-app="messaging">
           <h2 id="messaging-heading">Personal messages</h2>
           <p><a href="https://messaging.charlesmaus.com/">Open Messaging</a></p>
           <div id="messaging" hidden></div>
         </section>
-        <section class="card" aria-labelledby="schedule-heading">
+        <section class="card" aria-labelledby="schedule-heading" data-requires-app="schedule">
           <h2 id="schedule-heading">Group scheduling</h2>
           <p><a href="https://schedule.charlesmaus.com/">Open CM Schedule</a></p>
         </section>
-        <section class="card" id="checklist" aria-labelledby="checklist-heading" hidden>
+        <section class="card" id="checklist" data-requires-app="checklist" aria-labelledby="checklist-heading" hidden>
           <h2 id="checklist-heading">Personal checklist</h2>
           <form id="add-task">
             <input id="task-title" type="text" aria-label="New task" placeholder="What needs doing?" maxlength="160" required disabled>
