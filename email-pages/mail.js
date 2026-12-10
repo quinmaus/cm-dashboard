@@ -5,6 +5,7 @@ const status = id("status");
 const readScope = "https://www.googleapis.com/auth/gmail.readonly";
 const sendScope = "https://www.googleapis.com/auth/gmail.send";
 let email, token, page, request = 0, folder = "INBOX", query = "";
+let replyTo;
 
 async function gmail(path, options = {}, accessToken = token) {
   const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/" + path, {
@@ -22,6 +23,7 @@ function lock(error) {
   id("messages").replaceChildren();
   id("message").textContent = "Select a message to read it.";
   if (id("composer").open) id("composer").close();
+  replyTo = undefined;
   status.textContent = error.message;
 }
 
@@ -58,7 +60,10 @@ async function openMessage(messageId) {
   original.textContent = "Open in Gmail";
   original.target = "_blank";
   original.rel = "noopener noreferrer";
-  id("message").replaceChildren(title, sender, body, original);
+  const reply = document.createElement("button");
+  reply.textContent = "Reply";
+  reply.onclick = () => compose(message);
+  id("message").replaceChildren(title, sender, body, reply, " ", original);
 }
 
 async function list(append = false) {
@@ -127,7 +132,21 @@ id("more").onclick = () => {
   more.disabled = true;
   list(true).catch(report).finally(() => { more.disabled = false; });
 };
-id("compose").onclick = () => id("composer").showModal();
+function compose(message) {
+  const form = id("send");
+  form.reset();
+  replyTo = message;
+  id("send-status").textContent = "";
+  if (message) {
+    const address = header(message, "reply-to") || header(message, "from");
+    form.elements.to.value = address.match(/<([^<>]+)>\s*$/)?.[1] || address.trim();
+    const subject = header(message, "subject");
+    form.elements.subject.value = /^re:/i.test(subject) ? subject : "Re: " + subject;
+  }
+  form.querySelector("h2").textContent = message ? "Reply" : "New message";
+  id("composer").showModal();
+}
+id("compose").onclick = () => compose();
 id("close-compose").onclick = () => id("composer").close();
 id("send").onsubmit = async event => {
   event.preventDefault();
@@ -137,12 +156,17 @@ id("send").onsubmit = async event => {
   if (!/^[^\s@<>\r\n]+@[^\s@<>\r\n]+\.[^\s@<>\r\n]+$/.test(to)) return;
   const encode = value => btoa(Array.from(new TextEncoder().encode(value), byte => String.fromCharCode(byte)).join(""));
   const text = encode(body).match(/.{1,76}/g).join("\r\n");
-  const mime = ["To: " + to, "Subject: =?UTF-8?B?" + encode(subject) + "?=", "MIME-Version: 1.0",
+  const parent = replyTo && header(replyTo, "message-id").match(/^<[^<>\s]+>$/)?.[0];
+  const references = replyTo ? (header(replyTo, "references").match(/<[^<>\s]+>/g) || []).slice(-12) : [];
+  if (parent) references.push(parent);
+  const threadHeaders = parent ? ["In-Reply-To: " + parent, "References: " + references.join(" ")] : [];
+  const mime = ["To: " + to, "Subject: =?UTF-8?B?" + encode(subject) + "?=", ...threadHeaders, "MIME-Version: 1.0",
     "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", text].join("\r\n");
   button.disabled = true;
   try {
     await checkAccess();
     await gmail("messages/send", { method: "POST", body: JSON.stringify({
+      threadId: parent ? replyTo.threadId : undefined,
       raw: encode(mime).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
     }) });
     form.reset();
