@@ -5,17 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Administration | CM Apps</title>
   <link rel="stylesheet" href="theme.css?v=workspace">
-  <link rel="stylesheet" href="admin.css?v=combined-accounts">
+  <link rel="stylesheet" href="admin.css?v=app-matrix">
   <script src="config.js" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
   <script src="appearance.js" defer></script>
-  <script src="admin.js?v=inventory" defer></script>
+  <script src="admin.js?v=app-matrix" defer></script>
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body class="admin-page">
   <main>
     <a href="/">Back to CM Apps</a>
     <h1>Administration</h1>
+    <p id="signed-in-role" hidden></p>
     <p id="admin-status" role="status">Checking administrator access…</p>
     <div id="admin-controls" hidden>
       <section class="card admin-wide" id="system-availability" hidden>
@@ -35,13 +36,15 @@
         <label>Account email <input form="user-policy" type="email" name="email" list="known-accounts" maxlength="254" required></label>
         <datalist id="known-accounts"></datalist>
         <p id="account-state" role="status"></p>
-        <form id="invite-policy" hidden>
-          <fieldset id="invitable-apps"><legend>App invitations</legend></fieldset>
-          <button class="primary" id="save-app-invites">Save invitations</button>
-        </form>
         <form id="user-policy">
-          <fieldset id="restricted-apps"><legend>Apps this user cannot access</legend></fieldset>
-          <small>Apps without an invitation are checked automatically. Search unlocks with access to three apps.</small>
+          <fieldset id="account-apps">
+            <legend>App access</legend>
+            <table class="account-access-table">
+              <thead><tr><th scope="col">App</th><th scope="col">Invited</th><th scope="col">Restricted</th></tr></thead>
+              <tbody id="account-app-rows"></tbody>
+            </table>
+          </fieldset>
+          <small>Search unlocks with access to three apps.</small>
           <p id="ban-control"><label><input type="checkbox" name="banned"> Ban this account</label></p>
           <div class="admin-actions">
             <button class="primary" id="save-user-access">Save user access</button>

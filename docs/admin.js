@@ -3,7 +3,6 @@
 const byId = id => document.getElementById(id);
 const appForm = byId("app-policy");
 const userForm = byId("user-policy");
-const inviteForm = byId("invite-policy");
 const roleForm = byId("administrator-form");
 const email = userForm.elements.email;
 const status = byId("admin-status");
@@ -32,19 +31,36 @@ function showRoleRestriction() {
   byId("save-administrator-level").disabled = Boolean(restriction);
 }
 
-for (const group of ["paused-apps", "restricted-apps", "invitable-apps"]) {
-  for (const [value, title] of Object.entries(apps)) {
-    if (group === "invitable-apps" && value === "search") continue;
-    const label = document.createElement("label");
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.value = value;
-    if (group === "invitable-apps") input.name = value + "Invited";
-    label.append(input, " " + title);
-    const item = document.createElement("div");
-    item.append(label);
-    byId(group).append(item);
-  }
+const appRows = new Map();
+for (const [app, title] of Object.entries(apps)) {
+  const label = document.createElement("label");
+  const pause = document.createElement("input");
+  pause.type = "checkbox";
+  pause.value = app;
+  label.append(pause, " " + title);
+  const item = document.createElement("div");
+  item.append(label);
+  byId("paused-apps").append(item);
+
+  const row = document.createElement("tr");
+  const name = document.createElement("th");
+  name.scope = "row";
+  name.textContent = title;
+  const invitation = document.createElement("td");
+  const restrictedCell = document.createElement("td");
+  const restricted = document.createElement("input");
+  restricted.type = "checkbox";
+  restricted.setAttribute("aria-label", "Restrict " + title);
+  restrictedCell.append(restricted);
+  const invited = app === "search" ? null : document.createElement("input");
+  if (invited) {
+    invited.type = "checkbox";
+    invited.setAttribute("aria-label", "Invite to " + title);
+    invitation.append(invited);
+  } else invitation.textContent = "Automatic";
+  row.append(name, invitation, restrictedCell);
+  byId("account-app-rows").append(row);
+  appRows.set(app, { invited, restricted });
 }
 
 const appInputs = group => [...byId(group).querySelectorAll("input")];
@@ -54,38 +70,31 @@ function showApps(group, selected) {
 }
 
 function showAccount() {
-  const restriction = accountRestriction(email.value);
   const account = accounts.find(user => user.email.toLowerCase() === email.value.trim().toLowerCase());
-  for (const input of appInputs("restricted-apps")) {
-    const restricted = Boolean(account?.restricted?.includes(input.value));
-    const missing = input.value === "search" ? !account?.searchEligible : !account?.[input.value + "Invited"];
-    input.checked = restricted || missing;
-    input.disabled = missing && !restricted;
+  const restriction = accountRestriction(email.value);
+  for (const [app, { invited, restricted }] of appRows) {
+    restricted.checked = Boolean(account?.restricted?.includes(app));
+    if (invited) {
+      invited.checked = Boolean(account?.[app + "Invited"]);
+      invited.disabled = level < (invited.checked ? 3 : 2);
+    }
   }
   userForm.elements.banned.checked = Boolean(account?.banned);
   byId("account-state").textContent = restriction || (account?.deleted ? "Deleted" : account?.banned ? "Banned" :
     account?.adminLevel ? "Administrator · Level " + account.adminLevel : account ? "Active" : "");
-  byId("restricted-apps").disabled = userForm.elements.banned.disabled =
-    byId("save-user-access").disabled = byId("revoke").disabled = Boolean(restriction);
+  byId("account-apps").disabled = userForm.elements.banned.disabled =
+    byId("save-user-access").disabled = Boolean(restriction) || Boolean(account?.deleted);
+  byId("revoke").disabled = Boolean(restriction);
   byId("delete-account").disabled = Boolean(restriction) || !account || Boolean(account.deleted);
   byId("allow-recreation").hidden = !owner || Boolean(restriction) || !account?.deleted;
-}
-
-function showInvites() {
-  const address = email.value;
-  const account = accounts.find(user => user.email.toLowerCase() === address.trim().toLowerCase());
-  const restriction = accountRestriction(address) || (account?.deleted ? "This account has been deleted." : "");
-  for (const input of appInputs("invitable-apps")) {
-    input.checked = Boolean(account?.[input.name]);
-    input.disabled = Boolean(restriction) || level < (input.checked ? 3 : 2);
-  }
-  byId("save-app-invites").disabled = Boolean(restriction);
 }
 
 async function refresh() {
   const data = await cmSession.request("platform-admin-list");
   owner = data.owner;
   level = data.level;
+  byId("signed-in-role").textContent = owner ? "Signed in as Owner" : "Signed in as Level " + level + " administrator";
+  byId("signed-in-role").hidden = false;
   maintenance = data.maintenance;
   accounts = data.accounts;
   const requests = data.invitationRequests || [];
@@ -117,10 +126,8 @@ async function refresh() {
   }));
   showApps("paused-apps", data.paused);
   showAccount();
-  showInvites();
   showRoleRestriction();
   byId("app-availability").hidden = level < 2;
-  inviteForm.hidden = level < 2;
   byId("system-availability").hidden = level < 3;
   byId("system-toggle").textContent = maintenance ? "Re-enable CM Apps" : "Temporarily disable CM Apps";
   byId("system-status").textContent = maintenance ? "CM Apps is temporarily disabled." : "CM Apps is available.";
@@ -192,10 +199,7 @@ async function save(action, data) {
   }
 }
 
-email.addEventListener("input", () => {
-  showAccount();
-  showInvites();
-});
+email.addEventListener("input", showAccount);
 byId("system-toggle").onclick = () => {
   if (maintenance || window.confirm("Temporarily disable CM Apps for all users? Level 3 and higher administrators can re-enable it.")) {
     save("maintenance", { disabled: !maintenance });
@@ -218,19 +222,14 @@ appForm.addEventListener("submit", event => {
 });
 userForm.addEventListener("submit", event => {
   event.preventDefault();
-  if (accountRestriction(email.value)) return;
-  const restrictions = appInputs("restricted-apps").filter(input => input.checked && !input.disabled).map(input => input.value);
-  save("access", { email: email.value, banned: userForm.elements.banned.checked, apps: restrictions });
-});
-inviteForm.onsubmit = event => {
-  event.preventDefault();
-  if (!email.reportValidity() || byId("save-app-invites").disabled) return;
-  const data = { email: email.value };
-  for (const input of appInputs("invitable-apps")) {
-    if (!input.disabled) data[input.name] = input.checked;
+  if (byId("save-user-access").disabled) return;
+  const data = { email: email.value, banned: userForm.elements.banned.checked, apps: [] };
+  for (const [app, { invited, restricted }] of appRows) {
+    if (restricted.checked) data.apps.push(app);
+    if (invited && !invited.disabled) data[app + "Invited"] = invited.checked;
   }
-  save("invites", data);
-};
+  save("access", data);
+});
 byId("revoke").addEventListener("click", () => {
   if (email.reportValidity()) save("revoke", { email: email.value });
 });

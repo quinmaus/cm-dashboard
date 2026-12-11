@@ -235,8 +235,7 @@ function platformAdmin_(actor, action, value = {}) {
       if (value.banned && !account.banned) account.generation = Utilities.getUuid();
       account.banned = value.banned;
       store.setProperties({ [key]: JSON.stringify(account), ...platformInvitationUpdates_(account, invites), ...platformAuditEntry_(actor, "Changed user access", account.email, {
-        banned: account.banned, restricted: account.restricted, emailInvited: Boolean(account.emailInvited),
-        motivationInvited: Boolean(account.motivationInvited)
+        banned: account.banned, restricted: account.restricted, ...invites
       }) });
     } else if (action === "platform-admin-delete") {
       if (!owner) throw new Error("Only the owner can delete users.");

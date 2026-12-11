@@ -30,7 +30,10 @@ body.admin-page { display: block; }
 
 #admin-controls h2 { margin-top: 0; }
 #admin-controls form { display: grid; gap: 1rem; }
-#invite-policy { margin-bottom: 1rem; }
+.account-access-table { width: 100%; border-collapse: collapse; }
+.account-access-table :is(th, td) { padding: .35rem .3rem; border-bottom: 1px solid var(--line); }
+.account-access-table th:first-child { text-align: left; }
+.account-access-table td { text-align: center; }
 #admin-controls form > button { justify-self: start; }
 #admin-controls form > p, .admin-delete p { margin: 0; }
 #account-state:empty, #admin-status:empty { display: none; }
