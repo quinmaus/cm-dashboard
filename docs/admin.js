@@ -18,17 +18,21 @@ let auditCursor;
 let signedInEmail = "";
 const roleName = value => value === -1 ? "Invitation reviewer" : "Level " + value;
 
-function accountRestriction(address) {
+function accountRestriction(address, editingRole = false) {
   const normalized = address.trim().toLowerCase();
   if (normalized === signedInEmail) return "You can’t edit your own account in Administration.";
-  if (!owner && accounts.some(account => account.adminLevel && account.email.toLowerCase() === normalized)) {
-    return "Only the owner can edit another administrator’s account.";
+  const targetLevel = accounts.find(account => account.email.toLowerCase() === normalized)?.adminLevel || 0;
+  if (!owner && editingRole && targetLevel !== 0) {
+    return "Only the owner can change an existing administrator’s role.";
+  }
+  if (!owner && !reviewer && targetLevel > 0 && targetLevel >= level) {
+    return "You can only manage administrator accounts below your level.";
   }
   return "";
 }
 
 function showRoleRestriction() {
-  const restriction = accountRestriction(roleForm.elements.email.value);
+  const restriction = accountRestriction(roleForm.elements.email.value, true);
   byId("administrator-role-status").textContent = restriction;
   byId("save-administrator-level").disabled = Boolean(restriction);
 }
@@ -229,7 +233,7 @@ roleForm.elements.email.addEventListener("input", showRoleRestriction);
 roleForm.onsubmit = event => {
   event.preventDefault();
   const address = event.currentTarget.elements.email.value;
-  if (accountRestriction(address)) return;
+  if (accountRestriction(address, true)) return;
   if (window.confirm("Grant administrator access to " + address + "?")) {
     save("role", { email: address, level: Number(event.currentTarget.elements.level.value) });
   }

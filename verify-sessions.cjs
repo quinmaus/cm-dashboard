@@ -567,7 +567,15 @@ assert.match(delegated("pause", {apps:["cal"]}).error, /Level 2/);
 assert.match(delegated("access",{email:"peer@example.com", banned:true, apps:[]}).error, /Only the owner/);
 assert.match(delegated("access",{email:"peer@example.com", banned:false, emailInvited:true, apps:[]}).error, /cannot change/);
 assert.deepEqual(delegated("revoke", {email:"peer@example.com"}), {});
+for (const level of [2, 3, 4]) {
+  assert.deepEqual(admin("role", { email: delegate, level }), {});
+  assert.deepEqual(admin("role", { email: "lower-admin@example.com", level: level - 1 }), {});
+  assert.deepEqual(admin("role", { email: "peer-admin@example.com", level }), {});
+  assert.deepEqual(delegated("revoke", { email: "lower-admin@example.com" }), {});
+  assert.match(delegated("revoke", { email: "peer-admin@example.com" }).error, /below your level/);
+}
 admin("role", { email: delegate, level: 2 });
+assert.match(delegated("revoke", { email: "peer-admin@example.com" }).error, /below your level/);
 assert.deepEqual(delegated("access",{email:"peer@example.com", banned:false, emailInvited:true, apps:[]}), {});
 assert.match(delegated("access",{email:"peer@example.com", banned:false, emailInvited:false, apps:[]}).error, /cannot change/);
 assert.match(delegated("pause", {apps:["cal","checklist","files"]}).error, /up to two/);
@@ -590,7 +598,7 @@ assert.deepEqual(delegated("role", {email:"junior@example.com",level:2}), {});
 assert.match(delegated("role", {email:"junior@example.com",level:0}).error, /Only the owner/);
 assert.ok(admin("audit").entries.some(entry => entry.actor === delegate && entry.action === "Disabled CM Apps"));
 for (const [operation, fields] of [["access", { banned: false, apps: ["cal"] }], ["revoke", {}], ["delete", { confirm: delegate }], ["role", { level: 2 }]]) {
-  assert.match(delegated(operation, { email: delegate.toUpperCase(), ...fields }).error, /Only the owner/);
+  assert.match(delegated(operation, { email: delegate.toUpperCase(), ...fields }).error, /your own account/);
   assert.match(admin(operation, { email: "OWNER@example.com", ...fields }).error, /other than the owner/);
 }
 const importEmail = "owner@example.com";
@@ -736,6 +744,7 @@ assert.equal(visibility().appVisibility.cal,false);
 admin("pause",{apps:[]});
 const reviewerEmail = "invitation-reviewer@example.com";
 const noteSender = "invitation-note-sender@example.com";
+assert.deepEqual(admin("role", { email: noteSender, level: 4 }), {});
 const noteToken = signIn(noteSender,"login",false).token;
 const noteRequest = (app,note) => call({app:"login",token:noteToken,action:"invite-request-create",value:{app,note}});
 assert.match(noteRequest("inventory","x".repeat(501)).error,/too long/);

@@ -200,15 +200,18 @@ function platformAdmin_(actor, action, value = {}) {
     const key = platformUserKey_(email);
     const account = JSON.parse(store.getProperty(key) || JSON.stringify({ email }));
     const targetLevel = platformAccountLevel_(account);
-    if (!owner && (targetLevel || email.toLowerCase() === actor.toLowerCase())) {
-      throw new Error("Only the owner can manage administrator accounts.");
+    if (email.toLowerCase() === actor.toLowerCase()) {
+      throw new Error("You can’t manage your own account in Administration.");
+    }
+    if (!owner && !reviewer && targetLevel >= level) {
+      throw new Error("You can only manage administrator accounts below your level.");
     }
     if (action === "platform-admin-role") {
       const nextLevel = value.level;
       if (!Number.isInteger(nextLevel) || nextLevel < PLATFORM_INVITATION_REVIEWER || nextLevel > 4) {
         throw new Error("Choose a valid administrator role.");
       }
-      if (!owner && (level < 4 || nextLevel < 1 || nextLevel > 2)) {
+      if (!owner && (targetLevel !== 0 || level < 4 || nextLevel < 1 || nextLevel > 2)) {
         throw new Error("Only the owner can change roles or grant levels above 2.");
       }
       if (nextLevel && (account.banned || account.deleted)) throw new Error("Choose an active account.");
