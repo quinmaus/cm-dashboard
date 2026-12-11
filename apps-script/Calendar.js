@@ -2,6 +2,7 @@ function calendarRequest_(claims, action, value = {}) {
   const store = PropertiesService.getScriptProperties();
   const prefix = calendarPrefix_(claims.email);
   if (action === "account") return { email: claims.email };
+  if (action === "calendar-google-import") return calendarGoogleImport_(store, claims.email, value);
   if (action.startsWith("calendar-invite-")) return calendarInvites_(store, claims.email, action, value);
   if (action === "calendar-get") {
     const saved = scheduleId_(value.id) && store.getProperty(prefix + value.id);
@@ -81,6 +82,42 @@ function calendarRequest_(claims, action, value = {}) {
     event.revision = Utilities.getUuid();
     store.setProperty(key, JSON.stringify(event));
     return { event };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function calendarGoogleImport_(store, account, value) {
+  if (typeof value.googleId !== "string" || !value.googleId || value.googleId.length > 1024 ||
+      !Array.isArray(value.guests) || value.guests.length > 25) {
+    throw new Error("This event cannot be imported with all its guests.");
+  }
+  const email = account.toLowerCase();
+  const guests = [...new Set(value.guests.map(guest => {
+    if (typeof guest !== "string" || guest.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(guest)) {
+      throw new Error("A Google Calendar guest has an unsupported email address.");
+    }
+    return guest.toLowerCase();
+  }))].filter(guest => guest !== email);
+  const hash = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, "google-calendar:" + value.googleId)
+    .slice(0, 16).map(byte => (byte & 255).toString(16).padStart(2, "0")).join("");
+  const id = hash.replace(/^(........)(....)(....)(....)/, "$1-$2-$3-$4-");
+  const event = calendarEvent_({ ...value, id });
+  const eventKey = calendarPrefix_(account) + id;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    if (store.getProperty(eventKey)) return { imported: false };
+    event.revision = Utilities.getUuid();
+    const updates = { [eventKey]: JSON.stringify(event) };
+    for (const guest of guests) {
+      const inviteId = Utilities.getUuid();
+      updates["calendar.invite." + inviteId] = JSON.stringify({
+        id: inviteId, owner: account, email: guest, eventKey, accepted: false
+      });
+    }
+    store.setProperties(updates);
+    return { imported: true };
   } finally {
     lock.releaseLock();
   }

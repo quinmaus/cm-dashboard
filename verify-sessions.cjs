@@ -204,6 +204,18 @@ assert.equal(cal("calendar-delete", changed).deleted, true);
 assert.equal(cal("calendar-delete", changed).deleted, true);
 assert.deepEqual(cal("calendar-list", month).events, []);
 console.log("Passed: calendar authentication, account isolation, dashboard access, range boundaries, and event lifecycle.");
+const importedGoogleGuest = "google-calendar-guest@example.com";
+const googleCalendarEvent = {
+  googleId: "google-test-event", title: "Imported Google meeting", start: "2026-12-10", end: "2026-12-10",
+  allDay: true, location: "", notes: "", guests: [importedGoogleGuest, importedGoogleGuest.toUpperCase()]
+};
+assert.match(cal("calendar-google-import", { ...googleCalendarEvent, guests: ["invalid"] }, calToken).error, /unsupported email/);
+assert.equal(cal("calendar-google-import", googleCalendarEvent, calToken).imported, true);
+assert.equal(cal("calendar-google-import", googleCalendarEvent, calToken).imported, false);
+const googleGuestToken = signIn(importedGoogleGuest, "cal").token;
+const googleGuestInvites = cal("calendar-invite-inbox", {}, googleGuestToken).invites;
+assert.equal(googleGuestInvites.length, 1);
+assert.equal(googleGuestInvites[0].event.title, googleCalendarEvent.title);
 
 const range = { from: "2026-12-08", to: "2026-12-09" };
 const quickTask = { id: crypto.randomUUID(), title: "Prepare agenda", due: range.from };

@@ -6,11 +6,13 @@
   <meta name="referrer" content="no-referrer">
   <title>Calendar | CM Apps</title>
   <link rel="stylesheet" href="styles.css?v=invites">
-  <script src="config.js" defer></script>
+  <script src="config.js?v=google-calendar" defer></script>
   <script src="session.js?v=sidebar-access" defer></script>
   <script src="appearance.js?v=standalone-sidebar" defer></script>
   <script src="calendar-dates.js" defer></script>
   <script src="calendar.js?v=close-after-save" defer></script>
+  <script src="https://accounts.google.com/gsi/client" async></script>
+  <script src="google-calendar.js?v=transfer" defer></script>
   <link rel="stylesheet" href="theme.css?v=workspace">
   <link rel="stylesheet" href="appearance.css">
 </head>
@@ -55,6 +57,7 @@
           <label for="view" class="sr-only">Calendar view</label>
           <select id="view"><option value="month">Month</option><option value="week">Week</option></select>
           <button id="add" class="primary">New event</button>
+          <button type="button" id="google-import">Import from Google Calendar</button>
         </div>
       </div>
       <h2 id="period"></h2>
@@ -100,6 +103,7 @@
     </form>
     <section id="event-invitations" hidden>
       <h3>Invite people</h3>
+      <button type="button" id="google-export">Export to Google Calendar</button>
       <p>Invitees can see this event’s details, including its notes.</p>
       <form id="invite-form">
         <label>Invitee’s Google account email<input name="email" type="email" maxlength="254" required></label>
@@ -108,6 +112,17 @@
       <p id="invite-status" role="status"></p>
       <ul id="invite-links"></ul>
     </section>
+  </dialog>
+  <dialog id="google-transfer" aria-labelledby="google-transfer-heading">
+    <h2 id="google-transfer-heading"></h2>
+    <p id="google-transfer-description"></p>
+    <ul id="google-transfer-list"></ul>
+    <p id="google-transfer-status" role="status"></p>
+    <div class="group">
+      <button type="button" id="google-transfer-close">Close</button>
+      <button type="button" id="google-transfer-more" hidden>Load more</button>
+      <button type="button" id="google-transfer-confirm" class="primary" disabled>Transfer</button>
+    </div>
   </dialog>
 </body>
 </html>
