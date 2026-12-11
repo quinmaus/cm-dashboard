@@ -8,7 +8,8 @@ const roleForm = byId("administrator-form");
 const email = userForm.elements.email;
 const status = byId("admin-status");
 const apps = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", files: "Files",
-  email: "Email", motivation: "Motivation", planning: "Notes & Routines", money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands" };
+  email: "Email", motivation: "Motivation", planning: "Notes & Routines", money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands",
+  search: "Search" };
 let accounts = [];
 let owner = false;
 let level = 0;
@@ -33,6 +34,7 @@ function showRoleRestriction() {
 
 for (const group of ["paused-apps", "restricted-apps", "invitable-apps"]) {
   for (const [value, title] of Object.entries(apps)) {
+    if (group === "invitable-apps" && value === "search") continue;
     const label = document.createElement("label");
     const input = document.createElement("input");
     input.type = "checkbox";
@@ -54,7 +56,12 @@ function showApps(group, selected) {
 function showAccount() {
   const restriction = accountRestriction(email.value);
   const account = accounts.find(user => user.email.toLowerCase() === email.value.trim().toLowerCase());
-  showApps("restricted-apps", account?.restricted || []);
+  for (const input of appInputs("restricted-apps")) {
+    const restricted = Boolean(account?.restricted?.includes(input.value));
+    const missing = input.value === "search" ? !account?.searchEligible : !account?.[input.value + "Invited"];
+    input.checked = restricted || missing;
+    input.disabled = missing && !restricted;
+  }
   userForm.elements.banned.checked = Boolean(account?.banned);
   byId("account-state").textContent = restriction || (account?.deleted ? "Deleted" : account?.banned ? "Banned" :
     account?.adminLevel ? "Administrator · Level " + account.adminLevel : account ? "Active" : "");
@@ -210,7 +217,8 @@ appForm.addEventListener("submit", event => {
 userForm.addEventListener("submit", event => {
   event.preventDefault();
   if (accountRestriction(email.value)) return;
-  save("access", { email: email.value, banned: userForm.elements.banned.checked, apps: readApps("restricted-apps") });
+  const restrictions = appInputs("restricted-apps").filter(input => input.checked && !input.disabled).map(input => input.value);
+  save("access", { email: email.value, banned: userForm.elements.banned.checked, apps: restrictions });
 });
 inviteForm.elements.email.addEventListener("input", showInvites);
 inviteForm.onsubmit = event => {

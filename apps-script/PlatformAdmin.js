@@ -1,11 +1,11 @@
 const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "files", "email", "motivation",
-  "planning", "money", "spaces", "home"];
+  "planning", "money", "spaces", "home", "search"];
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
 const PLATFORM_AUDIT_PREFIX = "platform.audit.";
 const PLATFORM_MAINTENANCE_KEY = "platform.maintenance";
 const PLATFORM_REQUEST_PREFIX = "platform.invite-request.";
-const PLATFORM_INVITABLE = Object.fromEntries(PLATFORM_APPS.map(app => [app, app + "Invited"]));
+const PLATFORM_INVITABLE = Object.fromEntries(PLATFORM_APPS.filter(app => app !== "search").map(app => [app, app + "Invited"]));
 
 function platformRequestKey_(email, app) {
   return PLATFORM_REQUEST_PREFIX + emailDigest_(email.toLowerCase()) + "." + app;
@@ -78,6 +78,9 @@ function platformAccess_(email, app, claims, action) {
     throw new Error("This app is temporarily unavailable.");
   }
   if (policy.restricted?.includes(app)) throw new Error("Your account does not have access to this app.");
+  if (app === "search" && !platformSearchEligible_(email, claims)) {
+    throw new Error("Search unlocks when you have access to at least three apps.");
+  }
   if (Object.hasOwn(PLATFORM_INVITABLE, app) && policy[PLATFORM_INVITABLE[app]] !== true &&
       (!email || !checklistIsAdmin_(email))) {
     throw new Error("This app is invite-only. Request access from the CM Apps homepage.");
@@ -103,6 +106,14 @@ function platformCanUse_(email, app, claims) {
     platformAccess_(email, app, claims);
     return true;
   } catch { return false; }
+}
+
+function platformSearchEligible_(email, claims) {
+  let count = 0;
+  for (const app of Object.keys(PLATFORM_INVITABLE)) {
+    if (platformCanUse_(email, app, claims) && ++count === 3) return true;
+  }
+  return false;
 }
 
 function platformAdmin_(actor, action, value = {}) {
@@ -156,7 +167,8 @@ function platformAdmin_(actor, action, value = {}) {
       return { owner, level, maintenance,
         invitationRequests: invitationRequests.sort((a, b) => a.at.localeCompare(b.at)),
         accounts: [...accounts.values()].filter(account => !checklistIsAdmin_(account.email))
-        .map(({ generation, ...account }) => ({ ...account, adminLevel: platformAccountLevel_(account) }))
+        .map(({ generation, ...account }) => ({ ...account, adminLevel: platformAccountLevel_(account),
+          searchEligible: platformSearchEligible_(account.email) }))
         .sort((a, b) => a.email.localeCompare(b.email)), paused: JSON.parse(store.getProperty(PLATFORM_PAUSED_KEY) || "[]") };
     }
     if (action === "platform-admin-pause") {

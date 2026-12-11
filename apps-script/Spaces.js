@@ -234,7 +234,7 @@ function spaceSearch_(store, email, { query, scope = "all", type = "all", status
         event.location + "\n" + event.notes);
     }
   }
-  for (const space of spaceSpaces_(records)) {
+  for (const space of (platformCanUse_(email, "spaces") ? spaceSpaces_(records) : [])) {
     if (!spaceRole_(space, email) || (scope !== "all" && scope !== space.id)) continue;
     add({ id: space.id, title: space.title, type: "Space", scope: "Shared" });
     for (const task of space.tasks) {

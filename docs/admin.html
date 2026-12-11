@@ -9,7 +9,7 @@
   <script src="config.js" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
   <script src="appearance.js" defer></script>
-  <script src="admin.js?v=all-invite-only" defer></script>
+  <script src="admin.js?v=search-access" defer></script>
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body class="admin-page">
@@ -37,6 +37,7 @@
           <datalist id="known-accounts"></datalist>
           <p id="account-state"></p>
           <fieldset id="restricted-apps"><legend>Apps this user cannot access</legend></fieldset>
+          <small>Apps without an invitation are checked automatically. Search unlocks with access to three apps.</small>
           <p id="ban-control"><label><input type="checkbox" name="banned"> Ban this account</label></p>
           <div class="admin-actions">
             <button class="primary" id="save-user-access">Save user access</button>

@@ -135,7 +135,7 @@ function doPost(event) {
         checklistSession_(claims, action);
         response = newAppSession_(claims.email, target, claims.expires);
       } else if (app === "login" && action.startsWith("spaces-")) {
-        platformAccess_(claims.email, "spaces", claims);
+        platformAccess_(claims.email, action === "spaces-search" ? "search" : "spaces", claims);
         response = spaceRequest_(claims, action, value);
       } else if (app === "login" && action.startsWith("planning-")) {
         platformAccess_(claims.email, "planning", claims);
