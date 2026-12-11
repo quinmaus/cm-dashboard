@@ -6,7 +6,8 @@ const allowed = new Map([
   ["https://messaging.charlesmaus.com", "messaging"],
   ["https://schedule.charlesmaus.com", "schedule"],
   ["https://email.charlesmaus.com", "email"],
-  ["https://motivation.charlesmaus.com", "motivation"]
+  ["https://motivation.charlesmaus.com", "motivation"],
+  ["https://inventory.charlesmaus.com", "inventory"]
 ]);
 const storedSession = "cm-apps.session";
 

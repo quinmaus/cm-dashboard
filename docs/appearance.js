@@ -39,7 +39,7 @@
         const { requests } = await cmSession.request("invite-request-list");
         const names = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
           files: "Files", email: "Email", motivation: "Motivation", planning: "Notes & Routines",
-          money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands" };
+          money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory" };
         const rows = requests.filter(request => request.status !== "granted").map(request => {
           const appName = names[request.app] || request.app;
           const row = document.createElement("li");
@@ -145,9 +145,9 @@
       const navigation = document.querySelector(".site-links");
       if (!navigation) return;
       const quickAdd = navigation.querySelector(".site-action");
-      for (const [app, title] of [["email", "Email"], ["motivation", "Motivation"]]) {
+      for (const [app, title] of [["email", "Email"], ["motivation", "Motivation"], ["inventory", "Home Inventory"]]) {
         const existing = navigation.querySelector('[data-app-link="' + app + '"]');
-        if (!result[app + "Available"]) existing?.remove();
+        if (!(result.appAccess?.[app] ?? result[app + "Available"])) existing?.remove();
         else if (!existing) {
           const link = document.createElement("a");
           link.href = "https://" + app + ".charlesmaus.com/";

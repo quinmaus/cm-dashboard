@@ -9,7 +9,7 @@ const email = userForm.elements.email;
 const status = byId("admin-status");
 const apps = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", files: "Files",
   email: "Email", motivation: "Motivation", planning: "Notes & Routines", money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands",
-  search: "Search" };
+  inventory: "Home Inventory", search: "Search" };
 let accounts = [];
 let owner = false;
 let level = 0;

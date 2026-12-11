@@ -1,0 +1,15 @@
+.inventory { max-width: 78rem; width: 100%; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+.inventory-heading, .inventory-toolbar, .inventory-actions { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; justify-content: space-between; }
+.inventory h1 { margin: .35em 0; }
+.inventory-toolbar { margin-block: 1rem; align-items: end; }
+.inventory label { display: grid; gap: .3rem; min-width: 0; }
+.inventory-toolbar label { flex: 1 1 15rem; max-width: 30rem; }
+#item-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .85rem; }
+.inventory .card { min-width: 0; align-self: start; padding: 1rem; }
+.inventory .card h2 { margin-top: 0; }
+.inventory .card p { white-space: pre-wrap; }
+.inventory-actions { justify-content: flex-start; }
+#editor { width: min(38rem, calc(100% - 2rem)); }
+#edit-item { display: grid; gap: .75rem; }
+.inventory-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .6rem; }
+#editor-status:empty, #status:empty { display: none; }

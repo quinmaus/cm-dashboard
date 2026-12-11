@@ -42,7 +42,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Motivation.js", "Sessions.js"]) {
+for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Motivation.js", "Inventory.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 const verifier = crypto.randomBytes(32).toString("hex");
@@ -665,7 +665,7 @@ for (const app of ["cal","checklist","messaging","schedule","email","motivation"
 for (const action of ["planning-list","everyday-list","spaces-list","files-grant","list"]) {
   assert.match(uninvitedAction(action).error, /invite-only/);
 }
-assert.equal(uninvitedAction("invite-request-list").requests.length, 11);
+assert.equal(uninvitedAction("invite-request-list").requests.length, 12);
 assert.deepEqual(uninvitedAction("invite-request-create", {app:"cal"}), {status:"pending"});
 assert.deepEqual(admin("invite-request", {email:uninvitedEmail,app:"cal",decision:"approve"}), {});
 assert.equal(uninvitedAction("theme-get").appAccess.cal,true);
@@ -700,3 +700,22 @@ assert.equal(capacity("list").tasks.length,50);
 assert.equal(capacity("list").goals.daily,15);
 assert.match(capacity("create",{id:crypto.randomUUID(),title:"One too many",points:2}).error,/50 tasks/);
 assert.equal(capacity("remove",{id:legacyTask.id}).tasks.length,49);
+const inventoryEmail = "inventory-user@example.com";
+assert.match(signIn(inventoryEmail,"inventory",false).error,/invite-only/);
+admin("invites",{email:inventoryEmail,inventoryInvited:true,filesInvited:true,homeInvited:true});
+const inventoryHub = signIn(inventoryEmail,"login",false).token;
+const inventorySession = call({app:"login",token:inventoryHub,action:"app-session",value:{target:"inventory"}});
+const inventory = (action,value) => call({app:"inventory",token:inventorySession.token,action:"inventory-"+action,value});
+const inventoryItem = {id:crypto.randomUUID(),revision:null,title:"Toolbox",location:"Garage",category:"Tools",notes:"Top shelf",quantity:1};
+assert.match(inventory("save",{...inventoryItem,file:"https://example.com/manual"}).error,/files.charlesmaus.com/);
+assert.deepEqual(inventory("save",{...inventoryItem,file:"https://files.charlesmaus.com/library/manual"}),{});
+const storedInventory = inventory("list").items[0];
+assert.equal(storedInventory.title,"Toolbox");
+assert.equal(storedInventory.location,"Garage");
+assert.match(inventory("save",inventoryItem).error,/changed/);
+const otherInventory = signIn("owner@example.com","inventory").token;
+assert.deepEqual(call({app:"inventory",token:otherInventory,action:"inventory-list"}).items,[]);
+assert.deepEqual(inventory("delete",{id:storedInventory.id,revision:storedInventory.revision}),{});
+assert.deepEqual(inventory("list").items,[]);
+admin("invites",{email:inventoryEmail,inventoryInvited:false});
+assert.match(inventory("list").error,/invite-only/);

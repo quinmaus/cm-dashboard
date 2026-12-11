@@ -1,6 +1,7 @@
 "use strict";
 
 window.openEveryday = () => {
+  let requestedMaintenance = new URLSearchParams(location.search).get("maintenance");
   const byId = id => document.getElementById(id);
   const dialog = byId("everyday-editor");
   const form = byId("everyday-form");
@@ -281,6 +282,10 @@ window.openEveryday = () => {
     showTitles.checked = model.preferences.showBillTitles;
     renderMoney(model.items);
     renderHome(model.items);
+    if (requestedMaintenance) {
+      byId("home-errands-" + requestedMaintenance)?.scrollIntoView({ block: "center" });
+      requestedMaintenance = null;
+    }
     renderToday(model);
   }
 

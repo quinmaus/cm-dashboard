@@ -1,0 +1,191 @@
+"use strict";
+
+(() => {
+  if (!window.cmSession) return;
+  const load = cmSession.load;
+  let initialized = false;
+  cmSession.load = async (...args) => {
+    const session = await load(...args);
+    if (session && !initialized) {
+      initialized = true;
+      setupAppearance();
+    }
+    return session;
+  };
+
+  async function setupAppearance() {
+    const bar = document.createElement("div");
+    bar.className = "cm-appearance";
+    const label = document.createElement("label");
+    label.textContent = "Appearance ";
+    const select = document.createElement("select");
+    select.append(new Option("Light", "light"), new Option("Dark", "dark"));
+    const feedback = document.createElement("span");
+    feedback.setAttribute("role", "status");
+    label.append(select);
+    bar.append(label, feedback);
+    const main = document.querySelector("main");
+    if (!main) return;
+    const heading = main.querySelector("h1");
+    if (heading) heading.after(bar);
+    else main.prepend(bar);
+    let theme = "light";
+    const requestCard = document.getElementById("invite-request-card");
+    async function loadAppRequests() {
+      if (!requestCard) return;
+      const list = document.getElementById("invite-request-options");
+      const feedback = document.getElementById("invite-request-feedback");
+      try {
+        const { requests } = await cmSession.request("invite-request-list");
+        const names = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
+          files: "Files", email: "Email", motivation: "Motivation", planning: "Notes & Routines",
+          money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory" };
+        const rows = requests.filter(request => request.status !== "granted").map(request => {
+          const appName = names[request.app] || request.app;
+          const row = document.createElement("li");
+          if (request.status === "pending" || request.status === "declined") {
+            row.textContent = appName + (request.status === "pending" ? " · Request pending" : " · Request declined");
+          } else {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = "Request an invitation to " + appName;
+            button.onclick = async () => {
+              button.disabled = true;
+              feedback.textContent = "";
+              try {
+                const { status } = await cmSession.request("invite-request-create", { app: request.app });
+                row.textContent = appName + (status === "pending" ? " · Request pending" :
+                  status === "granted" ? " · Access granted" : " · Request declined");
+              } catch (error) {
+                feedback.textContent = error.message;
+                button.disabled = false;
+              }
+            };
+            row.append(button);
+          }
+          return row;
+        });
+        list.replaceChildren(...rows);
+        requestCard.hidden = !rows.length;
+      } catch (error) {
+        feedback.textContent = error.message;
+      }
+    }
+    let previewTimer;
+    let previewRequest = 0;
+    async function refreshClaims(available) {
+      const card = document.getElementById("motivation-card");
+      if (!card) return;
+      const request = ++previewRequest;
+      clearTimeout(previewTimer);
+      card.hidden = !available;
+      if (!available) return;
+      const list = document.getElementById("motivation-claimed");
+      const status = document.getElementById("motivation-preview-status");
+      try {
+        const { tasks, now } = await cmSession.request("motivation-list");
+        if (request !== previewRequest) return;
+        const claimed = tasks.filter(task => task.claim).sort((a, b) => a.claim.until - b.claim.until);
+        list.replaceChildren(...claimed.map(task => {
+          const row = document.createElement("li");
+          row.textContent = task.title + " · " + task.points + " points · Due " +
+            new Date(task.claim.until).toLocaleString(undefined, {
+              timeZone: "America/Denver", dateStyle: "medium", timeStyle: "short"
+            }) + " MT";
+          return row;
+        }));
+        status.textContent = claimed.length ? "" : "No tasks currently claimed.";
+        if (claimed.length) previewTimer = setTimeout(() => refreshClaims(true), Math.max(500, claimed[0].claim.until - now));
+      } catch {
+        if (request !== previewRequest) return;
+        list.replaceChildren();
+        status.textContent = "Could not load claimed tasks.";
+      }
+    }
+    const apply = result => {
+      theme = result.theme;
+      document.documentElement.dataset.theme = theme;
+      select.value = theme;
+      if (result.appAccess) {
+        const access = result.appAccess;
+        window.cmAppAccess = access;
+        for (const app of ["cal", "checklist", "messaging", "schedule"]) {
+          const link = document.querySelector('.site-links a[href="https://' + app + '.charlesmaus.com/"]');
+          if (link) link.hidden = !access[app];
+        }
+        for (const section of document.querySelectorAll("[data-requires-app]")) {
+          section.style.display = access[section.dataset.requiresApp] ? "" : "none";
+        }
+        if (location.hostname === "login.charlesmaus.com") {
+          const capture = document.getElementById("capture-form");
+          if (capture) {
+            const kinds = capture.elements.kind;
+            for (const option of kinds.options) {
+              option.disabled = (option.value === "task" && !access.checklist) ||
+                (option.value === "event" && !access.cal) ||
+                (["note", "reminder"].includes(option.value) && !access.planning);
+            }
+            const available = [...kinds.options].find(option => !option.disabled);
+            document.getElementById("quick-add").hidden = !available;
+            const shortcut = document.querySelector(".site-links .site-action");
+            if (shortcut) shortcut.hidden = !available;
+            if (!available) document.getElementById("capture").close();
+            else if (kinds.selectedOptions[0]?.disabled) {
+              kinds.value = available.value;
+              kinds.dispatchEvent(new Event("change"));
+            }
+          }
+        }
+        if (JSON.stringify(access) !== lastAccess) {
+          lastAccess = JSON.stringify(access);
+          window.refreshToday?.();
+        }
+      }
+      refreshClaims(result.motivationAvailable);
+      const navigation = document.querySelector(".site-links");
+      if (!navigation) return;
+      const quickAdd = navigation.querySelector(".site-action");
+      for (const [app, title] of [["email", "Email"], ["motivation", "Motivation"], ["inventory", "Home Inventory"]]) {
+        const existing = navigation.querySelector('[data-app-link="' + app + '"]');
+        if (!(result.appAccess?.[app] ?? result[app + "Available"])) existing?.remove();
+        else if (!existing) {
+          const link = document.createElement("a");
+          link.href = "https://" + app + ".charlesmaus.com/";
+          link.textContent = title;
+          link.dataset.appLink = app;
+          if (location.hostname === new URL(link.href).hostname) link.setAttribute("aria-current", "page");
+          navigation.insertBefore(link, quickAdd);
+        }
+      }
+    };
+    let lastAccess;
+    async function sync() {
+      if (select.disabled) return;
+      select.disabled = true;
+      try {
+        apply(await cmSession.request("theme-get"));
+        feedback.textContent = "";
+      } catch (error) {
+        feedback.textContent = error.message;
+      } finally {
+        select.disabled = false;
+      }
+    }
+    select.addEventListener("change", async () => {
+      select.disabled = true;
+      try {
+        apply(await cmSession.request("theme-save", { theme: select.value }));
+        feedback.textContent = "";
+      } catch (error) {
+        select.value = theme;
+        feedback.textContent = error.message;
+      } finally {
+        select.disabled = false;
+      }
+    });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) loadAppRequests(); });
+    loadAppRequests();
+    await sync();
+  }
+})();

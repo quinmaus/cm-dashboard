@@ -30,6 +30,47 @@
     if (heading) heading.after(bar);
     else main.prepend(bar);
     let theme = "light";
+    const requestCard = document.getElementById("invite-request-card");
+    async function loadAppRequests() {
+      if (!requestCard) return;
+      const list = document.getElementById("invite-request-options");
+      const feedback = document.getElementById("invite-request-feedback");
+      try {
+        const { requests } = await cmSession.request("invite-request-list");
+        const names = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
+          files: "Files", email: "Email", motivation: "Motivation", planning: "Notes & Routines",
+          money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory" };
+        const rows = requests.filter(request => request.status !== "granted").map(request => {
+          const appName = names[request.app] || request.app;
+          const row = document.createElement("li");
+          if (request.status === "pending" || request.status === "declined") {
+            row.textContent = appName + (request.status === "pending" ? " · Request pending" : " · Request declined");
+          } else {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = "Request an invitation to " + appName;
+            button.onclick = async () => {
+              button.disabled = true;
+              feedback.textContent = "";
+              try {
+                const { status } = await cmSession.request("invite-request-create", { app: request.app });
+                row.textContent = appName + (status === "pending" ? " · Request pending" :
+                  status === "granted" ? " · Access granted" : " · Request declined");
+              } catch (error) {
+                feedback.textContent = error.message;
+                button.disabled = false;
+              }
+            };
+            row.append(button);
+          }
+          return row;
+        });
+        list.replaceChildren(...rows);
+        requestCard.hidden = !rows.length;
+      } catch (error) {
+        feedback.textContent = error.message;
+      }
+    }
     let previewTimer;
     let previewRequest = 0;
     async function refreshClaims(available) {
@@ -81,10 +122,16 @@
             const kinds = capture.elements.kind;
             for (const option of kinds.options) {
               option.disabled = (option.value === "task" && !access.checklist) ||
-                (option.value === "event" && !access.cal);
+                (option.value === "event" && !access.cal) ||
+                (["note", "reminder"].includes(option.value) && !access.planning);
             }
-            if (kinds.selectedOptions[0]?.disabled) {
-              kinds.value = [...kinds.options].find(option => !option.disabled).value;
+            const available = [...kinds.options].find(option => !option.disabled);
+            document.getElementById("quick-add").hidden = !available;
+            const shortcut = document.querySelector(".site-links .site-action");
+            if (shortcut) shortcut.hidden = !available;
+            if (!available) document.getElementById("capture").close();
+            else if (kinds.selectedOptions[0]?.disabled) {
+              kinds.value = available.value;
               kinds.dispatchEvent(new Event("change"));
             }
           }
@@ -98,9 +145,9 @@
       const navigation = document.querySelector(".site-links");
       if (!navigation) return;
       const quickAdd = navigation.querySelector(".site-action");
-      for (const [app, title] of [["email", "Email"], ["motivation", "Motivation"]]) {
+      for (const [app, title] of [["email", "Email"], ["motivation", "Motivation"], ["inventory", "Home Inventory"]]) {
         const existing = navigation.querySelector('[data-app-link="' + app + '"]');
-        if (!result[app + "Available"]) existing?.remove();
+        if (!(result.appAccess?.[app] ?? result[app + "Available"])) existing?.remove();
         else if (!existing) {
           const link = document.createElement("a");
           link.href = "https://" + app + ".charlesmaus.com/";
@@ -137,6 +184,8 @@
       }
     });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) loadAppRequests(); });
+    loadAppRequests();
     await sync();
   }
 })();
