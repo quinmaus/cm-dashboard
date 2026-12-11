@@ -1,3 +1,6 @@
+const MOTIVATION_TASK_LIMIT = 50;
+const MOTIVATION_TASK_PAGE_SIZE = 12;
+
 function motivationRequest_(claims, action, value = {}) {
   const store = PropertiesService.getScriptProperties();
   const key = "motivation." + emailDigest_(claims.email.toLowerCase());
@@ -10,6 +13,14 @@ function motivationRequest_(claims, action, value = {}) {
     const weekday = new Date(today + "T00:00:00Z").getUTCDay();
     const periods = { daily: today, weekly: planningShift_(today, -((weekday + 6) % 7)), monthly: today.slice(0, 7) };
     const state = JSON.parse(store.getProperty(key) || '{"goals":{"daily":20,"weekly":100,"monthly":400},"scores":{},"tasks":[]}');
+    const previousPages = state.taskPages || 0;
+    if (!Array.isArray(state.tasks)) {
+      state.tasks = [];
+      for (let page = 0; page < previousPages; page++) {
+        state.tasks.push(...JSON.parse(store.getProperty(key + ".tasks." + page)));
+      }
+    }
+    delete state.taskPages;
     for (const task of state.tasks) {
       if (task.claim && task.claim.until <= now) delete task.claim;
     }
@@ -23,10 +34,11 @@ function motivationRequest_(claims, action, value = {}) {
       const imported = new Set(state.tasks.map(task => task.checklistId));
       const available = new Map(tasks.filter(task => !imported.has(task.id)).map(task => [task.id, task]));
       if (action === "motivation-checklist") {
-        return { tasks: [...available.values()].map(({ id, title }) => ({ id, title })), slots: 12 - state.tasks.length };
+        return { tasks: [...available.values()].map(({ id, title }) => ({ id, title })),
+          slots: MOTIVATION_TASK_LIMIT - state.tasks.length };
       }
       const entries = value.entries;
-      if (!Array.isArray(entries) || !entries.length || entries.length > 12 - state.tasks.length) {
+      if (!Array.isArray(entries) || !entries.length || entries.length > MOTIVATION_TASK_LIMIT - state.tasks.length) {
         throw new Error("Select tasks that fit in the available store slots.");
       }
       for (const entry of entries) {
@@ -46,7 +58,9 @@ function motivationRequest_(claims, action, value = {}) {
       if (!scheduleId_(value.id) || !integer(value.points, 10000)) throw new Error("Enter a point value from 1 to 10,000.");
       const title = scheduleText_(value.title, 80);
       if (!state.tasks.some(task => task.id === value.id)) {
-        if (state.tasks.length >= 12) throw new Error("You can keep up to 12 tasks at a time.");
+        if (state.tasks.length >= MOTIVATION_TASK_LIMIT) {
+          throw new Error("You can keep up to " + MOTIVATION_TASK_LIMIT + " tasks at a time.");
+        }
         state.tasks.push({ id: value.id, title, points: value.points });
       }
     } else if (action !== "motivation-list") {
@@ -65,7 +79,17 @@ function motivationRequest_(claims, action, value = {}) {
         } else delete task.claim;
       } else throw new Error("This action is unavailable.");
     }
-    if (action !== "motivation-list") planningWrite_(store, key, state);
+    if (action !== "motivation-list") {
+      const { tasks, ...summary } = state;
+      const taskPages = Math.ceil(tasks.length / MOTIVATION_TASK_PAGE_SIZE);
+      const updates = { [key]: planningSerialize_({ ...summary, taskPages }) };
+      for (let page = 0; page < taskPages; page++) {
+        const start = page * MOTIVATION_TASK_PAGE_SIZE;
+        updates[key + ".tasks." + page] = planningSerialize_(tasks.slice(start, start + MOTIVATION_TASK_PAGE_SIZE));
+      }
+      store.setProperties(updates);
+      for (let page = taskPages; page < previousPages; page++) store.deleteProperty(key + ".tasks." + page);
+    }
     return { ...state, now };
   } finally {
     lock.releaseLock();
