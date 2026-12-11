@@ -106,12 +106,12 @@
         const rows = requests.filter(request => request.status !== "granted").map(request => {
           const appName = names[request.app] || request.app;
           const row = document.createElement("li");
-          if (request.status === "pending" || request.status === "declined") {
-            row.textContent = appName + (request.status === "pending" ? " · Request pending" : " · Request declined");
+          if (request.status === "pending") {
+            row.textContent = appName + " · Request pending";
           } else {
             const button = document.createElement("button");
             button.type = "button";
-            button.textContent = "Request an invitation to " + appName;
+            button.textContent = (request.status === "declined" ? "Request again for " : "Request an invitation to ") + appName;
             button.onclick = () => {
               selectedApp = request.app;
               requestForm.reset();
@@ -120,6 +120,11 @@
               requestDialog.showModal();
             };
             row.append(button);
+          }
+          if (request.previouslyRejected) {
+            const note = document.createElement("small");
+            note.textContent = "Invitation previously rejected";
+            row.append(" · ", note);
           }
           return row;
         });

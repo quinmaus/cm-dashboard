@@ -756,3 +756,9 @@ assert.deepEqual(review("invite-request",{email:noteSender,app:"inventory",decis
 assert.deepEqual(review("invite-request",{email:noteSender,app:"money",decision:"decline"}),{});
 assert.ok(signIn(noteSender,"inventory",false).token);
 assert.ok(admin("audit").entries.some(entry=>entry.actor===reviewerEmail && entry.action==="Approved invitation request"));
+const oldRejection = call({app:"login",token:noteToken,action:"invite-request-list"}).requests.find(request=>request.app==="money");
+assert.equal(oldRejection.previouslyRejected,true);
+assert.deepEqual(noteRequest("money","New reason"),{status:"pending"});
+const retryRequest = review("list").invitationRequests.find(request=>request.email===noteSender && request.app==="money");
+assert.equal(retryRequest.previouslyRejected,true);
+assert.equal(retryRequest.note,"New reason");

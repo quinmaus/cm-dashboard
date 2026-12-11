@@ -107,6 +107,11 @@ async function refresh() {
     const row = document.createElement("li");
     const target = accounts.find(account => account.email.toLowerCase() === request.email.toLowerCase());
     row.textContent = request.email + " · " + apps[request.app] + " · " + new Date(request.at).toLocaleString();
+    if (request.previouslyRejected) {
+      const history = document.createElement("p");
+      history.textContent = "Invitation previously rejected";
+      row.append(history);
+    }
     if (request.note) {
       const note = document.createElement("p");
       note.textContent = request.note;

@@ -17,10 +17,11 @@ function platformInvitationRequest_(email, action, value = {}) {
   if (action === "invite-request-list") {
     const account = JSON.parse(store.getProperty(platformUserKey_(email)) || "{}");
     const owner = checklistIsAdmin_(email);
-    return { requests: Object.entries(PLATFORM_INVITABLE).map(([app, field]) => ({
-      app, status: owner || account[field] ? "granted" :
-        JSON.parse(store.getProperty(platformRequestKey_(email, app)) || "{}").status || "available"
-    })) };
+    return { requests: Object.entries(PLATFORM_INVITABLE).map(([app, field]) => {
+      const request = JSON.parse(store.getProperty(platformRequestKey_(email, app)) || "{}");
+      return { app, status: owner || account[field] ? "granted" : request.status || "available",
+        previouslyRejected: request.previouslyRejected === true || request.status === "declined" };
+    }) };
   }
   const app = value.app;
   if (action !== "invite-request-create" || !Object.hasOwn(PLATFORM_INVITABLE, app)) throw new Error("Choose an invite-only app.");
@@ -32,9 +33,10 @@ function platformInvitationRequest_(email, action, value = {}) {
     if (checklistIsAdmin_(email) || account[PLATFORM_INVITABLE[app]]) return { status: "granted" };
     const key = platformRequestKey_(email, app);
     const existing = JSON.parse(store.getProperty(key) || "{}");
-    if (existing.status) return { status: existing.status };
+    if (existing.status === "pending") return { status: "pending" };
     const note = calendarText_(value.note ?? "", 500);
-    store.setProperty(key, JSON.stringify({ email, app, note, at: new Date().toISOString(), status: "pending" }));
+    store.setProperty(key, JSON.stringify({ email, app, note, at: new Date().toISOString(), status: "pending",
+      previouslyRejected: existing.previouslyRejected === true || existing.status === "declined" }));
     return { status: "pending" };
   } finally {
     lock.releaseLock();
@@ -227,7 +229,8 @@ function platformAdmin_(actor, action, value = {}) {
       const request = JSON.parse(store.getProperty(requestKey) || "{}");
       if (request.status !== "pending") throw new Error("This request has already been handled.");
       const approved = value.decision === "approve";
-      const updates = { [requestKey]: JSON.stringify({ ...request, status: approved ? "granted" : "declined" }) };
+      const updates = { [requestKey]: JSON.stringify({ ...request, status: approved ? "granted" : "declined",
+        previouslyRejected: request.previouslyRejected === true || !approved }) };
       if (approved) {
         account[PLATFORM_INVITABLE[value.app]] = true;
         updates[key] = JSON.stringify(account);
@@ -238,7 +241,7 @@ function platformAdmin_(actor, action, value = {}) {
       if (level < 2) throw new Error("Level 2 administrator access is required.");
       if (account.deleted) throw new Error("This account has been deleted.");
       const updates = platformUpdateInvites_(account, value, level);
-      store.setProperties({ [key]: JSON.stringify(account), ...platformInvitationUpdates_(account, updates),
+      store.setProperties({ [key]: JSON.stringify(account), ...platformInvitationUpdates_(store, account, updates),
         ...platformAuditEntry_(actor, "Changed app invitations", account.email, updates) });
     } else if (action === "platform-admin-access") {
       if (account.deleted) throw new Error("This account has been deleted.");
@@ -248,7 +251,7 @@ function platformAdmin_(actor, action, value = {}) {
       account.restricted = platformValidateApps_(value.apps);
       if (value.banned && !account.banned) account.generation = Utilities.getUuid();
       account.banned = value.banned;
-      store.setProperties({ [key]: JSON.stringify(account), ...platformInvitationUpdates_(account, invites), ...platformAuditEntry_(actor, "Changed user access", account.email, {
+      store.setProperties({ [key]: JSON.stringify(account), ...platformInvitationUpdates_(store, account, invites), ...platformAuditEntry_(actor, "Changed user access", account.email, {
         banned: account.banned, restricted: account.restricted, ...invites
       }) });
     } else if (action === "platform-admin-delete") {
@@ -277,11 +280,15 @@ function platformAdmin_(actor, action, value = {}) {
   }
 }
 
-function platformInvitationUpdates_(account, updates) {
+function platformInvitationUpdates_(store, account, updates) {
   return Object.fromEntries(Object.entries(PLATFORM_INVITABLE)
     .filter(([, field]) => Object.hasOwn(updates, field))
-    .map(([app, field]) => [platformRequestKey_(account.email, app),
-      JSON.stringify({ status: updates[field] ? "granted" : "" })]));
+    .map(([app, field]) => {
+      const key = platformRequestKey_(account.email, app);
+      const previous = JSON.parse(store.getProperty(key) || "{}");
+      return [key, JSON.stringify({ status: updates[field] ? "granted" : "",
+        previouslyRejected: previous.previouslyRejected === true || previous.status === "declined" })];
+    }));
 }
 
 function platformUpdateInvites_(account, value, level) {
