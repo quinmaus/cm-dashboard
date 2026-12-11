@@ -599,6 +599,8 @@ assert.ok(delegated("audit").entries.length > 0);
 assert.deepEqual(delegated("audit-exports").exports, []);
 const sharedAuditWith = [];
 let driveEmail = "other@example.com";
+let sharingFails = true;
+let sheetNumber = 0;
 context.UrlFetchApp = { fetch(url, options) {
   const result = body => ({ getResponseCode: () => 200, getContentText: () => JSON.stringify(body) });
   if (url.endsWith("/userinfo")) return result({ email: driveEmail, email_verified: true });
@@ -606,27 +608,32 @@ context.UrlFetchApp = { fetch(url, options) {
     assert.match(options.payload, /Administrator","Action","Target","Details"/);
     assert.match(options.payload, /Opened user management/);
     assert.match(url, /ignoreDefaultVisibility=true/);
-    return result({ id: "test-sheet" });
+    if (!sharingFails) properties(records).setProperties(context.platformAuditEntry_(delegate, "Action during export"));
+    return result({ id: "test-sheet-" + ++sheetNumber });
   }
-  assert.match(url, /\/test-sheet\/permissions/);
+  assert.match(url, /\/test-sheet-[12]\/permissions/);
   const { emailAddress, role } = JSON.parse(options.payload);
   assert.equal(role, "reader");
   sharedAuditWith.push(emailAddress);
+  if (sharingFails && emailAddress === "peer-admin@example.com") return { getResponseCode: () => 403 };
   return result({});
 } };
 const auditExport = { driveToken: "test-drive-token-for-audit-export" };
 assert.match(delegated("audit-export", auditExport).error, /account you use/);
 assert.equal(sharedAuditWith.length, 0);
 driveEmail = delegate;
+assert.deepEqual(delegated("audit-export", auditExport).failed, ["peer-admin@example.com"]);
+assert.ok(admin("audit").entries.some(entry => entry.action === "Disabled CM Apps"));
+sharingFails = false;
+sharedAuditWith.length = 0;
 assert.deepEqual(delegated("audit-export", auditExport).failed, []);
 assert.deepEqual(sharedAuditWith.sort(), ["owner@example.com", "peer-admin@example.com"]);
-assert.equal(admin("audit-exports").exports[0].id, "test-sheet");
-assert.ok(admin("audit").entries.some(entry => entry.action === "Exported administrator activity"));
+assert.ok(admin("audit-exports").exports.some(entry => entry.id === "test-sheet-2"));
+assert.deepEqual(admin("audit").entries.map(entry => entry.action), ["Action during export"]);
 assert.match(context.platformAuditCsv_([{ target: "=1+1" }]), /"'=1\+1"/);
 assert.match(delegated("role", {email:"junior@example.com",level:3}).error, /Only the owner/);
 assert.deepEqual(delegated("role", {email:"junior@example.com",level:2}), {});
 assert.match(delegated("role", {email:"junior@example.com",level:0}).error, /Only the owner/);
-assert.ok(admin("audit").entries.some(entry => entry.actor === delegate && entry.action === "Disabled CM Apps"));
 for (const [operation, fields] of [["access", { banned: false, apps: ["cal"] }], ["revoke", {}], ["delete", { confirm: delegate }], ["role", { level: 2 }]]) {
   assert.match(delegated(operation, { email: delegate.toUpperCase(), ...fields }).error, /your own account/);
   assert.match(admin(operation, { email: "OWNER@example.com", ...fields }).error, /other than the owner/);

@@ -201,6 +201,11 @@ async function refreshAudit(older = false) {
       }
       list.append(row);
     }
+    if (!older && !entries.length) {
+      const empty = document.createElement("li");
+      empty.textContent = "There are no live log entries.";
+      list.append(empty);
+    }
     auditCursor = next;
     byId("audit-more").hidden = !next;
   } finally {
@@ -295,8 +300,8 @@ byId("audit-export").onclick = async event => {
     message.textContent = "Creating and sharing the spreadsheet…";
     const { failed } = await cmSession.request("platform-admin-audit-export", { driveToken });
     message.textContent = failed.length
-      ? "Exported to Google Sheets. Google Drive could not share with " + failed.join(", ") + "."
-      : "Exported to Google Sheets and added to Exported logs.";
+      ? "The live log was kept because Google Drive could not share with " + failed.join(", ") + "."
+      : "Exported to Google Sheets. The exported entries were cleared from the live log.";
     await Promise.all([refreshAudit(), refreshAuditExports()]);
   } catch (error) {
     message.textContent = error.message;

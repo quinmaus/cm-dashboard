@@ -91,8 +91,8 @@ function platformExportAudit_(actor, value, store) {
   }
   if (platformAdminLevel_(actor) < 4) throw new Error("Level 4 administrator access is required.");
   const records = store.getProperties();
-  const entries = Object.keys(records).filter(key => key.startsWith(PLATFORM_AUDIT_PREFIX)).sort().reverse()
-    .map(key => JSON.parse(records[key]));
+  const keys = Object.keys(records).filter(key => key.startsWith(PLATFORM_AUDIT_PREFIX)).sort().reverse();
+  const entries = keys.map(key => JSON.parse(records[key]));
   const at = new Date().toISOString();
   const name = "CM Apps administrator activity " + at.slice(0, 10);
   const boundary = "cm_" + Utilities.getUuid();
@@ -131,8 +131,17 @@ function platformExportAudit_(actor, value, store) {
     }
   }
   const exported = { id, at, name, actor, count: entries.length, failed };
-  store.setProperties({ [PLATFORM_EXPORT_PREFIX + id]: JSON.stringify(exported),
-    ...platformAuditEntry_(actor, "Exported administrator activity", "", { entries: entries.length, sharingFailures: failed.length }) });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    // Save the archive link before clearing only the entries included in this sheet.
+    store.setProperty(PLATFORM_EXPORT_PREFIX + id, JSON.stringify(exported));
+    if (!failed.length) {
+      for (const key of keys) store.deleteProperty(key);
+    }
+  } finally {
+    lock.releaseLock();
+  }
   return { failed };
 }
 
