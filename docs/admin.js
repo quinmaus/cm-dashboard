@@ -50,7 +50,7 @@ for (const [app, title] of Object.entries(apps)) {
   const restrictedCell = document.createElement("td");
   const restricted = document.createElement("input");
   restricted.type = "checkbox";
-  restricted.setAttribute("aria-label", "Restrict " + title);
+  restricted.setAttribute("aria-label", "Temporarily restrict " + title);
   restrictedCell.append(restricted);
   const invited = app === "search" ? null : document.createElement("input");
   if (invited) {
@@ -167,7 +167,7 @@ async function refreshAudit(older = false) {
       row.append(heading, byline);
       for (const [key, value] of Object.entries(entry.details || {})) {
         const detail = document.createElement("small");
-        const labels = { previous: "Previously paused", paused: "Paused", restricted: "Restricted",
+        const labels = { previous: "Previously paused", paused: "Paused", restricted: "Temporarily restricted",
           banned: "Banned", emailInvited: "Email invite", motivationInvited: "Motivation invite",
           previousLevel: "Previous level", level: "Level", app: "App" };
         detail.textContent = (labels[key] || key) + " · " + (Array.isArray(value)

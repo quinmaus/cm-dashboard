@@ -155,7 +155,7 @@ async function openPoll(pollId, session) {
   signIn.hidden = Boolean(session);
   signIn.onclick = startSignIn;
   if (!session) {
-    status("Sign in with a CM Apps account invited to Schedule to open this poll.");
+    if (!byId("status").textContent) status("Sign in with a CM Apps account invited to Schedule to open this poll.");
     return;
   }
   poll = await cmSession.request("poll-read", access);

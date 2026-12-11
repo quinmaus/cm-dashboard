@@ -719,3 +719,8 @@ assert.deepEqual(inventory("delete",{id:storedInventory.id,revision:storedInvent
 assert.deepEqual(inventory("list").items,[]);
 admin("invites",{email:inventoryEmail,inventoryInvited:false});
 assert.match(inventory("list").error,/invite-only/);
+const temporaryEmail = "temporary-app-access@example.com";
+admin("access",{email:temporaryEmail,banned:false,calInvited:true,apps:["cal"]});
+assert.match(signIn(temporaryEmail,"cal",false).error,/temporarily restricted/);
+admin("access",{email:temporaryEmail,banned:false,apps:[]});
+assert.ok(signIn(temporaryEmail,"cal",false).token);

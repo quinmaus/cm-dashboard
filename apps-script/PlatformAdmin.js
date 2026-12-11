@@ -77,7 +77,7 @@ function platformAccess_(email, app, claims, action) {
   if (JSON.parse(store.getProperty(PLATFORM_PAUSED_KEY) || "[]").includes(app)) {
     throw new Error("This app is temporarily unavailable.");
   }
-  if (policy.restricted?.includes(app)) throw new Error("Your account does not have access to this app.");
+  if (policy.restricted?.includes(app)) throw new Error("Your access to this app is temporarily restricted.");
   if (app === "search" && !platformSearchEligible_(email, claims)) {
     throw new Error("Search unlocks when you have access to at least three apps.");
   }

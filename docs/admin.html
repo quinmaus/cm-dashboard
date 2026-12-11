@@ -9,7 +9,7 @@
   <script src="config.js" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
   <script src="appearance.js" defer></script>
-  <script src="admin.js?v=app-matrix" defer></script>
+  <script src="admin.js?v=temporary-restrictions" defer></script>
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body class="admin-page">
@@ -40,11 +40,11 @@
           <fieldset id="account-apps">
             <legend>App access</legend>
             <table class="account-access-table">
-              <thead><tr><th scope="col">App</th><th scope="col">Invited</th><th scope="col">Restricted</th></tr></thead>
+              <thead><tr><th scope="col">App</th><th scope="col">Invited</th><th scope="col">Temporarily restricted</th></tr></thead>
               <tbody id="account-app-rows"></tbody>
             </table>
           </fieldset>
-          <small>Search unlocks with access to three apps.</small>
+          <small>Invitations grant full access. Clear a temporary restriction to restore access. Search unlocks with access to three apps.</small>
           <p id="ban-control"><label><input type="checkbox" name="banned"> Ban this account</label></p>
           <div class="admin-actions">
             <button class="primary" id="save-user-access">Save user access</button>
