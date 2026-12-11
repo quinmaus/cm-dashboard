@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Administration | CM Apps</title>
   <link rel="stylesheet" href="theme.css?v=workspace">
-  <link rel="stylesheet" href="admin.css?v=audit">
+  <link rel="stylesheet" href="admin.css?v=combined-accounts">
   <script src="config.js" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
   <script src="appearance.js" defer></script>
-  <script src="admin.js?v=search-access" defer></script>
+  <script src="admin.js?v=combined-accounts" defer></script>
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body class="admin-page">
@@ -32,10 +32,14 @@
       </section>
       <section class="card">
         <h2>User accounts</h2>
+        <label>Account email <input form="user-policy" type="email" name="email" list="known-accounts" maxlength="254" required></label>
+        <datalist id="known-accounts"></datalist>
+        <p id="account-state" role="status"></p>
+        <form id="invite-policy" hidden>
+          <fieldset id="invitable-apps"><legend>App invitations</legend></fieldset>
+          <button class="primary" id="save-app-invites">Save invitations</button>
+        </form>
         <form id="user-policy">
-          <label>Account email <input type="email" name="email" list="known-accounts" maxlength="254" required></label>
-          <datalist id="known-accounts"></datalist>
-          <p id="account-state"></p>
           <fieldset id="restricted-apps"><legend>Apps this user cannot access</legend></fieldset>
           <small>Apps without an invitation are checked automatically. Search unlocks with access to three apps.</small>
           <p id="ban-control"><label><input type="checkbox" name="banned"> Ban this account</label></p>
@@ -53,15 +57,6 @@
       <section class="card" id="invitation-requests">
         <h2>Invitation requests</h2>
         <ul id="invitation-request-list"></ul>
-      </section>
-      <section class="card" id="invite-only-apps" hidden>
-        <h2>Invite-only apps</h2>
-        <form id="invite-policy">
-          <label>Account email <input type="email" name="email" list="known-accounts" maxlength="254" required></label>
-          <p id="invite-account-status" role="status"></p>
-          <fieldset id="invitable-apps"><legend>App invitations</legend></fieldset>
-          <button class="primary" id="save-app-invites">Save invitations</button>
-        </form>
       </section>
       <section class="card admin-wide" id="admin-roles" hidden>
         <h2>Administrators</h2>

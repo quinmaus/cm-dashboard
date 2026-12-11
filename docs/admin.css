@@ -30,6 +30,7 @@ body.admin-page { display: block; }
 
 #admin-controls h2 { margin-top: 0; }
 #admin-controls form { display: grid; gap: 1rem; }
+#invite-policy { margin-bottom: 1rem; }
 #admin-controls form > button { justify-self: start; }
 #admin-controls form > p, .admin-delete p { margin: 0; }
 #account-state:empty, #admin-status:empty { display: none; }

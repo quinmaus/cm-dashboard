@@ -72,10 +72,9 @@ function showAccount() {
 }
 
 function showInvites() {
-  const address = inviteForm.elements.email.value;
+  const address = email.value;
   const account = accounts.find(user => user.email.toLowerCase() === address.trim().toLowerCase());
   const restriction = accountRestriction(address) || (account?.deleted ? "This account has been deleted." : "");
-  byId("invite-account-status").textContent = restriction;
   for (const input of appInputs("invitable-apps")) {
     input.checked = Boolean(account?.[input.name]);
     input.disabled = Boolean(restriction) || level < (input.checked ? 3 : 2);
@@ -121,7 +120,7 @@ async function refresh() {
   showInvites();
   showRoleRestriction();
   byId("app-availability").hidden = level < 2;
-  byId("invite-only-apps").hidden = level < 2;
+  inviteForm.hidden = level < 2;
   byId("system-availability").hidden = level < 3;
   byId("system-toggle").textContent = maintenance ? "Re-enable CM Apps" : "Temporarily disable CM Apps";
   byId("system-status").textContent = maintenance ? "CM Apps is temporarily disabled." : "CM Apps is available.";
@@ -193,7 +192,10 @@ async function save(action, data) {
   }
 }
 
-email.addEventListener("input", showAccount);
+email.addEventListener("input", () => {
+  showAccount();
+  showInvites();
+});
 byId("system-toggle").onclick = () => {
   if (maintenance || window.confirm("Temporarily disable CM Apps for all users? Level 3 and higher administrators can re-enable it.")) {
     save("maintenance", { disabled: !maintenance });
@@ -220,11 +222,10 @@ userForm.addEventListener("submit", event => {
   const restrictions = appInputs("restricted-apps").filter(input => input.checked && !input.disabled).map(input => input.value);
   save("access", { email: email.value, banned: userForm.elements.banned.checked, apps: restrictions });
 });
-inviteForm.elements.email.addEventListener("input", showInvites);
 inviteForm.onsubmit = event => {
   event.preventDefault();
-  if (byId("save-app-invites").disabled) return;
-  const data = { email: inviteForm.elements.email.value };
+  if (!email.reportValidity() || byId("save-app-invites").disabled) return;
+  const data = { email: email.value };
   for (const input of appInputs("invitable-apps")) {
     if (!input.disabled) data[input.name] = input.checked;
   }
