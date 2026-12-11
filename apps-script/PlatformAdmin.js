@@ -64,7 +64,7 @@ function platformUserKey_(email) {
   return PLATFORM_USER_PREFIX + emailDigest_(email.toLowerCase());
 }
 
-function platformAccess_(email, app, claims, action) {
+function platformAccess_(email, app, claims, action, includeRestricted = false) {
   const store = PropertiesService.getScriptProperties();
   const policy = email ? JSON.parse(store.getProperty(platformUserKey_(email)) || "{}") : {};
   if (policy.banned || policy.deleted) throw new Error("This CM Apps account is blocked.");
@@ -77,7 +77,7 @@ function platformAccess_(email, app, claims, action) {
   if (JSON.parse(store.getProperty(PLATFORM_PAUSED_KEY) || "[]").includes(app)) {
     throw new Error("This app is temporarily unavailable.");
   }
-  if (policy.restricted?.includes(app)) throw new Error("Your access to this app is temporarily restricted.");
+  if (!includeRestricted && policy.restricted?.includes(app)) throw new Error("Your access to this app is temporarily restricted.");
   if (app === "search" && !platformSearchEligible_(email, claims)) {
     throw new Error("Search unlocks when you have access to at least three apps.");
   }
@@ -101,9 +101,9 @@ function platformRegister_(email) {
   }
 }
 
-function platformCanUse_(email, app, claims) {
+function platformCanUse_(email, app, claims, includeRestricted = false) {
   try {
-    platformAccess_(email, app, claims);
+    platformAccess_(email, app, claims, undefined, includeRestricted);
     return true;
   } catch { return false; }
 }

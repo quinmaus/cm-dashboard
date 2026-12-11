@@ -73,15 +73,19 @@
     }
     let previewTimer;
     let previewRequest = 0;
-    async function refreshClaims(available) {
+    async function refreshClaims(available, visible = available) {
       const card = document.getElementById("motivation-card");
       if (!card) return;
       const request = ++previewRequest;
       clearTimeout(previewTimer);
-      card.hidden = !available;
-      if (!available) return;
       const list = document.getElementById("motivation-claimed");
       const status = document.getElementById("motivation-preview-status");
+      card.hidden = !visible;
+      if (!available) {
+        list.replaceChildren();
+        status.textContent = visible ? "Temporarily restricted." : "";
+        return;
+      }
       try {
         const { tasks, now } = await cmSession.request("motivation-list");
         if (request !== previewRequest) return;
@@ -106,15 +110,34 @@
       theme = result.theme;
       document.documentElement.dataset.theme = theme;
       select.value = theme;
+      const visibility = result.appVisibility || result.appAccess;
       if (result.appAccess) {
         const access = result.appAccess;
         window.cmAppAccess = access;
         for (const app of ["cal", "checklist", "messaging", "schedule"]) {
           const link = document.querySelector('.site-links a[href="https://' + app + '.charlesmaus.com/"]');
-          if (link) link.hidden = !access[app];
+          if (link) link.hidden = !visibility[app];
         }
         for (const section of document.querySelectorAll("[data-requires-app]")) {
-          section.style.display = access[section.dataset.requiresApp] ? "" : "none";
+          const app = section.dataset.requiresApp;
+          const restricted = visibility[app] && !access[app];
+          section.style.display = visibility[app] ? "" : "none";
+          if (section.matches("a")) {
+            section.title = restricted ? "Temporarily restricted" : "";
+            if (restricted) section.hidden = false;
+          } else {
+            section.toggleAttribute("data-temporary-restriction", restricted);
+            let notice = section.querySelector(":scope > .restriction-notice");
+            if (restricted) {
+              section.hidden = false;
+              if (!notice) {
+                notice = document.createElement("p");
+                notice.className = "restriction-notice";
+                notice.textContent = "Temporarily restricted.";
+                section.append(notice);
+              }
+            } else notice?.remove();
+          }
         }
         if (location.hostname === "login.charlesmaus.com") {
           const capture = document.getElementById("capture-form");
@@ -141,13 +164,13 @@
           window.refreshToday?.();
         }
       }
-      refreshClaims(result.motivationAvailable);
+      refreshClaims(result.motivationAvailable, visibility?.motivation ?? result.motivationAvailable);
       const navigation = document.querySelector(".site-links");
       if (!navigation) return;
       const quickAdd = navigation.querySelector(".site-action");
       for (const [app, title] of [["email", "Email"], ["motivation", "Motivation"], ["inventory", "Home Inventory"]]) {
         const existing = navigation.querySelector('[data-app-link="' + app + '"]');
-        if (!(result.appAccess?.[app] ?? result[app + "Available"])) existing?.remove();
+        if (!(visibility?.[app] ?? result[app + "Available"])) existing?.remove();
         else if (!existing) {
           const link = document.createElement("a");
           link.href = "https://" + app + ".charlesmaus.com/";

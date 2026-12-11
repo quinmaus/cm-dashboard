@@ -66,6 +66,7 @@ body:not(.is-signed-in) .app-nav { display: none; }
 .today > :is(#capture-result, #today-status, #everyday-today):empty { display: none; }
 .today details { border-top: 1px solid #c4d7c4; padding-top: .75rem; }
 .today summary { font-weight: 700; color: var(--accent); }
+[data-temporary-restriction] > :not(h2, h3, .restriction-notice) { display: none !important; }
 .account-card h1 { font-size: clamp(1.65rem, 4vw, 2.6rem); margin: 0; }
 .account-card .button { margin-top: .75rem; }
 .workspace-panel .workspace-form { gap: .5rem; }

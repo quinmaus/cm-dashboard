@@ -724,3 +724,13 @@ admin("access",{email:temporaryEmail,banned:false,calInvited:true,apps:["cal"]})
 assert.match(signIn(temporaryEmail,"cal",false).error,/temporarily restricted/);
 admin("access",{email:temporaryEmail,banned:false,apps:[]});
 assert.ok(signIn(temporaryEmail,"cal",false).token);
+const visibilityEmail = "visibility-user@example.com";
+const visibilityToken = signIn(visibilityEmail,"login",false).token;
+admin("access",{email:visibilityEmail,banned:false,calInvited:true,apps:["cal","email"]});
+const visibility = () => call({app:"login",token:visibilityToken,action:"theme-get"});
+assert.equal(visibility().appAccess.cal,false);
+assert.equal(visibility().appVisibility.cal,true);
+assert.equal(visibility().appVisibility.email,false);
+admin("pause",{apps:["cal"]});
+assert.equal(visibility().appVisibility.cal,false);
+admin("pause",{apps:[]});

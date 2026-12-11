@@ -118,10 +118,12 @@ function doPost(event) {
           motivationAvailable = true;
         } catch {}
         const appAccess = { email: emailAvailable, motivation: motivationAvailable };
+        const appVisibility = {};
         for (const target of PLATFORM_APPS) {
           if (!(target in appAccess)) appAccess[target] = platformCanUse_(claims.email, target, claims);
+          appVisibility[target] = appAccess[target] || platformCanUse_(claims.email, target, claims, true);
         }
-        response = { theme: store.getProperty(key) || "light", emailAvailable, motivationAvailable, appAccess };
+        response = { theme: store.getProperty(key) || "light", emailAvailable, motivationAvailable, appAccess, appVisibility };
       } else if (app === "login" && action.startsWith("platform-admin-")) {
         response = platformAdmin_(claims.email, action, value);
       } else if (app === "login" && action.startsWith("invite-request-")) {
