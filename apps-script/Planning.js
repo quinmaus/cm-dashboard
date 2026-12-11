@@ -91,6 +91,7 @@ function planningRequest_(claims, action, value = {}) {
     }
     if (!item) throw new Error("This item is unavailable.");
     if (action === "planning-note-task" && item.kind === "note") {
+      platformAccess_(claims.email, "checklist", claims);
       if (!scheduleId_(value.taskId)) throw new Error("Invalid task ID.");
       const checklist = checklistKey_(claims.email);
       const record = readChecklistRecord_(store, checklist);

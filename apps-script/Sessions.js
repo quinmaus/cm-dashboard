@@ -96,7 +96,7 @@ function doPost(event) {
       const linkedApp = action.startsWith("calendar-") ? "cal" :
         action.startsWith("messages-") ? "messaging" : action === "files-grant" ? "files" : null;
       if (app === "login" && linkedApp) platformAccess_(claims.email, linkedApp, claims);
-      if (app === "login" && ["list", "add", "remove", "complete", "reopen"].includes(action)) {
+      if (app === "login" && ["list", "add", "remove", "complete", "reopen", "due", "acknowledge"].includes(action)) {
         platformAccess_(claims.email, "checklist", claims);
       }
       if (action === "theme-get" || action === "theme-save") {

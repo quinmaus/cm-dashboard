@@ -154,6 +154,10 @@ async function openPoll(pollId, session) {
   const signIn = byId("poll-sign-in");
   signIn.hidden = Boolean(session);
   signIn.onclick = startSignIn;
+  if (!session) {
+    status("Sign in with a CM Apps account invited to Schedule to open this poll.");
+    return;
+  }
   poll = await cmSession.request("poll-read", access);
   byId("poll").hidden = false;
   byId("share-message").href = "https://messaging.charlesmaus.com/?" + new URLSearchParams({ sharePoll: poll.id });

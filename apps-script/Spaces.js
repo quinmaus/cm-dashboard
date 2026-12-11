@@ -216,15 +216,18 @@ function spaceSearch_(store, email, { query, scope = "all", type = "all", status
     for (const note of personalNotes.filter(item => item.kind === "note" && !item.archived)) {
       add({ id: note.id, title: note.title, type: "Note", scope: "Personal" }, note.body + "\n" + note.tag);
     }
-    for (const task of readChecklist_(store, checklistKey_(email))) {
+    const personalTasks = platformCanUse_(email, "checklist") ? readChecklist_(store, checklistKey_(email)) : [];
+    for (const task of personalTasks) {
       add({ id: task.id, title: task.title, type: "Task", day: task.due, scope: "Personal" }, "", task.done);
     }
-    for (const message of readInbox_(store, inboxKey_(email.toLowerCase()))) {
+    const personalMessages = platformCanUse_(email, "messaging") ? readInbox_(store, inboxKey_(email.toLowerCase())) : [];
+    for (const message of personalMessages) {
       add({ id: message.id, title: message.body.slice(0, 120), type: "Message", scope: "Personal",
         day: Utilities.formatDate(new Date(message.sentAt), "America/Denver", "yyyy-MM-dd") }, message.body + "\n" + message.from);
     }
     const prefix = calendarPrefix_(email);
-    for (const [key, value] of Object.entries(records)) {
+    const personalEvents = platformCanUse_(email, "cal") ? Object.entries(records) : [];
+    for (const [key, value] of personalEvents) {
       if (!key.startsWith(prefix)) continue;
       const event = JSON.parse(value);
       add({ id: event.id, title: event.title, type: "Event", day: event.start.slice(0, 10), scope: "Personal" },

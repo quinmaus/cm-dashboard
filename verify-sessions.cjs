@@ -47,6 +47,14 @@ for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "S
 }
 const verifier = crypto.randomBytes(32).toString("hex");
 const state = crypto.createHash("sha256").update(verifier).digest("hex");
+const fixtureApps = ["cal", "checklist", "messaging", "schedule", "files", "planning", "money", "spaces", "home"];
+function inviteFixture(email) {
+  const key = context.platformUserKey_(email);
+  const account = JSON.parse(records.get(key) || JSON.stringify({email}));
+  for (const app of fixtureApps) account[app + "Invited"] ??= true;
+  records.set(key, JSON.stringify(account));
+}
+inviteFixture("one@example.com");
 const ticket = context.issueTicket_("one@example.com", "checklist", state);
 const call = payload => context.doPost({ postData: { contents: JSON.stringify({ app: "checklist", ...payload }) } });
 assert.match(call({ action: "list" }).error, /Sign in/);
@@ -57,7 +65,8 @@ const session = call({ token: ticket, action: "exchange", verifier }).token;
 assert.equal(call({ token: session, action: "list" }).tasks[0].title, "Existing task");
 assert.equal(call({ token: session, action: "complete", value: "a" }).tasks[0].done, true);
 legacy.clear();
-const signIn = (email, app = "checklist") => {
+const signIn = (email, app = "checklist", fixture = true) => {
+  if (fixture && !records.has(context.platformUserKey_(email))) inviteFixture(email);
   const ticket = context.issueTicket_(email, app, state);
   return call({ token: ticket, app, action: "exchange", verifier });
 };
@@ -140,7 +149,7 @@ const linkedPoll = call({ app: "schedule", token: linkedScheduler, action: "poll
   messageId: message.id, title: "Follow up together", dates: ["2026-12-08"], start: 18, end: 20, zone: "UTC"
 } });
 assert.equal(inbox(newRecipient.token).messages[0].pollId, linkedPoll.id);
-assert.equal(call({ app: "schedule", action: "poll-read", value: { id: linkedPoll.id } }).messageId, undefined);
+assert.equal(call({ app: "schedule", token: linkedScheduler, action: "poll-read", value: { id: linkedPoll.id } }).messageId, undefined);
 assert.deepEqual(inbox(newRecipient.token, "messages-delete", message.id).messages, []);
 assert.deepEqual(inbox(newRecipient.token, "signout"), {});
 assert.match(inbox(newRecipient.token).error, /Sign in/);
@@ -155,14 +164,14 @@ assert.equal(schedule("account", undefined, scheduler).email, "organizer@example
 assert.match(schedule("poll-create", { ...draft, dates: ["2026-02-30"] }, scheduler).error, /dates/);
 const { id } = schedule("poll-create", draft, scheduler);
 const key = crypto.randomUUID();
-assert.deepEqual(schedule("poll-read", { id }).dates, ["2026-12-08", "2026-12-09"]);
-assert.match(schedule("poll-submit", { id, key, slots: "111" }).error, /availability/);
-assert.deepEqual(schedule("poll-submit", { id, key, slots: "0101" }).poll.counts, [0, 1, 0, 1]);
-assert.deepEqual(schedule("poll-submit", { id, key: crypto.randomUUID(), slots: "1100" }).poll.counts, [1, 2, 0, 1]);
-const edited = schedule("poll-submit", { id, key, slots: "0011" }).poll;
+assert.deepEqual(schedule("poll-read", { id }, scheduler).dates, ["2026-12-08", "2026-12-09"]);
+assert.match(schedule("poll-submit", { id, key, slots: "111" }, scheduler).error, /availability/);
+assert.deepEqual(schedule("poll-submit", { id, key, slots: "0101" }, scheduler).poll.counts, [0, 1, 0, 1]);
+assert.deepEqual(schedule("poll-submit", { id, key: crypto.randomUUID(), slots: "1100" }, scheduler).poll.counts, [1, 2, 0, 1]);
+const edited = schedule("poll-submit", { id, key, slots: "0011" }, scheduler).poll;
 assert.equal(edited.responses, 2);
 assert.deepEqual(edited.counts, [1, 1, 1, 1]);
-assert.deepEqual(schedule("poll-read", { id }), edited);
+assert.deepEqual(schedule("poll-read", { id }, scheduler), edited);
 assert.ok(!JSON.stringify(edited).includes(key));
 console.log("Passed: schedule account requirement, guest voting, response edits, private response keys and group totals.");
 
@@ -216,8 +225,8 @@ assert.match(schedule("poll-confirm", { ...slot, slot: 20 }, linkedScheduler).er
 assert.equal(schedule("poll-manage", { id: linkedPoll.id }, linkedScheduler).messageId, message.id);
 const confirmed = schedule("poll-confirm", slot, linkedScheduler).poll;
 assert.deepEqual(schedule("poll-confirm", { ...slot, slot: 19 }, linkedScheduler).poll, confirmed);
-assert.deepEqual(schedule("poll-read", { id: linkedPoll.id }), confirmed);
-assert.match(schedule("poll-submit", { id: linkedPoll.id, slots: "11", key }, null).error, /closed/);
+assert.deepEqual(schedule("poll-read", { id: linkedPoll.id }, linkedScheduler), confirmed);
+assert.match(schedule("poll-submit", { id: linkedPoll.id, slots: "11", key }, scheduler).error, /closed/);
 const organizerCal = signIn(to, "cal").token;
 const [plan] = cal("calendar-list", range, organizerCal).events;
 assert.equal(cal("calendar-list", range, organizerCal).events.length, 1);
@@ -263,7 +272,7 @@ assert.equal(spaces(memberLogin, "search", { query: "library", type: "Message" }
 assert.match(schedule("poll-create", { ...draft, spaceId }, scheduler).error, /access/);
 const groupPoll = schedule("poll-create", { ...draft, spaceId }, ownerSchedule).id;
 const groupPollInput = { id: groupPoll };
-assert.match(schedule("poll-read", groupPollInput).error, /unavailable/);
+assert.match(schedule("poll-read", groupPollInput).error, /invite-only/);
 assert.equal(schedule("poll-read", groupPollInput, memberSchedule).shared, true);
 assert.equal(spaces(memberLogin, "list").polls[0].id, groupPoll);
 assert.equal(schedule("poll-submit", { id: groupPoll, key: crypto.randomUUID(), slots: "0011" }, memberSchedule).poll.responses, 1);
@@ -271,18 +280,18 @@ assert.deepEqual(spaces(memberLogin, "list").polls, []);
 assert.equal(schedule("poll-read", groupPollInput, memberSchedule).mySlots, "0011");
 assert.match(spaces(memberLogin, "guest-create", { id: spaceId, pollId: groupPoll }).error, /access/);
 const guest = spaces(ownerLogin, "guest-create", { id: spaceId, pollId: groupPoll }).polls[0].guestKey;
-const guestPoll = schedule("poll-read", { id: groupPoll, guest });
+const guestPoll = schedule("poll-read", { id: groupPoll, guest }, scheduler);
 assert.equal(guestPoll.shared, true);
 assert.equal(guestPoll.guestKey, undefined);
 assert.equal(guestPoll.spaceId, undefined);
-assert.equal(schedule("poll-submit", { id: groupPoll, guest, key: crypto.randomUUID(), slots: "1100" }).poll.responses, 2);
+assert.equal(schedule("poll-submit", { id: groupPoll, guest, key: crypto.randomUUID(), slots: "1100" }, scheduler).poll.responses, 2);
 assert.match(spaces(undefined, "get", group).error, /Sign in/);
 const confirmedGroup = schedule("poll-confirm", { id: groupPoll, day: range.from, slot: 18 }, ownerSchedule).poll;
 assert.equal(confirmedGroup.event, undefined);
 assert.equal(spaces(memberLogin, "get", group).polls[0].event.id, groupPoll);
 assert.equal(spaces(memberLogin, "search", { query: draft.title, type: "Event" }).items[0].id, groupPoll);
 spaces(ownerLogin, "guest-revoke", { id: spaceId, pollId: groupPoll });
-assert.match(schedule("poll-read", { id: groupPoll, guest }).error, /unavailable/);
+assert.match(schedule("poll-read", { id: groupPoll, guest }, scheduler).error, /unavailable/);
 spaces(ownerLogin, "remove-member", member);
 assert.match(spaces(memberLogin, "get", group).error, /access/);
 assert.match(schedule("poll-read", groupPollInput, memberSchedule).error, /unavailable/);
@@ -621,6 +630,8 @@ assert.equal(toolsRequest("theme-get").appAccess.money,false);
 assert.match(delegated("allow-recreation", {email:managedEmail}).error, /Only the owner/);
 assert.deepEqual(admin("allow-recreation", {email:managedEmail}), {});
 assert.match(call({token:freshManaged,action:"list"}).error, /Sign in/);
+assert.match(signIn(managedEmail).error, /invite-only/);
+admin("invites", {email:managedEmail,checklistInvited:true});
 const recreated = signIn(managedEmail).token;
 assert.equal(call({token:recreated,action:"list"}).tasks.length,0);
 assert.ok(admin("audit").entries.some(entry=>entry.action==="Allowed account recreation" && entry.target===managedEmail));
@@ -642,3 +653,23 @@ assert.deepEqual(requestInvite("create",{app:"motivation"}),{status:"pending"});
 assert.deepEqual(delegated("invite-request",{email:requesterEmail,app:"motivation",decision:"decline"}),{});
 assert.equal(requestInvite("list").requests.find(request=>request.app==="motivation").status,"declined");
 assert.ok(admin("audit").entries.some(entry=>entry.actor===delegate && entry.action==="Approved invitation request"));
+const uninvitedEmail = "no-app-invitations@example.com";
+const uninvited = signIn(uninvitedEmail, "login", false).token;
+const uninvitedAction = (action, value) => call({app:"login",token:uninvited,action,value});
+assert.ok(uninvited);
+assert.ok(Object.values(uninvitedAction("theme-get").appAccess).every(access => !access));
+for (const app of ["cal","checklist","messaging","schedule","email","motivation"]) {
+  assert.match(signIn(uninvitedEmail, app, false).error, /invite-only/);
+  assert.match(uninvitedAction("app-session", {target:app}).error, /invite-only/);
+}
+for (const action of ["planning-list","everyday-list","spaces-list","files-grant","list"]) {
+  assert.match(uninvitedAction(action).error, /invite-only/);
+}
+assert.equal(uninvitedAction("invite-request-list").requests.length, 11);
+assert.deepEqual(uninvitedAction("invite-request-create", {app:"cal"}), {status:"pending"});
+assert.deepEqual(admin("invite-request", {email:uninvitedEmail,app:"cal",decision:"approve"}), {});
+assert.equal(uninvitedAction("theme-get").appAccess.cal,true);
+assert.ok(signIn(uninvitedEmail,"cal",false).token);
+assert.match(signIn(uninvitedEmail,"checklist",false).error,/invite-only/);
+assert.deepEqual(admin("invites", {email:uninvitedEmail,calInvited:false}), {});
+assert.equal(uninvitedAction("theme-get").appAccess.cal,false);

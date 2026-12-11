@@ -9,7 +9,7 @@
   <script src="config.js" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
   <script src="appearance.js" defer></script>
-  <script src="admin.js?v=invite-requests" defer></script>
+  <script src="admin.js?v=all-invite-only" defer></script>
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body class="admin-page">
@@ -58,8 +58,7 @@
         <form id="invite-policy">
           <label>Account email <input type="email" name="email" list="known-accounts" maxlength="254" required></label>
           <p id="invite-account-status" role="status"></p>
-          <label><input type="checkbox" name="emailInvited"> Invite to CM Email</label>
-          <label><input type="checkbox" name="motivationInvited"> Invite to Motivation</label>
+          <fieldset id="invitable-apps"><legend>App invitations</legend></fieldset>
           <button class="primary" id="save-app-invites">Save invitations</button>
         </form>
       </section>

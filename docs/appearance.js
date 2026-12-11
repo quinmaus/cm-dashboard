@@ -37,8 +37,11 @@
       const feedback = document.getElementById("invite-request-feedback");
       try {
         const { requests } = await cmSession.request("invite-request-list");
+        const names = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
+          files: "Files", email: "Email", motivation: "Motivation", planning: "Notes & Routines",
+          money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands" };
         const rows = requests.filter(request => request.status !== "granted").map(request => {
-          const appName = request.app === "email" ? "Email" : "Motivation";
+          const appName = names[request.app] || request.app;
           const row = document.createElement("li");
           if (request.status === "pending" || request.status === "declined") {
             row.textContent = appName + (request.status === "pending" ? " · Request pending" : " · Request declined");

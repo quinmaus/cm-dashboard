@@ -21,8 +21,8 @@ function calendarRequest_(claims, action, value = {}) {
     const events = [...own, ...calendarShared_(records, claims.email)]
       .filter(event => event.start.slice(0, 10) <= to && calendarLastDay_(event) >= from)
       .sort((first, second) => first.start.localeCompare(second.start) || first.title.localeCompare(second.title));
-    const tasks = readChecklist_(store, checklistKey_(claims.email))
-      .filter(task => task.due && task.due >= from && task.due <= to);
+    const tasks = platformCanUse_(claims.email, "checklist", claims)
+      ? readChecklist_(store, checklistKey_(claims.email)).filter(task => task.due && task.due >= from && task.due <= to) : [];
     const showBillTitles = JSON.parse(records["money-preferences." + emailDigest_(claims.email.toLowerCase())] || "{}").showBillTitles;
     const moneyPrefix = everydayPrefix_(claims.email);
     const money = Object.entries(records).filter(([key]) => key.startsWith(moneyPrefix))

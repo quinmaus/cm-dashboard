@@ -31,12 +31,13 @@ function showRoleRestriction() {
   byId("save-administrator-level").disabled = Boolean(restriction);
 }
 
-for (const group of ["paused-apps", "restricted-apps"]) {
+for (const group of ["paused-apps", "restricted-apps", "invitable-apps"]) {
   for (const [value, title] of Object.entries(apps)) {
     const label = document.createElement("label");
     const input = document.createElement("input");
     input.type = "checkbox";
     input.value = value;
+    if (group === "invitable-apps") input.name = value + "Invited";
     label.append(input, " " + title);
     const item = document.createElement("div");
     item.append(label);
@@ -68,9 +69,8 @@ function showInvites() {
   const account = accounts.find(user => user.email.toLowerCase() === address.trim().toLowerCase());
   const restriction = accountRestriction(address) || (account?.deleted ? "This account has been deleted." : "");
   byId("invite-account-status").textContent = restriction;
-  for (const field of ["emailInvited", "motivationInvited"]) {
-    const input = inviteForm.elements[field];
-    input.checked = Boolean(account?.[field]);
+  for (const input of appInputs("invitable-apps")) {
+    input.checked = Boolean(account?.[input.name]);
     input.disabled = Boolean(restriction) || level < (input.checked ? 3 : 2);
   }
   byId("save-app-invites").disabled = Boolean(restriction);
@@ -216,10 +216,9 @@ inviteForm.elements.email.addEventListener("input", showInvites);
 inviteForm.onsubmit = event => {
   event.preventDefault();
   if (byId("save-app-invites").disabled) return;
-  const data = Object.fromEntries(new FormData(inviteForm));
-  for (const key of ["emailInvited", "motivationInvited"]) {
-    const input = inviteForm.elements[key];
-    if (!input.disabled) data[key] = input.checked;
+  const data = { email: inviteForm.elements.email.value };
+  for (const input of appInputs("invitable-apps")) {
+    if (!input.disabled) data[input.name] = input.checked;
   }
   save("invites", data);
 };

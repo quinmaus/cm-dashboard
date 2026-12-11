@@ -5,7 +5,7 @@ const PLATFORM_PAUSED_KEY = "platform.paused";
 const PLATFORM_AUDIT_PREFIX = "platform.audit.";
 const PLATFORM_MAINTENANCE_KEY = "platform.maintenance";
 const PLATFORM_REQUEST_PREFIX = "platform.invite-request.";
-const PLATFORM_INVITABLE = { email: "emailInvited", motivation: "motivationInvited" };
+const PLATFORM_INVITABLE = Object.fromEntries(PLATFORM_APPS.map(app => [app, app + "Invited"]));
 
 function platformRequestKey_(email, app) {
   return PLATFORM_REQUEST_PREFIX + emailDigest_(email.toLowerCase()) + "." + app;
@@ -77,13 +77,11 @@ function platformAccess_(email, app, claims, action) {
   if (JSON.parse(store.getProperty(PLATFORM_PAUSED_KEY) || "[]").includes(app)) {
     throw new Error("This app is temporarily unavailable.");
   }
-  if (app === "email" && policy.emailInvited !== true && (!email || !checklistIsAdmin_(email))) {
-    throw new Error("Email is invite-only. Ask the CM Apps administrator for access.");
-  }
-  if (app === "motivation" && policy.motivationInvited !== true && (!email || !checklistIsAdmin_(email))) {
-    throw new Error("Motivation is invite-only. Ask the CM Apps administrator for access.");
-  }
   if (policy.restricted?.includes(app)) throw new Error("Your account does not have access to this app.");
+  if (Object.hasOwn(PLATFORM_INVITABLE, app) && policy[PLATFORM_INVITABLE[app]] !== true &&
+      (!email || !checklistIsAdmin_(email))) {
+    throw new Error("This app is invite-only. Request access from the CM Apps homepage.");
+  }
   return policy;
 }
 
@@ -263,7 +261,7 @@ function platformInvitationUpdates_(account, updates) {
 
 function platformUpdateInvites_(account, value, level) {
   const updates = {};
-  for (const invite of ["emailInvited", "motivationInvited"]) {
+  for (const invite of Object.values(PLATFORM_INVITABLE)) {
     if (typeof value[invite] !== "boolean" || value[invite] === Boolean(account[invite])) continue;
     if (level < (value[invite] ? 2 : 3)) throw new Error("Your level cannot change this invitation.");
     updates[invite] = account[invite] = value[invite];
