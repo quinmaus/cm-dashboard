@@ -734,3 +734,25 @@ assert.equal(visibility().appVisibility.email,false);
 admin("pause",{apps:["cal"]});
 assert.equal(visibility().appVisibility.cal,false);
 admin("pause",{apps:[]});
+const reviewerEmail = "invitation-reviewer@example.com";
+const noteSender = "invitation-note-sender@example.com";
+const noteToken = signIn(noteSender,"login",false).token;
+const noteRequest = (app,note) => call({app:"login",token:noteToken,action:"invite-request-create",value:{app,note}});
+assert.match(noteRequest("inventory","x".repeat(501)).error,/too long/);
+assert.deepEqual(noteRequest("inventory","  I want to track my tools.  "),{status:"pending"});
+assert.deepEqual(noteRequest("money",""),{status:"pending"});
+assert.deepEqual(admin("role",{email:reviewerEmail,level:-1}),{});
+const reviewerPortal = signIn(reviewerEmail,"login",false);
+assert.equal(reviewerPortal.platformAdmin,true);
+const review = (action,value) => call({app:"login",token:reviewerPortal.token,action:"platform-admin-"+action,value});
+const reviewQueue = review("list");
+assert.equal(reviewQueue.reviewer,true);
+assert.equal(reviewQueue.accounts,undefined);
+assert.equal(reviewQueue.invitationRequests.find(request=>request.email===noteSender && request.app==="inventory").note,"I want to track my tools.");
+for (const action of ["audit","pause","access","invites","role","revoke","delete","maintenance","allow-recreation"]) {
+  assert.match(review(action,{email:noteSender}).error,/only review/);
+}
+assert.deepEqual(review("invite-request",{email:noteSender,app:"inventory",decision:"approve"}),{});
+assert.deepEqual(review("invite-request",{email:noteSender,app:"money",decision:"decline"}),{});
+assert.ok(signIn(noteSender,"inventory",false).token);
+assert.ok(admin("audit").entries.some(entry=>entry.actor===reviewerEmail && entry.action==="Approved invitation request"));

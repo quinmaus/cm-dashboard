@@ -9,7 +9,7 @@
   <script src="config.js" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
   <script src="appearance.js" defer></script>
-  <script src="admin.js?v=temporary-restrictions" defer></script>
+  <script src="admin.js?v=invitation-reviewer" defer></script>
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body class="admin-page">
@@ -31,7 +31,7 @@
           <button class="primary">Save availability</button>
         </form>
       </section>
-      <section class="card">
+      <section class="card" id="user-accounts">
         <h2>User accounts</h2>
         <label>Account email <input form="user-policy" type="email" name="email" list="known-accounts" maxlength="254" required></label>
         <datalist id="known-accounts"></datalist>
@@ -67,6 +67,7 @@
         <form id="administrator-form">
           <label>Account email <input type="email" name="email" list="known-accounts" maxlength="254" required></label>
           <label>Level <select name="level" id="administrator-level">
+            <option value="-1">Invitation reviewer</option>
             <option value="1">Level 1</option>
             <option value="2">Level 2</option>
             <option value="3">Level 3</option>

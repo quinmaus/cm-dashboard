@@ -5,6 +5,7 @@ const PLATFORM_PAUSED_KEY = "platform.paused";
 const PLATFORM_AUDIT_PREFIX = "platform.audit.";
 const PLATFORM_MAINTENANCE_KEY = "platform.maintenance";
 const PLATFORM_REQUEST_PREFIX = "platform.invite-request.";
+const PLATFORM_INVITATION_REVIEWER = -1;
 const PLATFORM_INVITABLE = Object.fromEntries(PLATFORM_APPS.filter(app => app !== "search").map(app => [app, app + "Invited"]));
 
 function platformRequestKey_(email, app) {
@@ -32,7 +33,8 @@ function platformInvitationRequest_(email, action, value = {}) {
     const key = platformRequestKey_(email, app);
     const existing = JSON.parse(store.getProperty(key) || "{}");
     if (existing.status) return { status: existing.status };
-    store.setProperty(key, JSON.stringify({ email, app, at: new Date().toISOString(), status: "pending" }));
+    const note = calendarText_(value.note ?? "", 500);
+    store.setProperty(key, JSON.stringify({ email, app, note, at: new Date().toISOString(), status: "pending" }));
     return { status: "pending" };
   } finally {
     lock.releaseLock();
@@ -52,7 +54,7 @@ function platformAdminLevel_(email) {
 }
 
 function platformIsAdmin_(email) {
-  return platformAdminLevel_(email) > 0;
+  return platformAdminLevel_(email) !== 0;
 }
 function platformAuditEntry_(actor, action, target = "", details = {}) {
   const at = new Date().toISOString();
@@ -124,9 +126,13 @@ function platformAdmin_(actor, action, value = {}) {
   try {
     const level = platformAdminLevel_(actor);
     const owner = level === 5;
+    const reviewer = level === PLATFORM_INVITATION_REVIEWER;
     if (!level) throw new Error("Administrator access is required.");
     const maintenance = store.getProperty(PLATFORM_MAINTENANCE_KEY) === "true";
     if (maintenance && level < 3) throw new Error("CM Apps is temporarily disabled.");
+    if (reviewer && !["platform-admin-list", "platform-admin-invite-request"].includes(action)) {
+      throw new Error("Invitation reviewers can only review invitation requests.");
+    }
     if (action === "platform-admin-maintenance") {
       if (level < 3) throw new Error("Level 3 administrator access is required.");
       if (typeof value.disabled !== "boolean") throw new Error("Choose a valid system status.");
@@ -144,28 +150,34 @@ function platformAdmin_(actor, action, value = {}) {
       return { entries, next: keys.length > 30 ? entries[entries.length - 1].id : null };
     }
     if (action === "platform-admin-list") {
+      const records = store.getProperties();
+      const invitationRequests = Object.entries(records)
+        .filter(([key]) => key.startsWith(PLATFORM_REQUEST_PREFIX))
+        .map(([, json]) => JSON.parse(json))
+        .filter(request => request.status === "pending")
+        .sort((a, b) => a.at.localeCompare(b.at));
+      if (reviewer) {
+        store.setProperties(platformAuditEntry_(actor, "Opened invitation requests"));
+        return { reviewer, invitationRequests };
+      }
       const accounts = new Map();
-      const invitationRequests = [];
-      for (const [key, json] of Object.entries(store.getProperties())) {
+      for (const [key, json] of Object.entries(records)) {
         if (key.startsWith(CHECKLIST_ACTIVITY_PREFIX) || key.startsWith("messaging.session.")) {
           const { email, lastSignIn } = JSON.parse(json);
           const id = email.toLowerCase();
           accounts.set(id, { email, lastSignIn: Math.max(lastSignIn || 0, accounts.get(id)?.lastSignIn || 0) });
         }
       }
-      for (const [key, json] of Object.entries(store.getProperties())) {
+      for (const [key, json] of Object.entries(records)) {
         if (key.startsWith(PLATFORM_USER_PREFIX)) {
           const policy = JSON.parse(json);
           const id = policy.email.toLowerCase();
           accounts.set(id, { ...accounts.get(id), ...policy });
-        } else if (key.startsWith(PLATFORM_REQUEST_PREFIX)) {
-          const request = JSON.parse(json);
-          if (request.status === "pending") invitationRequests.push(request);
         }
       }
       store.setProperties(platformAuditEntry_(actor, "Opened user management"));
       return { owner, level, maintenance,
-        invitationRequests: invitationRequests.sort((a, b) => a.at.localeCompare(b.at)),
+        invitationRequests,
         accounts: [...accounts.values()].filter(account => !checklistIsAdmin_(account.email))
         .map(({ generation, ...account }) => ({ ...account, adminLevel: platformAccountLevel_(account),
           searchEligible: platformSearchEligible_(account.email) }))
@@ -191,7 +203,9 @@ function platformAdmin_(actor, action, value = {}) {
     }
     if (action === "platform-admin-role") {
       const nextLevel = value.level;
-      if (!Number.isInteger(nextLevel) || nextLevel < 0 || nextLevel > 4) throw new Error("Choose a valid administrator level.");
+      if (!Number.isInteger(nextLevel) || nextLevel < PLATFORM_INVITATION_REVIEWER || nextLevel > 4) {
+        throw new Error("Choose a valid administrator role.");
+      }
       if (!owner && (level < 4 || nextLevel < 1 || nextLevel > 2)) {
         throw new Error("Only the owner can change roles or grant levels above 2.");
       }
@@ -204,7 +218,7 @@ function platformAdmin_(actor, action, value = {}) {
       return {};
     }
     if (action === "platform-admin-invite-request") {
-      if (level < 2) throw new Error("Level 2 administrator access is required.");
+      if (!reviewer && level < 2) throw new Error("Level 2 administrator access is required.");
       if (!Object.hasOwn(PLATFORM_INVITABLE, value.app) || !["approve", "decline"].includes(value.decision)) {
         throw new Error("Choose a valid request decision.");
       }

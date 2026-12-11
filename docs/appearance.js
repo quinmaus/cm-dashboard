@@ -68,8 +68,34 @@
     else main.prepend(bar);
     let theme = "light";
     const requestCard = document.getElementById("invite-request-card");
+    const requestDialog = document.getElementById("invite-request-dialog");
+    const requestForm = document.getElementById("invite-request-form");
+    let selectedApp;
+    if (requestForm) {
+      const status = document.getElementById("invite-note-status");
+      let submitting = false;
+      document.getElementById("invite-note-cancel").onclick = () => { if (!submitting) requestDialog.close(); };
+      requestDialog.addEventListener("cancel", event => { if (submitting) event.preventDefault(); });
+      requestForm.onsubmit = async event => {
+        event.preventDefault();
+        if (submitting || !selectedApp) return;
+        submitting = true;
+        event.submitter.disabled = true;
+        status.textContent = "";
+        try {
+          await cmSession.request("invite-request-create", { app: selectedApp, note: requestForm.elements.note.value });
+          requestDialog.close();
+          await loadAppRequests();
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          submitting = false;
+          event.submitter.disabled = false;
+        }
+      };
+    }
     async function loadAppRequests() {
-      if (!requestCard) return;
+      if (!requestCard || !requestForm) return;
       const list = document.getElementById("invite-request-options");
       const feedback = document.getElementById("invite-request-feedback");
       try {
@@ -86,17 +112,12 @@
             const button = document.createElement("button");
             button.type = "button";
             button.textContent = "Request an invitation to " + appName;
-            button.onclick = async () => {
-              button.disabled = true;
-              feedback.textContent = "";
-              try {
-                const { status } = await cmSession.request("invite-request-create", { app: request.app });
-                row.textContent = appName + (status === "pending" ? " · Request pending" :
-                  status === "granted" ? " · Access granted" : " · Request declined");
-              } catch (error) {
-                feedback.textContent = error.message;
-                button.disabled = false;
-              }
+            button.onclick = () => {
+              selectedApp = request.app;
+              requestForm.reset();
+              document.getElementById("invite-note-status").textContent = "";
+              document.getElementById("invite-note-heading").textContent = "Request an invitation to " + appName;
+              requestDialog.showModal();
             };
             row.append(button);
           }

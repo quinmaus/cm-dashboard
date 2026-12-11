@@ -11,10 +11,12 @@ const apps = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", s
   inventory: "Home Inventory", search: "Search" };
 let accounts = [];
 let owner = false;
+let reviewer = false;
 let level = 0;
 let maintenance = false;
 let auditCursor;
 let signedInEmail = "";
+const roleName = value => value === -1 ? "Invitation reviewer" : "Level " + value;
 
 function accountRestriction(address) {
   const normalized = address.trim().toLowerCase();
@@ -81,7 +83,7 @@ function showAccount() {
   }
   userForm.elements.banned.checked = Boolean(account?.banned);
   byId("account-state").textContent = restriction || (account?.deleted ? "Deleted" : account?.banned ? "Banned" :
-    account?.adminLevel ? "Administrator · Level " + account.adminLevel : account ? "Active" : "");
+    account?.adminLevel ? roleName(account.adminLevel) : account ? "Active" : "");
   byId("account-apps").disabled = userForm.elements.banned.disabled =
     byId("save-user-access").disabled = Boolean(restriction) || Boolean(account?.deleted);
   byId("revoke").disabled = Boolean(restriction);
@@ -91,19 +93,26 @@ function showAccount() {
 
 async function refresh() {
   const data = await cmSession.request("platform-admin-list");
-  owner = data.owner;
-  level = data.level;
-  byId("signed-in-role").textContent = owner ? "Signed in as Owner" : "Signed in as Level " + level + " administrator";
+  owner = Boolean(data.owner);
+  reviewer = Boolean(data.reviewer);
+  level = data.level || 0;
+  byId("signed-in-role").textContent = owner ? "Signed in as Owner" :
+    "Signed in as " + roleName(reviewer ? -1 : level) + (reviewer ? "" : " administrator");
   byId("signed-in-role").hidden = false;
   maintenance = data.maintenance;
-  accounts = data.accounts;
+  accounts = data.accounts || [];
   const requests = data.invitationRequests || [];
   const requestList = byId("invitation-request-list");
   requestList.replaceChildren(...requests.map(request => {
     const row = document.createElement("li");
     const target = accounts.find(account => account.email.toLowerCase() === request.email.toLowerCase());
     row.textContent = request.email + " · " + apps[request.app] + " · " + new Date(request.at).toLocaleString();
-    if (level >= 2 && !accountRestriction(request.email) && !target?.banned) {
+    if (request.note) {
+      const note = document.createElement("p");
+      note.textContent = request.note;
+      row.append(note);
+    }
+    if ((reviewer || level >= 2) && !accountRestriction(request.email) && !target?.banned) {
       for (const [decision, title] of [["approve", "Approve"], ["decline", "Decline"]]) {
         const button = document.createElement("button");
         button.type = "button";
@@ -124,21 +133,26 @@ async function refresh() {
     option.value = account.email;
     return option;
   }));
-  showApps("paused-apps", data.paused);
+  showApps("paused-apps", data.paused || []);
   showAccount();
   showRoleRestriction();
   byId("app-availability").hidden = level < 2;
+  byId("user-accounts").hidden = reviewer;
   byId("system-availability").hidden = level < 3;
   byId("system-toggle").textContent = maintenance ? "Re-enable CM Apps" : "Temporarily disable CM Apps";
   byId("system-status").textContent = maintenance ? "CM Apps is temporarily disabled." : "CM Apps is available.";
   byId("ban-control").hidden = byId("delete-control").hidden = !owner;
   byId("admin-audit").hidden = !owner;
   byId("admin-roles").hidden = level < 4;
-  for (const option of byId("administrator-level").options) option.hidden = !owner && Number(option.value) > 2;
+  for (const option of byId("administrator-level").options) {
+    option.hidden = !owner && ![1, 2].includes(Number(option.value));
+    option.disabled = option.hidden;
+  }
+  if (!owner && byId("administrator-level").selectedOptions[0]?.disabled) byId("administrator-level").value = "1";
   if (level >= 4) {
     const rows = accounts.filter(account => account.adminLevel).map(account => {
       const row = document.createElement("li");
-      row.append(account.email + " · Level " + account.adminLevel + " ");
+      row.append(account.email + " · " + roleName(account.adminLevel) + " ");
       if (!owner) return row;
       const revoke = document.createElement("button");
       revoke.type = "button";
@@ -172,7 +186,8 @@ async function refreshAudit(older = false) {
           previousLevel: "Previous level", level: "Level", app: "App" };
         detail.textContent = (labels[key] || key) + " · " + (Array.isArray(value)
           ? value.map(app => apps[app] || app).join(", ") || "None"
-          : typeof value === "boolean" ? value ? "Yes" : "No" : key === "app" ? apps[value] || value : String(value));
+          : typeof value === "boolean" ? value ? "Yes" : "No" : key === "app" ? apps[value] || value
+            : (key === "level" || key === "previousLevel") && value === -1 ? roleName(value) : String(value));
         row.append(detail);
       }
       list.append(row);
