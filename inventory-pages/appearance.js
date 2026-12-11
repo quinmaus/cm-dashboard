@@ -4,10 +4,7 @@
   if (!window.cmSession) return;
   const appLinks = [
     ["cal", "Calendar"], ["checklist", "Checklist"], ["messaging", "Messages"], ["schedule", "Schedule"],
-    ["email", "Email"], ["motivation", "Motivation"], ["inventory", "Home Inventory"],
-    ["planning", "Notes & Routines", "planning"], ["money", "Money Tracker", "money"],
-    ["spaces", "Group Spaces", "spaces"], ["home", "Home & Errands", "home-errands"],
-    ["files", "Files", "files"], ["search", "Search", "search"]
+    ["email", "Email"], ["motivation", "Motivation"], ["inventory", "Home Inventory"]
   ];
   function renderNavigation(result) {
     const navigation = document.querySelector(".site-links");
