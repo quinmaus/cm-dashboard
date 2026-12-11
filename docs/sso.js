@@ -20,6 +20,9 @@ window.addEventListener("message", async event => {
   try {
     if (type === "cm-sso-request" && sessionStorage.getItem(storedSession)) {
       session = await cmSession.request("app-session", { target: app });
+    } else if (type === "cm-sso-navigation" && sessionStorage.getItem(storedSession)) {
+      const { appAccess, appVisibility } = await cmSession.request("theme-get");
+      session = { appAccess, appVisibility };
     } else if (type === "cm-sso-store" && typeof token === "string") {
       if (!sessionStorage.getItem("cm-apps.skip-shared-signin")) {
         let existing;

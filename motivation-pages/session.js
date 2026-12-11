@@ -123,5 +123,10 @@ window.cmSession = (() => {
     sessionStorage.setItem(skipKey, "1");
   }
 
-  return { start, load, clear, request };
+  function navigationAccess() {
+    if (app === "login" || sessionStorage.getItem(skipKey)) return Promise.resolve(null);
+    return broker("cm-sso-navigation");
+  }
+
+  return { start, load, clear, request, navigationAccess };
 })();

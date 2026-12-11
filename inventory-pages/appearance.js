@@ -2,15 +2,52 @@
 
 (() => {
   if (!window.cmSession) return;
+  const appLinks = [
+    ["cal", "Calendar"], ["checklist", "Checklist"], ["messaging", "Messages"], ["schedule", "Schedule"],
+    ["email", "Email"], ["motivation", "Motivation"], ["inventory", "Home Inventory"],
+    ["planning", "Notes & Routines", "planning"], ["money", "Money Tracker", "money"],
+    ["spaces", "Group Spaces", "spaces"], ["home", "Home & Errands", "home-errands"],
+    ["files", "Files", "files"], ["search", "Search", "search"]
+  ];
+  function renderNavigation(result) {
+    const navigation = document.querySelector(".site-links");
+    if (!navigation || !result?.appAccess) return;
+    const visibility = result.appVisibility || result.appAccess;
+    const quickAdd = navigation.querySelector(".site-action");
+    for (const [app, title, anchor] of appLinks) {
+      const existing = navigation.querySelector('[data-app-link="' + app + '"]');
+      if (!visibility[app]) {
+        existing?.remove();
+        continue;
+      }
+      const link = existing || document.createElement("a");
+      link.href = anchor ? "https://login.charlesmaus.com/#" + anchor : "https://" + app + ".charlesmaus.com/";
+      link.textContent = title;
+      link.dataset.appLink = app;
+      link.title = result.appAccess[app] ? "" : "Temporarily restricted";
+      if (!anchor && location.hostname === new URL(link.href).hostname) link.setAttribute("aria-current", "page");
+      navigation.insertBefore(link, quickAdd);
+    }
+    if (quickAdd) quickAdd.hidden = !["cal", "checklist", "planning"].some(app => result.appAccess[app]);
+  }
+
   const load = cmSession.load;
   let initialized = false;
+  function loadNavigation() {
+    cmSession.navigationAccess?.().then(renderNavigation).catch(() => {});
+  }
   cmSession.load = async (...args) => {
-    const session = await load(...args);
-    if (session && !initialized) {
-      initialized = true;
-      setupAppearance();
+    try {
+      const session = await load(...args);
+      if (session && !initialized) {
+        initialized = true;
+        setupAppearance();
+      } else if (!session) loadNavigation();
+      return session;
+    } catch (error) {
+      loadNavigation();
+      throw error;
     }
-    return session;
   };
 
   async function setupAppearance() {
@@ -114,10 +151,6 @@
       if (result.appAccess) {
         const access = result.appAccess;
         window.cmAppAccess = access;
-        for (const app of ["cal", "checklist", "messaging", "schedule"]) {
-          const link = document.querySelector('.site-links a[href="https://' + app + '.charlesmaus.com/"]');
-          if (link) link.hidden = !visibility[app];
-        }
         for (const section of document.querySelectorAll("[data-requires-app]")) {
           const app = section.dataset.requiresApp;
           const restricted = visibility[app] && !access[app];
@@ -165,21 +198,7 @@
         }
       }
       refreshClaims(result.motivationAvailable, visibility?.motivation ?? result.motivationAvailable);
-      const navigation = document.querySelector(".site-links");
-      if (!navigation) return;
-      const quickAdd = navigation.querySelector(".site-action");
-      for (const [app, title] of [["email", "Email"], ["motivation", "Motivation"], ["inventory", "Home Inventory"]]) {
-        const existing = navigation.querySelector('[data-app-link="' + app + '"]');
-        if (!(visibility?.[app] ?? result[app + "Available"])) existing?.remove();
-        else if (!existing) {
-          const link = document.createElement("a");
-          link.href = "https://" + app + ".charlesmaus.com/";
-          link.textContent = title;
-          link.dataset.appLink = app;
-          if (location.hostname === new URL(link.href).hostname) link.setAttribute("aria-current", "page");
-          navigation.insertBefore(link, quickAdd);
-        }
-      }
+      renderNavigation(result);
     };
     let lastAccess;
     async function sync() {
