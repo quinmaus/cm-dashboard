@@ -4,6 +4,40 @@ const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
 const PLATFORM_AUDIT_PREFIX = "platform.audit.";
 const PLATFORM_MAINTENANCE_KEY = "platform.maintenance";
+const PLATFORM_REQUEST_PREFIX = "platform.invite-request.";
+const PLATFORM_INVITABLE = { email: "emailInvited", motivation: "motivationInvited" };
+
+function platformRequestKey_(email, app) {
+  return PLATFORM_REQUEST_PREFIX + emailDigest_(email.toLowerCase()) + "." + app;
+}
+
+function platformInvitationRequest_(email, action, value = {}) {
+  const store = PropertiesService.getScriptProperties();
+  if (action === "invite-request-list") {
+    const account = JSON.parse(store.getProperty(platformUserKey_(email)) || "{}");
+    const owner = checklistIsAdmin_(email);
+    return { requests: Object.entries(PLATFORM_INVITABLE).map(([app, field]) => ({
+      app, status: owner || account[field] ? "granted" :
+        JSON.parse(store.getProperty(platformRequestKey_(email, app)) || "{}").status || "available"
+    })) };
+  }
+  const app = value.app;
+  if (action !== "invite-request-create" || !Object.hasOwn(PLATFORM_INVITABLE, app)) throw new Error("Choose an invite-only app.");
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    platformAccess_(email, "login");
+    const account = JSON.parse(store.getProperty(platformUserKey_(email)) || "{}");
+    if (checklistIsAdmin_(email) || account[PLATFORM_INVITABLE[app]]) return { status: "granted" };
+    const key = platformRequestKey_(email, app);
+    const existing = JSON.parse(store.getProperty(key) || "{}");
+    if (existing.status) return { status: existing.status };
+    store.setProperty(key, JSON.stringify({ email, app, at: new Date().toISOString(), status: "pending" }));
+    return { status: "pending" };
+  } finally {
+    lock.releaseLock();
+  }
+}
 
 function platformAccountLevel_(account) {
   return Number.isInteger(account.adminLevel) ? account.adminLevel : account.administrator === true ? 1 : 0;
@@ -102,6 +136,7 @@ function platformAdmin_(actor, action, value = {}) {
     }
     if (action === "platform-admin-list") {
       const accounts = new Map();
+      const invitationRequests = [];
       for (const [key, json] of Object.entries(store.getProperties())) {
         if (key.startsWith(CHECKLIST_ACTIVITY_PREFIX) || key.startsWith("messaging.session.")) {
           const { email, lastSignIn } = JSON.parse(json);
@@ -114,10 +149,15 @@ function platformAdmin_(actor, action, value = {}) {
           const policy = JSON.parse(json);
           const id = policy.email.toLowerCase();
           accounts.set(id, { ...accounts.get(id), ...policy });
+        } else if (key.startsWith(PLATFORM_REQUEST_PREFIX)) {
+          const request = JSON.parse(json);
+          if (request.status === "pending") invitationRequests.push(request);
         }
       }
       store.setProperties(platformAuditEntry_(actor, "Opened user management"));
-      return { owner, level, maintenance, accounts: [...accounts.values()].filter(account => !checklistIsAdmin_(account.email))
+      return { owner, level, maintenance,
+        invitationRequests: invitationRequests.sort((a, b) => a.at.localeCompare(b.at)),
+        accounts: [...accounts.values()].filter(account => !checklistIsAdmin_(account.email))
         .map(({ generation, ...account }) => ({ ...account, adminLevel: platformAccountLevel_(account) }))
         .sort((a, b) => a.email.localeCompare(b.email)), paused: JSON.parse(store.getProperty(PLATFORM_PAUSED_KEY) || "[]") };
     }
@@ -153,21 +193,38 @@ function platformAdmin_(actor, action, value = {}) {
         { previousLevel: targetLevel, level: nextLevel }) });
       return {};
     }
-    if (action === "platform-admin-invites") {
+    if (action === "platform-admin-invite-request") {
+      if (level < 2) throw new Error("Level 2 administrator access is required.");
+      if (!Object.hasOwn(PLATFORM_INVITABLE, value.app) || !["approve", "decline"].includes(value.decision)) {
+        throw new Error("Choose a valid request decision.");
+      }
+      if (account.banned || account.deleted) throw new Error("This account is blocked.");
+      const requestKey = platformRequestKey_(account.email, value.app);
+      const request = JSON.parse(store.getProperty(requestKey) || "{}");
+      if (request.status !== "pending") throw new Error("This request has already been handled.");
+      const approved = value.decision === "approve";
+      const updates = { [requestKey]: JSON.stringify({ ...request, status: approved ? "granted" : "declined" }) };
+      if (approved) {
+        account[PLATFORM_INVITABLE[value.app]] = true;
+        updates[key] = JSON.stringify(account);
+      }
+      store.setProperties({ ...updates, ...platformAuditEntry_(actor,
+        approved ? "Approved invitation request" : "Declined invitation request", account.email, { app: value.app }) });
+    } else if (action === "platform-admin-invites") {
       if (level < 2) throw new Error("Level 2 administrator access is required.");
       if (account.deleted) throw new Error("This account has been deleted.");
       const updates = platformUpdateInvites_(account, value, level);
-      store.setProperties({ [key]: JSON.stringify(account),
+      store.setProperties({ [key]: JSON.stringify(account), ...platformInvitationUpdates_(account, updates),
         ...platformAuditEntry_(actor, "Changed app invitations", account.email, updates) });
     } else if (action === "platform-admin-access") {
       if (account.deleted) throw new Error("This account has been deleted.");
       if (typeof value.banned !== "boolean") throw new Error("Choose an account status.");
       if (!owner && value.banned !== Boolean(account.banned)) throw new Error("Only the owner can ban or unban users.");
-      platformUpdateInvites_(account, value, level);
+      const invites = platformUpdateInvites_(account, value, level);
       account.restricted = platformValidateApps_(value.apps);
       if (value.banned && !account.banned) account.generation = Utilities.getUuid();
       account.banned = value.banned;
-      store.setProperties({ [key]: JSON.stringify(account), ...platformAuditEntry_(actor, "Changed user access", account.email, {
+      store.setProperties({ [key]: JSON.stringify(account), ...platformInvitationUpdates_(account, invites), ...platformAuditEntry_(actor, "Changed user access", account.email, {
         banned: account.banned, restricted: account.restricted, emailInvited: Boolean(account.emailInvited),
         motivationInvited: Boolean(account.motivationInvited)
       }) });
@@ -197,6 +254,13 @@ function platformAdmin_(actor, action, value = {}) {
   }
 }
 
+function platformInvitationUpdates_(account, updates) {
+  return Object.fromEntries(Object.entries(PLATFORM_INVITABLE)
+    .filter(([, field]) => Object.hasOwn(updates, field))
+    .map(([app, field]) => [platformRequestKey_(account.email, app),
+      JSON.stringify({ status: updates[field] ? "granted" : "" })]));
+}
+
 function platformUpdateInvites_(account, value, level) {
   const updates = {};
   for (const invite of ["emailInvited", "motivationInvited"]) {
@@ -221,6 +285,7 @@ function platformDeletePrivateData_(store, email) {
     "messaging.session." + emailDigest_(address), "preferences." + emailDigest_(address)]);
   const prefixes = addresses.flatMap(address => [calendarPrefix_(address), "messaging.poll." + emailDigest_(address) + "."]);
   exact.push("theme." + emailDigest_(normalized), "motivation." + emailDigest_(normalized));
+  exact.push(...Object.keys(PLATFORM_INVITABLE).map(app => platformRequestKey_(email, app)));
   prefixes.push(planningPrefix_(normalized), everydayPrefix_(normalized));
   const records = store.getProperties();
   for (const [key, json] of Object.entries(records)) {

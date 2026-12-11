@@ -124,6 +124,10 @@ function doPost(event) {
         response = { theme: store.getProperty(key) || "light", emailAvailable, motivationAvailable, appAccess };
       } else if (app === "login" && action.startsWith("platform-admin-")) {
         response = platformAdmin_(claims.email, action, value);
+      } else if (app === "login" && action.startsWith("invite-request-")) {
+        if (!claims.sid || typeof isChecklistApi_ !== "function" || !isChecklistApi_()) throw new Error("Sign in again.");
+        checklistSession_(claims, action);
+        response = platformInvitationRequest_(claims.email, action, value);
       } else if (action === "app-session") {
         const target = value?.target;
         if (app !== "login" || !claims.sid || typeof isChecklistApi_ !== "function" || !isChecklistApi_() ||

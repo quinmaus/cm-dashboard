@@ -9,7 +9,7 @@
   <script src="config.js" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
   <script src="appearance.js" defer></script>
-  <script src="admin.js?v=allow-recreation" defer></script>
+  <script src="admin.js?v=invite-requests" defer></script>
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body class="admin-page">
@@ -48,6 +48,10 @@
             <p>Deletion blocks future sign-in and clears private CM Apps data. Shared content, Google accounts, and Seafile files are retained.</p>
           </div>
         </form>
+      </section>
+      <section class="card" id="invitation-requests">
+        <h2>Invitation requests</h2>
+        <ul id="invitation-request-list"></ul>
       </section>
       <section class="card" id="invite-only-apps" hidden>
         <h2>Invite-only apps</h2>

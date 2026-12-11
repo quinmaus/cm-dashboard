@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="styles.css?v=gmail-draft">
   <script src="config.js?v=gmail-send" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
-  <script src="appearance.js?v=dashboard-tools" defer></script>
+  <script src="appearance.js?v=invite-requests" defer></script>
   <script src="checklist.js?v=admin1" defer></script>
   <script src="gmail.js" defer></script>
   <script src="messaging.js?v=gmail-send" defer></script>
@@ -267,6 +267,11 @@
         <button id="everyday-close" type="button">Close</button>
       </form>
     </dialog>
+    <section class="card dashboard-footer" id="invite-request-card" aria-labelledby="invite-request-heading" hidden>
+      <h2 id="invite-request-heading">Request app access</h2>
+      <ul id="invite-request-options"></ul>
+      <p id="invite-request-feedback" role="status"></p>
+    </section>
     <footer class="dashboard-footer"><a href="privacy.html">Privacy</a></footer>
   </main>
 </body>

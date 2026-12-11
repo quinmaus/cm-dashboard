@@ -82,6 +82,28 @@ async function refresh() {
   level = data.level;
   maintenance = data.maintenance;
   accounts = data.accounts;
+  const requests = data.invitationRequests || [];
+  const requestList = byId("invitation-request-list");
+  requestList.replaceChildren(...requests.map(request => {
+    const row = document.createElement("li");
+    const target = accounts.find(account => account.email.toLowerCase() === request.email.toLowerCase());
+    row.textContent = request.email + " · " + apps[request.app] + " · " + new Date(request.at).toLocaleString();
+    if (level >= 2 && !accountRestriction(request.email) && !target?.banned) {
+      for (const [decision, title] of [["approve", "Approve"], ["decline", "Decline"]]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = title;
+        button.onclick = () => save("invite-request", { email: request.email, app: request.app, decision });
+        row.append(" ", button);
+      }
+    }
+    return row;
+  }));
+  if (!requests.length) {
+    const empty = document.createElement("li");
+    empty.textContent = "No pending requests.";
+    requestList.append(empty);
+  }
   byId("known-accounts").replaceChildren(...accounts.map(account => {
     const option = document.createElement("option");
     option.value = account.email;
@@ -134,10 +156,10 @@ async function refreshAudit(older = false) {
         const detail = document.createElement("small");
         const labels = { previous: "Previously paused", paused: "Paused", restricted: "Restricted",
           banned: "Banned", emailInvited: "Email invite", motivationInvited: "Motivation invite",
-          previousLevel: "Previous level", level: "Level" };
+          previousLevel: "Previous level", level: "Level", app: "App" };
         detail.textContent = (labels[key] || key) + " · " + (Array.isArray(value)
           ? value.map(app => apps[app] || app).join(", ") || "None"
-          : typeof value === "boolean" ? value ? "Yes" : "No" : String(value));
+          : typeof value === "boolean" ? value ? "Yes" : "No" : key === "app" ? apps[value] || value : String(value));
         row.append(detail);
       }
       list.append(row);

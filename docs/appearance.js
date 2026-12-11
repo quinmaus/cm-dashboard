@@ -30,6 +30,44 @@
     if (heading) heading.after(bar);
     else main.prepend(bar);
     let theme = "light";
+    const requestCard = document.getElementById("invite-request-card");
+    async function loadAppRequests() {
+      if (!requestCard) return;
+      const list = document.getElementById("invite-request-options");
+      const feedback = document.getElementById("invite-request-feedback");
+      try {
+        const { requests } = await cmSession.request("invite-request-list");
+        const rows = requests.filter(request => request.status !== "granted").map(request => {
+          const appName = request.app === "email" ? "Email" : "Motivation";
+          const row = document.createElement("li");
+          if (request.status === "pending" || request.status === "declined") {
+            row.textContent = appName + (request.status === "pending" ? " · Request pending" : " · Request declined");
+          } else {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = "Request an invitation to " + appName;
+            button.onclick = async () => {
+              button.disabled = true;
+              feedback.textContent = "";
+              try {
+                const { status } = await cmSession.request("invite-request-create", { app: request.app });
+                row.textContent = appName + (status === "pending" ? " · Request pending" :
+                  status === "granted" ? " · Access granted" : " · Request declined");
+              } catch (error) {
+                feedback.textContent = error.message;
+                button.disabled = false;
+              }
+            };
+            row.append(button);
+          }
+          return row;
+        });
+        list.replaceChildren(...rows);
+        requestCard.hidden = !rows.length;
+      } catch (error) {
+        feedback.textContent = error.message;
+      }
+    }
     let previewTimer;
     let previewRequest = 0;
     async function refreshClaims(available) {
@@ -143,6 +181,8 @@
       }
     });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) loadAppRequests(); });
+    loadAppRequests();
     await sync();
   }
 })();
