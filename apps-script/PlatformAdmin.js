@@ -3,6 +3,7 @@ const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "files", "em
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
 const PLATFORM_AUDIT_PREFIX = "platform.audit.";
+const PLATFORM_EXPORT_PREFIX = "platform.audit-export.";
 const PLATFORM_MAINTENANCE_KEY = "platform.maintenance";
 const PLATFORM_REQUEST_PREFIX = "platform.invite-request.";
 const PLATFORM_INVITATION_REVIEWER = -1;
@@ -64,6 +65,77 @@ function platformAuditEntry_(actor, action, target = "", details = {}) {
   return { [PLATFORM_AUDIT_PREFIX + id]: JSON.stringify({ id, at, actor, action, target, details }) };
 }
 
+function platformAuditCsv_(entries) {
+  const rows = [["Time (UTC)", "Administrator", "Action", "Target", "Details"],
+    ...entries.map(entry => [entry.at, entry.actor, entry.action, entry.target, JSON.stringify(entry.details || {})])];
+  return rows.map(row => row.map(value => {
+    const cell = String(value ?? "");
+    const literal = /^[\s\uFEFF]*[=+\-@]/.test(cell) ? "'" + cell : cell;
+    return '"' + literal.replace(/"/g, '""') + '"';
+  }).join(",")).join("\r\n");
+}
+
+function platformGoogleRequest_(url, token, options = {}) {
+  return UrlFetchApp.fetch(url, { ...options, headers: { Authorization: "Bearer " + token },
+    muteHttpExceptions: true, followRedirects: false });
+}
+
+function platformExportAudit_(actor, value, store) {
+  const token = value.driveToken;
+  if (typeof token !== "string" || !/^[\w.-]{20,4096}$/.test(token)) throw new Error("Authorize Google Drive to export the log.");
+  const identity = platformGoogleRequest_("https://openidconnect.googleapis.com/v1/userinfo", token);
+  if (identity.getResponseCode() !== 200) throw new Error("Google could not verify your account. Authorize Drive again.");
+  const google = JSON.parse(identity.getContentText());
+  if (google.email_verified !== true || google.email?.toLowerCase() !== actor.toLowerCase()) {
+    throw new Error("Choose the Google account you use to sign in to CM Apps.");
+  }
+  if (platformAdminLevel_(actor) < 4) throw new Error("Level 4 administrator access is required.");
+  const records = store.getProperties();
+  const entries = Object.keys(records).filter(key => key.startsWith(PLATFORM_AUDIT_PREFIX)).sort().reverse()
+    .map(key => JSON.parse(records[key]));
+  const at = new Date().toISOString();
+  const name = "CM Apps administrator activity " + at.slice(0, 10);
+  const boundary = "cm_" + Utilities.getUuid();
+  const metadata = JSON.stringify({ name, mimeType: "application/vnd.google-apps.spreadsheet" });
+  const upload = platformGoogleRequest_(
+    "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id&ignoreDefaultVisibility=true",
+    token, { method: "post", contentType: "multipart/related; boundary=" + boundary,
+      payload: "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + metadata +
+        "\r\n--" + boundary + "\r\nContent-Type: text/csv; charset=UTF-8\r\n\r\n" +
+        platformAuditCsv_(entries) + "\r\n--" + boundary + "--" });
+  if (upload.getResponseCode() >= 300) {
+    const reason = JSON.parse(upload.getContentText()).error?.errors?.[0]?.reason;
+    if (reason === "accessNotConfigured" || reason === "SERVICE_DISABLED") {
+      throw new Error("The Google Drive API must be enabled for CM Apps.");
+    }
+    throw new Error("Google Drive could not create the audit spreadsheet. Try authorizing Drive again.");
+  }
+  const { id } = JSON.parse(upload.getContentText());
+  const recipients = Object.entries(store.getProperties()).filter(([key]) => key.startsWith(PLATFORM_USER_PREFIX))
+    .map(([, json]) => JSON.parse(json))
+    .filter(account => account.email && account.email.toLowerCase() !== actor.toLowerCase() &&
+      !account.banned && !account.deleted && platformAccountLevel_(account) === 4)
+    .map(account => account.email);
+  const owner = Session.getEffectiveUser().getEmail();
+  if (owner && owner.toLowerCase() !== actor.toLowerCase()) recipients.push(owner);
+  const failed = [];
+  for (const email of recipients) {
+    if (platformAdminLevel_(email) < 4) continue;
+    try {
+      const permission = platformGoogleRequest_("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id) +
+        "/permissions?sendNotificationEmail=false", token, { method: "post", contentType: "application/json",
+        payload: JSON.stringify({ type: "user", role: "reader", emailAddress: email }) });
+      if (permission.getResponseCode() >= 300) failed.push(email);
+    } catch {
+      failed.push(email);
+    }
+  }
+  const exported = { id, at, name, actor, count: entries.length, failed };
+  store.setProperties({ [PLATFORM_EXPORT_PREFIX + id]: JSON.stringify(exported),
+    ...platformAuditEntry_(actor, "Exported administrator activity", "", { entries: entries.length, sharingFailures: failed.length }) });
+  return { failed };
+}
+
 function platformUserKey_(email) {
   return PLATFORM_USER_PREFIX + emailDigest_(email.toLowerCase());
 }
@@ -123,6 +195,10 @@ function platformSearchEligible_(email, claims) {
 function platformAdmin_(actor, action, value = {}) {
   if (typeof isChecklistApi_ !== "function" || !isChecklistApi_()) throw new Error("Administrator access is required.");
   const store = PropertiesService.getScriptProperties();
+  if (action === "platform-admin-audit-export") {
+    if (platformAdminLevel_(actor) < 4) throw new Error("Level 4 administrator access is required.");
+    return platformExportAudit_(actor, value, store);
+  }
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
@@ -142,8 +218,13 @@ function platformAdmin_(actor, action, value = {}) {
         ...platformAuditEntry_(actor, value.disabled ? "Disabled CM Apps" : "Re-enabled CM Apps") });
       return {};
     }
+    if (action === "platform-admin-audit-exports") {
+      if (level < 4) throw new Error("Level 4 administrator access is required.");
+      return { exports: Object.entries(store.getProperties()).filter(([key]) => key.startsWith(PLATFORM_EXPORT_PREFIX))
+        .map(([, json]) => JSON.parse(json)).sort((a, b) => b.at.localeCompare(a.at)) };
+    }
     if (action === "platform-admin-audit") {
-      if (!owner) throw new Error("Only the owner can view the audit log.");
+      if (level < 4) throw new Error("Level 4 administrator access is required.");
       const records = store.getProperties();
       const keys = Object.keys(records).filter(key => key.startsWith(PLATFORM_AUDIT_PREFIX) &&
         (!value.before || key < PLATFORM_AUDIT_PREFIX + value.before)).sort().reverse();

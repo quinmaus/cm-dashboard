@@ -151,7 +151,7 @@ async function refresh() {
   byId("system-toggle").textContent = maintenance ? "Re-enable CM Apps" : "Temporarily disable CM Apps";
   byId("system-status").textContent = maintenance ? "CM Apps is temporarily disabled." : "CM Apps is available.";
   byId("ban-control").hidden = byId("delete-control").hidden = !owner;
-  byId("admin-audit").hidden = !owner;
+  byId("admin-audit").hidden = byId("admin-audit-exports").hidden = level < 4;
   byId("admin-roles").hidden = level < 4;
   for (const option of byId("administrator-level").options) {
     option.hidden = !owner && ![1, 2].includes(Number(option.value));
@@ -208,13 +208,57 @@ async function refreshAudit(older = false) {
   }
 }
 
+async function refreshAuditExports() {
+  const { exports } = await cmSession.request("platform-admin-audit-exports");
+  const rows = exports.map(entry => {
+    const row = document.createElement("li");
+    const link = document.createElement("a");
+    link.href = "https://docs.google.com/spreadsheets/d/" + encodeURIComponent(entry.id) + "/edit";
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = entry.name;
+    row.append(link, " · " + new Date(entry.at).toLocaleString() + " · " + entry.actor + " · " + entry.count + " entries");
+    if (entry.failed.length) row.append(" · Google Drive could not share with " + entry.failed.join(", "));
+    return row;
+  });
+  if (!rows.length) {
+    const empty = document.createElement("li");
+    empty.textContent = "No logs have been exported yet.";
+    rows.push(empty);
+  }
+  byId("audit-exports").replaceChildren(...rows);
+}
+
+function authorizeAuditExport() {
+  const oauth = window.google?.accounts?.oauth2;
+  if (!oauth || !window.CM_GMAIL_CLIENT_ID) throw new Error("Google authorization is unavailable. Refresh the page and try again.");
+  return new Promise((resolve, reject) => {
+    const scope = "https://www.googleapis.com/auth/drive.file";
+    const client = oauth.initTokenClient({
+      client_id: window.CM_GMAIL_CLIENT_ID,
+      scope: "openid email " + scope,
+      login_hint: signedInEmail,
+      include_granted_scopes: false,
+      callback: result => {
+        if (result.error || !result.access_token || !oauth.hasGrantedAllScopes(result, scope)) {
+          reject(new Error("Google Drive permission was not granted."));
+          return;
+        }
+        resolve(result.access_token);
+      },
+      error_callback: () => reject(new Error("Google authorization was closed or blocked."))
+    });
+    client.requestAccessToken({ prompt: "" });
+  });
+}
+
 async function save(action, data) {
   const controls = byId("admin-controls");
   controls.inert = true;
   try {
     await cmSession.request("platform-admin-" + action, data);
     await refresh();
-    if (owner) await refreshAudit();
+    if (level >= 4) await refreshAudit();
     status.textContent = "Changes saved.";
   } catch (error) {
     status.textContent = error.message;
@@ -240,6 +284,26 @@ roleForm.onsubmit = event => {
 };
 byId("audit-reload").onclick = () => refreshAudit().catch(error => { status.textContent = error.message; });
 byId("audit-more").onclick = () => refreshAudit(true).catch(error => { status.textContent = error.message; });
+byId("audit-exports-reload").onclick = () => refreshAuditExports().catch(error => { status.textContent = error.message; });
+byId("audit-export").onclick = async event => {
+  const button = event.currentTarget;
+  const message = byId("audit-export-status");
+  button.disabled = true;
+  message.textContent = "Waiting for Google Drive authorization…";
+  try {
+    const driveToken = await authorizeAuditExport();
+    message.textContent = "Creating and sharing the spreadsheet…";
+    const { failed } = await cmSession.request("platform-admin-audit-export", { driveToken });
+    message.textContent = failed.length
+      ? "Exported to Google Sheets. Google Drive could not share with " + failed.join(", ") + "."
+      : "Exported to Google Sheets and added to Exported logs.";
+    await Promise.all([refreshAudit(), refreshAuditExports()]);
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+};
 appForm.addEventListener("submit", event => {
   event.preventDefault();
   save("pause", { apps: readApps("paused-apps") });
@@ -278,5 +342,5 @@ cmSession.load().then(async session => {
   await refresh();
   status.textContent = "";
   byId("admin-controls").hidden = false;
-  if (owner) await refreshAudit();
+  if (level >= 4) await Promise.all([refreshAudit(), refreshAuditExports()]);
 }).catch(error => { status.textContent = error.message; });

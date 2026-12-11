@@ -9,7 +9,8 @@
   <script src="config.js" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
   <script src="appearance.js" defer></script>
-  <script src="admin.js?v=admin-hierarchy" defer></script>
+  <script src="https://accounts.google.com/gsi/client" async></script>
+  <script src="admin.js?v=audit-exports" defer></script>
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body class="admin-page">
@@ -82,6 +83,13 @@
         <ol id="audit-entries"></ol>
         <button type="button" id="audit-reload">Refresh log</button>
         <button type="button" id="audit-more" hidden>Older entries</button>
+        <button type="button" id="audit-export">Export to Google Sheets</button>
+        <p id="audit-export-status" role="status"></p>
+      </section>
+      <section class="card admin-wide" id="admin-audit-exports" hidden>
+        <h2>Exported logs</h2>
+        <ul id="audit-exports"></ul>
+        <button type="button" id="audit-exports-reload">Refresh exports</button>
       </section>
     </div>
   </main>
