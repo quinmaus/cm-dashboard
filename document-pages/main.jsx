@@ -5,6 +5,7 @@ import "@docx-editor.dev/core/styles/editor.css";
 import {get, set, del, keys} from "idb-keyval";
 import {Cloud, Download, FilePlus2, FolderOpen, FileText, Upload, Trash2, X, Search, ExternalLink, Check, ArrowLeft} from "lucide-react";
 import * as drive from "./drive";
+import {menu} from "./export";
 import "./style.css";
 
 const fonts = [];
@@ -158,7 +159,7 @@ function App(){
         title={doc.title} onTitleChange={title=>{changeDoc({...current.current,title});changed()}}
         onChange={event=>{if(event.source!=="load" && event.source!=="refresh")changed()}}
         onSave={()=>run(()=>persist(true))} onOpen={()=>run(library)}
-        menu={{reportIssue:false}} />
+        menu={menu} />
     </main>
     {modal && <Modal title={titles[modal]} close={close} busy={busy}>
       {modal==="library" && <>
