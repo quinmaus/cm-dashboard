@@ -66,7 +66,7 @@ window.cmSession = (() => {
       const frame = document.createElement("iframe");
       const id = crypto.randomUUID();
       frame.hidden = true;
-      frame.src = hub + "/sso.html";
+      frame.src = hub + "/sso.html" + (app === "presentation" ? "?v=presentation" : "");
       frame.title = "CM Apps sign-in";
       const finish = session => {
         clearTimeout(timer);
@@ -78,7 +78,7 @@ window.cmSession = (() => {
         if (event.origin === hub && event.source === frame.contentWindow &&
             event.data?.type === "cm-sso-response" && event.data.id === id) finish(event.data.session);
       };
-      const timer = setTimeout(() => finish(null), 4500);
+      const timer = setTimeout(() => finish(null), app === "presentation" ? 15000 : 4500);
       window.addEventListener("message", receive);
       frame.onload = () => frame.contentWindow.postMessage({ type, id, token }, hub);
       document.body.append(frame);

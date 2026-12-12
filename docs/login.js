@@ -26,7 +26,7 @@ signOut.addEventListener("click", async () => {
     location.reload();
   }
 });
-cmSession.load().then(session => {
+cmSession.load().then(async session => {
   if (!session) {
     signIn.hidden = false;
     return;
@@ -37,7 +37,16 @@ cmSession.load().then(session => {
   const target = new URLSearchParams(location.search).get("open");
   if (["document", "spreadsheet", "presentation"].includes(target)) {
     const live = new URLSearchParams(location.search).get("live");
-    location.replace("https://" + target + ".charlesmaus.com/" + (/^[a-f0-9-]{36}$/.test(live) ? "?live=" + live : ""));
+    const destination = new URL("https://" + target + ".charlesmaus.com/");
+    if (/^[a-f0-9-]{36}$/.test(live)) destination.searchParams.set("live", live);
+    const challenge = new URLSearchParams(location.search).get("challenge");
+    if (target === "presentation" && challenge) {
+      heading.textContent = "Opening Presentation…";
+      const {ticket} = await cmSession.request("app-session", {target, challenge});
+      if (!ticket) throw Error("Could not open Presentation. Return to Presentation and try again.");
+      destination.hash = new URLSearchParams({ticket});
+    }
+    location.replace(destination.href);
     return;
   }
   account.textContent = session.email;

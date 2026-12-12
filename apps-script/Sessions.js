@@ -84,10 +84,15 @@ function doPost(event) {
       const hash = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, verifier)
         .map(byte => (byte & 255).toString(16).padStart(2, "0")).join("");
       if (hash !== claims.state) throw new Error("Start sign-in from the app again.");
+      if (claims.handoff) {
+        // A handoff must still have a valid parent login, including after revocation.
+        platformAccess_(claims.email, app, claims);
+        checklistSession_({app:"login", email:claims.email, sid:claims.handoff}, "account");
+      }
       platformRegister_(claims.email);
-      const expires = Date.now() + 8 * 60 * 60 * 1000;
+      const expires = claims.handoff ? claims.parentExpires : Date.now() + 8 * 60 * 60 * 1000;
       response = newAppSession_(claims.email, app, expires);
-      if (value?.share === true && app !== "login" && typeof isChecklistApi_ === "function" && isChecklistApi_()) {
+      if (!claims.handoff && value?.share === true && app !== "login" && typeof isChecklistApi_ === "function" && isChecklistApi_()) {
         response.hubToken = newAppSession_(claims.email, "login", expires).token;
       }
     } else {
@@ -135,7 +140,17 @@ function doPost(event) {
         if (app !== "login" || !claims.sid || typeof isChecklistApi_ !== "function" || !isChecklistApi_() ||
             !["checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "document", "spreadsheet", "presentation"].includes(target)) throw new Error("Invalid app session request.");
         checklistSession_(claims, action);
-        response = newAppSession_(claims.email, target, claims.expires);
+        if (target === "presentation" && value.challenge !== undefined) {
+          if (!/^[a-f0-9]{64}$/.test(value.challenge)) throw new Error("Start sign-in from Presentation again.");
+          platformAccess_(claims.email, target, claims);
+          response = {ticket: signSession_({
+            email: claims.email, app: target, state: value.challenge, handoff: claims.sid,
+            generation: claims.generation, parentExpires: claims.expires,
+            expires: Math.min(claims.expires, Date.now() + 120000)
+          })};
+        } else {
+          response = newAppSession_(claims.email, target, claims.expires);
+        }
       } else if (app === "login" && action.startsWith("spaces-")) {
         platformAccess_(claims.email, action === "spaces-search" ? "search" : "spaces", claims);
         response = spaceRequest_(claims, action, value);
