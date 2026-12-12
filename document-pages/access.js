@@ -7,7 +7,8 @@ import "./access.css";
 
 // Keep CM Apps controls consistent without restyling document contents.
 const shellStyles = document.createElement("style");
-shellStyles.textContent = `@scope (html) to (#root) { ${theme} ${appearanceStyles} }`;
+const sharedStyles = (theme + "\n" + appearanceStyles).replaceAll(":root", ":scope");
+shellStyles.textContent = `@scope (html) to (#root) { ${sharedStyles} }`;
 document.head.append(shellStyles);
 
 const gate = document.getElementById("access");
