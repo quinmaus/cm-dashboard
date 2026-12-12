@@ -1,0 +1,29 @@
+#presentation-workspace {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100dvh;
+}
+#account-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+  padding: .5rem 1rem;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  font-size: .9rem;
+}
+#account-controls .cm-appearance { margin: 0 auto 0 0; }
+#access { margin: auto; padding: 1.5rem; }
+#access a { display: block; margin-top: .75rem; }
+#access #sign-in { padding: .6rem 1rem; border-radius: .6rem; text-decoration: none; }
+#root[hidden] { display: none; }
+#presentation-workspace #root { flex: 1; min-height: 0; height: auto; }
+html[data-theme="dark"] :is(.cmNav,.cmDialog) { background: var(--surface); color: var(--ink); border-color: var(--line); }
+html[data-theme="dark"] :is(.cmNav,.cmDialog) :is(a,button,p,.saveState) { color: var(--ink); }
+html[data-theme="dark"] :is(.cmNav button:hover,.cmDialog button:hover) { background: var(--soft); }
+@media (width < 64rem) {
+  html[data-app="presentation"] body { display: flex; flex-direction: column; height: 100dvh; min-height: 0; }
+  #presentation-workspace { flex: 1; min-height: 0; }
+}

@@ -4,7 +4,7 @@
   if (!window.cmSession) return;
   const appLinks = [
     ["cal", "Calendar"], ["checklist", "Checklist"], ["messaging", "Messages"], ["schedule", "Schedule"],
-    ["email", "Email"], ["motivation", "Motivation"], ["inventory", "Home Inventory"], ["document", "Document"], ["spreadsheet", "Spreadsheet"]
+    ["email", "Email"], ["motivation", "Motivation"], ["inventory", "Home Inventory"], ["document", "Document"], ["spreadsheet", "Spreadsheet"], ["presentation", "Presentation"]
   ];
   function renderNavigation(result) {
     const navigation = document.querySelector(".site-links");
@@ -73,7 +73,7 @@
         const { requests } = await cmSession.request("invite-request-list");
         const names = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
           files: "Files", email: "Email", motivation: "Motivation", planning: "Notes & Routines",
-          money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", document: "Document", spreadsheet: "Spreadsheet" };
+          money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
         const rows = requests.filter(request => request.status !== "granted").map(request => {
           const appName = names[request.app] || request.app;
           const row = document.createElement("li");

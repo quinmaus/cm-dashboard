@@ -25,6 +25,7 @@ export function shareButton(container,prepare){
   btn.onclick=async()=>{
     if(!confirm(app==='document'
       ? 'Create a live rich-text copy? Text and basic formatting transfer. Images, tables, comments and page layout may change or be omitted. Your original stays on this device.'
+      : app==='presentation' ? 'Create a live copy of this deck? Edits sync to CM Apps. The original stays on this device.'
       : 'Create a live workbook copy? Editors can change cells together. Coordinate row, column and sheet changes. Your original stays on this device.'))return;
     btn.disabled=true;
     try{

@@ -5,3 +5,4 @@ node_modules/
 document-pages/dist/
 document-pages/test.png
 spreadsheet-pages/dist/
+presentation-pages/dist/

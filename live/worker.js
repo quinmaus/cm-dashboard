@@ -5,7 +5,7 @@ const api='https://script.google.com/macros/s/AKfycbzHj6mff2HxpQTSHO4qmQvIqGlRCO
 export default {
   fetch(req,env){
     const path=new URL(req.url).pathname;
-    const match=/^\/(document|spreadsheet)\/[a-f0-9-]{36}$/.exec(path);
+    const match=/^\/(document|spreadsheet|presentation)\/[a-f0-9-]{36}$/.exec(path);
     if(!match||req.headers.get('Origin')!=='https://'+match[1]+'.charlesmaus.com'||req.headers.get('Upgrade')!=='websocket')
       return new Response('CM Apps collaboration',{status:403});
     return env.ROOMS.get(env.ROOMS.idFromName(path)).fetch(req);

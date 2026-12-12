@@ -1,0 +1,1 @@
+{"name":"cm-presentation","private":true,"type":"module","scripts":{"build":"vite build && node notices.mjs"},"dependencies":{"fflate":"0.8.4","idb-keyval":"6.3.0","jspdf":"4.2.1","lucide":"1.91.0","pptxgenjs":"4.0.1","vite":"7.3.8","yjs":"13.6.33"},"devDependencies":{"playwright-core":"1.66.0"}}

@@ -1,0 +1,348 @@
+import {createElement,Undo2,Redo2,Type,ImagePlus,Square,Circle,Copy,Trash2,Plus,Play,ArrowUp,ArrowDown,BringToFront,SendToBack,AlignLeft,AlignCenter,AlignRight,Bold,Italic,ChevronLeft,ChevronRight,X,Palette,Download,FolderOpen,Cloud,Save,StickyNote,Maximize} from 'lucide';
+import {get,set,del,keys} from 'idb-keyval';
+import {shareButton,roomId,connect} from '../live/client.js';
+import {model,updateText,Y} from './model.js';
+import {layout,shape,text,themes,fonts,font,ordered,uid,paint,clamp,picture,compress,output} from './deck.js';
+import * as drive from './drive.js';
+import './style.css';
+
+const root=document.getElementById('root'), $=id=>document.getElementById(id);
+const make=(tag,txt)=>{const n=document.createElement(tag);if(txt!=null)n.textContent=txt;return n};
+let stop,doc,m,page,selected,editing,drag,prefix,key,linked,theme=0,dirty=false,timer,frame,locked=false,rev=0,showIndex=0;
+const name=()=>((roomId?doc.getMap('meta').get('title'):$('name').value)||'').trim()||'Untitled presentation';
+const current=()=>m.pages.get(page);
+const objects=()=>m.items(page);
+const target=()=>selected&&current()?objects().get(selected):null;
+const index=()=>m.list().findIndex(([id])=>id===page);
+const run=fn=>async(...args)=>{
+  if(locked)return;
+  try{ $('alert').hidden=true;await fn(...args) }
+  catch(e){$('dialog')?.close();if($('alert')){$('alert').textContent=e.message||String(e);$('alert').hidden=false}}
+};
+function btn(parent,label,icon,fn,hide=false){
+  const b=make('button');b.title=label;b.setAttribute('aria-label',label);
+  if(icon)b.append(createElement(icon));
+  if(!hide)b.append(label);b.onclick=run(fn);parent.append(b);return b;
+}
+function row(){
+  const r=make('div');r.className='line';$('dialog').append(r);return r;
+}
+function panel(title){
+  const d=$('dialog');d.replaceChildren();
+  const head=row();head.append(make('h2',title));btn(head,'Close',X,()=>d.close(),true);
+  if(!d.open)d.showModal();return d;
+}
+function changed(remote=false){
+  if(!roomId){
+    dirty=true;rev++;$('state').textContent='Saving…';clearTimeout(timer);timer=setTimeout(run(save),550);
+  }
+  cancelAnimationFrame(frame);frame=requestAnimationFrame(render);
+}
+async function save(){
+  if(roomId||locked)return;
+  clearTimeout(timer);const r=rev;
+  await set(key,{title:name(),slides:m.slides(),time:Date.now(),linked,theme});
+  if(rev===r){dirty=false;$('state').textContent='Saved on this device'}
+}
+async function open(data={},id){
+  if(dirty)await save();if(locked)return;
+  $('dialog').close();doc?.destroy();doc=new Y.Doc();key=id||prefix+uid();linked=data.linked;theme=data.theme||0;
+  $('name').value=data.title||'Untitled presentation';$('state').textContent=id?'Saved on this device':'On this device';
+  m=model(doc,data.slides||[layout('Cover',theme)],changed);choose(m.list()[0][0]);
+  if(!id&&data.slides)changed();
+}
+function choose(id){
+  page=id;selected=editing=drag=null;render();
+  $('slides').querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function insert(slide){
+  m.history.stopCapturing();choose(m.insert(slide,page));m.history.stopCapturing();
+}
+function add(o){
+  m.history.stopCapturing();selected=m.add(page,o);editing=null;render();m.history.stopCapturing();
+}
+function place(n,o){
+  Object.assign(n.style,{left:o.x/9.6+'%',top:o.y/5.4+'%',width:o.w/9.6+'%',height:o.h/5.4+'%'});
+}
+function syncText(input,value){
+  if(input.value===value)return;
+  const pos=input.selectionStart+value.length-input.value.length;
+  input.value=value;if(input===document.activeElement)input.setSelectionRange(Math.max(0,pos),Math.max(0,pos));
+}
+function render(){
+  if(locked||!m||!$('board'))return;
+  const rows=m.list();
+  if(!current()){page=rows[0]?.[0];editing=selected=null}
+  const slide=current()?.toJSON();
+  if(!slide){$('count').textContent='Add a slide to begin';$('board').getContext('2d').clearRect(0,0,1440,810);$('slides').replaceChildren();return}
+  const strip=$('slides'),scroll=strip.scrollTop,left=strip.scrollLeft;
+  strip.replaceChildren();
+  rows.forEach(([id,s],i)=>{
+    const b=btn(strip,'Slide '+(i+1),null,()=>choose(id),true);b.className='thumb'+(id===page?' active':'');
+    const c=make('canvas');b.append(String(i+1),c);paint(c,s,null,288);
+    b.draggable=true;b.ondragstart=e=>e.dataTransfer.setData('text/plain',id);
+    b.ondragover=e=>e.preventDefault();b.ondrop=e=>{e.preventDefault();const k=e.dataTransfer.getData('text/plain');if(m.pages.has(k))m.move(k,i)};
+  });
+  strip.scrollTop=scroll;strip.scrollLeft=left;
+  const o=slide.items[selected];
+  if(!o)selected=editing=null;
+  $('count').textContent='Slide '+(index()+1)+' of '+rows.length;
+  $('undo').disabled=!m.history.canUndo();$('redo').disabled=!m.history.canRedo();
+  $('bg').value=slide.bg;syncText($('notes'),slide.notes);
+  $('selection').hidden=!o||!!editing;
+  $('edit').hidden=!editing;
+  $('format').hidden=o?.kind!=='text';
+  $('object').hidden=!o;
+  $('fill').hidden=!o||o.kind==='image';
+  if(o){
+    place($('selection'),o);
+    if(o.fill)$('fill').value=o.fill;
+    if(o.kind==='text'){
+      $('family').value=o.font;if(document.activeElement!==$('size'))$('size').value=o.size;
+      for(const k of ['bold','italic'])$(k).classList.toggle('active',!!o[k]);
+      if(editing){
+        const el=$('edit');place(el,o);syncText(el,o.text);
+        Object.assign(el.style,{font:font(o),fontSize:o.size*$('board').clientWidth/960+'px',lineHeight:'1.2',textAlign:o.align,color:o.fill});
+      }
+    }
+  }
+  paint($('board'),slide,editing);
+}
+function begin(){
+  if(target()?.get('kind')!=='text')return;
+  editing=selected;render();$('edit').focus();$('edit').select();
+}
+function pointers(){
+  const board=$('board');
+  const point=e=>{const b=board.getBoundingClientRect();return [(e.clientX-b.left)*960/b.width,(e.clientY-b.top)*540/b.height]};
+  function start(e){
+    if(e.button!==0)return;
+    const [x,y]=point(e),resize=e.target===$('handle');
+    if(!resize)selected=ordered(objects().toJSON()).reverse().find(([,o])=>x>=o.x&&y>=o.y&&x<=o.x+o.w&&y<=o.y+o.h)?.[0];
+    editing=null;
+    drag=target()?{x,y,resize,o:target().toJSON()}:null;
+    m.history.stopCapturing();board.setPointerCapture(e.pointerId);render();
+  }
+  board.onpointerdown=$('handle').onpointerdown=start;
+  board.onpointermove=e=>{
+    if(!drag||!target())return;
+    const [x,y]=point(e),dx=x-drag.x,dy=y-drag.y,{o,resize}=drag;
+    if(Math.abs(dx)+Math.abs(dy)<2)return;
+    const preview=resize?{w:clamp(o.w+dx,18,960-o.x),h:clamp(o.h+dy,18,540-o.y)}:{x:clamp(o.x+dx,0,960-o.w),y:clamp(o.y+dy,0,540-o.h)};
+    drag.preview=preview;const s=current().toJSON();Object.assign(s.items[selected],preview);place($('selection'),s.items[selected]);paint(board,s);
+  };
+  board.onpointerup=()=>{if(drag?.preview&&target())doc.transact(()=>{for(const [k,v] of Object.entries(drag.preview))target().set(k,v)});drag=null;m.history.stopCapturing()};
+  board.onpointercancel=()=>{drag=null;render()};board.ondblclick=begin;
+  $('edit').oninput=e=>{if(editing&&target())updateText(target().get('text'),e.target.value)};
+  $('edit').onblur=()=>{editing=null;render()};
+  $('notes').oninput=e=>updateText(current().get('notes'),e.target.value);
+  new ResizeObserver(()=>{if(editing)render()}).observe(board);
+}
+function layouts(){
+  const d=panel('New slide'),wrap=make('div');wrap.className='choices';d.append(wrap);
+  for(const name of ['Cover','Title & body','Two columns','Section','Quote','Blank']){
+    const slide=layout(name,theme),b=btn(wrap,name,null,()=>{d.close();insert(slide)});
+    const c=make('canvas');b.prepend(c);paint(c,slide,null,352);
+  }
+}
+function palettes(){
+  const d=panel('Theme');d.append(make('p','Choose colors for new slides and recolor matching elements on this slide.'));
+  for(const [i,p] of themes.entries()){
+    const b=btn(row(),p[0],null,()=>{
+      doc.transact(()=>{
+        function recolor(map,k){const j=themes[theme].indexOf(map.get(k));if(j>0)map.set(k,p[j])}
+        recolor(current(),'bg');objects().forEach(o=>recolor(o,'fill'));
+      });theme=i;changed();d.close();
+    });
+    for(const c of p.slice(1)){const sample=make('span');sample.style.cssText='width:24px;height:24px;border-radius:50%;background:'+c;b.append(sample)}
+  }
+}
+function present(i){
+  const slides=m.slides(),d=$('show');
+  if(i>=slides.length){d.close();return}
+  showIndex=Math.max(0,i);
+  if(!d.open){d.showModal();document.documentElement.requestFullscreen?.().catch(()=>{})}
+  $('position').textContent=(showIndex+1)+' / '+slides.length;
+  paint($('screen'),slides[showIndex],null,1920);
+}
+function keysDown(e){
+  if(locked||!m)return;
+  const k=e.key,ctrl=e.ctrlKey||e.metaKey;
+  if($('show').open){
+    if(['ArrowRight',' ','PageDown','Enter'].includes(k))present(showIndex+1);
+    else if(['ArrowLeft','PageUp','Backspace'].includes(k))present(showIndex-1);
+    else if(k==='Escape')$('show').close();
+    e.preventDefault();return;
+  }
+  if($('dialog').open)return;
+  if(ctrl&&k==='s'){e.preventDefault();if(!roomId)run(save)();return}
+  if(k==='Escape'&&editing){$('edit').blur();return}
+  if(e.target.matches('input,textarea,select,[contenteditable]'))return;
+  if(ctrl&&k==='z'){e.preventDefault();if(e.shiftKey)m.history.redo();else m.history.undo()}
+  else if(ctrl&&k==='y'){e.preventDefault();m.history.redo()}
+  else if(ctrl&&k==='m'){e.preventDefault();insert(layout('Title & body',theme))}
+  else if(ctrl&&k==='d'){e.preventDefault();duplicate()}
+  else if(k==='F5'){e.preventDefault();present(0)}
+  else if(k==='Escape'){selected=null;render()}
+  else if(k==='Enter'&&target())begin();
+  else if(['Delete','Backspace'].includes(k)&&target()){e.preventDefault();objects().delete(selected)}
+  else if(k.startsWith('Arrow')){
+    e.preventDefault();const v=['ArrowLeft','ArrowUp'].includes(k)?-1:1;
+    if(target()){
+      const x=['ArrowLeft','ArrowRight'].includes(k),prop=x?'x':'y';
+      target().set(prop,clamp(target().get(prop)+v*(e.shiftKey?10:1),0,(x?960:540)-target().get(x?'w':'h')));
+    }else choose(m.list()[clamp(index()+v,0,m.pages.size-1)][0]);
+  }
+}
+function duplicate(){
+  if(!target())return insert(current().toJSON());
+  const o=target().toJSON();add({...o,x:Math.min(o.x+16,960-o.w),y:Math.min(o.y+16,540-o.h)});
+}
+async function imageFile(file){
+  if(!file)return;
+  const data=await compress(file),img=await picture(data);
+  if(roomId&&data.length>900000)throw Error('Choose a smaller picture for live editing.');
+  const ratio=Math.min(600/img.width,400/img.height),w=img.width*ratio,h=img.height*ratio;
+  add({kind:'image',data,x:480-w/2,y:270-h/2,w,h});
+}
+
+async function drafts(){
+  if(dirty)await save();
+  const d=panel('Open presentation');
+  btn(row(),'Import PowerPoint (.pptx)',FolderOpen,()=>$('source').click());
+  d.append(make('p','Imports editable text, basic shapes, images and notes. Check layout and formatting before replacing an original.'));
+  const saved=await Promise.all((await keys()).filter(k=>String(k).startsWith(prefix)).map(async k=>[k,await get(k)]));
+  for(const [k,v] of saved.sort((a,b)=>b[1].time-a[1].time)){
+    const r=row();btn(r,v.title+' · '+new Date(v.time).toLocaleString(),null,()=>open(v,k));
+    btn(r,'Delete draft',Trash2,async()=>{
+      if(!confirm('Delete this local copy? Shared and Drive copies will remain.'))return;
+      if(key===k)await open();await del(k);await drafts();
+    },true);
+  }
+}
+async function download(ext){
+  const file=name(),slides=ext==='png'?[current().toJSON()]:m.slides();
+  const blob=await output(ext,file,slides),a=make('a');
+  a.href=URL.createObjectURL(blob);a.download=file.replace(/[\\/:*?"<>|]/g,'_')+'.'+ext;
+  $('dialog').close();document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+function exportsMenu(){
+  panel('Export presentation');
+  for(const [ext,label] of Object.entries({pptx:'PowerPoint (.pptx)',pdf:'PDF',png:'Current slide (.png)',md:'Markdown outline'}))
+    btn(row(),label,Download,()=>download(ext));
+}
+async function publish(replace){
+  if(replace&&!confirm('Replace the original Google Slides file? Unsupported layouts, animations, media and formatting may be lost. Save a copy if unsure.'))return;
+  const currentKey=key,original=replace?linked:null,title=name(),slides=m.slides();
+  const d=panel('Saving to Drive…');
+  const bytes=await output('pptx',title,slides);
+  if(locked||key!==currentKey||!d.open)return;
+  const result=await drive.publish(bytes,title,original);
+  if(locked||key!==currentKey)return;
+  linked=result;await save();panel('Saved to Google Drive');
+  const link=make('a','Open in Google Slides');link.href='https://docs.google.com/presentation/d/'+encodeURIComponent(result.id)+'/edit';
+  link.target='_blank';link.rel='noopener';link.style.color='var(--accent)';d.append(link);
+}
+async function browse(){
+  const d=panel('Open Google Slides'),q=make('input'),r=row();
+  q.placeholder='Search by name';r.append(q);btn(r,'Search',null,()=>list());
+  d.append(make('p','Slides open as a PowerPoint conversion. Advanced layouts and media may change.'));
+  async function list(token){
+    const data=await drive.listDocs(q.value,token);
+    if(locked||!d.contains(q))return;
+    if(!token)while(d.children.length>3)d.lastChild.remove();
+    $('more')?.remove();
+    for(const file of data.files){
+      btn(row(),file.name,FolderOpen,async()=>{
+        const item=await drive.openDoc(file.id);
+        const slides=await (await import('./import.js')).parse(item.bytes);
+        if(d.open&&d.contains(q))await open({title:item.title,linked:item.drive,slides});
+      });
+    }
+    if(data.nextPageToken){const r=row();r.id='more';btn(r,'More',null,()=>list(data.nextPageToken))}
+    else if(!token&&!data.files.length)d.append(make('p','No presentations found.'));
+  }
+  await list();
+}
+function driveMenu(){
+  const d=panel('Google Drive');
+  d.append(make('p','Drafts save on this device. Save a Google Slides copy when ready.'));
+  if(!drive.connected())return btn(row(),'Connect Google Drive',Cloud,async()=>{await drive.authorize();driveMenu()});
+  btn(row(),'Save as new Google Slides presentation',Cloud,()=>publish(false));
+  if(linked?.capabilities?.canEdit)btn(row(),'Update original',Save,()=>publish(true));
+  btn(row(),'Open presentations',FolderOpen,browse);
+  if(!drive.connected().all)btn(row(),'Browse existing Google Slides (full Drive access)',null,async()=>{await drive.authorize(true);await browse()});
+  btn(row(),'Disconnect',null,()=>{drive.disconnect();driveMenu()});
+}
+function ui(host){
+  const app=make('div');app.className='deck';host.append(app);
+  app.innerHTML='<div class="top line" id="top"></div><div class="bar" id="bar"></div><div id="alert" role="alert" hidden></div><div class="body"><div class="rail"><div class="line" id="new"></div><div id="slides"></div></div><div class="workspace"><div class="desk"><div class="page"><canvas id="board" aria-label="Slide canvas"></canvas><div id="selection" hidden><span id="handle"></span></div><textarea id="edit" aria-label="Edit text" hidden></textarea></div></div><div class="line below" id="below"><span id="count"></span></div><textarea id="notes" rows="2" aria-label="Speaker notes" placeholder="Add speaker notes"></textarea></div></div><input type="file" id="source" accept=".pptx" hidden><input type="file" id="image" accept="image/png,image/jpeg,image/webp" hidden><dialog id="dialog"></dialog><dialog id="show"><canvas id="screen"></canvas><div class="line" id="controls"><span id="position"></span></div></dialog>';
+  const top=$('top'),bar=$('bar');
+  $('alert').onclick=()=>$('alert').hidden=true;
+  if(!roomId){
+    top.innerHTML='<strong>Presentation</strong><input id="name" maxlength="160" aria-label="Presentation name"><span id="state" role="status"></span>';
+    $('name').oninput=changed;
+    btn(top,'New',Plus,()=>open());btn(top,'Open',FolderOpen,drafts);btn(top,'Save',Save,save,true);
+    btn(top,'Google Drive',Cloud,driveMenu);
+    shareButton(top,async()=>{
+      await save();const data={title:name(),slides:m.slides()};
+      if(new TextEncoder().encode(JSON.stringify(data)).length>1300000)throw Error('This deck is too large to share live. Reduce image sizes or split it into smaller decks.');
+      return data;
+    });
+  }else top.append(make('strong','Presentation'));
+  btn(top,'Export',Download,exportsMenu);btn(top,'Present',Play,()=>present(0)).className='prime';
+  btn(bar,'Undo',Undo2,()=>m.history.undo(),true).id='undo';btn(bar,'Redo',Redo2,()=>m.history.redo(),true).id='redo';
+  bar.append(make('i'));
+  btn(bar,'Text',Type,()=>{add(text('Your text',180,190,580,120,36,current().get('bg')===themes[theme][1]?themes[theme][2]:themes[theme][1]));begin()});
+  btn(bar,'Image',ImagePlus,()=>$('image').click());
+  btn(bar,'Rectangle',Square,()=>add(shape('rect',290,166,350,200,themes[theme][3])),true);
+  btn(bar,'Ellipse',Circle,()=>add(shape('circle',350,140,260,260,themes[theme][4])),true);
+  bar.append(make('i'));
+  btn(bar,'Theme',Palette,palettes);
+  const bg=make('input');bg.id='bg';bg.type='color';bg.title='Slide background';bg.onchange=()=>current().set('bg',bg.value);bar.append(bg);
+  const object=make('div');object.id='object';object.className='line';bar.append(object);
+  object.innerHTML='<i></i><input type="color" id="fill" title="Object color"><div class="line" id="format"><select id="family" aria-label="Font"></select><input id="size" type="number" min="6" max="240" aria-label="Font size"></div>';
+  fonts.forEach(f=>$('family').add(new Option(f,f)));
+  for(const [id,k] of [['fill','fill'],['family','font'],['size','size']])$(id).onchange=e=>target()?.set(k,k==='size'?clamp(+e.target.value,6,240):e.target.value);
+  for(const [k,icon] of [['bold',Bold],['italic',Italic]])btn($('format'),k,icon,()=>target().set(k,!target().get(k)),true).id=k;
+  for(const [k,icon] of [['left',AlignLeft],['center',AlignCenter],['right',AlignRight]])btn($('format'),'Align '+k,icon,()=>target().set('align',k),true);
+  btn(object,'Bring to front',BringToFront,()=>target().set('z',ordered(objects().toJSON()).at(-1)[1].z+1),true);
+  btn(object,'Send to back',SendToBack,()=>target().set('z',ordered(objects().toJSON())[0][1].z-1),true);
+  btn(object,'Duplicate object',Copy,duplicate,true);btn(object,'Delete object',Trash2,()=>objects().delete(selected),true);
+  btn($('new'),'New slide',Plus,layouts).className='prime';
+  const below=$('below');
+  btn(below,'Move slide up',ArrowUp,()=>m.move(page,Math.max(0,index()-1)),true);
+  btn(below,'Move slide down',ArrowDown,()=>m.move(page,index()+1),true);
+  btn(below,'Duplicate slide',Copy,()=>insert(current().toJSON()),true);
+  btn(below,'Delete slide',Trash2,()=>{if(m.pages.size===1)throw Error('Keep at least one slide.');const i=index();m.pages.delete(page);choose(m.list()[Math.max(0,i-1)][0])},true);
+  btn(below,'Notes',StickyNote,()=>{$('notes').hidden=!$('notes').hidden});
+  btn(below,'Present from here',Maximize,()=>present(index()),true);
+  btn($('controls'),'Previous',ChevronLeft,()=>present(showIndex-1),true);
+  btn($('controls'),'Next',ChevronRight,()=>present(showIndex+1),true);
+  btn($('controls'),'Exit slideshow',X,()=>$('show').close(),true);
+  $('screen').onclick=()=>present(showIndex+1);
+  $('show').onclose=()=>{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
+  $('source').onchange=run(async e=>{const file=e.target.files[0];e.target.value='';if(file)await open({title:file.name.replace(/\.pptx$/i,''),slides:await (await import('./import.js')).parse(await file.arrayBuffer())})});
+  $('image').onchange=run(async e=>{const file=e.target.files[0];e.target.value='';await imageFile(file)});
+  pointers();addEventListener('keydown',keysDown,true);
+}
+export async function mount(email){
+  prefix='cm-presentation:'+email+':';
+  if(roomId){
+    stop=connect(Y,email,(shared,host,seed)=>{
+      doc=shared;ui(host);m=model(doc,seed?.slides,changed);choose(m.list()[0]?.[0]);
+    },async title=>{
+      await set(prefix+uid(),{title,slides:m.slides(),time:Date.now(),theme});
+      alert('Saved on this device. Open the local copy from My files to save to Google Drive.');
+    });
+  }else{
+    ui(root);await open();
+    document.addEventListener('visibilitychange',()=>{if(!locked&&document.hidden&&dirty)run(save)()});
+    addEventListener('beforeunload',e=>{if(!locked&&dirty){e.preventDefault();e.returnValue=true}});
+  }
+}
+export function lock(){
+  locked=true;clearTimeout(timer);removeEventListener('keydown',keysDown,true);drive.disconnect();
+  if(stop)stop();else doc?.destroy();
+  root.replaceChildren();
+}

@@ -23,6 +23,7 @@ its existing subdomain under `charlesmaus.com`.
 | Subdomain | GitHub repository | Published folder |
 | --- | --- | --- |
 | login | quinmaus/cm-dashboard | docs/ |
+| presentation | quinmaus/cm-dashboard | presentation-pages/ |
 | spreadsheet | quinmaus/cm-dashboard | spreadsheet-pages/ |
 | document | quinmaus/cm-dashboard | document-pages/ |
 | cal | quinmaus/cal | repository root |

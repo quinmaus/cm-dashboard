@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-app="presentation">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>CM Presentation</title>
+<link rel="icon" href="/mark.svg">
+</head>
+<body>
+<header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Today</a>
+        <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
+<div id="presentation-workspace">
+  <div id="account-controls" hidden>
+    <span id="account-email"></span>
+    <button id="sign-out">Sign out</button>
+  </div>
+<main id="access">
+  <h1>Presentation</h1>
+  <p id="access-status" role="status">Checking your CM Apps access…</p>
+  <a id="sign-in" hidden href="https://login.charlesmaus.com/?open=presentation">Sign in with CM Apps</a>
+  <a href="https://login.charlesmaus.com/#invite-request-card">Request an invitation</a>
+</main>
+<div id="root" hidden></div>
+</div>
+<script type="module" src="/access.js"></script>
+</body>
+</html>
