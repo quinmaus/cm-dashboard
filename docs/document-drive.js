@@ -33,6 +33,8 @@
       setTimeout(() => window.close(), 500);
     }
   });
-  connect.disabled = false;
   connect.onclick = () => { connect.disabled = true; client.requestAccessToken(); };
+  cmSession.request("app-session", { target: "document" }).then(() => {
+    connect.disabled = false;
+  }).catch(error => { status.textContent = error.message; });
 })();

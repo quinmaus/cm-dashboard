@@ -6,7 +6,7 @@ draft. Ctrl+S saves locally. Word downloads a .docx. File → Export provides
 Markdown and an image-based PDF of the current page layout. For selectable
 text or complex layouts, keep the Word original.
 
-The editor is public. Drafts are stored in IndexedDB in the current browser
+The editor requires a CM Apps invitation. Drafts are stored in IndexedDB by account in the current browser
 profile. Deleting a local draft never deletes the Drive file. Disconnect
 removes the active token from the editor. It does not remove local files or
 revoke Google's grant.

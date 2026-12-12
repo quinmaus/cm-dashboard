@@ -1,5 +1,5 @@
 const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "files", "email", "motivation",
-  "planning", "money", "spaces", "home", "inventory", "search"];
+  "planning", "money", "spaces", "home", "inventory", "document", "search"];
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
 const PLATFORM_AUDIT_PREFIX = "platform.audit.";

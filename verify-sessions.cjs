@@ -722,7 +722,7 @@ for (const app of ["cal","checklist","messaging","schedule","email","motivation"
 for (const action of ["planning-list","everyday-list","spaces-list","files-grant","list"]) {
   assert.match(uninvitedAction(action).error, /invite-only/);
 }
-assert.equal(uninvitedAction("invite-request-list").requests.length, 12);
+assert.equal(uninvitedAction("invite-request-list").requests.length, 13);
 assert.deepEqual(uninvitedAction("invite-request-create", {app:"cal"}), {status:"pending"});
 assert.deepEqual(admin("invite-request", {email:uninvitedEmail,app:"cal",decision:"approve"}), {});
 assert.equal(uninvitedAction("theme-get").appAccess.cal,true);
@@ -776,6 +776,20 @@ assert.deepEqual(inventory("delete",{id:storedInventory.id,revision:storedInvent
 assert.deepEqual(inventory("list").items,[]);
 admin("invites",{email:inventoryEmail,inventoryInvited:false});
 assert.match(inventory("list").error,/invite-only/);
+const documentUser = "document-user@example.com";
+const documentHub = signIn(documentUser, "login", false).token;
+const documentSession = () => call({app:"login",token:documentHub,action:"app-session",value:{target:"document"}});
+assert.match(documentSession().error, /invite-only/);
+assert.deepEqual(admin("invites",{email:documentUser,documentInvited:true}),{});
+const documentToken = documentSession().token;
+const checkDocument = () => call({app:"document",token:documentToken,action:"account"});
+assert.equal(checkDocument().email, documentUser);
+assert.deepEqual(admin("access",{email:documentUser,banned:false,apps:["document"]}),{});
+assert.match(checkDocument().error,/temporarily restricted/);
+assert.deepEqual(admin("access",{email:documentUser,banned:false,apps:[]}),{});
+assert.equal(checkDocument().email, documentUser);
+assert.deepEqual(admin("invites",{email:documentUser,documentInvited:false}),{});
+assert.match(checkDocument().error,/invite-only/);
 const temporaryEmail = "temporary-app-access@example.com";
 admin("access",{email:temporaryEmail,banned:false,calInvited:true,apps:["cal"]});
 assert.match(signIn(temporaryEmail,"cal",false).error,/temporarily restricted/);

@@ -34,6 +34,10 @@ cmSession.load().then(session => {
   if (document.documentElement.dataset.app !== "messaging") {
     heading.textContent = "Signed in to CM Apps";
   }
+  if (new URLSearchParams(location.search).get("open") === "document") {
+    location.replace("https://document.charlesmaus.com/");
+    return;
+  }
   account.textContent = session.email;
   document.body.classList.add("is-signed-in");
   signOut.hidden = false;

@@ -2,7 +2,7 @@ import React, {useEffect, useRef, useState} from "react";
 import {createRoot} from "react-dom/client";
 import {DocxEditor} from "@docx-editor.dev/react";
 import "@docx-editor.dev/core/styles/editor.css";
-import {get, set, del, keys} from "idb-keyval";
+import {get, set, del, keys, createStore} from "idb-keyval";
 import {Cloud, Download, FilePlus2, FolderOpen, FileText, Upload, Trash2, X, Search, ExternalLink, Check, ArrowLeft} from "lucide-react";
 import * as drive from "./drive";
 import {menu} from "./export";
@@ -25,6 +25,12 @@ function Modal({title, close, children, busy}) {
 }
 
 function App(){
+  const [theme, setTheme] = useState(document.documentElement.dataset.theme || "light");
+  useEffect(() => {
+    const observer = new MutationObserver(() => setTheme(document.documentElement.dataset.theme || "light"));
+    observer.observe(document.documentElement, {attributes:true, attributeFilter:["data-theme"]});
+    return () => observer.disconnect();
+  }, []);
   const [doc, setDoc] = useState(empty);
   const [status, report] = useState("On this device");
   const [modal, show] = useState("");
@@ -80,7 +86,7 @@ function App(){
       if (!force && !dirty.current) return;
       const revision=dirty.current, snapshot=current.current;
       const bytes=await serialize();
-      await set(snapshot.key,{...snapshot,bytes,stamp:Date.now()});
+      await set(snapshot.key,{...snapshot,bytes,stamp:Date.now()}, drafts);
       if(current.current.key===snapshot.key && dirty.current===revision){
         dirty.current=0;
         report("Saved on this device");
@@ -100,9 +106,13 @@ function App(){
     show("library");setFilter("");
     await persist();
     const items=[];
-    for(const key of await keys()){
-      const entry=await get(key);
-      if(entry?.key===key)items.push({key,title:entry.title,stamp:entry.stamp});
+    for(const store of [drafts, undefined]){
+      for(const key of await keys(store)){
+        const entry=await get(key, store);
+        if(entry?.key===key && !items.some(item=>item.key===key)){
+          items.push({key,title:entry.title,stamp:entry.stamp,store});
+        }
+      }
     }
     setLocal(items.sort((a,b)=>b.stamp-a.stamp));
   }
@@ -155,7 +165,7 @@ function App(){
     }}/>
     {!modal && error && <div className="cmError" role="alert">{error}<button onClick={()=>fail("")}>Dismiss</button></div>}
     <main inert={busy || !!modal}>
-      <DocxEditor key={doc.key} ref={editor} document={doc.bytes} fonts={fonts} mode="edit" colorMode="light"
+      <DocxEditor key={doc.key} ref={editor} document={doc.bytes} fonts={fonts} mode="edit" colorMode={theme}
         title={doc.title} onTitleChange={title=>{changeDoc({...current.current,title});changed()}}
         onChange={event=>{if(event.source!=="load" && event.source!=="refresh")changed()}}
         onSave={()=>run(()=>persist(true))} onOpen={()=>run(library)}
@@ -169,17 +179,17 @@ function App(){
           <button onClick={()=>run(()=>switchTo(empty()))}><FilePlus2/>Blank</button>
         </div>
         <h3>Saved in this browser</h3>
-        <p>Edits autosave here. Anyone using this browser profile can open them. Download a copy before clearing site data.</p>
+        <p>Drafts autosave for this account in this browser. Older device drafts are shared within this browser profile.</p>
         {local.length>0 && <input type="search" placeholder="Search this device" aria-label="Search this device" value={filter} onChange={e=>setFilter(e.target.value)}/>}
         <div className="items">{local.filter(item=>item.title.toLowerCase().includes(filter.toLowerCase())).map(item=>
           <div key={item.key}><button onClick={()=>run(async()=>{
-            const record=await get(item.key);
+            const record=await get(item.key, item.store);
             if(!record)throw Error("This draft is no longer available.");
             if(doc.key===record.key)close();else await switchTo(record)
           })}><FileText/><b>{item.title || "Untitled document"}</b><small>{date(item.stamp)}</small></button>
           <button title="Delete local draft" onClick={()=>run(async()=>{
             if(!confirm("Delete this browser copy? Drive files will stay unchanged."))return;
-            await del(item.key);
+            await del(item.key, item.store);
             if(item.key===doc.key)await switchTo(empty());
             setLocal(old=>old.filter(x=>x.key!==item.key));
           })}><Trash2/></button></div>)}</div>
@@ -223,4 +233,13 @@ function App(){
     </Modal>}
   </>
 }
-createRoot(document.getElementById("root")).render(<App/>);
+let drafts, root;
+export function mount(email) {
+  drafts = createStore("cm-document-" + email, "drafts");
+  root = createRoot(document.getElementById("root"));
+  root.render(<App/>);
+}
+export function lock() {
+  drive.disconnect();
+  root.unmount();
+}
