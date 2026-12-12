@@ -9,14 +9,19 @@
     "@docx-editor.dev/core": "2.44.0",
     "@docx-editor.dev/docx-to-markdown": "2.44.0",
     "@docx-editor.dev/react": "2.44.0",
+    "docx": "9.16.2",
     "fflate": "0.8.4",
     "html2canvas-pro": "2.6.6",
     "idb-keyval": "6.3.0",
     "jspdf": "4.2.1",
     "lucide-react": "1.91.0",
+    "mammoth": "1.13.1",
+    "quill": "2.0.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "vite": "7.3.8"
+    "vite": "7.3.8",
+    "y-quill": "1.0.0",
+    "yjs": "13.6.33"
   },
   "devDependencies": {
     "playwright-core": "1.66.0"

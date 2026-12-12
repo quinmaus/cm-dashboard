@@ -1,3 +1,4 @@
+import {shareButton} from "../live/client.js";
 import {engine} from './engine.js';
 import {parse, excel, flat} from './formats.js';
 import * as drive from './drive.js';
@@ -191,6 +192,7 @@ export async function mount(email){
   const tools=root.querySelector('.sheet-tools');
   for(const [label,fn] of Object.entries({New:()=>open(),Open:drafts,Save:async()=>{await finish();await save()},Chart:chart,Excel:()=>exportFile('xlsx'),Export:exportsMenu,'Google Drive':driveMenu}))tools.append(button(label,fn));
   tools.lastChild.className='primary';
+  shareButton(tools,async()=>{await finish();await save();return {title:title(),data:book.save()}});
   by('title').oninput=changed;
   by('source').onchange=run(async e=>{
     const file=e.target.files[0];e.target.value='';

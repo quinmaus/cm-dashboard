@@ -36,7 +36,8 @@ cmSession.load().then(session => {
   }
   const target = new URLSearchParams(location.search).get("open");
   if (["document", "spreadsheet"].includes(target)) {
-    location.replace("https://" + target + ".charlesmaus.com/");
+    const live = new URLSearchParams(location.search).get("live");
+    location.replace("https://" + target + ".charlesmaus.com/" + (/^[a-f0-9-]{36}$/.test(live) ? "?live=" + live : ""));
     return;
   }
   account.textContent = session.email;

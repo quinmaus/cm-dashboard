@@ -1,0 +1,2 @@
+import fs from 'node:fs';
+fs.mkdirSync("live/.wrangler",{recursive:true});const config=JSON.parse(fs.readFileSync('live/wrangler.jsonc'));delete config.routes;config.name="local-collab-test";config.workers_dev=false;fs.writeFileSync("live/.wrangler/wrangler.json",JSON.stringify(config));fs.writeFileSync("live/.wrangler/worker.js",fs.readFileSync("live/worker.js","utf8").replace(/const response=await fetch\(api,.*\n        const account=await response.json\(\);/,"const account={email:msg.token+'@example.com'};"))

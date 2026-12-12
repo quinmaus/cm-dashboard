@@ -1,3 +1,4 @@
+import {roomId} from "../live/client.js";
 import "../inventory-pages/config.js";
 import "../inventory-pages/session.js";
 import "../inventory-pages/appearance.js";
@@ -18,6 +19,7 @@ const root = document.getElementById("root");
 const controls = document.getElementById("account-controls");
 const session = window.cmSession;
 
+if(roomId)signIn.href+="&live="+roomId;
 signIn.onclick = () => sessionStorage.removeItem("cm-apps.skip-shared-signin");
 document.getElementById("sign-out").onclick = async () => {
   try { await session.request("signout"); }
@@ -38,7 +40,7 @@ async function start() {
   controls.hidden = false;
   const appearance = gate.querySelector(".cm-appearance");
   if (appearance) controls.prepend(appearance);
-  const editor = await import("./main.js");
+  const editor = roomId ? await import("./live.js") : await import("./main.js");
   gate.hidden = true;
   root.hidden = false;
   await editor.mount(verified.email.toLowerCase());

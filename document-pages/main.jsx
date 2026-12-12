@@ -1,3 +1,4 @@
+import {shareButton} from "../live/client.js";
 import React, {useEffect, useRef, useState} from "react";
 import {createRoot} from "react-dom/client";
 import {DocxEditor} from "@docx-editor.dev/react";
@@ -44,6 +45,16 @@ function App(){
   const [recent, setRecent] = useState("");
   const editor = useRef(), input = useRef(), timer = useRef(), dirty = useRef(0), queue = useRef(Promise.resolve());
   const current = useRef(doc);
+  const share=useRef();
+  useEffect(()=>{
+    shareButton(share.current,async()=>{
+      await persist(true);
+      const mammoth=await import("mammoth/mammoth.browser.js");
+      const bytes=await serialize();
+      const {value}=await mammoth.default.convertToHtml({arrayBuffer:bytes.buffer},{convertImage:mammoth.default.images.imgElement(()=>Promise.resolve({src:""}))});
+      return {title:current.current.title,html:value};
+    });
+  },[]);
   const active = drive.connected();
   const name = doc.title.trim() || "Untitled document";
   useEffect(()=>{document.title = name + " · CM Document"},[name]);
@@ -154,7 +165,7 @@ function App(){
       <button onClick={()=>run(library)} disabled={busy} title="Open a document"><FolderOpen/><span>Open</span></button>
       <div className="saveState" role="status">{status}</div>
       <button onClick={()=>run(download)} disabled={busy} title="Download Word file"><Download/><span>Word</span></button>
-      <button className="primary" disabled={busy} onClick={driveMenu} title="Open or save in Google Drive"><Cloud/> <span>Google Drive</span></button>
+      <div ref={share}/><button className="primary" disabled={busy} onClick={driveMenu} title="Open or save in Google Drive"><Cloud/> <span>Google Drive</span></button>
     </nav>
     <input hidden type="file" ref={input} accept=".docx" onChange={e=>{
       const file=e.target.files[0];e.target.value="";
