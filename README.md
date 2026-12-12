@@ -1,5 +1,42 @@
 # CM Apps Login
 
+## Publishing CM Apps from GitHub
+
+Push frontend changes to `main` in the repository listed below. Each site uses
+its existing subdomain under `charlesmaus.com`.
+
+| Subdomain | GitHub repository | Published folder |
+| --- | --- | --- |
+| login | quinmaus/cm-dashboard | docs/ |
+| cal | quinmaus/cal | repository root |
+| checklist | quinmaus/checklist | repository root |
+| messaging | quinmaus/messaging | repository root |
+| email | quinmaus/cm-dashboard | email-pages/ |
+| inventory | quinmaus/cm-dashboard | inventory-pages/ |
+| motivation | quinmaus/cm-dashboard | motivation-pages/ |
+| schedule | quinmaus/cm-dashboard | schedule-pages/ |
+
+The first four sites use GitHub Pages. For the last four, Cloudflare Pages
+project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
+`dist` using the following build command.
+
+```sh
+mkdir -p dist && cp -R email-pages inventory-pages motivation-pages schedule-pages dist/
+```
+
+Each existing Cloudflare domain serves its folder through the Pages worker in
+`deployment/pages-router.js`. Keep public assets at the folder root. The
+worker only forwards static paths and uses the bundled snapshot if the build
+host is unavailable. Check for the `X-CM-Source: cm-apps-github` response
+header to verify the live source. Revert a frontend commit on GitHub to roll
+back. A direct upload to an individual project would replace its worker.
+
+Only when changing the router or refreshing its fallback, use PowerShell 7
+and an authenticated Wrangler session to run
+`./deployment/route-pages.ps1 -Site schedule` (substitute the site name).
+Verify the preview, then repeat with `-Branch main`. The Files gateway
+and Apps Script backend have separate release processes.
+
 ## Phase 2 release
 
 Publish the existing Apps Script API and visitor deployments, then the login,
@@ -26,7 +63,7 @@ before publishing the frontend folders. Keep their deployment IDs and execution
 settings. The session API version needs its existing `isChecklistApi_()` marker
 and status-only GET handler. Publish `docs/`, `checklist-pages/`,
 `calendar-pages/` and `messaging-pages/` to their current GitHub Pages sites,
-and `schedule-pages/` to the existing Cloudflare Pages project.
+and push `schedule-pages/` to `quinmaus/cm-dashboard` on `main`.
 
 Run `node verify-sessions.cjs` before release. On a phone, save a dated task
 with Quick Add, open it from Calendar and complete it in Checklist. Return to
@@ -139,10 +176,7 @@ can read it from both sites and a third account cannot see it.
 
 ## CM Schedule
 
-The scheduling frontend in `schedule-pages/` is deployed to the Cloudflare
-Pages project `cm-schedule` by direct upload. Upload the HTML, CSS and
-JavaScript files at the archive root for future releases. Cloudflare Pages
-manages the custom domain `schedule.charlesmaus.com` and its CNAME.
+Push `schedule-pages/` to `main` in `quinmaus/cm-dashboard` to publish Schedule automatically.
 
 The backend uses the two existing Apps Script deployments. Include
 `Schedule.js` and the updated `Sessions.js` in both versions. Use the checked-in
