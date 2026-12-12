@@ -8,6 +8,7 @@ its existing subdomain under `charlesmaus.com`.
 | Subdomain | GitHub repository | Published folder |
 | --- | --- | --- |
 | login | quinmaus/cm-dashboard | docs/ |
+| document | quinmaus/cm-dashboard | document-pages/ |
 | cal | quinmaus/cal | repository root |
 | checklist | quinmaus/checklist | repository root |
 | messaging | quinmaus/messaging | repository root |
@@ -16,7 +17,8 @@ its existing subdomain under `charlesmaus.com`.
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
 
-The first four sites use GitHub Pages. For the last four, Cloudflare Pages
+Document uses its own Git-connected Pages project, described in `document-pages/README.md`.
+Login, Calendar, Checklist and Messaging use GitHub Pages. For the last four, Cloudflare Pages
 project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
 `dist` using the following build command.
 
