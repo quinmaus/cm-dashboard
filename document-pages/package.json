@@ -1,0 +1,18 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build && node notices.mjs",
+    "dev": "vite"
+  },
+  "dependencies": {
+    "@docx-editor.dev/core": "2.44.0",
+    "@docx-editor.dev/react": "2.44.0",
+    "fflate": "0.8.4",
+    "idb-keyval": "6.3.0",
+    "lucide-react": "1.91.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vite": "7.3.8"
+  }
+}

@@ -1,0 +1,33 @@
+#root{display:flex;flex-direction:column;height:100dvh;overflow:hidden;background:#f2f5f4}
+#root>main{flex:1;min-height:0;position:relative;font-family:system-ui,sans-serif}
+.cmNav,.cmDialog,.cmError{font:14px/1.45 system-ui,sans-serif;color:#17332d;box-sizing:border-box}
+.cmNav,.cmNav a,.cmNav button,.cmDialog button,.cmDialog a.primary,.cmDialog header,.actions,.cmDialog form,.cmDialog h3,.items>div,.cmError{display:flex;align-items:center;gap:8px}
+.cmNav{padding:10px 18px;border-bottom:1px solid #dce5e0;background:#fff;gap:4px}
+.cmNav a,.cmDialog a.primary{text-decoration:none}
+.cmNav .brand{font-size:16px;font-weight:680;letter-spacing:-.5px;color:#184b40;margin-right:18px}
+.brand img{width:35px}
+.cmNav button,.cmDialog button,.cmDialog a.primary,.cmError button{border:0;border-radius:8px;background:transparent;font:inherit;font-weight:550;padding:9px 12px;cursor:pointer;color:#26483f;justify-content:center}
+.cmNav button:hover,.cmDialog button:hover,.cmError button:hover{background:#ebf3f0}
+.cmNav svg,.cmDialog svg{width:17px;height:17px;flex:none}
+.cmNav .primary,.cmDialog .primary,.cmDialog a.primary{background:#19594a;color:white;padding-inline:16px}
+.cmNav .primary:hover,.cmDialog .primary:hover{background:#104639}
+.saveState{margin-left:auto;margin-right:10px;color:#536b64;font-size:12px}
+.cmDialog{width:min(96vw,560px);max-height:88dvh;border:1px solid #d5e1dc;border-radius:18px;padding:24px;box-shadow:0 20px 80px #142e2730}
+.cmDialog::backdrop{background:#132b2659}
+.cmDialog header{justify-content:space-between;margin-bottom:14px}
+.cmDialog h2{margin:0;font-size:21px;letter-spacing:-.5px}
+.cmDialog h3{margin:18px 0 6px;font-size:15px;overflow-wrap:anywhere}
+.cmDialog p{color:#53645f;margin:8px 0 16px;overflow-wrap:anywhere}
+.cmDialog a{color:#19594a}
+.cmDialog fieldset{border:0;margin:0;padding:0;min-width:0}
+.cmDialog button:disabled,.cmNav button:disabled{opacity:.6;cursor:wait}
+.cmDialog .actions{flex-wrap:wrap}
+.cmDialog input{padding:10px 12px;border:1px solid #b3c9c0;border-radius:8px;width:100%;box-sizing:border-box;font:inherit}
+.items{max-height:34vh;overflow:auto;margin:8px 0}
+.items>div{border-bottom:1px solid #e3ebe7}
+.items>div button:first-child{flex:1;min-width:0;justify-content:flex-start;text-align:left;padding:13px 6px}
+.items b{font-weight:500;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.items small{margin-left:auto;color:#60796f;white-space:nowrap}
+.cmError,.cmDialog .cmError{background:#fff1e8;color:#863b1a;padding:10px 18px;justify-content:space-between}
+@media(max-width:720px){.cmNav{padding:6px 8px}.cmNav button span,.saveState{display:none}.cmNav .brand{margin-right:auto;font-size:14px}.cmNav button,.cmNav .primary{padding:9px}.cmDialog{padding:16px}.items small{display:none}}
+@media print{.cmNav,.cmError{display:none}#root{height:auto;overflow:visible}}
