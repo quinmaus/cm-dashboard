@@ -7,7 +7,8 @@ body {
   min-height: 100vh;
   min-height: 100svh;
   display: grid;
-  place-items: center;
+  align-items: center;
+  justify-items: stretch;
   padding: 1.25rem;
   background: radial-gradient(ellipse at 25% 10%, var(--soft), transparent 65%), var(--page);
 }

@@ -1,7 +1,14 @@
 import "../inventory-pages/config.js";
 import "../inventory-pages/session.js";
 import "../inventory-pages/appearance.js";
+import theme from "../docs/theme.css?raw";
+import appearanceStyles from "../docs/appearance.css?raw";
 import "./access.css";
+
+// Keep CM Apps controls consistent without restyling document contents.
+const shellStyles = document.createElement("style");
+shellStyles.textContent = `@scope (html) to (#root) { ${theme} ${appearanceStyles} }`;
+document.head.append(shellStyles);
 
 const gate = document.getElementById("access");
 const status = document.getElementById("access-status");
