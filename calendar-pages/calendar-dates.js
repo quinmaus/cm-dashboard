@@ -16,7 +16,7 @@ window.cmCalendar = (() => {
     value.setUTCDate(value.getUTCDate() + count);
     return iso(value);
   }
-  const week = day => shift(day, -((date(day).getUTCDay() + 6) % 7));
+  const week = day => shift(day, -date(day).getUTCDay());
   const format = (day, options) => date(day).toLocaleDateString("en-US", { ...options, timeZone: "UTC" });
   const short = day => format(day, { month: "short", day: "numeric" });
   function lastDay(event) {
