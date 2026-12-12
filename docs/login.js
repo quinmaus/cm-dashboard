@@ -34,8 +34,9 @@ cmSession.load().then(session => {
   if (document.documentElement.dataset.app !== "messaging") {
     heading.textContent = "Signed in to CM Apps";
   }
-  if (new URLSearchParams(location.search).get("open") === "document") {
-    location.replace("https://document.charlesmaus.com/");
+  const target = new URLSearchParams(location.search).get("open");
+  if (["document", "spreadsheet"].includes(target)) {
+    location.replace("https://" + target + ".charlesmaus.com/");
     return;
   }
   account.textContent = session.email;

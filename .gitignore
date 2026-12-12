@@ -4,3 +4,4 @@ node_modules/
 .wrangler/
 document-pages/dist/
 document-pages/test.png
+spreadsheet-pages/dist/

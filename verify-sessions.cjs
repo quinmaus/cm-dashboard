@@ -722,7 +722,7 @@ for (const app of ["cal","checklist","messaging","schedule","email","motivation"
 for (const action of ["planning-list","everyday-list","spaces-list","files-grant","list"]) {
   assert.match(uninvitedAction(action).error, /invite-only/);
 }
-assert.equal(uninvitedAction("invite-request-list").requests.length, 13);
+assert.equal(uninvitedAction("invite-request-list").requests.length, 14);
 assert.deepEqual(uninvitedAction("invite-request-create", {app:"cal"}), {status:"pending"});
 assert.deepEqual(admin("invite-request", {email:uninvitedEmail,app:"cal",decision:"approve"}), {});
 assert.equal(uninvitedAction("theme-get").appAccess.cal,true);
@@ -790,6 +790,20 @@ assert.deepEqual(admin("access",{email:documentUser,banned:false,apps:[]}),{});
 assert.equal(checkDocument().email, documentUser);
 assert.deepEqual(admin("invites",{email:documentUser,documentInvited:false}),{});
 assert.match(checkDocument().error,/invite-only/);
+const spreadsheetUser = "spreadsheet-user@example.com";
+const spreadsheetHub = signIn(spreadsheetUser, "login", false).token;
+const spreadsheetSession = () => call({app:"login",token:spreadsheetHub,action:"app-session",value:{target:"spreadsheet"}});
+assert.match(spreadsheetSession().error, /invite-only/);
+assert.deepEqual(admin("invites",{email:spreadsheetUser,spreadsheetInvited:true}),{});
+const spreadsheetToken = spreadsheetSession().token;
+const checkSpreadsheet = () => call({app:"spreadsheet",token:spreadsheetToken,action:"account"});
+assert.equal(checkSpreadsheet().email, spreadsheetUser);
+assert.deepEqual(admin("access",{email:spreadsheetUser,banned:false,apps:["spreadsheet"]}),{});
+assert.match(checkSpreadsheet().error,/temporarily restricted/);
+assert.deepEqual(admin("access",{email:spreadsheetUser,banned:false,apps:[]}),{});
+assert.equal(checkSpreadsheet().email, spreadsheetUser);
+assert.deepEqual(admin("invites",{email:spreadsheetUser,spreadsheetInvited:false}),{});
+assert.match(checkSpreadsheet().error,/invite-only/);
 const temporaryEmail = "temporary-app-access@example.com";
 admin("access",{email:temporaryEmail,banned:false,calInvited:true,apps:["cal"]});
 assert.match(signIn(temporaryEmail,"cal",false).error,/temporarily restricted/);

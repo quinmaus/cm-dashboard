@@ -1,5 +1,20 @@
 # CM Apps Login
 
+## Chrome Quick Add
+
+In Chrome, open `chrome://extensions`, enable Developer mode, click Load
+unpacked and choose the `chrome-extension` folder. Pin CM Apps Quick Add
+from the Extensions menu. Keep the folder in place while installed.
+
+Click the green plus to open the existing Quick Add form. Keep a signed-in
+Today tab open to reuse its session, or sign in in the new window. Click
+again to return to a draft or start another entry after saving. If Chrome
+blocks the popup, the form opens in the signed-in dashboard tab.
+
+The extension uses scripting access on login.charlesmaus.com to open the
+form and focus existing drafts. It does not read credentials or form values.
+Run `node verify-extension.cjs` to check the manifest and simulated toolbar clicks.
+
 ## Publishing CM Apps from GitHub
 
 Push frontend changes to `main` in the repository listed below. Each site uses
@@ -8,6 +23,7 @@ its existing subdomain under `charlesmaus.com`.
 | Subdomain | GitHub repository | Published folder |
 | --- | --- | --- |
 | login | quinmaus/cm-dashboard | docs/ |
+| spreadsheet | quinmaus/cm-dashboard | spreadsheet-pages/ |
 | document | quinmaus/cm-dashboard | document-pages/ |
 | cal | quinmaus/cal | repository root |
 | checklist | quinmaus/checklist | repository root |

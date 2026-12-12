@@ -1,0 +1,20 @@
+.sheet-app {height:100%; display:flex; flex-direction:column; min-width:0; background:var(--surface); color:var(--ink); font:14px/1.45 system-ui,sans-serif}
+#grid {flex:1; min-height:0; position:relative; isolation:isolate}
+.sheet-tools {display:flex; gap:6px; align-items:center; flex-wrap:wrap; padding:9px 14px; border-bottom:1px solid var(--line)}
+.sheet-tools strong {font-family:Georgia,serif; font-size:21px; letter-spacing:-.6px; margin-right:6px}
+.sheet-tools input {width:clamp(145px,19vw,360px); font-weight:600; text-overflow:ellipsis; background:var(--page)}
+.sheet-tools :is(input,button),.sheet-app dialog :is(input,button,select) {font:inherit; color:inherit; padding:7px 10px; border-radius:7px; border:1px solid var(--line); background:var(--surface)}
+.sheet-tools button,.sheet-app dialog button {cursor:pointer; font-weight:550}
+.sheet-app :is(.sheet-tools,dialog) button:hover {background:var(--soft)}
+.sheet-tools button.primary {background:var(--accent); color:var(--surface)}
+#state {font-size:12px; color:var(--muted); margin-right:auto}
+.sheet-app dialog {border:1px solid var(--line); border-radius:16px; background:var(--surface); color:var(--ink); width:min(510px,85vw); max-height:75dvh; padding:22px; box-shadow:0 18px 60px #0003}
+.sheet-app dialog::backdrop {background:#13251f66}
+.sheet-app dialog h2 {margin:0 auto 0 0;font: bold 24px Georgia}
+.sheet-app dialog header,.sheet-row {display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.sheet-row > :first-child {flex:1; min-width:0; text-align:left; overflow-wrap:anywhere}
+.sheet-app dialog small {display:block; font-weight:400; color:var(--muted)}
+.sheet-app dialog p {line-height:1.6}
+.sheet-app dialog canvas {max-width:100%}
+#problem {color:var(--ink); background:var(--soft); padding:5px 14px; overflow-wrap:anywhere}
+@media(max-width:740px){.sheet-tools{padding:4px;gap:3px;font-size:12px}.sheet-tools strong{display:none}.sheet-tools button{padding:6px}.sheet-tools input{width:42%}#state{width:49%}}
