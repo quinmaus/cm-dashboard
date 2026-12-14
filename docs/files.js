@@ -37,6 +37,7 @@ window.openFiles = () => {
   async function run(action) {
     if (busy) return;
     busy = true;
+    select.disabled = pathInput.disabled = true;
     status.textContent = "Working…";
     try {
       status.textContent = await action() || "";
@@ -44,6 +45,7 @@ window.openFiles = () => {
       status.textContent = error.message;
     } finally {
       busy = false;
+      select.disabled = pathInput.disabled = false;
     }
   }
 
@@ -55,25 +57,139 @@ window.openFiles = () => {
     return button;
   }
 
-  async function showFolder() {
+  const pathInput = byId("files-path");
+  const dialog = byId("files-move");
+  const destination = byId("files-destination");
+  const destinationRepo = byId("files-destination-library");
+  const choices = byId("files-choices");
+  const feedback = byId("files-move-status");
+  const submit = byId("files-submit");
+  const parent = value => value.slice(0, value.lastIndexOf("/")) || "/";
+  const child = (base, name) => (base === "/" ? "" : base) + "/" + name;
+  let moving, browsing = 0, committing = false;
+  function locationPath(value) {
+    const parts = value.split("/").filter(Boolean);
+    if (parts.some(part => part === ".." || part === ".") || /[\\\u0000-\u001f]/.test(value)) {
+      throw new Error("Enter a folder path such as /Paystubs/Target.");
+    }
+    return "/" + parts.join("/");
+  }
+  function allowedDestination(repo, path) {
+    return repo !== moving.repo || (path !== moving.path && !path.startsWith(moving.path + "/"));
+  }
+  function checkDestination() {
+    const path = locationPath(destination.value);
+    const repo = destinationRepo.value;
+    if (!allowedDestination(repo, path)) throw new Error("A folder cannot be moved into itself.");
+    if (repo === moving.repo && path === folder) throw new Error("Choose a different folder.");
+    return { destination: path, destinationRepo: repo };
+  }
+  function validateMove() {
+    try {
+      checkDestination();
+      submit.disabled = false;
+      feedback.textContent = "";
+    } catch (error) {
+      submit.disabled = true;
+      feedback.textContent = error.message;
+    }
+  }
+  async function browse(value) {
+    if (committing) return;
+    const seq = ++browsing;
+    const repo = destinationRepo.value;
+    choices.replaceChildren();
+    submit.disabled = true;
+    feedback.textContent = "Looking up folders…";
+    try {
+      const path = locationPath(value);
+      destination.value = path;
+      byId("files-parent").disabled = path === "/";
+      if (!allowedDestination(repo, path)) throw new Error("A folder cannot be moved into itself.");
+      const { items } = await request("directory", { repo, path });
+      if (seq !== browsing) return;
+      for (const item of items) {
+        const next = child(path, item.name);
+        if (item.type !== "dir" || item.permission === "r" || !allowedDestination(repo, next)) continue;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = item.name;
+        button.onclick = () => browse(next);
+        choices.append(button);
+      }
+      validateMove();
+    } catch (error) {
+      if (seq === browsing) feedback.textContent = error.message;
+    }
+  }
+  function startMove(item, repo, path) {
+    moving = { repo, path, type: item.type };
+    byId("files-move-heading").textContent = "Move “" + item.name + "”";
+    destinationRepo.replaceChildren();
+    for (const lib of libraries) {
+      if (lib.permission === "rw" && !lib.encrypted) destinationRepo.add(new Option(lib.name, lib.id));
+    }
+    destinationRepo.value = repo;
+    dialog.showModal();
+    browse(folder);
+    destination.focus();
+    destination.select();
+  }
+  destination.oninput = () => {
+    ++browsing;
+    choices.replaceChildren();
+    byId("files-parent").disabled = false;
+    validateMove();
+  };
+  destinationRepo.onchange = () => browse("/");
+  byId("files-browse").onsubmit = event => { event.preventDefault(); browse(destination.value); };
+  byId("files-parent").onclick = () => browse(parent(destination.value.replace(/\/+$/, "")));
+  byId("files-cancel").onclick = () => dialog.close();
+  dialog.oncancel = event => { if (committing) event.preventDefault(); };
+  dialog.onclose = () => { ++browsing; moving = null; };
+  submit.onclick = () => run(async () => {
+    committing = true;
+    ++browsing;
+    const controls = [...dialog.querySelectorAll("button, input, select")].filter(el => !el.disabled);
+    controls.forEach(el => el.disabled = true);
+    let target;
+    try {
+      target = checkDestination();
+      feedback.textContent = "Moving…";
+      await request("move", { ...moving, ...target });
+    } catch (error) {
+      feedback.textContent = error.message;
+      return;
+    } finally {
+      committing = false;
+      controls.forEach(el => el.disabled = false);
+    }
+    dialog.close();
+    try { await showFolder(); }
+    catch { return "Moved. Refresh to update the list."; }
+    return "Moved to " + destinationRepo.selectedOptions[0].textContent + " · " + target.destination;
+  });
+
+  async function showFolder(next = folder) {
     const repo = select.value;
     const library = libraries.find(item => item.id === repo);
-    byId("files-path").textContent = folder;
+    const available = library && !library.encrypted;
+    const { items } = available ? await request("directory", { repo, path: next }) : { items: [] };
+    folder = next;
+    pathInput.value = folder;
     byId("files-up").disabled = folder === "/";
     folders.replaceChildren();
-    const writable = library?.permission === "rw" && !library.encrypted;
+    const writable = available && library.permission === "rw";
     mkdir.hidden = upload.hidden = !writable;
     if (!repo) return "No libraries are available.";
     if (library.encrypted) return "Open this encrypted library in Charles Cloud.";
-    const { items } = await request("directory", { repo, path: folder });
     for (const item of items) {
       const row = document.createElement("li");
       const path = folder.replace(/\/$/, "") + "/" + item.name;
       const directory = item.type === "dir";
       const entry = actionButton(item.name, async () => {
         if (directory) {
-          folder = path;
-          return await showFolder();
+          return showFolder(path);
         }
         const { url } = await request("download", { repo, path });
         const anchor = document.createElement("a");
@@ -94,7 +210,10 @@ window.openFiles = () => {
         });
         rename.className = "file-rename";
         rename.setAttribute("aria-label", "Rename " + item.name);
-        row.append(rename);
+        const move = actionButton("Move", () => startMove(item, repo, path));
+        move.className = "file-move";
+        move.setAttribute("aria-label", "Move " + item.name);
+        row.append(rename, move);
       }
       folders.append(row);
     }
@@ -144,13 +263,19 @@ window.openFiles = () => {
     await connected(null);
     return "Disconnected.";
   });
-  byId("files-up").onclick = () => run(async () => {
-    folder = folder.slice(0, folder.lastIndexOf("/")) || "/";
-    return showFolder();
-  });
-  byId("files-refresh").onclick = () => run(showFolder);
+  byId("files-navigate").onsubmit = event => {
+    event.preventDefault();
+    run(async () => {
+      try { return await showFolder(locationPath(pathInput.value)); }
+      catch (error) { pathInput.value = folder; throw error; }
+    });
+  };
+  byId("files-up").onclick = () => run(() => showFolder(parent(folder)));
+  byId("files-refresh").onclick = () => run(() => showFolder());
   select.onchange = () => run(async () => {
-    folder = "/";
+    folders.replaceChildren();
+    mkdir.hidden = upload.hidden = true;
+    folder = pathInput.value = "/";
     return showFolder();
   });
   mkdir.onsubmit = event => {

@@ -19,10 +19,10 @@
   <script src="spaces.js?v=phase4" defer></script>
   <script src="planning.js?v=link-picker" defer></script>
   <script src="everyday.js?v=inventory-link" defer></script>
-  <script src="files.js?v=file-rows" defer></script>
+  <script src="files.js?v=move-path" defer></script>
   <script src="login.js?v=presentation-handoff" defer></script>
   <link rel="stylesheet" href="theme.css?v=workspace">
-  <link rel="stylesheet" href="dashboard-layout.css?v=visible-restrictions">
+  <link rel="stylesheet" href="dashboard-layout.css?v=move-path">
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body>
@@ -107,7 +107,23 @@
           <button id="files-disconnect" type="button" hidden>Disconnect</button>
           <div id="files-browser" hidden>
             <label>Library <select id="files-library"></select></label>
-            <p id="files-path"></p>
+            <form id="files-navigate" class="files-location">
+              <input type="text" aria-label="Folder path" id="files-path" value="/" maxlength="2048" autocapitalize="off" autocomplete="off" spellcheck="false">
+              <button type="submit">Go</button>
+            </form>
+            <dialog id="files-move" aria-labelledby="files-move-heading">
+              <h3 id="files-move-heading">Move item</h3>
+              <label>Destination library <select id="files-destination-library"></select></label>
+              <form id="files-browse" class="files-location">
+                <input aria-label="Destination folder path" id="files-destination" maxlength="2048" autocapitalize="off" autocomplete="off" spellcheck="false">
+                <button type="submit">Go</button>
+              </form>
+              <button id="files-parent" type="button">Up one folder</button>
+              <div id="files-choices"></div>
+              <p id="files-move-status" role="status"></p>
+              <button type="button" id="files-cancel">Cancel</button>
+              <button type="button" class="button" id="files-submit">Move here</button>
+            </dialog>
             <button id="files-up" type="button">Up one folder</button>
             <button id="files-refresh" type="button">Refresh</button>
             <form id="files-create" class="workspace-form" hidden>

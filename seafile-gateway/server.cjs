@@ -13,7 +13,7 @@ const encryptionKey = Buffer.from(process.env.CM_FILES_ENCRYPTION_KEY || "", "he
 const uploadLimit = 100 * 1024 * 1024;
 const port = Number(process.env.CM_FILES_PORT || 8791);
 const repoId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
-const operations = ["directory", "download", "mkdir", "rename"];
+const operations = ["directory", "download", "mkdir", "rename", "move"];
 
 if (!directory || !/^[a-f0-9]{64}$/i.test(signingKey || "") || encryptionKey.length !== 32) {
   throw new Error("Set the gateway state directory and two independent 32-byte hexadecimal keys.");
@@ -91,6 +91,7 @@ async function sea(token, route, parameters = {}, method = "GET", body) {
   const url = new URL(route, seafile);
   url.search = new URLSearchParams(parameters);
   const headers = { Authorization: "Bearer " + token, Accept: "application/json" };
+  if (typeof body === "string") headers["Content-Type"] = "application/json";
   const response = await fetch(url, { method, headers, body, redirect: "error", signal: AbortSignal.timeout(12000) });
   if ([401, 403].includes(response.status)) throw new RequestError(response.status, "Seafile denied this action. Check the connected account and library permissions.");
   if (response.status === 404) throw new RequestError(404, "This file or folder is unavailable.");
@@ -160,6 +161,41 @@ async function act(subject, input) {
       "POST", new URLSearchParams({ operation: "mkdir" }));
   }
   if (!["file", "dir"].includes(input.type)) throw new RequestError(400, "Choose a file or folder.");
+  if (input.action === "move") {
+    const dst = input.destinationRepo;
+    const dest = filePath(input.destination);
+    const src = path.posix.dirname(file);
+    const name = filename(path.posix.basename(file));
+    if (typeof dst !== "string" || !repoId.test(dst) || file.includes("//") || file.endsWith("/") ||
+        dest.includes("//") || (dest.length > 1 && dest.endsWith("/"))) {
+      throw new RequestError(400, "Choose a valid destination folder.");
+    }
+    if (dst === input.repo && src === dest) throw new RequestError(400, "Choose a different folder.");
+    if (dst === input.repo && (dest === file || dest.startsWith(file + "/"))) {
+      throw new RequestError(400, "A folder cannot be moved into itself.");
+    }
+    const libraries = await sea(account.token, "/api2/repos/");
+    for (const id of [input.repo, dst]) {
+      if (!libraries.some(l => l.id === id && l.permission === "rw" && !l.encrypted)) {
+        throw new RequestError(403, "Both libraries must allow edits and be unencrypted.");
+      }
+    }
+    const [source, destination] = await Promise.all([
+      sea(account.token, base + "dir/", { p: src }),
+      sea(account.token, "/api2/repos/" + dst + "/dir/", { p: dest })
+    ]);
+    const item = source.find(entry => entry.name === name && entry.type === input.type);
+    if (!item || item.permission === "r") throw new RequestError(403, "Item unavailable or read-only. Refresh the folder.");
+    if (destination.some(entry => entry.name === name)) {
+      throw new RequestError(409, "An item with that name already exists there. Rename it or choose another folder.");
+    }
+    const result = await sea(account.token, "/api/v2.1/repos/sync-batch-move-item/", {}, "POST", JSON.stringify({
+      src_repo_id: input.repo, src_parent_dir: src, src_dirents: [name],
+      dst_repo_id: dst, dst_parent_dir: dest
+    }));
+    if (result?.success !== true) throw new RequestError(502, "Could not confirm the move. Refresh before trying again.");
+    return { moved: true };
+  }
   return sea(account.token, base + input.type + "/", { p: file }, "POST",
     new URLSearchParams({ operation: "rename", newname: filename(input.name) }));
 }
