@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>CM Car Ledger</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <span class="site-brand"><span class="site-mark" aria-hidden="true">CM</span> Car Ledger</span>
+      <span id="who" class="who"></span>
+    </div>
+  </header>
+  <main>
+    <h1>What's owed</h1>
+    <p id="status" role="status">Loading…</p>
+
+    <section id="summary" class="summary" hidden>
+      <div class="card stat total">
+        <span class="label">Owed now</span>
+        <strong id="owed-now">$0</strong>
+        <small id="owed-through"></small>
+      </div>
+      <div class="card stat">
+        <span class="label">Insurance · $200/mo</span>
+        <strong id="ins-owed">$0</strong>
+        <small id="ins-paid"></small>
+      </div>
+      <div class="card stat">
+        <span class="label">Car · $60/mo</span>
+        <strong id="car-owed">$0</strong>
+        <small id="car-paid"></small>
+      </div>
+      <div class="card payoff">
+        <div class="payoff-head">
+          <span class="label">Car payoff</span>
+          <span id="car-progress-text"></span>
+        </div>
+        <div class="bar" role="progressbar" aria-label="Car paid off" aria-valuemin="0" aria-valuemax="2600" id="car-bar"><span id="car-bar-fill"></span></div>
+        <small id="car-payoff-note"></small>
+      </div>
+    </section>
+
+    <section id="months-card" class="card months" hidden>
+      <div class="months-head">
+        <h2>Month by month</h2>
+        <label class="toggle"><input type="checkbox" id="show-upcoming"> Show upcoming car months</label>
+      </div>
+      <p class="hint">Tick a box when that payment is made. Either of you can tick or untick; each tick records who did it and when.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">Month</th><th scope="col">Insurance</th><th scope="col">Car</th><th scope="col">Month total</th></tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

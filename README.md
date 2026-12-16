@@ -243,3 +243,86 @@ project's script properties. This calendar has its own events.
    week at `cal.charlesmaus.com`, and reload the login dashboard to see the
    event. Verify that a second Google account cannot see it. Edit and delete
    the event from the calendar and verify both changes on the dashboard.
+
+## Car Ledger (car.charlesmaus.com)
+
+A private ledger of what Quin owes his father for the car: $200/month
+insurance and $60/month toward the car ($2,600 total, last payment of $20 in
+September 2028), starting February 2025. Payments are ticked off by month.
+
+Only two Google accounts can open it. Three locks, each enough on its own:
+
+1. **Cloudflare Access** blocks everyone else at the edge, before any page loads.
+2. **`car-pages/functions/_middleware.js`** verifies the signed Access token on
+   every request (pages and API) and checks the email against `ALLOWED_EMAILS`.
+   It fails closed, so the `cm-car.pages.dev` address and preview builds return
+   403 even though Access is only set on the custom domain.
+3. **The Apps Script backend** rejects any request without the shared secret,
+   which only the Pages function holds. Data lives in a Sheet in the deployer's
+   Drive that is not shared with anyone.
+
+| Folder | What it is |
+| --- | --- |
+| `car-apps-script/` | Its own Apps Script project (separate from CM Apps Login) |
+| `car-pages/public/` | Static page |
+| `car-pages/functions/` | Access check and `/api` proxy |
+
+### 1. Apps Script (clasp)
+
+```sh
+cd car-apps-script
+pnpm dlx @google/clasp@3 login
+pnpm dlx @google/clasp@3 create-script --title "CM Car Ledger" --type standalone --rootDir .
+pnpm dlx @google/clasp@3 push
+pnpm dlx @google/clasp@3 open-script
+```
+
+In the editor, run `setup` once and approve the Sheets permission. The log
+prints the Sheet link and the secret. Then:
+
+```sh
+pnpm dlx @google/clasp@3 create-deployment --description "Car Ledger API"
+pnpm dlx @google/clasp@3 list-deployments
+```
+
+The deployment must be a **Web app**, **Execute as: Me**, **Who has access:
+Anyone** (the secret is the lock; Cloudflare's server cannot sign in to
+Google). Check under **Deploy → Manage deployments** if clasp shows no URL.
+Later releases: `clasp push` then `clasp redeploy DEPLOYMENT_ID`.
+
+### 2. Cloudflare Access (Zero Trust)
+
+1. **Zero Trust → Settings → Authentication**: add **Google** (or use the
+   built-in One-time PIN, which emails a code).
+2. **Access → Applications → Add → Self-hosted**: name `Car Ledger`, domain
+   `car.charlesmaus.com`. Session duration: 1 week or less.
+3. Policy: **Allow**, Include → **Emails** → your email and your father's
+   email. Nothing else (no "Everyone", no email domains).
+4. Copy the application's **Audience (AUD) tag** and your team domain
+   (`https://TEAM.cloudflareaccess.com`).
+
+### 3. Cloudflare Pages
+
+Create project `cm-car` → Connect to Git → `quinmaus/cm-dashboard`, branch
+`main`. Root directory `car-pages`, build command empty, output directory
+`public`. Build watch paths: include `car-pages/*`.
+
+Settings → Variables and Secrets (Production, all as **Secret**):
+
+| Name | Value |
+| --- | --- |
+| `ACCESS_TEAM_DOMAIN` | `https://TEAM.cloudflareaccess.com` |
+| `ACCESS_AUD` | AUD tag from step 2 |
+| `ALLOWED_EMAILS` | `you@…,dad@…` (same two as the Access policy) |
+| `APPS_SCRIPT_URL` | the `/exec` URL from step 1 |
+| `APPS_SCRIPT_SECRET` | the secret from `setup` |
+
+Redeploy, then add custom domain `car.charlesmaus.com`.
+
+### Verify
+
+- Private window → `car.charlesmaus.com` → Access login. Sign in with an email
+  not on the list: blocked.
+- `https://cm-car.pages.dev/` and `/api/ledger` there: `Forbidden`.
+- Signed in as either of you: Owed now shows $5,980 for December 2026 with
+  nothing ticked. Tick a box, reload, and the tick stays with your name on it.
