@@ -111,24 +111,12 @@ assert.equal(updates,2);
 console.log("Transient Google error retried");
 
 stamp+=60000; // someone edits in Google Docs
-await typeMore(" conflict");
-await page.getByText("Choose which version to keep").waitFor({timeout:15000});
-assert.equal(updates,2);
-await page.getByRole("button",{name:/Keep mine/}).click();
+await typeMore(" overwrite");
+await page.waitForTimeout(6500);
 await status("Synced to Google Drive");
 assert.equal(updates,3);
-console.log("Conflict detected, kept mine");
-
-stamp+=60000;
-await typeMore(" second conflict");
-await page.getByText("Choose which version to keep").waitFor({timeout:15000});
-await page.getByRole("button",{name:/Use the Google Docs version/}).click();
-await status("Synced to Google Drive");
-assert.equal(exports,2);
-await page.getByTitle("Open a document").click();
-await page.getByText(/\(my edits\)/).first().waitFor();
-await page.keyboard.press("Escape");
-console.log("Conflict resolved with Google's version, local edits kept as a draft");
+assert.equal(await page.getByText("Choose which version to keep").count(),0);
+console.log("Changes in Google Docs are replaced without a prompt");
 
 failNext=401;
 await typeMore(" after expiry");
@@ -154,7 +142,7 @@ await click("Google Drive");
 await page.getByRole("button",{name:/Choose from Google Drive/}).click();
 await page.getByText("Picked Doc").first().waitFor();
 await click("Not now");
-assert.equal(exports,3);
+assert.equal(exports,2);
 await typeMore(" not synced");
 await page.waitForTimeout(6000);
 assert.equal(updates,5);

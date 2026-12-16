@@ -154,7 +154,8 @@ function App(){
       setSync("syncing");
       try{
         const bytes=await serialize();
-        const linked=await drive.save(bytes, snapshot.title.trim() || "Untitled document", snapshot.drive, {force});
+        // The latest edit here always replaces the Google Doc (no conflict prompt).
+        const linked=await drive.save(bytes, snapshot.title.trim() || "Untitled document", snapshot.drive, {force:true});
         if(current.current.key!==snapshot.key) return;
         synced.current=revision;
         const clean=edits.current===revision;
@@ -188,7 +189,7 @@ function App(){
     const latest=await drive.changedSince(item.drive);
     if(current.current.key!==item.key) return;
     if(!latest){ setSync(item.unsynced ? "pending" : "synced"); if(item.unsynced && linkedSync()) scheduleSync(); return; }
-    if(item.unsynced){ setConflict(latest); setSync("conflict"); show("conflict"); return; }
+    if(item.unsynced){ if(linkedSync()) await syncNow(); return; }
     await loadFromDrive(item);
   }
   async function loadFromDrive(item=current.current){
