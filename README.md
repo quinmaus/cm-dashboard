@@ -246,7 +246,7 @@ project's script properties. This calendar has its own events.
 
 ## Car Ledger (car.charlesmaus.com)
 
-A private ledger of what Quin owes his father for the car: $200/month
+A private ledger of car payments owed to Dad: $200/month
 insurance and $60/month toward the car ($2,600 total, last payment of $20 in
 September 2028), starting February 2025. Payments are ticked off by month.
 
