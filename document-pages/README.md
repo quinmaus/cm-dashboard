@@ -24,11 +24,10 @@ shows Reconnect Drive; edits keep saving on the device meanwhile.
 - Open from Google Drive shows Google's file picker. Choosing a Doc grants
   access to that file only, so full Drive permission isn't needed. You can
   turn syncing on or off for each opened Doc.
-- Before each sync the editor checks the Doc's modifiedTime. If someone
-  changed it in Google Docs since the last sync, syncing pauses and you
-  choose: use the Google Docs version (local edits kept as a draft), keep
-  yours, or keep both as separate Docs. Reopening a linked draft pulls newer
-  content from Google Docs when there are no local changes.
+- Each sync replaces the Google Doc with the version in CM Document, even
+  if it was edited in Google Docs since the last sync (no prompt).
+  Reopening a linked draft pulls newer content from Google Docs when there
+  are no local changes.
 - Syncing replaces the Doc's content with a Word conversion, so Google Docs
   comments, suggestions and tabs can be lost.
 - Network errors, rate limits and Google outages are retried automatically.
