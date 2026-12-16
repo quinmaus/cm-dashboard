@@ -34,8 +34,16 @@ its existing subdomain under `charlesmaus.com`.
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
 
-Document uses its own Git-connected Pages project, described in `document-pages/README.md`.
-Login, Calendar, Checklist and Messaging use GitHub Pages. For the last four, Cloudflare Pages
+Login, Calendar, Checklist and Messaging use GitHub Pages.
+Document, Spreadsheet and Presentation each have a Git-connected Cloudflare Pages
+project (cm-document, cm-spreadsheet and cm-presentation). Each project runs
+npm run build from the app folder above and publishes dist. The custom domains
+route to those production builds. Push changes to main to release them.
+Only changes to the routing code or domain configuration require running
+pnpm dlx wrangler@4.173.1 deploy --config deployment/wrangler-APP.jsonc
+with APP replaced by the editor name.
+
+For Email, Inventory, Motivation and Schedule, Cloudflare Pages
 project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
 `dist` using the following build command.
 

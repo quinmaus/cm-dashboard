@@ -10,4 +10,4 @@ Google Drive starts with drive.file access. Browsing existing Sheets optionally 
 
 ## Deployment
 
-From spreadsheet-pages run npm ci, npm run build and node test.mjs with Chrome installed. The browser test uses mocked accounts and Drive responses. Publish dist via pnpm dlx wrangler@4.173.1 deploy --config ../deployment/wrangler-spreadsheet.jsonc. Publish docs/spreadsheet-drive.* and the CM Apps SSO and access updates alongside this app. Licenses are bundled at /licenses.txt.
+From spreadsheet-pages run npm ci, npm run build and node test.mjs with Chrome installed. The browser test uses mocked accounts and Drive responses. Push to main to publish through Cloudflare Pages (cm-spreadsheet). Only router changes require pnpm dlx wrangler@4.173.1 deploy --config ../deployment/wrangler-spreadsheet.jsonc. Publish docs/spreadsheet-drive.* and the CM Apps SSO and access updates alongside this app. Licenses are bundled at /licenses.txt.
