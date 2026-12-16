@@ -13,24 +13,32 @@ revoke Google's grant.
 
 ## Drive
 
-Google Drive → Connect Google Drive requests drive.file. Use Save as new
-Google Doc to convert the current DOCX into a Google Doc. Browsing files
-created outside the app is optional and requests full Drive permission.
-Google may require verification or a test-user listing for that scope.
+Google Drive → Connect Google Drive asks for the limited drive.file
+permission. The connection lasts for the browser tab, including reloads,
+until Google's token expires (about an hour). When it expires, the toolbar
+shows Reconnect Drive; edits keep saving on the device meanwhile.
 
-Google Drive → Browse existing Google Docs → choose a document. The editor
-works on a DOCX export. Drive limits exports to 10 MB. Saving as a new copy
-is recommended for files with comments, suggestions, document tabs or
-complex formatting. Update original requires confirmation and checks the
-Drive version immediately before replacing the contents. This is not an
-atomic lock. Avoid simultaneous editing. A browser draft does not automatically
-sync to Drive.
+- Save to Google Drive creates a Google Doc from the current document and
+  links the draft to it. Linked drafts sync automatically a few seconds
+  after you stop typing (and on Ctrl+S).
+- Open from Google Drive shows Google's file picker. Choosing a Doc grants
+  access to that file only, so full Drive permission isn't needed. You can
+  turn syncing on or off for each opened Doc.
+- Before each sync the editor checks the Doc's modifiedTime. If someone
+  changed it in Google Docs since the last sync, syncing pauses and you
+  choose: use the Google Docs version (local edits kept as a draft), keep
+  yours, or keep both as separate Docs. Reopening a linked draft pulls newer
+  content from Google Docs when there are no local changes.
+- Syncing replaces the Doc's content with a Word conversion, so Google Docs
+  comments, suggestions and tabs can be lost.
+- Network errors, rate limits and Google outages are retried automatically.
 
-The existing Google OAuth web client in docs/config.js must allow the
-JavaScript origin https://login.charlesmaus.com and have the Drive API
-enabled in its Google Cloud project. The login popup only passes a short-lived
-token to the production editor origin. The editor keeps it in memory.
-No Google credentials belong in this directory.
+The popup page is docs/document-drive.html on login.charlesmaus.com. The
+OAuth web client in docs/config.js must allow that JavaScript origin and
+have the Drive and Google Picker APIs enabled. If the picker asks for an
+API key, set window.CM_GOOGLE_API_KEY in docs/config.js to a browser key
+restricted to login.charlesmaus.com and the Picker API. No other Google
+credentials belong in this directory.
 
 ## Deployment and tests
 

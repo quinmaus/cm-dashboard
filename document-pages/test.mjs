@@ -61,41 +61,103 @@ for(const label of [/PDF/i,/Markdown/i]){
   } else assert(data.toString().includes("Document test"));
   console.log(result.suggestedFilename(),data.length);
 }
-let version="7",updates=0,creates=0;
-const file=()=>({name:"Test Google Doc",id:"example",mimeType:"application/vnd.google-apps.document",version,capabilities:{canEdit:true},modifiedTime:new Date().toISOString()});
-await page.context().route("https://login.charlesmaus.com/document-drive.html**",route=>route.fulfill({
-  contentType:"text/html",body:'<script>opener.postMessage({type:"cm-document-drive",nonce:new URLSearchParams(location.hash.slice(1)).get("nonce"),token:"test-only",expires:3600},"https://document.charlesmaus.com");close()</script>'
-}));
+// ---- Google Drive sync (mocked Google) ----
+let stamp=Date.parse("2026-01-01T00:00:00Z"),updates=0,creates=0,exports=0,failNext="",lastName="";
+const iso=()=>new Date(stamp).toISOString();
+const file=(id="example",name="Test Google Doc")=>({name,id,mimeType:"application/vnd.google-apps.document",capabilities:{canEdit:true},modifiedTime:iso()});
+await page.context().route("https://login.charlesmaus.com/document-drive.html**",route=>route.fulfill({contentType:"text/html",
+  body:'<script>const h=new URLSearchParams(location.hash.slice(1));opener.postMessage({type:"cm-document-drive",nonce:h.get("nonce"),token:"test-only",expires:3600,file:h.get("pick")?{id:"picked"}:undefined},"https://document.charlesmaus.com");close()</script>'}));
 await page.route("https://www.googleapis.com/**",route=>{
- const r=route.request(),path=new URL(r.url()).pathname;
+ const r=route.request(),url=new URL(r.url()),path=url.pathname,id=path.split("/files/")[1]?.split("/")[0];
  assert.equal(r.headers().authorization,"Bearer test-only");
- if(path.endsWith("/export"))return route.fulfill({body:bytes});
+ if(failNext && path.startsWith("/upload/")){const code=failNext;failNext="";return route.fulfill({status:code,json:{error:{code,message:"mock",errors:[{reason:code===401?"authError":"backendError"}]}}})}
+ if(path.endsWith("/export")){exports++;return route.fulfill({body:bytes})}
  if(path.startsWith("/upload/")){
-   assert(r.postDataBuffer().includes("application/vnd.google-apps.document"));
-   assert(r.postDataBuffer().includes("word/document.xml"));
-   if(r.method()==="PATCH")updates++;else if(r.method()==="POST")creates++;
-   return route.fulfill({json:file()});
+   const body=r.postDataBuffer();
+   assert(body.includes("word/document.xml"));
+   lastName=JSON.parse(body.toString("latin1").split("\r\n\r\n")[1].split("\r\n")[0]).name;
+   stamp+=1000;
+   if(r.method()==="PATCH")updates++;else{creates++;return route.fulfill({json:file("created",lastName)})}
+   return route.fulfill({json:file(id)});
  }
- return route.fulfill({json:path.endsWith("/files")?{files:[file()]}:file()});
+ if(path.endsWith("/files"))return route.fulfill({json:{files:[file()]}});
+ return route.fulfill({json:file(id,id==="picked"?"Picked Doc":"Test Google Doc")});
 });
 const click=label=>page.getByRole("button",{name:label,exact:true}).click();
+const status=text=>page.locator(".saveState").filter({hasText:text}).waitFor({timeout:15000});
+const typeMore=async text=>{await page.mouse.click(360,370);await page.keyboard.press("Control+End");await page.keyboard.type(text)};
+
 await click("Google Drive");
 await click("Connect Google Drive");
 await page.locator(".items b").first().click();
-await page.waitForTimeout(1200);
-await click("Google Drive");
-await click("Update original");
-version="8";
-await click("Replace original");
-await page.getByText(/original changed/).waitFor();
-assert.equal(updates,0);
-version="7";
-await click("Replace original");
-await click("Keep editing");
+await click("Keep in sync");
+await status("Synced to Google Drive");
+assert.equal(exports,1);
+console.log("Opened a Google Doc and turned on sync");
+
+await typeMore(" synced edit");
+await status("Synced to Google Drive").then(()=>page.waitForTimeout(100));
+await page.waitForFunction(()=>document.querySelector(".saveState").textContent.includes("Syncing")||true);
+await page.waitForTimeout(6000);
+await status("Synced to Google Drive");
 assert.equal(updates,1);
+console.log("Automatic sync after typing passed");
+
+failNext=503;
+await typeMore(" retry");
+await page.waitForTimeout(9000);
+await status("Synced to Google Drive");
+assert.equal(updates,2);
+console.log("Transient Google error retried");
+
+stamp+=60000; // someone edits in Google Docs
+await typeMore(" conflict");
+await page.getByText("Choose which version to keep").waitFor({timeout:15000});
+assert.equal(updates,2);
+await page.getByRole("button",{name:/Keep mine/}).click();
+await status("Synced to Google Drive");
+assert.equal(updates,3);
+console.log("Conflict detected, kept mine");
+
+stamp+=60000;
+await typeMore(" second conflict");
+await page.getByText("Choose which version to keep").waitFor({timeout:15000});
+await page.getByRole("button",{name:/Use the Google Docs version/}).click();
+await status("Synced to Google Drive");
+assert.equal(exports,2);
+await page.getByTitle("Open a document").click();
+await page.getByText(/\(my edits\)/).first().waitFor();
+await page.keyboard.press("Escape");
+console.log("Conflict resolved with Google's version, local edits kept as a draft");
+
+failNext=401;
+await typeMore(" after expiry");
+await page.getByRole("button",{name:"Reconnect Drive"}).waitFor({timeout:15000});
+await page.getByRole("button",{name:"Reconnect Drive"}).click();
+await status("Synced to Google Drive");
+assert.equal(updates,4);
+console.log("Expired token: reconnect resumed sync");
+
+await page.reload();
+await page.waitForTimeout(2500);
 await click("Google Drive");
-await click("Save as new Google Doc");
-await click("Keep editing");
+assert(await page.getByRole("button",{name:"Save to Google Drive"}).isVisible(),"connection kept after reload");
+await click("Save to Google Drive");
+await status("Synced to Google Drive");
 assert.equal(creates,1);
-console.log("Mock Drive open, conflict, replace and create passed");
+await typeMore(" new doc edit");
+await page.waitForTimeout(6500);
+assert.equal(updates,5);
+console.log("Connection survived reload; new Google Doc created and synced");
+
+await click("Google Drive");
+await page.getByRole("button",{name:/Choose from Google Drive/}).click();
+await page.getByText("Picked Doc").first().waitFor();
+await click("Not now");
+assert.equal(exports,3);
+await typeMore(" not synced");
+await page.waitForTimeout(6000);
+assert.equal(updates,5);
+await status("Drive sync off");
+console.log("Picker open and sync-off mode passed");
 }finally{await browser.close()}

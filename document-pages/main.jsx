@@ -4,7 +4,7 @@ import {createRoot} from "react-dom/client";
 import {DocxEditor} from "@docx-editor.dev/react";
 import "@docx-editor.dev/core/styles/editor.css";
 import {get, set, del, keys, createStore} from "idb-keyval";
-import {Cloud, Download, FilePlus2, FolderOpen, FileText, Upload, Trash2, X, Search, ExternalLink, Check, ArrowLeft} from "lucide-react";
+import {Cloud, CloudOff, Copy, Download, FilePlus2, FolderOpen, FileText, Upload, Trash2, X, Search, Check, RefreshCw, TriangleAlert, Unlink} from "lucide-react";
 import * as drive from "./drive";
 import {menu} from "./export";
 import "./style.css";
@@ -25,6 +25,16 @@ function Modal({title, close, children, busy}) {
   </dialog>
 }
 
+const syncDelay = 4000;
+const syncLabels = {
+  syncing: "Syncing to Google Drive…",
+  synced: "Synced to Google Drive",
+  pending: "Changes will sync to Google Drive",
+  reconnect: "Drive sync paused — reconnect",
+  conflict: "Drive sync paused — conflict",
+  error: "Drive sync failed — edits saved on this device",
+};
+
 function App(){
   const [theme, setTheme] = useState(document.documentElement.dataset.theme || "light");
   useEffect(() => {
@@ -34,6 +44,7 @@ function App(){
   }, []);
   const [doc, setDoc] = useState(empty);
   const [status, report] = useState("On this device");
+  const [sync, setSync] = useState("");
   const [modal, show] = useState("");
   const [busy, wait] = useState(false);
   const [error, fail] = useState("");
@@ -42,8 +53,11 @@ function App(){
   const [nextPage, next] = useState("");
   const [query, search] = useState("");
   const [filter, setFilter] = useState("");
-  const [recent, setRecent] = useState("");
+  const [conflict, setConflict] = useState(null);
+  const [pickerFailed, setPickerFailed] = useState(false);
+  const [, refresh] = useState(0);
   const editor = useRef(), input = useRef(), timer = useRef(), dirty = useRef(0), queue = useRef(Promise.resolve());
+  const syncTimer = useRef(), syncQueue = useRef(Promise.resolve()), edits = useRef(0), synced = useRef(0);
   const current = useRef(doc);
   const share=useRef();
   useEffect(()=>{
@@ -63,28 +77,38 @@ function App(){
     const save = e => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==="s") {
         e.preventDefault(); e.stopPropagation();
-        run(()=>persist(true));
+        run(async()=>{ await persist(true); if(linkedSync())await syncNow(); });
       }
     };
-    const flush = ()=>{ if(document.hidden && dirty.current) persist().catch(storageError) };
+    const flush = ()=>{
+      if(!document.hidden) return;
+      if(dirty.current) persist().catch(storageError);
+      if(syncTimer.current && linkedSync()){ clearTimeout(syncTimer.current); syncNow().catch(()=>{}); }
+    };
+    // Bring back the right label once the Drive token has quietly expired.
+    const tick = setInterval(()=>{ if(linkedSync() && !drive.connected()) setSync(s=>s==="reconnect"?s:"reconnect"); },30000);
     addEventListener("beforeunload",warn);
     addEventListener("keydown",save,true);
     document.addEventListener("visibilitychange",flush);
-    return ()=>{ removeEventListener("beforeunload",warn); removeEventListener("keydown",save,true); document.removeEventListener("visibilitychange",flush); };
+    return ()=>{ clearInterval(tick); removeEventListener("beforeunload",warn); removeEventListener("keydown",save,true); document.removeEventListener("visibilitychange",flush); };
   },[]);
   function changeDoc(value) { current.current=value; setDoc(value); }
   function storageError(){report("Not saved — download a copy");}
+  const linkedSync = () => Boolean(current.current.drive && current.current.autoSync === true);
   async function run(fn){
     fail(""); wait(true);
-    try { await fn(); } catch(e){ fail(e.message || String(e)); }
+    try { await fn(); } catch(e){ if(!(e instanceof drive.Conflict)) fail(e.message || String(e)); }
     finally { wait(false); }
   }
   function close(){ show(""); fail(""); }
   function changed(){
     dirty.current++;
+    edits.current++;
     report("Saving locally…");
     clearTimeout(timer.current);
     timer.current=setTimeout(()=>persist().catch(storageError),950);
+    if(current.current.drive && !current.current.unsynced) changeDoc({...current.current, unsynced:true});
+    if(linkedSync()) scheduleSync();
   }
   async function serialize(){
     const buffer = await editor.current?.save();
@@ -106,12 +130,106 @@ function App(){
     queue.current=queue.current.catch(()=>{}).then(save);
     return queue.current;
   }
-  async function switchTo(item){
-    await persist();
-    dirty.current=0;
-    changeDoc(item);
-    report(item.stamp ? "Saved on this device" : item.drive ? "Opened from Drive" : "On this device");
+  // Store link or sync details for a draft without re-reading the editor.
+  async function storeRecord(value){
+    const saved = await get(value.key, drafts);
+    if(saved) await set(value.key, {...saved, title:value.title, drive:value.drive, autoSync:value.autoSync, unsynced:value.unsynced}, drafts);
+  }
+
+  // ---- Google Drive sync ----
+  function scheduleSync(){
+    clearTimeout(syncTimer.current);
+    if(!drive.connected()){ setSync("reconnect"); return; }
+    setSync(s => s==="conflict" ? s : "pending");
+    syncTimer.current=setTimeout(()=>{ syncTimer.current=null; syncNow().catch(()=>{}); }, syncDelay);
+  }
+  // Uploads the current document to its linked Google Doc. Runs one at a time.
+  function syncNow({force=false}={}){
+    clearTimeout(syncTimer.current); syncTimer.current=null;
+    const job = async ()=>{
+      const snapshot=current.current;
+      if(!snapshot.drive) return;
+      if(!drive.connected()){ setSync("reconnect"); throw new drive.NeedsConnection("Reconnect Google Drive to keep syncing."); }
+      const revision=edits.current;
+      setSync("syncing");
+      try{
+        const bytes=await serialize();
+        const linked=await drive.save(bytes, snapshot.title.trim() || "Untitled document", snapshot.drive, {force});
+        if(current.current.key!==snapshot.key) return;
+        synced.current=revision;
+        const clean=edits.current===revision;
+        const value={...current.current, drive:linked, unsynced:!clean};
+        changeDoc(value);
+        await storeRecord(value);
+        setConflict(null);
+        if(clean) setSync("synced"); else scheduleSync();
+      }catch(e){
+        if(current.current.key!==snapshot.key) return;
+        if(e instanceof drive.Conflict){ setConflict(e.latest); setSync("conflict"); show("conflict"); }
+        else if(e instanceof drive.NeedsConnection) setSync("reconnect");
+        else setSync("error");
+        throw e;
+      }
+    };
+    syncQueue.current=syncQueue.current.catch(()=>{}).then(job);
+    return syncQueue.current;
+  }
+  async function reconnect(){
+    await drive.authorize({hint:account});
+    refresh(n=>n+1);
+    if(current.current.drive){
+      if(current.current.unsynced) await syncNow();
+      else await checkDrive(current.current);
+    }
+  }
+  // When a linked draft opens, pull newer content from Google Docs.
+  async function checkDrive(item){
+    if(!item.drive || !drive.connected()) { if(item.drive) setSync("reconnect"); return; }
+    const latest=await drive.changedSince(item.drive);
+    if(current.current.key!==item.key) return;
+    if(!latest){ setSync(item.unsynced ? "pending" : "synced"); if(item.unsynced && linkedSync()) scheduleSync(); return; }
+    if(item.unsynced){ setConflict(latest); setSync("conflict"); show("conflict"); return; }
+    await loadFromDrive(item);
+  }
+  async function loadFromDrive(item=current.current){
+    const opened=await drive.openDoc(item.drive.id);
+    const value={...item, bytes:opened.bytes, title:opened.title, drive:opened.drive, unsynced:false, rev:(item.rev||0)+1};
+    await set(value.key,{...value,stamp:Date.now()},drafts);
+    edits.current=synced.current=0; dirty.current=0;
+    changeDoc(value);
+    setConflict(null);
+    setSync("synced");
+    report("Updated from Google Docs");
+  }
+  async function keepGoogleVersion(){
+    // Keep the local edits as a separate draft so nothing is lost.
+    const bytes=await serialize();
+    const copyKey=crypto.randomUUID();
+    await set(copyKey,{key:copyKey,title:name+" (my edits)",bytes,stamp:Date.now()},drafts);
+    await loadFromDrive();
     close();
+  }
+  async function saveMineAsCopy(){
+    const bytes=await serialize();
+    const linked=await drive.save(bytes, name+" (copy)", null);
+    const value={...current.current, title:name+" (copy)", drive:linked, autoSync:true, unsynced:false};
+    changeDoc(value); dirty.current++;
+    await persist(true);
+    setConflict(null); setSync("synced"); close();
+  }
+
+  async function switchTo(item){
+    // Drafts linked by the older version stored Drive's capabilities object.
+    if(item.drive && item.drive.canEdit===undefined) item={...item, drive:{...item.drive, canEdit:item.drive.capabilities?.canEdit!==false}};
+    await persist();
+    clearTimeout(syncTimer.current); syncTimer.current=null;
+    dirty.current=0; edits.current=synced.current=0;
+    changeDoc(item);
+    setConflict(null);
+    setSync(item.drive ? (item.unsynced ? "pending" : "synced") : "");
+    report(item.stamp ? "Saved on this device" : item.drive ? "Opened from Google Drive" : "On this device");
+    close();
+    if(item.drive && item.stamp && item.autoSync===true) checkDrive(item).catch(e=>{ if(!(e instanceof drive.NeedsConnection)) fail(e.message); });
   }
   async function library(){
     show("library");setFilter("");
@@ -121,7 +239,7 @@ function App(){
       for(const key of await keys(store)){
         const entry=await get(key, store);
         if(entry?.key===key && !items.some(item=>item.key===key)){
-          items.push({key,title:entry.title,stamp:entry.stamp,store});
+          items.push({key,title:entry.title,stamp:entry.stamp,store,linked:!!entry.drive});
         }
       }
     }
@@ -145,25 +263,73 @@ function App(){
     show("drive");fail("");search("");setFiles([]);next("");
     if(drive.connected())run(()=>list("",""));
   }
-  async function connect(all){
-    await drive.authorize(all);
+  async function connect(all=false){
+    await drive.authorize({all, hint:account});
+    refresh(n=>n+1);
     search("");await list("","");
+    if(current.current.drive && current.current.unsynced && linkedSync()) syncNow().catch(()=>{});
   }
-  async function publish(update){
+  async function openFromDrive(id){
+    const opened=await drive.openDoc(id);
+    const existing=[];
+    for(const key of await keys(drafts)){
+      const entry=await get(key,drafts);
+      if(entry?.drive?.id===id) existing.push(entry);
+    }
+    // Reuse the draft already linked to this Doc instead of making duplicates.
+    const reuse=existing.sort((a,b)=>b.stamp-a.stamp)[0];
+    // Unsynced edits in that draft win; opening it checks Drive for conflicts.
+    if(reuse?.unsynced) return switchTo(reuse);
+    const item={...(reuse||empty()), ...opened, autoSync: reuse ? reuse.autoSync : false, unsynced:false, rev:(reuse?.rev||0)+1};
+    await switchTo(item);
+    await set(item.key,{...item,stamp:Date.now()},drafts);
+    setSync(item.autoSync ? "synced" : "");
+    if(!reuse) show("opened");
+  }
+  async function pick(){
+    setPickerFailed(false);
+    let file;
+    try { file=await drive.authorize({pick:true, hint:account}); }
+    catch(e){ if(/No Google Doc/.test(e.message)) setPickerFailed(true); throw e; }
+    refresh(n=>n+1);
+    if(file?.id) await openFromDrive(file.id);
+  }
+  async function createInDrive(){
     const bytes=await serialize();
-    const result=await drive.publish(bytes, name, update ? doc.drive : null);
-    changeDoc({...doc,drive:result});
-    show("saved");
-    dirty.current++;
-    await persist(true).catch(storageError);
+    const linked=await drive.save(bytes, name, null);
+    const value={...current.current, drive:linked, autoSync:true, unsynced:false};
+    changeDoc(value); dirty.current++;
+    synced.current=edits.current;
+    await persist(true);
+    setSync("synced");
+    close();
   }
-  const titles={library:"Documents",drive:"Google Drive",replace:"Update the original?",saved:"Saved to Google Drive"};
+  async function setAutoSync(on){
+    const value={...current.current, autoSync:on};
+    changeDoc(value); await storeRecord(value);
+    if(on && value.unsynced) await syncNow();
+    if(!on){ clearTimeout(syncTimer.current); setSync(""); }
+    else if(!value.unsynced) setSync("synced");
+  }
+  async function unlink(){
+    const value={...current.current, drive:undefined, autoSync:undefined, unsynced:undefined};
+    clearTimeout(syncTimer.current);
+    changeDoc(value); await storeRecord(value);
+    setSync(""); setConflict(null);
+  }
+
+  const syncOn = Boolean(doc.drive && doc.autoSync === true);
+  const label = doc.drive && !syncOn ? status + " · Drive sync off" : (sync && syncLabels[sync]) || status;
+  const titles={library:"Documents",drive:"Google Drive",conflict:"Sync conflict",opened:"Opened from Google Drive"};
   return <>
     <nav className="cmNav" aria-label="Document controls">
       <a className="brand" href="https://login.charlesmaus.com/" target="_blank" rel="noopener" title="CM Apps"><img src="/mark.svg" alt=""/>CM Document</a>
       <button onClick={()=>run(()=>switchTo(empty()))} disabled={busy} title="New document"><FilePlus2/><span>New</span></button>
       <button onClick={()=>run(library)} disabled={busy} title="Open a document"><FolderOpen/><span>Open</span></button>
-      <div className="saveState" role="status">{status}</div>
+      <div className={"saveState"+(["reconnect","conflict","error"].includes(sync)?" warn":"")} role="status">{label}</div>
+      {sync==="reconnect" && syncOn && <button className="syncFix" disabled={busy} onClick={()=>run(reconnect)} title="Reconnect Google Drive"><RefreshCw/><span>Reconnect Drive</span></button>}
+      {sync==="conflict" && <button className="syncFix" disabled={busy} onClick={()=>show("conflict")} title="Resolve sync conflict"><TriangleAlert/><span>Resolve</span></button>}
+      {sync==="error" && syncOn && <button className="syncFix" disabled={busy} onClick={()=>run(()=>syncNow())} title="Retry Drive sync"><RefreshCw/><span>Retry sync</span></button>}
       <button onClick={()=>run(download)} disabled={busy} title="Download Word file"><Download/><span>Word</span></button>
       <div ref={share}/><button className="primary" disabled={busy} onClick={driveMenu} title="Open or save in Google Drive"><Cloud/> <span>Google Drive</span></button>
     </nav>
@@ -176,10 +342,10 @@ function App(){
     }}/>
     {!modal && error && <div className="cmError" role="alert">{error}<button onClick={()=>fail("")}>Dismiss</button></div>}
     <main inert={busy || !!modal}>
-      <DocxEditor key={doc.key} ref={editor} document={doc.bytes} fonts={fonts} mode="edit" colorMode={theme}
+      <DocxEditor key={doc.key+":"+(doc.rev||0)} ref={editor} document={doc.bytes} fonts={fonts} mode="edit" colorMode={theme}
         title={doc.title} onTitleChange={title=>{changeDoc({...current.current,title});changed()}}
         onChange={event=>{if(event.source!=="load" && event.source!=="refresh")changed()}}
-        onSave={()=>run(()=>persist(true))} onOpen={()=>run(library)}
+        onSave={()=>run(async()=>{ await persist(true); if(linkedSync())await syncNow(); })} onOpen={()=>run(library)}
         menu={menu} />
     </main>
     {modal && <Modal title={titles[modal]} close={close} busy={busy}>
@@ -190,16 +356,16 @@ function App(){
           <button onClick={()=>run(()=>switchTo(empty()))}><FilePlus2/>Blank</button>
         </div>
         <h3>Saved in this browser</h3>
-        <p>Drafts autosave for this account in this browser. Older device drafts are shared within this browser profile.</p>
+        <p>Drafts autosave for this account in this browser. Drafts linked to Google Drive also sync there.</p>
         {local.length>0 && <input type="search" placeholder="Search this device" aria-label="Search this device" value={filter} onChange={e=>setFilter(e.target.value)}/>}
-        <div className="items">{local.filter(item=>item.title.toLowerCase().includes(filter.toLowerCase())).map(item=>
+        <div className="items">{local.filter(item=>(item.title||"").toLowerCase().includes(filter.toLowerCase())).map(item=>
           <div key={item.key}><button onClick={()=>run(async()=>{
             const record=await get(item.key, item.store);
             if(!record)throw Error("This draft is no longer available.");
             if(doc.key===record.key)close();else await switchTo(record)
-          })}><FileText/><b>{item.title || "Untitled document"}</b><small>{date(item.stamp)}</small></button>
+          })}>{item.linked?<Cloud/>:<FileText/>}<b>{item.title || "Untitled document"}</b><small>{date(item.stamp)}</small></button>
           <button title="Delete local draft" onClick={()=>run(async()=>{
-            if(!confirm("Delete this browser copy? Drive files will stay unchanged."))return;
+            if(!confirm("Delete this browser copy? Google Drive files stay unchanged."))return;
             await del(item.key, item.store);
             if(item.key===doc.key)await switchTo(empty());
             setLocal(old=>old.filter(x=>x.key!==item.key));
@@ -208,44 +374,62 @@ function App(){
       </>}
       {modal==="drive" && <>
         <h3>{name}</h3>
-        <p>Edits autosave in this browser only. Save to Drive when ready. Word conversion can change formatting, comments and other Google Docs features.</p>
-        {!active ? <>
-          <button className="primary" onClick={()=>run(()=>connect(false))}><Cloud/>Connect Google Drive</button>
-          <p>Limited access to documents created with the app.</p>
-        </> : <>
+        {doc.drive ? <div className="linkBox">
+          <p>Linked to <a target="_blank" rel="noopener" href={docUrl(doc.drive)}>{doc.drive.name} ↗</a></p>
+          <label className="check"><input type="checkbox" checked={syncOn} disabled={!doc.drive.canEdit} onChange={e=>run(()=>setAutoSync(e.target.checked))}/>
+            Sync my changes to this Google Doc automatically</label>
+          {!doc.drive.canEdit && <p>You can only view this Google Doc, so changes can't sync back. Save a copy to your Drive instead.</p>}
           <div className="actions">
-            <button className="primary" onClick={()=>run(()=>publish(false))}><Cloud/>Save as new Google Doc</button>
-            {doc.drive?.capabilities?.canEdit && <button onClick={()=>show("replace")}>Update original</button>}
+            {active && doc.drive.canEdit && <button className="primary" onClick={()=>run(()=>syncNow())}><RefreshCw/>Sync now</button>}
+            {active && !doc.drive.canEdit && <button className="primary" onClick={()=>run(saveMineAsCopy)}><Copy/>Save a copy to Drive</button>}
+            <button onClick={()=>run(unlink)} title="Stop syncing this draft with Google Drive"><Unlink/>Unlink</button>
           </div>
-          {doc.drive && <p>Linked to <a target="_blank" rel="noopener" href={docUrl(doc.drive)}>{doc.drive.name} ↗</a></p>}
-          <h3>{active.all?"Google Docs":"Docs available to this app"}</h3>
+        </div> : active && <div className="actions">
+          <button className="primary" onClick={()=>run(createInDrive)}><Cloud/>Save to Google Drive</button>
+          <span className="hint">Creates a Google Doc and keeps it in sync as you type.</span>
+        </div>}
+        {!active ? <>
+          <p>Connect once to save documents to Google Drive and keep them in sync. CM Document can only see Google Docs you create or choose with it.</p>
+          <div className="actions">
+            <button className="primary" onClick={()=>run(()=>connect(false))}><Cloud/>Connect Google Drive</button>
+            <button onClick={()=>run(pick)}><FolderOpen/>Open from Google Drive</button>
+          </div>
+        </> : <>
+          <h3>Open a Google Doc</h3>
+          <div className="actions"><button onClick={()=>run(pick)}><FolderOpen/>Choose from Google Drive…</button></div>
+          <h4>{active.all?"All Google Docs":"Recently used with CM Document"}</h4>
           <form onSubmit={e=>{e.preventDefault();run(()=>list())}}><input aria-label="Search Drive" placeholder="Search Google Docs" type="search" value={query} onChange={e=>{search(e.target.value);next("")}}/><button aria-label="Search"><Search/></button></form>
-          <div className="items">{files.map(file=><div key={file.id}><button onClick={()=>run(async()=>{
-            const opened=await drive.openDoc(file.id);
-            await switchTo({...empty(),...opened});
-          })}><FileText/><b>{file.name}</b><small>{date(file.modifiedTime)}</small></button></div>)}
+          <div className="items">{files.map(file=><div key={file.id}><button onClick={()=>run(()=>openFromDrive(file.id))}>
+            <FileText/><b>{file.name}</b><small>{date(file.modifiedTime)}</small></button></div>)}
           {nextPage && <button onClick={()=>run(()=>list(nextPage))}>Load more</button>}</div>
-          {!busy && !files.length && <p>No matching Google Docs.</p>}
+          {!busy && !files.length && <p>No Google Docs here yet. Use Choose from Google Drive to open one.</p>}
         </>}
-        {!active?.all && <><button onClick={()=>run(()=>connect(true))}><FolderOpen/>Browse existing Google Docs</button>
-          <p>Optional. Requires full Drive permission from Google to edit files created outside CM Document.</p></>}
-        {active && <button onClick={()=>{drive.disconnect();setFiles([]);close()}}>Disconnect Drive</button>}
+        {pickerFailed && !active?.all && <p className="hint">Google's picker didn't work? <button className="linkButton" onClick={()=>run(()=>connect(true))}>Browse with full Drive access instead</button></p>}
+        {active && <button onClick={()=>{drive.disconnect();setFiles([]);setSync(s=>doc.drive?"reconnect":s);close()}}><CloudOff/>Disconnect Drive</button>}
       </>}
-      {modal==="replace" && <>
-        <p>This replaces the contents of <strong>{doc.drive.name}</strong> with the edited Word copy and sets its name to <strong>{name}</strong>. Comments, suggestions, tabs, links and layout may be lost. Avoid updating while collaborators are editing.</p>
-        <div className="actions"><button className="primary" onClick={()=>run(()=>publish(false))}>Save a new copy</button>
-          <button onClick={()=>run(()=>publish(true))}>Replace original</button>
-          <button onClick={driveMenu}><ArrowLeft/>Back</button></div>
+      {modal==="opened" && doc.drive && <>
+        <h3><Check/>{doc.drive.name}</h3>
+        <p>Should your edits here sync back to this Google Doc automatically? Syncing replaces the Doc's content with this version, so Google Docs comments and suggestions on it may be lost.</p>
+        <div className="actions">
+          <button className="primary" onClick={()=>run(async()=>{await setAutoSync(true);close()})}><RefreshCw/>Keep in sync</button>
+          <button onClick={()=>run(async()=>{await setAutoSync(false);close()})}>Not now</button>
+        </div>
       </>}
-      {modal==="saved" && <><h3><Check/>{doc.drive.name}</h3><p>Further edits stay on this device until you save to Drive again.</p>
-        <div className="actions"><a className="primary" href={docUrl(doc.drive)} target="_blank" rel="noopener">Open in Google Docs <ExternalLink/></a>
-        <button onClick={close}>Keep editing</button></div></>}
+      {modal==="conflict" && doc.drive && <>
+        <p><strong>{doc.drive.name}</strong> was changed in Google Docs{conflict?.modifiedTime ? " on "+date(conflict.modifiedTime) : ""} after your last sync, and you've also made edits here. Choose which version to keep.</p>
+        <div className="choices">
+          <button className="primary" onClick={()=>run(keepGoogleVersion)}><Cloud/><span><b>Use the Google Docs version</b><small>Your edits here are kept as a separate draft in Open.</small></span></button>
+          <button onClick={()=>run(async()=>{await syncNow({force:true});close()})}><Upload/><span><b>Keep mine</b><small>Replace the Google Doc with this version.</small></span></button>
+          <button onClick={()=>run(saveMineAsCopy)}><Copy/><span><b>Keep both</b><small>Save mine as a new Google Doc and link to it.</small></span></button>
+        </div>
+      </>}
       {error && <p role="alert" className="cmError">{error}</p>}
     </Modal>}
   </>
 }
-let drafts, root;
+let drafts, root, account;
 export function mount(email) {
+  account = email;
   drafts = createStore("cm-document-" + email, "drafts");
   root = createRoot(document.getElementById("root"));
   root.render(<App/>);
