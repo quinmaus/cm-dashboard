@@ -59,7 +59,7 @@ function argb(c) {
   const hex=c?.rgb?.replace('#','');
   if(/^[\da-f]{6}$/i.test(hex))return {argb:'FF'+hex};
 }
-export async function excel(data) {
+export async function excel(data,pictures=[]) {
   const Excel=(await import('exceljs')).default;
   const book=new Excel.Workbook();
   book.calcProperties.fullCalcOnLoad=true;
@@ -88,6 +88,19 @@ export async function excel(data) {
       cell.alignment={horizontal:[undefined,'left','center','right'][st.ht],wrapText:st.tb===3};
     }
     for(const m of s.mergeData||[])ws.mergeCells(m.startRow+1,m.startColumn+1,m.endRow+1,m.endColumn+1);
+  }
+  // Excel and Google Sheets can't read our charts, so they travel as pictures on their own tab.
+  if(pictures.length){
+    const names=new Set(book.worksheets.map(w=>w.name.toLowerCase()));
+    let name='Charts';
+    for(let n=2;names.has(name.toLowerCase());n++)name='Charts '+n;
+    const ws=book.addWorksheet(name);
+    pictures.forEach((p,i)=>{
+      const top=i*24;
+      ws.getCell(top+1,1).value=p.title+(p.source?' ('+p.source+')':'');
+      ws.getCell(top+1,1).font={bold:true};
+      ws.addImage(book.addImage({base64:p.png,extension:'png'}),{tl:{col:0,row:top+1},ext:{width:720,height:405}});
+    });
   }
   return book.xlsx.writeBuffer();
 }

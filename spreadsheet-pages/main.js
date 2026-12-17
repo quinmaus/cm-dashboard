@@ -1,13 +1,14 @@
 import {shareButton} from "../live/client.js";
 import {engine} from './engine.js';
 import {parse, excel, flat} from './formats.js';
+import {charts} from './charts.js';
 import * as drive from './drive.js';
 import {set,get,del,keys} from 'idb-keyval';
 import './style.css';
 
 const root=document.getElementById('root');
 const by=id=>document.getElementById(id);
-let api,book,linked,prefix,key,timer,locked=false,dirty=false,revision=0;
+let api,book,graphs,linked,prefix,key,timer,locked=false,dirty=false,revision=0;
 const title=()=>by('title').value.trim()||'Untitled spreadsheet';
 function report(err){
   by('problem').hidden=false;
@@ -58,7 +59,7 @@ async function save(){
   const data=book.save();
   data.name=title();
   try{
-    await set(key,{title:title(),data,linked,time:Date.now()});
+    await set(key,{title:title(),data,linked,charts:graphs.list,time:Date.now()});
     if(current===revision){
       dirty=false;
       by('state').textContent='Saved on this device';
@@ -82,7 +83,8 @@ async function open(item={},id){
   by('title').value=item.title||'Untitled spreadsheet';
   by('state').textContent=id?'Saved on this device':'On this device';
   book=api.createWorkbook({...item.data,id:crypto.randomUUID(),name:title()});
-  book.onCommandExecuted(cmd=>{if(cmd.type===2)changed()});
+  graphs.load(item.charts);
+  book.onCommandExecuted(cmd=>{if(cmd.type===2){changed();graphs.refresh()}});
   if(item.data&&!id)changed();
 }
 async function drafts(){
@@ -105,7 +107,7 @@ async function drafts(){
 async function exportFile(type){
   await finish();
   by('panel').close();
-  if(type==='xlsx')return download(await excel(book.save()),type);
+  if(type==='xlsx')return download(await excel(book.save(),await graphs.pictures()),type);
   const range=book.getActiveSheet().getDataRange();
   if(range.getWidth()*range.getHeight()>1000000)throw Error('Use Excel for large sheets.');
   download(await flat(type,range.getDisplayValues()),type);
@@ -122,7 +124,7 @@ async function publish(replace){
   const current=key;
   const original=replace?linked:null;
   const name=title();
-  const bytes=await excel(book.save());
+  const bytes=await excel(book.save(),await graphs.pictures());
   if(locked||current!==key)return;
   const result=await drive.publish(bytes,name,original);
   if(locked||current!==key)return;
@@ -165,32 +167,11 @@ function driveMenu(){
   }));
   row(button('Disconnect',()=>{drive.disconnect();driveMenu()}));
 }
-async function chart(){
-  await finish();
-  const range=book.getActiveSheet().getActiveRange();
-  if(!range||range.getWidth()<2||range.getHeight()<2||range.getWidth()*range.getHeight()>10000)
-    throw Error('Select a table including headers, labels and at least one numeric column, up to 10,000 cells.');
-  const [head,...rows]=range.getValues();
-  const {default:Chart}=await import('chart.js/auto');
-  if(locked)return;
-  const dlg=panel('Chart from selection');
-  const canvas=document.createElement('canvas'),type=document.createElement('select');
-  for(const t of ['bar','line','pie'])type.add(new Option(t,t));
-  row(type,button('Download PNG',()=>canvas.toBlob(blob=>download(blob,'png'))));
-  dlg.append(canvas);
-  let graph;
-  function draw(){
-    graph?.destroy();
-    graph=new Chart(canvas,{type:type.value,data:{labels:rows.map(r=>r[0]),datasets:head.slice(1).map((label,i)=>({label,data:rows.map(r=>Number(r[i+1]))}))},options:{animation:false,responsive:false}});
-  }
-  canvas.width=860;canvas.height=510;type.onchange=draw;draw();
-  dlg.addEventListener('close',()=>graph.destroy(),{once:true});
-}
 export async function mount(email){
   prefix='cm-spreadsheet:'+email+':';
-  root.innerHTML='<div class="sheet-app"><div class="sheet-tools"><strong>Spreadsheet</strong><input id="title" aria-label="Spreadsheet title" maxlength="180"><span role="status" id="state"></span></div><div id="problem" role="alert" hidden></div><div id="grid"></div><dialog id="panel"></dialog><input type="file" id="source" accept=".xlsx,.csv" hidden></div>';
+  root.innerHTML='<div class="sheet-app"><div class="sheet-tools"><strong>Spreadsheet</strong><input id="title" aria-label="Spreadsheet title" maxlength="180"><span role="status" id="state"></span></div><div id="problem" role="alert" hidden></div><div class="sheet-body"><div id="grid"></div><aside id="charts" aria-label="Charts" hidden></aside></div><dialog id="panel"></dialog><input type="file" id="source" accept=".xlsx,.csv" hidden></div>';
   const tools=root.querySelector('.sheet-tools');
-  for(const [label,fn] of Object.entries({New:()=>open(),Open:drafts,Save:async()=>{await finish();await save()},Chart:chart,Excel:()=>exportFile('xlsx'),Export:exportsMenu,'Google Drive':driveMenu}))tools.append(button(label,fn));
+  for(const [label,fn] of Object.entries({New:()=>open(),Open:drafts,Save:async()=>{await finish();await save()},Charts:()=>graphs.toggle(),Excel:()=>exportFile('xlsx'),Export:exportsMenu,'Google Drive':driveMenu}))tools.append(button(label,fn));
   tools.lastChild.className='primary';
   shareButton(tools,async()=>{await finish();await save();return {title:title(),data:book.save()}});
   by('title').oninput=changed;
@@ -200,6 +181,7 @@ export async function mount(email){
     const data=await parse(await file.arrayBuffer(),/\.csv$/i.test(file.name));
     await open({title:file.name.replace(/\.(xlsx|csv)$/i,''),data});
   });
+  graphs=charts({host:by('charts'),book:()=>book,changed:()=>changed(),report});
   api=engine();await open();
   addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
@@ -212,6 +194,7 @@ export async function mount(email){
 export function lock(){
   locked=true;clearTimeout(timer);drive.disconnect();
   by('panel')?.close();
+  graphs?.dispose();
   if(book)api.disposeUnit(book.getId());
   root.replaceChildren();
 }
