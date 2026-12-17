@@ -11,6 +11,13 @@ profile. Deleting a local draft never deletes the Drive file. Disconnect
 removes the active token from the editor. It does not remove local files or
 revoke Google's grant.
 
+## Live sharing
+
+Share creates a live copy of the current Word file and opens it in this
+same editor at a private link (see live/README.md). Typing merges as people
+edit together; formatting and layout changes sync as whole-document updates.
+collab.js holds the sync. Save local copy brings it back to Open → Documents.
+
 ## Drive
 
 Google Drive → Connect Google Drive asks for the limited drive.file

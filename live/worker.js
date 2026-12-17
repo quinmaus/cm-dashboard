@@ -89,7 +89,9 @@ export class Room extends DurableObject {
       }
       if(!(raw instanceof ArrayBuffer)||raw.byteLength>1500000)throw Error();
       const update=new Uint8Array(raw);
-      const data=row.data?Y.mergeUpdates([new Uint8Array(row.data),update]):update;
+      let data=row.data?Y.mergeUpdates([new Uint8Array(row.data),update]):update;
+      // Document replaces whole Word snapshots, so keep only the current one.
+      if(a.app==='document'){const d=new Y.Doc();Y.applyUpdate(d,data);data=Y.encodeStateAsUpdate(d);d.destroy()}
       if(data.length>1800000)return s.close(4009,'Live file is full. Save a local copy.');
       if(!row.data)Y.decodeUpdate(data);
       this.sql.exec('UPDATE state SET data=?',data);

@@ -40,7 +40,7 @@ async function start() {
   controls.hidden = false;
   const appearance = gate.querySelector(".cm-appearance");
   if (appearance) controls.prepend(appearance);
-  const editor = roomId ? await import("./live.js") : await import("./main.jsx");
+  const editor = roomId ? await import("./live.jsx") : await import("./main.jsx");
   editor.mount(verified.email.toLowerCase());
   gate.hidden = true;
   root.hidden = false;

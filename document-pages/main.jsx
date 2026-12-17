@@ -7,6 +7,7 @@ import {get, set, del, keys, createStore} from "idb-keyval";
 import {Cloud, CloudOff, Copy, Download, FilePlus2, FolderOpen, FileText, Upload, Trash2, X, Search, Check, RefreshCw, TriangleAlert, Unlink} from "lucide-react";
 import * as drive from "./drive";
 import {menu} from "./export";
+import {MAX_SNAPSHOT} from "./collab.js";
 import "./style.css";
 
 const fonts = [];
@@ -63,10 +64,11 @@ function App(){
   useEffect(()=>{
     shareButton(share.current,async()=>{
       await persist(true);
-      const mammoth=await import("mammoth/mammoth.browser.js");
       const bytes=await serialize();
-      const {value}=await mammoth.default.convertToHtml({arrayBuffer:bytes.buffer},{convertImage:mammoth.default.images.imgElement(()=>Promise.resolve({src:""}))});
-      return {title:current.current.title,html:value};
+      if(bytes.length>MAX_SNAPSHOT)throw Error("This document is too large to share live. Remove large images, then try again.");
+      let docx="";
+      for(let i=0;i<bytes.length;i+=0x8000)docx+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+      return {title:current.current.title,docx:btoa(docx)};
     });
   },[]);
   const active = drive.connected();
