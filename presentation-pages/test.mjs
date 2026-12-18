@@ -55,6 +55,21 @@ await a.locator('#dialog').waitFor({state:'hidden'});
 const outline=(await download('Markdown outline')).toString();
 assert(outline.includes('Weekly review')&&outline.includes('Results')&&outline.includes('Speaker cue'),outline);
 console.log('Presentation editing, slideshow, recovery, PowerPoint round trip with notes, PDF, PNG and Markdown passed');
+// A deck with a master, theme colors, mixed text styles, bullets, shapes, a group, a table, a chart and a hidden slide.
+await click('Open');await a.locator('#source').setInputFiles('fixtures/complex.pptx');
+await a.getByText('Imported 6 slides').waitFor();
+for(const note of ['1 chart was drawn as a picture','1 table was turned into editable cells','1 hidden slide stays hidden'])assert(await a.getByText(note).isVisible(),note);
+await click('OK');await a.getByText('Slide 1 of 6').waitFor();
+const imported=(await download('Markdown outline')).toString();
+for(const t of ['Quarterly review','18 percent','Second level point','Shape text','R1C2','Backup notes'])assert(imported.includes(t),t);
+const deck=unzipSync(await download('PowerPoint (.pptx)')),slide=n=>strFromU8(deck['ppt/slides/slide'+n+'.xml']);
+assert(slide(2).includes('b="1"')&&slide(2).includes('lvl="1"')&&slide(2).includes('<a:buChar'),'Rich text and bullets are kept');
+assert(slide(3).includes('prst="rightArrow"')&&slide(3).includes('rot="1800000"')&&slide(3).includes('prst="star5"'),'Shapes and rotation are kept');
+assert(slide(6).includes('show="0"'),'Hidden slide stays hidden');
+await a.keyboard.press('ArrowDown');await a.keyboard.press('ArrowDown');await a.keyboard.press('ArrowDown');await a.keyboard.press('ArrowDown');
+await a.getByText('Slide 5 of 6').waitFor();await click('Present from here');await a.keyboard.press('ArrowRight');
+assert(!(await a.locator('#show').evaluate(d=>d.open)),'The slideshow skips the hidden last slide');
+console.log('Complex PowerPoint import, summary, export and hidden slides passed');
 if(process.argv.includes('--drive')){
  let version='7',updates=0,creates=0;
  const file=()=>({name:'Demo Slides',id:'demo',version,capabilities:{canEdit:true},mimeType:'application/vnd.google-apps.presentation'});
