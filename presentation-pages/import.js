@@ -3,6 +3,7 @@
 // fonts, backgrounds, placeholder positions and text styles come through.
 import {unzipSync,strFromU8} from 'fflate';
 import {uid} from './deck.js';
+import {sfnt,install} from './embedded-fonts.js';
 import {known,textBox,evaluate} from './geometry.js';
 
 const EMU=12700;
@@ -441,6 +442,8 @@ function rawBox(xfrm){
 }
 
 // Image handling: decodes, crops and stores pictures as data URLs.
+// A box is bold or italic as a whole only when all of its text is; otherwise runs say so themselves.
+const every=(t,k)=>{let at=0,seen=false;for(const [len,st] of t.runs||[]){const piece=t.text.slice(at,at+len);at+=len;if(!piece.trim())continue;seen=true;if(!st[k])return false}return seen||!!t.runs?.[0]?.[1]?.[k]};
 // Older Office pictures (EMF/WMF, often pasted Excel ranges or Visio drawings) are drawn with
 // emf-converter, which is only loaded when a deck contains one.
 async function metafile(bytes){
@@ -701,7 +704,7 @@ class SlideBuilder{
     const tb=textBox(geo);
     const ins=['lIns','tIns','rIns','bIns'].map((k,i)=>(bp[k]!=null?+bp[k]:i%2?45720:91440)/EMU*ctx.k);
     const first=t.runs.find(r=>r[0])?.[1]||t.runs[0]?.[1]||{};
-    const item={kind:'text',text:t.text,runs:t.runs,paras:t.paras,size:first.sz||18*ctx.k,fill:first.c||'#000000',font:first.f||ctx.theme.minor,bold:!!first.b,italic:!!first.i,align:t.paras[0]?.al||'left'};
+    const item={kind:'text',text:t.text,runs:t.runs,paras:t.paras,size:first.sz||18*ctx.k,fill:first.c||'#000000',font:first.f||ctx.theme.minor,bold:every(t,'b'),italic:every(t,'i'),align:t.paras[0]?.al||'left'};
     item.pad=ins.map(v=>+v.toFixed(2));
     item.valign=({ctr:'middle',b:'bottom'})[bp.anchor]||'top';
     if(bp.wrap==='none')item.wrap=false;
@@ -896,7 +899,7 @@ class SlideBuilder{
           if(t.text.trim()){
             const first=t.runs.find(r=>r[0])?.[1]||{};
             const pad=[num(tcPr,'marL',91440),num(tcPr,'marT',45720),num(tcPr,'marR',91440),num(tcPr,'marB',45720)].map(v=>+(v/EMU*ctx.k).toFixed(2));
-            this.add({kind:'text',x:x0,y:y0,w:x1-x0,h:y1-y0,text:t.text,runs:t.runs,paras:t.paras,size:first.sz||18*ctx.k,fill:first.c||'#000000',font:first.f||ctx.theme.minor,bold:!!first.b,italic:!!first.i,align:t.paras[0]?.al||'left',pad,valign:({ctr:'middle',b:'bottom'})[attr(tcPr,'anchor')]||'top',group});
+            this.add({kind:'text',x:x0,y:y0,w:x1-x0,h:y1-y0,text:t.text,runs:t.runs,paras:t.paras,size:first.sz||18*ctx.k,fill:first.c||'#000000',font:first.f||ctx.theme.minor,bold:every(t,'b'),italic:every(t,'i'),align:t.paras[0]?.al||'left',pad,valign:({ctr:'middle',b:'bottom'})[attr(tcPr,'anchor')]||'top',group});
           }
         }
       });
@@ -1000,6 +1003,7 @@ function notesText(pkg,path){
 
 export async function read(bytes,progress){
   const reader=new Reader(bytes);
+  await embeddedFonts(reader);
   const ids=kids(at(reader.pres.root,'sldIdLst'),'sldId');
   const slides=[];
   let n=0;
@@ -1031,6 +1035,23 @@ export async function read(bytes,progress){
   if(!slides.length)throw Error('No readable slides found. Choose a .pptx file.');
   return {slides,report:summary(reader)};
 }
+// Installs the fonts the deck carries, so text draws in its real typeface.
+async function embeddedFonts(reader){
+  const list=[];
+  for(const f of deep(at(reader.pres.root,'embeddedFontLst'),'embeddedFont')){
+    const family=attr(kid(f,'font'),'typeface');
+    if(!family)continue;
+    for(const variant of ['regular','bold','italic','boldItalic']){
+      const path=reader.pres.rel(rid(kid(f,variant),'id'))?.path;
+      const data=path&&sfnt(reader.pkg.files[path]);
+      if(data)list.push({family,variant,data});
+      else if(path)reader.skip('embedded font');
+    }
+  }
+  if(!list.length)return;
+  const ok=await install(list);
+  reader.report.fonts=ok.length;
+}
 function nonPlaceholders(tree){
   const wrap=document.implementation.createDocument(null,'tree');
   const root=wrap.documentElement;
@@ -1046,6 +1067,7 @@ function summary(reader){
   if(r.charts)notes.push(r.charts+' chart'+(r.charts>1?'s were':' was')+' drawn as a picture');
   if(r.diagrams)notes.push(r.diagrams+' SmartArt graphic'+(r.diagrams>1?'s were':' was')+' turned into shapes');
   if(r.tables)notes.push(r.tables+' table'+(r.tables>1?'s were':' was')+' turned into editable cells');
+  if(r.fonts)notes.push(r.fonts+' embedded font'+(r.fonts>1?'s were':' was')+' added to this browser');
   if(r.hidden)notes.push(r.hidden+' hidden slide'+(r.hidden>1?'s stay':' stays')+' hidden');
   const lost=[];
   for(const [what,count] of r.skipped)lost.push(count+' '+what+(count>1&&!what.endsWith('s')?'s':''));
