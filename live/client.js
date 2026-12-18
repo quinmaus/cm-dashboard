@@ -25,8 +25,8 @@ export function shareButton(container,prepare){
   btn.onclick=async()=>{
     if(!confirm(app==='document'
       ? 'Create a live copy of this document? People you add can edit it together in Document. Your original stays on this device.'
-      : app==='presentation' ? 'Create a live copy of this deck? Edits sync to CM Apps. The original stays on this device.'
-      : 'Create a live workbook copy? Editors can change cells together. Coordinate row, column and sheet changes. Your original stays on this device.'))return;
+      : app==='presentation' ? 'Create a live copy of this presentation? People you add can edit it together in Presentation. Your original stays on this device.'
+      : 'Create a live copy of this spreadsheet? People you add can edit it together in Spreadsheet, charts included. Your original stays on this device.'))return;
     btn.disabled=true;
     try{
       const data=await prepare();

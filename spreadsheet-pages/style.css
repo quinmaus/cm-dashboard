@@ -40,3 +40,4 @@
 .sheet-app dialog p {line-height:1.6}
 #problem {color:var(--ink); background:var(--soft); padding:5px 14px; overflow-wrap:anywhere}
 @media(max-width:740px){.sheet-tools{padding:4px;gap:3px;font-size:12px}.sheet-tools strong{display:none}.sheet-tools button{padding:6px}.sheet-tools input{width:42%}#state{width:49%}.sheet-body{flex-direction:column}#charts{width:auto;max-height:48%;border-left:0;border-top:1px solid var(--line)}}
+.live-work .sheet-app {flex:1; height:auto; min-height:0}
