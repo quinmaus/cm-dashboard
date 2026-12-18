@@ -1,14 +1,15 @@
-import {createElement,Undo2,Redo2,Type,ImagePlus,Square,Circle,Copy,Trash2,Plus,Play,ArrowUp,ArrowDown,BringToFront,SendToBack,AlignLeft,AlignCenter,AlignRight,Bold,Italic,ChevronLeft,ChevronRight,X,Palette,Download,FolderOpen,Cloud,Save,StickyNote,Maximize} from 'lucide';
+import {createElement,Undo2,Redo2,Type,ImagePlus,Square,Circle,Copy,Trash2,Plus,Play,ArrowUp,ArrowDown,BringToFront,SendToBack,AlignLeft,AlignCenter,AlignRight,Bold,Italic,ChevronLeft,ChevronRight,X,Palette,Download,FolderOpen,Cloud,Save,StickyNote,Maximize,EyeOff} from 'lucide';
 import {get,set,del,keys} from 'idb-keyval';
 import {shareButton,roomId,connect} from '../live/client.js';
 import {model,updateText,Y} from './model.js';
-import {layout,shape,text,themes,fonts,font,ordered,uid,paint,clamp,picture,compress,output} from './deck.js';
+import {layout,shape,text,themes,fonts,font,ordered,uid,paint,clamp,picture,compress,output,hit} from './deck.js';
+import {retext} from './text.js';
 import * as drive from './drive.js';
 import './style.css';
 
 const root=document.getElementById('root'), $=id=>document.getElementById(id);
 const make=(tag,txt)=>{const n=document.createElement(tag);if(txt!=null)n.textContent=txt;return n};
-let stop,doc,m,page,selected,editing,drag,prefix,key,linked,theme=0,dirty=false,timer,frame,locked=false,rev=0,showIndex=0;
+let stop,doc,m,page,selected,editing,drag,prefix,key,linked,theme=0,dirty=false,timer,frame,locked=false,rev=0,showIndex=0,thumbs=new Map();
 const name=()=>((roomId?doc.getMap('meta').get('title'):$('name').value)||'').trim()||'Untitled presentation';
 const current=()=>m.pages.get(page);
 const objects=()=>m.items(page);
@@ -77,32 +78,40 @@ function render(){
   if(!slide){$('count').textContent='Add a slide to begin';$('board').getContext('2d').clearRect(0,0,1440,810);$('slides').replaceChildren();return}
   const strip=$('slides'),scroll=strip.scrollTop,left=strip.scrollLeft;
   strip.replaceChildren();
+  const seen=new Map();
   rows.forEach(([id,s],i)=>{
-    const b=btn(strip,'Slide '+(i+1),null,()=>choose(id),true);b.className='thumb'+(id===page?' active':'');
-    const c=make('canvas');b.append(String(i+1),c);paint(c,s,null,288);
+    const b=btn(strip,'Slide '+(i+1),null,()=>choose(id),true);b.className='thumb'+(id===page?' active':'')+(s.hidden?' hidden-slide':'');
+    // Thumbnails repaint only when their slide changed.
+    const sig=JSON.stringify(s),old=thumbs.get(id),c=old?.sig===sig?old.canvas:make('canvas');
+    if(c!==old?.canvas)paint(c,s,null,288);
+    seen.set(id,{sig,canvas:c});
+    b.append(String(i+1),c);
     b.draggable=true;b.ondragstart=e=>e.dataTransfer.setData('text/plain',id);
     b.ondragover=e=>e.preventDefault();b.ondrop=e=>{e.preventDefault();const k=e.dataTransfer.getData('text/plain');if(m.pages.has(k))m.move(k,i)};
   });
-  strip.scrollTop=scroll;strip.scrollLeft=left;
+  thumbs=seen;strip.scrollTop=scroll;strip.scrollLeft=left;
   const o=slide.items[selected];
   if(!o)selected=editing=null;
   $('count').textContent='Slide '+(index()+1)+' of '+rows.length;
   $('undo').disabled=!m.history.canUndo();$('redo').disabled=!m.history.canRedo();
   $('bg').value=slide.bg;syncText($('notes'),slide.notes);
+  $('hide').classList.toggle('active',!!slide.hidden);
   $('selection').hidden=!o||!!editing;
   $('edit').hidden=!editing;
   $('format').hidden=o?.kind!=='text';
   $('object').hidden=!o;
   $('fill').hidden=!o||o.kind==='image';
   if(o){
-    place($('selection'),o);
-    if(o.fill)$('fill').value=o.fill;
+    place($('selection'),o);$('selection').style.transform=o.rot?'rotate('+o.rot+'deg)':'';
+    if(o.fill)$('fill').value=/^#[\da-f]{6}$/i.test(o.fill)?o.fill:'#000000';
     if(o.kind==='text'){
-      $('family').value=o.font;if(document.activeElement!==$('size'))$('size').value=o.size;
+      const family=$('family');
+      if(![...family.options].some(x=>x.value===o.font))family.add(new Option(o.font,o.font));
+      family.value=o.font;if(document.activeElement!==$('size'))$('size').value=Math.round(o.size*10)/10;
       for(const k of ['bold','italic'])$(k).classList.toggle('active',!!o[k]);
       if(editing){
-        const el=$('edit');place(el,o);syncText(el,o.text);
-        Object.assign(el.style,{font:font(o),fontSize:o.size*$('board').clientWidth/960+'px',lineHeight:'1.2',textAlign:o.align,color:o.fill});
+        const el=$('edit'),unit=$('board').clientWidth/960,pad=o.pad||[0,0,0,0];place(el,o);syncText(el,o.text);
+        Object.assign(el.style,{font:font(o),fontSize:o.size*unit+'px',lineHeight:'1.2',textAlign:o.paras?.[0]?.al||o.align,color:o.fill,transform:o.rot?'rotate('+o.rot+'deg)':'',padding:[pad[1],pad[2],pad[3],pad[0]].map(v=>v*unit+'px').join(' ')});
       }
     }
   }
@@ -118,9 +127,12 @@ function pointers(){
   function start(e){
     if(e.button!==0)return;
     const [x,y]=point(e),resize=e.target===$('handle');
-    if(!resize)selected=ordered(objects().toJSON()).reverse().find(([,o])=>x>=o.x&&y>=o.y&&x<=o.x+o.w&&y<=o.y+o.h)?.[0];
+    if(!resize)selected=ordered(objects().toJSON()).reverse().find(([,o])=>!o.lock&&hit(o,x,y,4))?.[0];
     editing=null;
-    drag=target()?{x,y,resize,o:target().toJSON()}:null;
+    // Items in the same group (a shape and its text, a table) move together. Alt moves one item.
+    const all=objects().toJSON(),me=all[selected];
+    const members=me?.group&&!e.altKey&&!resize?Object.keys(all).filter(k=>all[k].group===me.group):[selected];
+    drag=target()?{x,y,resize,o:target().toJSON(),members,start:Object.fromEntries(members.map(k=>[k,{x:all[k].x,y:all[k].y}]))}:null;
     m.history.stopCapturing();board.setPointerCapture(e.pointerId);render();
   }
   board.onpointerdown=$('handle').onpointerdown=start;
@@ -128,12 +140,27 @@ function pointers(){
     if(!drag||!target())return;
     const [x,y]=point(e),dx=x-drag.x,dy=y-drag.y,{o,resize}=drag;
     if(Math.abs(dx)+Math.abs(dy)<2)return;
-    const preview=resize?{w:clamp(o.w+dx,18,960-o.x),h:clamp(o.h+dy,18,540-o.y)}:{x:clamp(o.x+dx,0,960-o.w),y:clamp(o.y+dy,0,540-o.h)};
-    drag.preview=preview;const s=current().toJSON();Object.assign(s.items[selected],preview);place($('selection'),s.items[selected]);paint(board,s);
+    const s=current().toJSON();
+    if(resize){
+      drag.preview={[selected]:{w:clamp(o.w+dx,Math.min(4,o.w),1920),h:clamp(o.h+dy,Math.min(4,o.h),1080)}};
+    }else{
+      // Keeps at least part of the object on the slide.
+      const mx=clamp(dx,-o.x-o.w+12,948-o.x),my=clamp(dy,-o.y-o.h+12,528-o.y);
+      drag.preview=Object.fromEntries(drag.members.filter(k=>s.items[k]).map(k=>[k,{x:drag.start[k].x+mx,y:drag.start[k].y+my}]));
+    }
+    for(const [k,v] of Object.entries(drag.preview))Object.assign(s.items[k],v);
+    place($('selection'),s.items[selected]);paint(board,s);
   };
-  board.onpointerup=()=>{if(drag?.preview&&target())doc.transact(()=>{for(const [k,v] of Object.entries(drag.preview))target().set(k,v)});drag=null;m.history.stopCapturing()};
+  board.onpointerup=()=>{
+    if(drag?.preview&&target())doc.transact(()=>{for(const [k,v] of Object.entries(drag.preview)){const it=objects().get(k);if(it)for(const [p,n] of Object.entries(v))it.set(p,n)}});
+    drag=null;m.history.stopCapturing();
+  };
   board.onpointercancel=()=>{drag=null;render()};board.ondblclick=begin;
-  $('edit').oninput=e=>{if(editing&&target())updateText(target().get('text'),e.target.value)};
+  $('edit').oninput=e=>{
+    if(!editing||!target())return;
+    const t=target(),next=e.target.value,extra=retext(t.toJSON(),next);
+    doc.transact(()=>{updateText(t.get('text'),next);for(const [k,v] of Object.entries(extra))t.set(k,v)});
+  };
   $('edit').onblur=()=>{editing=null;render()};
   $('notes').oninput=e=>updateText(current().get('notes'),e.target.value);
   new ResizeObserver(()=>{if(editing)render()}).observe(board);
@@ -157,8 +184,11 @@ function palettes(){
     for(const c of p.slice(1)){const sample=make('span');sample.style.cssText='width:24px;height:24px;border-radius:50%;background:'+c;b.append(sample)}
   }
 }
-function present(i){
+function present(i,step=1){
   const slides=m.slides(),d=$('show');
+  // Hidden slides are skipped in the slideshow.
+  while(i>=0&&i<slides.length&&slides[i].hidden)i+=step;
+  if(i<0){i=slides.findIndex(s=>!s.hidden);if(i<0){d.close();return}}
   if(i>=slides.length){d.close();return}
   showIndex=Math.max(0,i);
   if(!d.open){d.showModal();document.documentElement.requestFullscreen?.().catch(()=>{})}
@@ -170,7 +200,7 @@ function keysDown(e){
   const k=e.key,ctrl=e.ctrlKey||e.metaKey;
   if($('show').open){
     if(['ArrowRight',' ','PageDown','Enter'].includes(k))present(showIndex+1);
-    else if(['ArrowLeft','PageUp','Backspace'].includes(k))present(showIndex-1);
+    else if(['ArrowLeft','PageUp','Backspace'].includes(k))present(showIndex-1,-1);
     else if(k==='Escape')$('show').close();
     e.preventDefault();return;
   }
@@ -190,13 +220,15 @@ function keysDown(e){
     e.preventDefault();const v=['ArrowLeft','ArrowUp'].includes(k)?-1:1;
     if(target()){
       const x=['ArrowLeft','ArrowRight'].includes(k),prop=x?'x':'y';
-      target().set(prop,clamp(target().get(prop)+v*(e.shiftKey?10:1),0,(x?960:540)-target().get(x?'w':'h')));
+      const step=v*(e.shiftKey?10:1),me=target().toJSON(),all=objects().toJSON();
+      const ids=me.group&&!e.altKey?Object.keys(all).filter(id=>all[id].group===me.group):[selected];
+      doc.transact(()=>ids.forEach(id=>objects().get(id).set(prop,objects().get(id).get(prop)+step)));
     }else choose(m.list()[clamp(index()+v,0,m.pages.size-1)][0]);
   }
 }
 function duplicate(){
   if(!target())return insert(current().toJSON());
-  const o=target().toJSON();add({...o,x:Math.min(o.x+16,960-o.w),y:Math.min(o.y+16,540-o.h)});
+  const {group,lock,...o}=target().toJSON();add({...o,x:Math.min(o.x+16,960-o.w),y:Math.min(o.y+16,540-o.h)});
 }
 async function imageFile(file){
   if(!file)return;
@@ -206,11 +238,45 @@ async function imageFile(file){
   add({kind:'image',data,x:480-w/2,y:270-h/2,w,h});
 }
 
+// Imports a PowerPoint file and lists anything that could not come across.
+async function importFile(title,bytes,linkedFile){
+  const d=panel('Importing '+title+'…'),status=make('p','Reading slides…');d.append(status);
+  const {slides,report}=await (await import('./import.js')).read(bytes,(n,total)=>{status.textContent='Reading slide '+n+' of '+total+'…'});
+  if(locked)return;
+  await open({title,linked:linkedFile,slides});
+  if(!report.lost.length&&!report.notes.length)return;
+  const r=panel('Imported '+report.slides+' slide'+(report.slides>1?'s':''));
+  if(report.notes.length){const ul=make('ul');for(const n of report.notes)ul.append(make('li',n));r.append(ul)}
+  if(report.lost.length){
+    r.append(make('p','These could not be brought over. Keep the original file if you need them.'));
+    const ul=make('ul');for(const n of report.lost)ul.append(make('li',n));r.append(ul);
+  }
+  r.append(make('p','Logos and backgrounds from the slide master are locked so they stay in place. Text and shapes move together; hold Alt to move one part.'));
+  btn(row(),'OK',null,()=>r.close()).className='prime';
+}
+// Applies a text setting to the whole box, clearing per-word overrides.
+function style(k,v){
+  const t=target();if(!t)return;
+  const o=t.toJSON(),key={fill:'c',font:'f',size:'sz',bold:'b',italic:'i'}[k];
+  doc.transact(()=>{
+    if(o.kind!=='text'&&k==='fill'){t.set('fill',v);t.delete('grad');t.delete('nofill');return}
+    if(k==='align'&&o.paras){t.set('paras',o.paras.map(p=>{const {al,...rest}=p;return rest}))}
+    if(key&&o.runs){
+      // Size changes keep the relative sizes of words; other settings apply to every word.
+      const ratio=k==='size'&&o.size?v/o.size:null;
+      t.set('runs',o.runs.map(([len,st])=>{
+        const {[key]:old,...rest}=st;
+        return [len,ratio&&old?{...rest,sz:Math.round(old*ratio*10)/10}:rest];
+      }));
+    }
+    t.set(k,v);
+  });
+}
 async function drafts(){
   if(dirty)await save();
   const d=panel('Open presentation');
   btn(row(),'Import PowerPoint (.pptx)',FolderOpen,()=>$('source').click());
-  d.append(make('p','Imports editable text, basic shapes, images and notes. Check layout and formatting before replacing an original.'));
+  d.append(make('p','Imports text with its formatting, shapes, pictures, tables, charts, SmartArt, backgrounds and notes. Check the slides before replacing an original.'));
   const saved=await Promise.all((await keys()).filter(k=>String(k).startsWith(prefix)).map(async k=>[k,await get(k)]));
   for(const [k,v] of saved.sort((a,b)=>b[1].time-a[1].time)){
     const r=row();btn(r,v.title+' · '+new Date(v.time).toLocaleString(),null,()=>open(v,k));
@@ -255,8 +321,7 @@ async function browse(){
     for(const file of data.files){
       btn(row(),file.name,FolderOpen,async()=>{
         const item=await drive.openDoc(file.id);
-        const slides=await (await import('./import.js')).parse(item.bytes);
-        if(d.open&&d.contains(q))await open({title:item.title,linked:item.drive,slides});
+        if(d.open&&d.contains(q))await importFile(item.title,item.bytes,item.drive);
       });
     }
     if(data.nextPageToken){const r=row();r.id='more';btn(r,'More',null,()=>list(data.nextPageToken))}
@@ -276,7 +341,7 @@ function driveMenu(){
 }
 function ui(host){
   const app=make('div');app.className='deck';host.append(app);
-  app.innerHTML='<div class="top line" id="top"></div><div class="bar" id="bar"></div><div id="alert" role="alert" hidden></div><div class="body"><div class="rail"><div class="line" id="new"></div><div id="slides"></div></div><div class="workspace"><div class="desk"><div class="page"><canvas id="board" aria-label="Slide canvas"></canvas><div id="selection" hidden><span id="handle"></span></div><textarea id="edit" aria-label="Edit text" hidden></textarea></div></div><div class="line below" id="below"><span id="count"></span></div><textarea id="notes" rows="2" aria-label="Speaker notes" placeholder="Add speaker notes"></textarea></div></div><input type="file" id="source" accept=".pptx" hidden><input type="file" id="image" accept="image/png,image/jpeg,image/webp" hidden><dialog id="dialog"></dialog><dialog id="show"><canvas id="screen"></canvas><div class="line" id="controls"><span id="position"></span></div></dialog>';
+  app.innerHTML='<div class="top line" id="top"></div><div class="bar" id="bar"></div><div id="alert" role="alert" hidden></div><div class="body"><div class="rail"><div class="line" id="new"></div><div id="slides"></div></div><div class="workspace"><div class="desk"><div class="page"><canvas id="board" aria-label="Slide canvas"></canvas><div id="selection" hidden><span id="handle"></span></div><textarea id="edit" aria-label="Edit text" hidden></textarea></div></div><div class="line below" id="below"><span id="count"></span></div><textarea id="notes" rows="2" aria-label="Speaker notes" placeholder="Add speaker notes"></textarea></div></div><input type="file" id="source" accept=".pptx,.pptm,.ppsx,.ppsm,.potx,.potm" hidden><input type="file" id="image" accept="image/png,image/jpeg,image/webp" hidden><dialog id="dialog"></dialog><dialog id="show"><canvas id="screen"></canvas><div class="line" id="controls"><span id="position"></span></div></dialog>';
   const top=$('top'),bar=$('bar');
   $('alert').onclick=()=>$('alert').hidden=true;
   if(!roomId){
@@ -299,13 +364,13 @@ function ui(host){
   btn(bar,'Ellipse',Circle,()=>add(shape('circle',350,140,260,260,themes[theme][4])),true);
   bar.append(make('i'));
   btn(bar,'Theme',Palette,palettes);
-  const bg=make('input');bg.id='bg';bg.type='color';bg.title='Slide background';bg.onchange=()=>current().set('bg',bg.value);bar.append(bg);
+  const bg=make('input');bg.id='bg';bg.type='color';bg.title='Slide background';bg.onchange=()=>doc.transact(()=>{current().set('bg',bg.value);current().delete('bgFill')});bar.append(bg);
   const object=make('div');object.id='object';object.className='line';bar.append(object);
   object.innerHTML='<i></i><input type="color" id="fill" title="Object color"><div class="line" id="format"><select id="family" aria-label="Font"></select><input id="size" type="number" min="6" max="240" aria-label="Font size"></div>';
   fonts.forEach(f=>$('family').add(new Option(f,f)));
-  for(const [id,k] of [['fill','fill'],['family','font'],['size','size']])$(id).onchange=e=>target()?.set(k,k==='size'?clamp(+e.target.value,6,240):e.target.value);
-  for(const [k,icon] of [['bold',Bold],['italic',Italic]])btn($('format'),k,icon,()=>target().set(k,!target().get(k)),true).id=k;
-  for(const [k,icon] of [['left',AlignLeft],['center',AlignCenter],['right',AlignRight]])btn($('format'),'Align '+k,icon,()=>target().set('align',k),true);
+  for(const [id,k] of [['fill','fill'],['family','font'],['size','size']])$(id).onchange=e=>target()&&style(k,k==='size'?clamp(+e.target.value,6,240):e.target.value);
+  for(const [k,icon] of [['bold',Bold],['italic',Italic]])btn($('format'),k,icon,()=>style(k,!target().get(k)),true).id=k;
+  for(const [k,icon] of [['left',AlignLeft],['center',AlignCenter],['right',AlignRight]])btn($('format'),'Align '+k,icon,()=>style('align',k),true);
   btn(object,'Bring to front',BringToFront,()=>target().set('z',ordered(objects().toJSON()).at(-1)[1].z+1),true);
   btn(object,'Send to back',SendToBack,()=>target().set('z',ordered(objects().toJSON())[0][1].z-1),true);
   btn(object,'Duplicate object',Copy,duplicate,true);btn(object,'Delete object',Trash2,()=>objects().delete(selected),true);
@@ -315,14 +380,15 @@ function ui(host){
   btn(below,'Move slide down',ArrowDown,()=>m.move(page,index()+1),true);
   btn(below,'Duplicate slide',Copy,()=>insert(current().toJSON()),true);
   btn(below,'Delete slide',Trash2,()=>{if(m.pages.size===1)throw Error('Keep at least one slide.');const i=index();m.pages.delete(page);choose(m.list()[Math.max(0,i-1)][0])},true);
+  btn(below,'Hide slide in slideshow',EyeOff,()=>{const s=current();if(s.get('hidden'))s.delete('hidden');else s.set('hidden',true)},true).id='hide';
   btn(below,'Notes',StickyNote,()=>{$('notes').hidden=!$('notes').hidden});
   btn(below,'Present from here',Maximize,()=>present(index()),true);
-  btn($('controls'),'Previous',ChevronLeft,()=>present(showIndex-1),true);
+  btn($('controls'),'Previous',ChevronLeft,()=>present(showIndex-1,-1),true);
   btn($('controls'),'Next',ChevronRight,()=>present(showIndex+1),true);
   btn($('controls'),'Exit slideshow',X,()=>$('show').close(),true);
   $('screen').onclick=()=>present(showIndex+1);
   $('show').onclose=()=>{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
-  $('source').onchange=run(async e=>{const file=e.target.files[0];e.target.value='';if(file)await open({title:file.name.replace(/\.pptx$/i,''),slides:await (await import('./import.js')).parse(await file.arrayBuffer())})});
+  $('source').onchange=run(async e=>{const file=e.target.files[0];e.target.value='';if(file)await importFile(file.name.replace(/\.(pptx|pptm|ppsx|ppsm|potx|potm)$/i,''),await file.arrayBuffer())});
   $('image').onchange=run(async e=>{const file=e.target.files[0];e.target.value='';await imageFile(file)});
   pointers();addEventListener('keydown',keysDown,true);
 }

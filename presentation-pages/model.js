@@ -6,7 +6,8 @@ function node(source){
   const m=new Y.Map();
   for(const [k,v] of Object.entries(source)){
     if(k==='text'||k==='notes')m.set(k,new Y.Text(v));
-    else m.set(k,v&&typeof v==='object'?node(v):v);
+    // Arrays (runs, paragraph settings, gradient stops, paths) are stored as plain values.
+    else m.set(k,v&&typeof v==='object'&&!Array.isArray(v)?node(v):v);
   }
   return m;
 }
