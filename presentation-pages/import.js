@@ -441,7 +441,16 @@ function rawBox(xfrm){
 }
 
 // Image handling: decodes, crops and stores pictures as data URLs.
+// Older Office pictures (EMF/WMF, often pasted Excel ranges or Visio drawings) are drawn with
+// emf-converter, which is only loaded when a deck contains one.
+async function metafile(bytes){
+  const {convertMetafileToDataUrl}=await import('emf-converter');
+  const url=await convertMetafileToDataUrl(bytes,{maxWidth:2048,maxHeight:2048});
+  if(!url)throw new Error('metafile');
+  const img=new Image();img.src=url;await img.decode();return img;
+}
 async function decode(bytes,path){
+  if(/\.(emf|wmf|emz|wmz)$/i.test(path))return metafile(bytes);
   const type=/\.svg$/i.test(path)?'image/svg+xml':/\.png$/i.test(path)?'image/png':/\.gif$/i.test(path)?'image/gif':/\.bmp$/i.test(path)?'image/bmp':/\.webp$/i.test(path)?'image/webp':'image/jpeg';
   const blob=new Blob([bytes],{type});
   if(type==='image/svg+xml'){
@@ -466,7 +475,7 @@ async function picture(reader,part,blip,opts={}){
 }
 async function media(reader,path,opts={}){
   const ext=(path.split('.').pop()||'').toLowerCase();
-  if(['emf','wmf','tif','tiff','wdp','jxr','pict'].includes(ext)){reader.skip(ext.toUpperCase()+' picture');return null}
+  if(['tif','tiff','wdp','jxr','pict'].includes(ext)){reader.skip(ext.toUpperCase()+' picture');return null}
   const crop=opts.crop||[0,0,0,0];
   const key=[path,crop.join(','),opts.gray,opts.bright,opts.contrast,opts.alpha,opts.duo,opts.clear,Math.round(opts.w||0),Math.round(opts.h||0)].join('|');
   if(!reader.images.has(key))reader.images.set(key,(async()=>{
