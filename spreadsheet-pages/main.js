@@ -1,4 +1,6 @@
-import {shareButton} from "../live/client.js";
+import * as Y from 'yjs';
+import {shareButton,roomId,connect} from "../live/client.js";
+import {share} from './live.js';
 import {engine} from './engine.js';
 import {parse, excel, flat} from './formats.js';
 import {charts} from './charts.js';
@@ -8,8 +10,8 @@ import './style.css';
 
 const root=document.getElementById('root');
 const by=id=>document.getElementById(id);
-let api,book,graphs,linked,prefix,key,timer,locked=false,dirty=false,revision=0;
-const title=()=>by('title').value.trim()||'Untitled spreadsheet';
+let api,book,graphs,linked,prefix,key,timer,stop,shared,live,locked=false,dirty=false,revision=0;
+const title=()=>((shared?shared.getMap('meta').get('title'):by('title').value)||'').trim()||'Untitled spreadsheet';
 function report(err){
   by('problem').hidden=false;
   by('problem').textContent=err.message||String(err);
@@ -47,6 +49,7 @@ function download(data,ext){
 }
 function changed(){
   if(locked)return;
+  if(live)return live.charts();
   dirty=true;revision++;
   by('state').textContent='Saving…';
   clearTimeout(timer);
@@ -167,13 +170,19 @@ function driveMenu(){
   }));
   row(button('Disconnect',()=>{drive.disconnect();driveMenu()}));
 }
-export async function mount(email){
-  prefix='cm-spreadsheet:'+email+':';
-  root.innerHTML='<div class="sheet-app"><div class="sheet-tools"><strong>Spreadsheet</strong><input id="title" aria-label="Spreadsheet title" maxlength="180"><span role="status" id="state"></span></div><div id="problem" role="alert" hidden></div><div class="sheet-body"><div id="grid"></div><aside id="charts" aria-label="Charts" hidden></aside></div><dialog id="panel"></dialog><input type="file" id="source" accept=".xlsx,.csv" hidden></div>';
-  const tools=root.querySelector('.sheet-tools');
-  for(const [label,fn] of Object.entries({New:()=>open(),Open:drafts,Save:async()=>{await finish();await save()},Charts:()=>graphs.toggle(),Excel:()=>exportFile('xlsx'),Export:exportsMenu,'Google Drive':driveMenu}))tools.append(button(label,fn));
+// The same editor serves local files and live shared copies. A shared copy
+// has no local file buttons: its name, people and Save local copy are in the
+// live bar above.
+function ui(host){
+  host.insertAdjacentHTML('beforeend','<div class="sheet-app"><div class="sheet-tools"><strong>Spreadsheet</strong></div><div id="problem" role="alert" hidden></div><div class="sheet-body"><div id="grid"></div><aside id="charts" aria-label="Charts" hidden></aside></div><dialog id="panel"></dialog><input type="file" id="source" accept=".xlsx,.csv" hidden></div>');
+  const tools=host.querySelector('.sheet-tools');
+  const views={Charts:()=>graphs.toggle(),Excel:()=>exportFile('xlsx'),Export:exportsMenu};
+  if(!roomId)tools.insertAdjacentHTML('beforeend','<input id="title" aria-label="Spreadsheet title" maxlength="180"><span role="status" id="state"></span>');
+  const actions=roomId?views:{New:()=>open(),Open:drafts,Save:async()=>{await finish();await save()},...views,'Google Drive':driveMenu};
+  for(const [label,fn] of Object.entries(actions))tools.append(button(label,fn));
+  if(roomId)return;
   tools.lastChild.className='primary';
-  shareButton(tools,async()=>{await finish();await save();return {title:title(),data:book.save()}});
+  shareButton(tools,async()=>{await finish();await save();return {title:title(),data:book.save(),charts:graphs.list}});
   by('title').oninput=changed;
   by('source').onchange=run(async e=>{
     const file=e.target.files[0];e.target.value='';
@@ -181,6 +190,24 @@ export async function mount(email){
     const data=await parse(await file.arrayBuffer(),/\.csv$/i.test(file.name));
     await open({title:file.name.replace(/\.(xlsx|csv)$/i,''),data});
   });
+}
+export async function mount(email){
+  prefix='cm-spreadsheet:'+email+':';
+  if(roomId){
+    stop=connect(Y,email,(doc,host,seed)=>{
+      shared=doc;ui(host);
+      graphs=charts({host:by('charts'),book:()=>book,changed:()=>changed(),report});
+      api=engine();
+      live=share({doc,seed,api,book:()=>book,setBook:b=>{book=b},graphs,panel:by('charts'),edited:()=>graphs.refresh()});
+    },async name=>{
+      await finish();
+      await set(prefix+crypto.randomUUID(),{title:name,data:book.save(),charts:graphs.list,time:Date.now()});
+      alert('Saved on this device. Use My files → Open to export the copy or save it to Google Drive.');
+    });
+    addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();e.stopPropagation()}},true);
+    return;
+  }
+  ui(root);
   graphs=charts({host:by('charts'),book:()=>book,changed:()=>changed(),report});
   api=engine();await open();
   addEventListener('keydown',e=>{
@@ -194,7 +221,8 @@ export async function mount(email){
 export function lock(){
   locked=true;clearTimeout(timer);drive.disconnect();
   by('panel')?.close();
-  graphs?.dispose();
+  graphs?.dispose();live?.dispose();
   if(book)api.disposeUnit(book.getId());
+  book=null;stop?.();
   root.replaceChildren();
 }

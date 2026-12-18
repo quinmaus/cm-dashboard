@@ -152,7 +152,7 @@ function palettes(){
       doc.transact(()=>{
         function recolor(map,k){const j=themes[theme].indexOf(map.get(k));if(j>0)map.set(k,p[j])}
         recolor(current(),'bg');objects().forEach(o=>recolor(o,'fill'));
-      });theme=i;changed();d.close();
+      });theme=i;if(roomId)doc.getMap('meta').set('theme',i);changed();d.close();
     });
     for(const c of p.slice(1)){const sample=make('span');sample.style.cssText='width:24px;height:24px;border-radius:50%;background:'+c;b.append(sample)}
   }
@@ -285,7 +285,7 @@ function ui(host){
     btn(top,'New',Plus,()=>open());btn(top,'Open',FolderOpen,drafts);btn(top,'Save',Save,save,true);
     btn(top,'Google Drive',Cloud,driveMenu);
     shareButton(top,async()=>{
-      await save();const data={title:name(),slides:m.slides()};
+      await save();const data={title:name(),slides:m.slides(),theme};
       if(new TextEncoder().encode(JSON.stringify(data)).length>1300000)throw Error('This deck is too large to share live. Reduce image sizes or split it into smaller decks.');
       return data;
     });
@@ -331,6 +331,10 @@ export async function mount(email){
   if(roomId){
     stop=connect(Y,email,(shared,host,seed)=>{
       doc=shared;ui(host);m=model(doc,seed?.slides,changed);choose(m.list()[0]?.[0]);
+      // Everyone in a shared deck uses the same theme for new slides and objects.
+      const meta=doc.getMap('meta');
+      if(seed&&!meta.has('theme'))meta.set('theme',seed.theme||0);
+      const follow=()=>{theme=meta.get('theme')||0};follow();meta.observe(follow);
     },async title=>{
       await set(prefix+uid(),{title,slides:m.slides(),time:Date.now(),theme});
       alert('Saved on this device. Open the local copy from My files to save to Google Drive.');
