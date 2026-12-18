@@ -68,7 +68,7 @@ function doPost(event) {
     const raw = event && event.postData && event.postData.contents;
     if (!raw || raw.length > 4096) throw new Error("Invalid request.");
     const { app, token, verifier, action, value } = JSON.parse(raw);
-    if (!["login", "checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "document", "spreadsheet", "presentation"].includes(app)) throw new Error("Invalid application.");
+    if (!["login", "checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "document", "spreadsheet", "presentation"].includes(app)) throw new Error("Invalid application.");
     if (typeof action !== "string") throw new Error("Invalid request.");
     if (app === "schedule" && ["poll-read", "poll-submit"].includes(action)) {
       const pollClaims = token ? verifySession_(token, app) : undefined;
@@ -138,7 +138,7 @@ function doPost(event) {
       } else if (action === "app-session") {
         const target = value?.target;
         if (app !== "login" || !claims.sid || typeof isChecklistApi_ !== "function" || !isChecklistApi_() ||
-            !["checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "document", "spreadsheet", "presentation"].includes(target)) throw new Error("Invalid app session request.");
+            !["checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "document", "spreadsheet", "presentation"].includes(target)) throw new Error("Invalid app session request.");
         checklistSession_(claims, action);
         if (target === "presentation" && value.challenge !== undefined) {
           if (!/^[a-f0-9]{64}$/.test(value.challenge)) throw new Error("Start sign-in from Presentation again.");
@@ -169,6 +169,13 @@ function doPost(event) {
         checklistSession_(claims, action);
         response = action === "account" ? { email: claims.email } :
           action === "signout" ? {} : inventoryRequest_(claims, action, value);
+      } else if (app === "money") {
+        if (action === "account" || action === "signout") {
+          checklistSession_(claims, action);
+          response = action === "account" ? { email: claims.email } : {};
+        } else if (action.startsWith("everyday-") && action !== "everyday-groceries" && action !== "everyday-complete") {
+          response = everydayRequest_(claims, action, value, "money");
+        } else throw new Error("Invalid Money action.");
       } else if (app === "email" || app === "document" || app === "spreadsheet" || app === "presentation") {
         if (!["account", "signout"].includes(action)) throw new Error("Invalid " + app[0].toUpperCase() + app.slice(1) + " action.");
         checklistSession_(claims, action);

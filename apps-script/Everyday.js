@@ -60,7 +60,8 @@ function everydayItem_(input, current, email, store) {
     reference: calendarText_(input.reference || "", 120) };
 }
 
-function everydayRequest_(claims, action, value = {}) {
+// only: "money" when the request comes from the Money app, which can't read or change Home records.
+function everydayRequest_(claims, action, value = {}, only) {
   if (typeof isChecklistApi_ !== "function" || !isChecklistApi_()) throw new Error("Money and Home are unavailable.");
   checklistSession_(claims, action);
   const store = PropertiesService.getScriptProperties();
@@ -75,9 +76,9 @@ function everydayRequest_(claims, action, value = {}) {
   if (action === "everyday-list") {
     const access = {
       money: platformCanUse_(claims.email, "money", claims),
-      home: platformCanUse_(claims.email, "home", claims)
+      home: !only && platformCanUse_(claims.email, "home", claims)
     };
-    if (!access.money && !access.home) platformAccess_(claims.email, "money", claims);
+    if (only || (!access.money && !access.home)) platformAccess_(claims.email, "money", claims);
     const records = Object.entries(store.getProperties()).filter(([key]) => key.startsWith(prefix))
       .map(([, json]) => JSON.parse(json)).filter(item => item.type !== "grocery-transfer" && access[everydayApp_(item.type)]);
     const preferences = access.money ? JSON.parse(store.getProperty(settingsKey) || '{"showBillTitles":false}') : {};
@@ -90,6 +91,7 @@ function everydayRequest_(claims, action, value = {}) {
     if (!scheduleId_(value.id)) throw new Error("Choose a valid item.");
     const key = prefix + value.id;
     const item = JSON.parse(store.getProperty(key) || "null");
+    if (only && everydayApp_(item?.type || value.type) !== only) throw new Error("This item is unavailable.");
     platformAccess_(claims.email, everydayApp_(item?.type || value.type), claims);
     if (action === "everyday-save") {
       if ((item?.revision || null) !== (value.revision || null)) {

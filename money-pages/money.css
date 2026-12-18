@@ -1,0 +1,17 @@
+.money { max-width: 78rem; width: 100%; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+.money-heading, .money-toolbar, .money-actions { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; justify-content: space-between; }
+.money h1 { margin: .35em 0; }
+.money-toolbar { margin-block: 1rem; align-items: end; justify-content: flex-start; }
+.money label { display: grid; gap: .3rem; min-width: 0; }
+.money label.money-check { display: flex; align-items: center; gap: .4rem; }
+.money-actions { justify-content: flex-start; margin-block: .65rem; }
+.money-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: .85rem; }
+.money .card { min-width: 0; align-self: start; padding: 1rem; }
+.money .card h2 { margin-top: 0; font-size: 1.15rem; }
+.money .card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .65rem; }
+.money .card li p { margin-block: .25rem; }
+.money .card li:target, .money .card li.highlight { outline: 2px solid currentColor; outline-offset: .35rem; border-radius: .25rem; }
+.money-totals p { margin-block: .2rem; }
+#editor { width: min(38rem, calc(100% - 2rem)); }
+#editor-form, #editor-fields { display: grid; gap: .75rem; }
+#editor-status:empty, #status:empty { display: none; }

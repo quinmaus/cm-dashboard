@@ -391,6 +391,20 @@ const doneMaintenance = { id: maintenance.id, entryId: crypto.randomUUID(), occu
 assert.equal(daily("complete", doneMaintenance).item.day, shiftDay(today, 30));
 assert.equal(daily("complete", doneMaintenance).item.day, shiftDay(today, 30));
 assert.equal(daily("list").items.filter(item => item.type === "completion").length, 1);
+const moneySession = call({ app: "login", token: ownerLogin, action: "app-session", value: { target: "money" } });
+const money = (action, value) => call({ app: "money", token: moneySession.token, action: "everyday-" + action, value });
+assert.equal(call({ app: "money", token: moneySession.token, action: "account" }).email, "space-owner@example.com");
+assert.ok(money("list").items.some(item => item.id === bill.id));
+assert.ok(money("list").items.every(item => ["bill", "goal", "spending", "payment", "contribution"].includes(item.type)));
+assert.equal(money("list").tasks.length, 0);
+const spend = { id: crypto.randomUUID(), type: "spending", title: "Groceries", day: today, amount: 4200, category: "Food" };
+assert.equal(money("save", spend).item.category, "Food");
+assert.ok(daily("list").items.some(item => item.id === spend.id));
+assert.match(money("save", { ...maintenance, id: crypto.randomUUID() }).error, /unavailable/);
+assert.match(money("complete", doneMaintenance).error, /Invalid Money action/);
+assert.match(money("groceries", transfer).error, /Invalid Money action/);
+assert.match(call({ app: "money", token: ownerLogin, action: "everyday-list" }).error, /Sign in/);
+console.log("Passed: Money app sessions see and change only money records.");
 console.log("Passed: Phase 4 bill rollover, private money and preferences, savings, shared ingredients, and maintenance history.");
 
 const fileGrant = token => call({ app: "login", token, action: "files-grant" });

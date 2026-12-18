@@ -4,7 +4,7 @@
   if (!window.cmSession) return;
   const appLinks = [
     ["cal", "Calendar"], ["checklist", "Checklist"], ["messaging", "Messages"], ["schedule", "Schedule"],
-    ["email", "Email"], ["motivation", "Motivation"], ["inventory", "Home Inventory"], ["document", "Document"], ["spreadsheet", "Spreadsheet"], ["presentation", "Presentation"]
+    ["email", "Email"], ["motivation", "Motivation"], ["inventory", "Home Inventory"], ["money", "Money"], ["document", "Document"], ["spreadsheet", "Spreadsheet"], ["presentation", "Presentation"]
   ];
   function renderNavigation(result) {
     const navigation = document.querySelector(".site-links");

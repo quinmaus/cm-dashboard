@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="styles.css?v=sidebar-alignment">
   <script src="config.js?v=gmail-send" defer></script>
   <script src="session.js?v=sidebar-access" defer></script>
-  <script src="appearance.js?v=presentation" defer></script>
+  <script src="appearance.js?v=money-app" defer></script>
   <script src="checklist.js?v=admin1" defer></script>
   <script src="gmail.js" defer></script>
   <script src="messaging.js?v=gmail-send" defer></script>
@@ -18,7 +18,7 @@
   <script src="today.js?v=app-access" defer></script>
   <script src="spaces.js?v=phase4" defer></script>
   <script src="planning.js?v=link-picker" defer></script>
-  <script src="everyday.js?v=inventory-link" defer></script>
+  <script src="everyday.js?v=money-app" defer></script>
   <script src="files.js?v=move-path" defer></script>
   <script src="login.js?v=presentation-handoff" defer></script>
   <link rel="stylesheet" href="theme.css?v=workspace">
@@ -43,7 +43,6 @@
         <summary>More</summary>
         <a href="#spaces" id="spaces-nav" data-requires-app="spaces" hidden>Group Spaces</a>
         <a href="#planning" id="planning-nav" data-requires-app="planning" hidden>Notes &amp; Routines</a>
-        <a href="#money" id="money-nav" data-requires-app="money" hidden>Money Tracker</a>
         <a href="#home-errands" id="home-nav" data-requires-app="home" hidden>Home &amp; Errands</a>
         <a href="#files" id="files-nav" data-requires-app="files" hidden>Files</a>
       </details>
@@ -178,15 +177,6 @@
               <button id="planning-close" type="button">Close</button>
             </form>
           </dialog>
-        </section>
-        <section class="card workspace-panel" id="money" data-requires-app="money" aria-labelledby="money-heading" hidden>
-          <h2 id="money-heading">Money Tracker</h2>
-          <p>Personal · US dollars</p>
-          <div id="money-actions"></div>
-          <label>Month <input id="money-month" type="month"></label>
-          <label><input id="money-show-titles" type="checkbox"> Show bill names on Today</label>
-          <p id="money-status" role="status"></p>
-          <div id="money-items"></div>
         </section>
         <section class="card workspace-panel" id="home-errands" data-requires-app="home" aria-labelledby="home-heading" hidden>
           <h2 id="home-heading">Home &amp; Errands</h2>

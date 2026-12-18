@@ -8,6 +8,7 @@ const allowed = new Map([
   ["https://email.charlesmaus.com", "email"],
   ["https://motivation.charlesmaus.com", "motivation"],
   ["https://inventory.charlesmaus.com", "inventory"],
+  ["https://money.charlesmaus.com", "money"],
   ["https://document.charlesmaus.com", "document"],
   ["https://spreadsheet.charlesmaus.com", "spreadsheet"],
   ["https://presentation.charlesmaus.com", "presentation"]
