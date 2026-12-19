@@ -4,8 +4,9 @@
   if (!window.cmSession) return;
   const appLinks = [
     ["cal", "Calendar"], ["checklist", "Checklist"], ["messaging", "Messages"], ["schedule", "Schedule"],
-    ["email", "Email"], ["motivation", "Motivation"], ["inventory", "Home Inventory"], ["money", "Money"], ["document", "Document"], ["spreadsheet", "Spreadsheet"], ["presentation", "Presentation"]
+    ["email", "Email"], ["motivation", "Motivation"], ["inventory", "Home Inventory"], ["home", "Home & Errands"], ["money", "Money"], ["document", "Document"], ["spreadsheet", "Spreadsheet"], ["presentation", "Presentation"]
   ];
+  const hosts = { planning: "notes", home: "errands" };
   function renderNavigation(result) {
     const navigation = document.querySelector(".site-links");
     if (!navigation || !result?.appAccess) return;
@@ -18,7 +19,7 @@
         continue;
       }
       const link = existing || document.createElement("a");
-      link.href = anchor ? "https://login.charlesmaus.com/#" + anchor : "https://" + app + ".charlesmaus.com/";
+      link.href = anchor ? "https://login.charlesmaus.com/#" + anchor : "https://" + (hosts[app] || app) + ".charlesmaus.com/";
       link.textContent = title;
       link.dataset.appLink = app;
       link.title = result.appAccess[app] ? "" : "Temporarily restricted";

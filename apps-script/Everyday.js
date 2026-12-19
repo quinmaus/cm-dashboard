@@ -60,7 +60,7 @@ function everydayItem_(input, current, email, store) {
     reference: calendarText_(input.reference || "", 120) };
 }
 
-// only: "money" when the request comes from the Money app, which can't read or change Home records.
+// only: "money" or "home" when the request comes from the Money or Home & Errands app, which see only their own records.
 function everydayRequest_(claims, action, value = {}, only) {
   if (typeof isChecklistApi_ !== "function" || !isChecklistApi_()) throw new Error("Money and Home are unavailable.");
   checklistSession_(claims, action);
@@ -75,10 +75,11 @@ function everydayRequest_(claims, action, value = {}, only) {
   }
   if (action === "everyday-list") {
     const access = {
-      money: platformCanUse_(claims.email, "money", claims),
-      home: !only && platformCanUse_(claims.email, "home", claims)
+      money: only !== "home" && platformCanUse_(claims.email, "money", claims),
+      home: only !== "money" && platformCanUse_(claims.email, "home", claims)
     };
-    if (only || (!access.money && !access.home)) platformAccess_(claims.email, "money", claims);
+    if (only) platformAccess_(claims.email, only, claims);
+    else if (!access.money && !access.home) platformAccess_(claims.email, "money", claims);
     const records = Object.entries(store.getProperties()).filter(([key]) => key.startsWith(prefix))
       .map(([, json]) => JSON.parse(json)).filter(item => item.type !== "grocery-transfer" && access[everydayApp_(item.type)]);
     const preferences = access.money ? JSON.parse(store.getProperty(settingsKey) || '{"showBillTitles":false}') : {};
