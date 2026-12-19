@@ -64,3 +64,13 @@ body.admin-page { display: block; }
 @media (min-width: 48rem) {
   #admin-controls:not([hidden]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); }
 }
+
+.permission-list { margin: .5rem 0 0; padding-left: 1.2rem; }
+.permission-list li { margin: 0 0 .55rem; }
+.level-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .75rem; }
+.level-panel { padding: .85rem 1rem; border: 1px solid var(--line); border-radius: .7rem; }
+.level-panel.current { border-width: 2px; }
+.level-panel h3 { margin: 0 0 .35rem; font-size: 1.05rem; }
+.level-panel > p { margin: 0; font-size: .92rem; opacity: .8; }
+#my-permissions-list { columns: 2 18rem; column-gap: 2rem; }
+#my-permissions-list li { break-inside: avoid; }

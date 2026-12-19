@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Administration | CM Apps</title>
   <link rel="stylesheet" href="theme.css?v=workspace">
-  <link rel="stylesheet" href="admin.css?v=app-matrix">
+  <link rel="stylesheet" href="admin.css?v=levels">
   <script src="config.js" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
   <script src="appearance.js?v=presentation" defer></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="admin.js?v=presentation" defer></script>
+  <script src="admin.js?v=levels" defer></script>
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body class="admin-page">
@@ -20,6 +20,11 @@
     <p id="signed-in-role" hidden></p>
     <p id="admin-status" role="status">Checking administrator access…</p>
     <div id="admin-controls" hidden>
+      <section class="card admin-wide" id="my-permissions" hidden>
+        <h2>Your permissions</h2>
+        <p id="my-permissions-summary"></p>
+        <ul id="my-permissions-list" class="permission-list"></ul>
+      </section>
       <section class="card admin-wide" id="system-availability" hidden>
         <h2>CM Apps availability</h2>
         <p id="system-status"></p>
@@ -77,6 +82,11 @@
           <p id="administrator-role-status" role="status"></p>
           <button class="primary" id="save-administrator-level">Save administrator level</button>
         </form>
+      </section>
+      <section class="card admin-wide" id="admin-levels" hidden>
+        <h2>What each level can do</h2>
+        <p>Everyone can only manage accounts below their own level, and nobody can change their own account here.</p>
+        <div id="admin-level-list" class="level-grid"></div>
       </section>
       <section class="card admin-wide" id="admin-audit" hidden>
         <h2>Administrator activity</h2>

@@ -18,6 +18,76 @@ let auditCursor;
 let signedInEmail = "";
 const roleName = value => value === -1 ? "Invitation reviewer" : "Level " + value;
 
+// Mirrors the checks in apps-script/PlatformAdmin.js. Each level adds to the one before it.
+const levelPermissions = [
+  { level: -1, title: "Invitation reviewer", adds: [
+    "See pending invitation requests",
+    "Approve or decline invitation requests"] },
+  { level: 1, title: "Level 1", adds: [
+    "Open user accounts and see their app access",
+    "See pending invitation requests",
+    "Temporarily restrict or restore a person’s access to apps",
+    "Sign a person out of every device (revoke sessions)"] },
+  { level: 2, title: "Level 2", adds: [
+    "Invite people to apps",
+    "Approve or decline invitation requests",
+    "Temporarily disable up to two apps for everyone"] },
+  { level: 3, title: "Level 3", adds: [
+    "Remove a person’s app invitations",
+    "Temporarily disable or re-enable all of CM Apps",
+    "Keep using Administration while CM Apps is disabled"] },
+  { level: 4, title: "Level 4", adds: [
+    "See this list of what each level can do",
+    "See all administrators and their levels",
+    "Make a regular account a Level 1 or Level 2 administrator",
+    "See, refresh and export the administrator activity log to Google Sheets",
+    "See exported activity logs, which are shared with other Level 4 administrators"] },
+  { level: 5, title: "Owner", adds: [
+    "Make anyone an invitation reviewer or Level 1 to 4 administrator, change any role, or remove it",
+    "Ban or unban accounts",
+    "Delete accounts and allow deleted accounts to be created again",
+    "Disable any number of apps at once",
+    "Manage administrators at every level"] }
+];
+
+function permissionsFor(value) {
+  if (value === -1) return levelPermissions[0].adds;
+  const seen = new Set();
+  return levelPermissions.filter(entry => entry.level > 0 && entry.level <= value)
+    .flatMap(entry => entry.adds).filter(item => !seen.has(item) && seen.add(item));
+}
+
+function listItems(items) {
+  return items.map(text => {
+    const item = document.createElement("li");
+    item.textContent = text;
+    return item;
+  });
+}
+
+function showPermissions(value) {
+  byId("my-permissions-summary").textContent = value === 5 ? "You are the Owner and can do everything in Administration." :
+    "You are " + (value === -1 ? "an invitation reviewer" : "a " + roleName(value) + " administrator") + ". You can:";
+  byId("my-permissions-list").replaceChildren(...listItems(permissionsFor(value)));
+  byId("my-permissions").hidden = false;
+  byId("admin-levels").hidden = value < 4;
+  if (value < 4) return;
+  byId("admin-level-list").replaceChildren(...levelPermissions.map(entry => {
+    const panel = document.createElement("section");
+    panel.className = "level-panel" + (entry.level === value ? " current" : "");
+    const heading = document.createElement("h3");
+    heading.textContent = entry.title + (entry.level === value ? " (you)" : "");
+    const intro = document.createElement("p");
+    intro.textContent = entry.level === -1 ? "Can only:" : entry.level === 1 ? "Can:" :
+      "Everything " + (entry.level === 2 ? "Level 1" : levelPermissions.find(e => e.level === entry.level - 1).title) + " can do, plus:";
+    const list = document.createElement("ul");
+    list.className = "permission-list";
+    list.append(...listItems(entry.adds));
+    panel.append(heading, intro, list);
+    return panel;
+  }));
+}
+
 function accountRestriction(address, editingRole = false) {
   const normalized = address.trim().toLowerCase();
   if (normalized === signedInEmail) return "You can’t edit your own account in Administration.";
@@ -103,6 +173,7 @@ async function refresh() {
   byId("signed-in-role").textContent = owner ? "Signed in as Owner" :
     "Signed in as " + roleName(reviewer ? -1 : level) + (reviewer ? "" : " administrator");
   byId("signed-in-role").hidden = false;
+  showPermissions(owner ? 5 : reviewer ? -1 : level);
   maintenance = data.maintenance;
   accounts = data.accounts || [];
   const requests = data.invitationRequests || [];
