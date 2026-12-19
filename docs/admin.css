@@ -74,3 +74,5 @@ body.admin-page { display: block; }
 .level-panel > p { margin: 0; font-size: .92rem; opacity: .8; }
 #my-permissions-list { columns: 2 18rem; column-gap: 2rem; }
 #my-permissions-list li { break-inside: avoid; }
+#rejection-control { margin: 0 0 1rem; }
+#clear-all-rejections { margin-top: .5rem; }

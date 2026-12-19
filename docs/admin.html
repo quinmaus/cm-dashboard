@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Administration | CM Apps</title>
   <link rel="stylesheet" href="theme.css?v=workspace">
-  <link rel="stylesheet" href="admin.css?v=levels">
+  <link rel="stylesheet" href="admin.css?v=rejections">
   <script src="config.js" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
   <script src="appearance.js?v=presentation" defer></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="admin.js?v=levels" defer></script>
+  <script src="admin.js?v=rejections" defer></script>
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body class="admin-page">
@@ -42,6 +42,7 @@
         <label>Account email <input form="user-policy" type="email" name="email" list="known-accounts" maxlength="254" required></label>
         <datalist id="known-accounts"></datalist>
         <p id="account-state" role="status"></p>
+        <p id="rejection-control" hidden><span id="rejected-apps"></span> <button type="button" id="clear-rejections">Clear rejections</button></p>
         <form id="user-policy">
           <fieldset id="account-apps">
             <legend>App access</legend>
@@ -66,6 +67,7 @@
       <section class="card" id="invitation-requests">
         <h2>Invitation requests</h2>
         <ul id="invitation-request-list"></ul>
+        <button type="button" id="clear-all-rejections" hidden>Clear rejections for every account</button>
       </section>
       <section class="card admin-wide" id="admin-roles" hidden>
         <h2>Administrators</h2>

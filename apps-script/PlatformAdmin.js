@@ -272,7 +272,7 @@ function platformAdmin_(actor, action, value = {}) {
         invitationRequests,
         accounts: [...accounts.values()].filter(account => !checklistIsAdmin_(account.email))
         .map(({ generation, ...account }) => ({ ...account, adminLevel: platformAccountLevel_(account),
-          searchEligible: platformSearchEligible_(account.email) }))
+          searchEligible: platformSearchEligible_(account.email), rejectedApps: platformRejectedApps_(records, account.email) }))
         .sort((a, b) => a.email.localeCompare(b.email)), paused: JSON.parse(store.getProperty(PLATFORM_PAUSED_KEY) || "[]") };
     }
     if (action === "platform-admin-pause") {
@@ -283,6 +283,18 @@ function platformAdmin_(actor, action, value = {}) {
       store.setProperties({ [PLATFORM_PAUSED_KEY]: JSON.stringify(paused),
         ...platformAuditEntry_(actor, "Changed app availability", "", { previous, paused }) });
       return {};
+    }
+    if (action === "platform-admin-clear-all-rejections") {
+      if (level < 4) throw new Error("Level 4 administrator access is required.");
+      const updates = {};
+      for (const [key, json] of Object.entries(store.getProperties())) {
+        if (!key.startsWith(PLATFORM_REQUEST_PREFIX)) continue;
+        const cleared = platformClearedRejection_(json);
+        if (cleared) updates[key] = cleared;
+      }
+      const cleared = Object.keys(updates).length;
+      store.setProperties({ ...updates, ...platformAuditEntry_(actor, "Cleared all invitation rejections", "", { cleared }) });
+      return { cleared };
     }
     const email = typeof value.email === "string" ? value.email.trim() : "";
     if (email.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email) ||
@@ -363,6 +375,18 @@ function platformAdmin_(actor, action, value = {}) {
       const fresh = { email: account.email, generation: Utilities.getUuid() };
       store.setProperties({ [key]: JSON.stringify(fresh),
         ...platformAuditEntry_(actor, "Allowed account recreation", account.email) });
+    } else if (action === "platform-admin-clear-rejections") {
+      if (level < 3) throw new Error("Level 3 administrator access is required.");
+      if (value.app !== undefined && !Object.hasOwn(PLATFORM_INVITABLE, value.app)) throw new Error("Choose an invite-only app.");
+      const updates = {};
+      for (const app of value.app ? [value.app] : Object.keys(PLATFORM_INVITABLE)) {
+        const requestKey = platformRequestKey_(account.email, app);
+        const cleared = platformClearedRejection_(store.getProperty(requestKey));
+        if (cleared) updates[requestKey] = cleared;
+      }
+      const cleared = Object.keys(updates).map(requestKey => requestKey.slice(requestKey.lastIndexOf(".") + 1));
+      store.setProperties({ ...updates, ...platformAuditEntry_(actor, "Cleared invitation rejections", account.email,
+        { apps: cleared }) });
     } else if (action === "platform-admin-revoke") {
       account.generation = Utilities.getUuid();
       store.setProperties({ [key]: JSON.stringify(account), ...platformAuditEntry_(actor, "Revoked sessions", account.email) });
@@ -371,6 +395,19 @@ function platformAdmin_(actor, action, value = {}) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function platformClearedRejection_(json) {
+  const request = JSON.parse(json || "{}");
+  if (request.previouslyRejected !== true && request.status !== "declined") return null;
+  return JSON.stringify({ ...request, status: request.status === "declined" ? "" : request.status, previouslyRejected: false });
+}
+
+function platformRejectedApps_(records, email) {
+  return Object.keys(PLATFORM_INVITABLE).filter(app => {
+    const json = records[platformRequestKey_(email, app)];
+    return Boolean(json && platformClearedRejection_(json));
+  });
 }
 
 function platformInvitationUpdates_(store, account, updates) {

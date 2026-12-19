@@ -35,11 +35,13 @@ const levelPermissions = [
   { level: 3, title: "Level 3", adds: [
     "Remove a person’s app invitations",
     "Temporarily disable or re-enable all of CM Apps",
-    "Keep using Administration while CM Apps is disabled"] },
+    "Keep using Administration while CM Apps is disabled",
+    "Clear a person’s invitation rejections so they can request again"] },
   { level: 4, title: "Level 4", adds: [
     "See this list of what each level can do",
     "See all administrators and their levels",
     "Make a regular account a Level 1 or Level 2 administrator",
+    "Clear invitation rejections for every account at once",
     "See, refresh and export the administrator activity log to Google Sheets",
     "See exported activity logs, which are shared with other Level 4 administrators"] },
   { level: 5, title: "Owner", adds: [
@@ -163,6 +165,9 @@ function showAccount() {
   byId("revoke").disabled = Boolean(restriction);
   byId("delete-account").disabled = Boolean(restriction) || !account || Boolean(account.deleted);
   byId("allow-recreation").hidden = !owner || Boolean(restriction) || !account?.deleted;
+  const rejected = account?.rejectedApps || [];
+  byId("rejection-control").hidden = level < 3 || Boolean(restriction) || !rejected.length;
+  byId("rejected-apps").textContent = "Previously rejected from " + rejected.map(app => apps[app] || app).join(", ") + ".";
 }
 
 async function refresh() {
@@ -185,6 +190,13 @@ async function refresh() {
     if (request.previouslyRejected) {
       const history = document.createElement("p");
       history.textContent = "Invitation previously rejected";
+      if (level >= 3 && !accountRestriction(request.email)) {
+        const clear = document.createElement("button");
+        clear.type = "button";
+        clear.textContent = "Clear rejection";
+        clear.onclick = () => save("clear-rejections", { email: request.email, app: request.app });
+        history.append(" ", clear);
+      }
       row.append(history);
     }
     if (request.note) {
@@ -224,6 +236,7 @@ async function refresh() {
   byId("ban-control").hidden = byId("delete-control").hidden = !owner;
   byId("admin-audit").hidden = byId("admin-audit-exports").hidden = level < 4;
   byId("admin-roles").hidden = level < 4;
+  byId("clear-all-rejections").hidden = level < 4;
   for (const option of byId("administrator-level").options) {
     option.hidden = !owner && ![1, 2].includes(Number(option.value));
     option.disabled = option.hidden;
@@ -263,7 +276,7 @@ async function refreshAudit(older = false) {
         const detail = document.createElement("small");
         const labels = { previous: "Previously paused", paused: "Paused", restricted: "Temporarily restricted",
           banned: "Banned", emailInvited: "Email invite", motivationInvited: "Motivation invite",
-          previousLevel: "Previous level", level: "Level", app: "App" };
+          previousLevel: "Previous level", level: "Level", app: "App", apps: "Apps", cleared: "Rejections cleared" };
         detail.textContent = (labels[key] || key) + " · " + (Array.isArray(value)
           ? value.map(app => apps[app] || app).join(", ") || "None"
           : typeof value === "boolean" ? value ? "Yes" : "No" : key === "app" ? apps[value] || value
@@ -327,6 +340,13 @@ function authorizeAuditExport() {
     client.requestAccessToken({ prompt: "" });
   });
 }
+
+byId("clear-rejections").onclick = () => save("clear-rejections", { email: email.value.trim() });
+byId("clear-all-rejections").onclick = () => {
+  if (window.confirm("Clear invitation rejections for every account? Everyone who was rejected can request those apps again.")) {
+    save("clear-all-rejections", {});
+  }
+};
 
 async function save(action, data) {
   const controls = byId("admin-controls");
