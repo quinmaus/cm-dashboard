@@ -49,7 +49,7 @@
     <dialog id="composer">
       <form id="send">
         <h2>New message</h2>
-        <label>To <input name="to" type="email" required maxlength="254"></label>
+        <label>To <input name="to" type="text" inputmode="email" autocomplete="email" required maxlength="2000" placeholder="name@example.com, another@example.com"></label>
         <label>Subject <input name="subject" maxlength="200"></label>
         <label>Message <textarea name="body" rows="8" maxlength="50000" required></textarea></label>
         <p id="send-status" role="status"></p>

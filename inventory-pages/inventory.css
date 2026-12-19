@@ -13,3 +13,5 @@
 #edit-item { display: grid; gap: .75rem; }
 .inventory-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .6rem; }
 #editor-status:empty, #status:empty { display: none; }
+.inventory-toolbar #place-field { flex: 0 1 14rem; }
+.inventory-count { margin: 0 0 .65rem; color: var(--muted); }

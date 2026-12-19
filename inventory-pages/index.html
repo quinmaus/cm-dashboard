@@ -33,8 +33,10 @@
     <section id="inventory-workspace" hidden>
       <div class="inventory-toolbar">
         <label>Find an item <input id="filter" type="search" placeholder="Name, location, or category"></label>
+        <label id="place-field" hidden>Location <select id="place"></select></label>
         <button type="button" id="new-item" class="primary">Add item</button>
       </div>
+      <p id="count" class="inventory-count" role="status" hidden></p>
       <p id="empty" hidden></p>
       <div id="item-list"></div>
     </section>

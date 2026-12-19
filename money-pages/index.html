@@ -32,7 +32,12 @@
     <p id="status" role="status"></p>
     <section id="money-workspace" hidden>
       <div class="money-toolbar">
-        <label>Month <input id="month" type="month"></label>
+        <div class="money-month">
+          <button type="button" id="previous-month" aria-label="Previous month">‹</button>
+          <label>Month <input id="month" type="month"></label>
+          <button type="button" id="next-month" aria-label="Next month">›</button>
+          <button type="button" id="this-month">This month</button>
+        </div>
         <label class="money-check"><input id="show-titles" type="checkbox"> Show bill names on Today</label>
       </div>
       <div class="money-actions" id="actions"></div>

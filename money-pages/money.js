@@ -126,9 +126,14 @@ function render() {
   const { items } = model;
   byId("items").replaceChildren();
   const inMonth = item => item.day?.slice(0, 7) === month.value;
-  const bills = items.filter(item => item.type === "bill" && !item.done && inMonth(item))
+  // Unpaid bills from earlier months stay visible on the current month until they're recorded.
+  const thisMonth = month.value === model.today.slice(0, 7);
+  const carried = item => thisMonth && item.day < month.value;
+  const bills = items.filter(item => item.type === "bill" && !item.done && (inMonth(item) || carried(item)))
     .sort((a, b) => a.day.localeCompare(b.day)).map(item => {
-      const row = record(item, item.day + " · " + dollars(item.amount) + " estimated · " + item.frequency);
+      const late = item.day < model.today;
+      const row = record(item, (late ? "Overdue · due " : "") + item.day + " · " + dollars(item.amount) + " estimated · " + item.frequency);
+      if (late) row.classList.add("overdue");
       row.append(" ", button("Record payment", () => transaction(item)));
       return row;
     });
@@ -144,7 +149,7 @@ function render() {
   const summary = el("div");
   summary.className = "money-totals";
   if (totals.size) summary.append(el("h3", "By category"));
-  for (const [category, total] of totals) summary.append(el("p", category + " · " + dollars(total)));
+  for (const [category, total] of [...totals].sort((a, b) => b[1] - a[1])) summary.append(el("p", category + " · " + dollars(total)));
   section("Spending · " + dollars(spending.reduce((sum, item) => sum + item.amount, 0)),
     spending.map(item => record(item, item.day + " · " + item.category + " · " + dollars(item.amount))),
     "No spending entries this month.", [summary]);
@@ -153,7 +158,11 @@ function render() {
       .reduce((sum, entry) => sum + entry.amount, 0);
     const row = record(item, dollars(saved) + " saved · " + dollars(Math.max(0, item.amount - saved)) + " remaining" +
       (item.day ? " · Target " + item.day : ""));
-    row.append(" ", button("Add contribution", () => transaction(item)));
+    const progress = el("progress");
+    progress.max = item.amount;
+    progress.value = Math.min(saved, item.amount);
+    progress.setAttribute("aria-label", item.title + ": " + Math.floor(progress.value / item.amount * 100) + "% saved");
+    row.append(progress, " ", button("Add contribution", () => transaction(item)));
     return row;
   });
   section("Savings goals", goals, "No savings goals yet.");
@@ -194,6 +203,18 @@ form.onsubmit = async event => {
 editor.addEventListener("cancel", event => { if (saving) event.preventDefault(); });
 byId("cancel").onclick = () => { if (!saving) editor.close(); };
 month.onchange = () => { if (model) render(); };
+for (const [name, step] of [["previous-month", -1], ["next-month", 1]]) byId(name).onclick = () => {
+  if (!model || !month.value) return;
+  const [year, number] = month.value.split("-").map(Number);
+  const shifted = new Date(Date.UTC(year, number - 1 + step, 1));
+  month.value = shifted.toISOString().slice(0, 7);
+  render();
+};
+byId("this-month").onclick = () => {
+  if (!model) return;
+  month.value = model.today.slice(0, 7);
+  render();
+};
 showTitles.onchange = async () => {
   if (!model) return;
   showTitles.disabled = true;

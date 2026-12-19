@@ -6,6 +6,7 @@ const form = byId("edit-item");
 const fields = form.elements;
 const status = byId("status");
 const filter = byId("filter");
+const place = byId("place");
 let model, editing, busy = false;
 
 function node(tag, text) {
@@ -20,10 +21,26 @@ function link(url, text) {
   return anchor;
 }
 
+const byTitle = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+function renderPlaces() {
+  const chosen = place.value;
+  const places = [...new Set(model.items.map(item => item.location?.trim()).filter(Boolean))].sort(byTitle.compare);
+  place.replaceChildren(new Option("All locations", ""), ...places.map(name => new Option(name, name)));
+  place.value = places.includes(chosen) ? chosen : "";
+  byId("place-field").hidden = !places.length;
+}
+
 function render() {
   const query = filter.value.trim().toLowerCase();
-  const matches = model.items.filter(item =>
-    [item.title, item.location, item.category, item.notes].some(text => text.toLowerCase().includes(query)));
+  const matches = model.items.filter(item => (!place.value || item.location?.trim() === place.value) &&
+    [item.title, item.location, item.category, item.notes].some(text => (text || "").toLowerCase().includes(query)))
+    .sort((a, b) => byTitle.compare(a.title, b.title));
+  const count = byId("count");
+  count.hidden = !model.items.length;
+  count.textContent = matches.length === model.items.length
+    ? model.items.length + (model.items.length === 1 ? " item" : " items")
+    : "Showing " + matches.length + " of " + model.items.length + " items";
   const list = byId("item-list");
   list.replaceChildren();
   for (const item of matches) {
@@ -76,6 +93,7 @@ function openItem(item) {
 
 async function load() {
   model = await cmSession.request("inventory-list");
+  renderPlaces();
   render();
 }
 
@@ -98,6 +116,7 @@ async function save(action, value) {
 }
 
 filter.oninput = render;
+place.onchange = render;
 byId("new-item").onclick = () => openItem();
 byId("cancel").onclick = () => editor.close();
 byId("remove").onclick = () => {

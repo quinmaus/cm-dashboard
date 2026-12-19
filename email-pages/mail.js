@@ -48,6 +48,17 @@ async function checkAccess() {
 }
 
 function report(error) { status.textContent = error.message; }
+// "Sam Lee <sam@example.com>, other@example.com" -> "Sam Lee, other@example.com"
+const displayName = value => value.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(part => {
+  const named = part.match(/^\s*"?([^"<]*?)"?\s*<[^<>]*>\s*$/);
+  return (named?.[1] || part.replace(/[<>]/g, "")).trim();
+}).filter(Boolean).join(", ");
+function shortDate(date) {
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return date.toLocaleDateString(undefined, date.getFullYear() === now.getFullYear()
+    ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
+}
 const header = (message, key) => message.payload?.headers?.find(item => item.name.toLowerCase() === key)?.value || "";
 const decode = raw => new TextDecoder().decode(Uint8Array.from(
   atob(raw.replace(/-/g, "+").replace(/_/g, "/")), char => char.charCodeAt(0)));
@@ -200,13 +211,29 @@ async function list(append = false) {
   status.textContent = "Loading mail…";
   const result = await gmail("messages?" + params);
   const messages = await Promise.all((result.messages || []).map(item =>
-    gmail("messages/" + encodeURIComponent(item.id) + "?format=metadata&metadataHeaders=Subject")));
+    gmail("messages/" + encodeURIComponent(item.id) + "?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=To")));
   if (current !== request || !token) return;
   if (!append) id("messages").replaceChildren();
   for (const message of messages) {
     const row = document.createElement("li");
     const button = document.createElement("button");
-    button.textContent = header(message, "subject") || "(No subject)";
+    const unread = message.labelIds?.includes("UNREAD");
+    const sent = message.labelIds?.includes("SENT") && !message.labelIds?.includes("INBOX");
+    const who = document.createElement("span");
+    who.className = "mail-from";
+    who.textContent = (sent ? "To " + displayName(header(message, "to")) : displayName(header(message, "from"))) || "(Unknown sender)";
+    const when = document.createElement("time");
+    const date = new Date(Number(message.internalDate));
+    if (!Number.isNaN(date.getTime())) {
+      when.dateTime = date.toISOString();
+      when.textContent = shortDate(date);
+    }
+    const subject = document.createElement("span");
+    subject.className = "mail-subject";
+    subject.textContent = header(message, "subject") || "(No subject)";
+    button.append(who, when, subject);
+    button.classList.toggle("unread", Boolean(unread));
+    if (unread) button.setAttribute("aria-label", "Unread: " + subject.textContent + ", from " + who.textContent);
     button.onclick = () => openMessage(message.id).catch(report);
     row.append(button);
     id("messages").append(row);
@@ -277,8 +304,17 @@ id("send").onsubmit = async event => {
   event.preventDefault();
   const form = event.currentTarget;
   const button = event.submitter;
-  const { to, subject, body } = Object.fromEntries(new FormData(form));
-  if (!/^[^\s@<>\r\n]+@[^\s@<>\r\n]+\.[^\s@<>\r\n]+$/.test(to)) return;
+  const { subject, body } = Object.fromEntries(new FormData(form));
+  // Accept "a@b.com, c@d.com" and "Sam <sam@b.com>"; send bare addresses only.
+  const addresses = form.elements.to.value.split(/[,;]/).map(part => part.trim()).filter(Boolean)
+    .map(part => part.match(/<([^<>]+)>\s*$/)?.[1].trim() || part);
+  const invalid = addresses.find(address => !/^[^\s@<>",;\r\n]+@[^\s@<>",;\r\n]+\.[^\s@<>",;\r\n]+$/.test(address));
+  if (!addresses.length || invalid) {
+    id("send-status").textContent = invalid ? "Check this address: " + invalid : "Add at least one recipient.";
+    form.elements.to.focus();
+    return;
+  }
+  const to = addresses.join(", ");
   const encode = value => btoa(Array.from(new TextEncoder().encode(value), byte => String.fromCharCode(byte)).join(""));
   const text = encode(body).match(/.{1,76}/g).join("\r\n");
   const parent = replyTo && header(replyTo, "message-id").match(/^<[^<>\s]+>$/)?.[0];
