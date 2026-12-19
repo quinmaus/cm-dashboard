@@ -66,9 +66,11 @@ function doPost(event) {
   let response;
   try {
     const raw = event && event.postData && event.postData.contents;
-    if (!raw || raw.length > 4096) throw new Error("Invalid request.");
+    // Notes & Routines sends notes of up to 4,000 characters; every other app stays under 4 KB.
+    if (!raw || raw.length > 12288) throw new Error("Invalid request.");
     const { app, token, verifier, action, value } = JSON.parse(raw);
-    if (!["login", "checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "document", "spreadsheet", "presentation"].includes(app)) throw new Error("Invalid application.");
+    if (raw.length > 4096 && app !== "planning") throw new Error("Invalid request.");
+    if (!["login", "checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(app)) throw new Error("Invalid application.");
     if (typeof action !== "string") throw new Error("Invalid request.");
     if (app === "schedule" && ["poll-read", "poll-submit"].includes(action)) {
       const pollClaims = token ? verifySession_(token, app) : undefined;
@@ -138,7 +140,7 @@ function doPost(event) {
       } else if (action === "app-session") {
         const target = value?.target;
         if (app !== "login" || !claims.sid || typeof isChecklistApi_ !== "function" || !isChecklistApi_() ||
-            !["checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "document", "spreadsheet", "presentation"].includes(target)) throw new Error("Invalid app session request.");
+            !["checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(target)) throw new Error("Invalid app session request.");
         checklistSession_(claims, action);
         if (target === "presentation" && value.challenge !== undefined) {
           if (!/^[a-f0-9]{64}$/.test(value.challenge)) throw new Error("Start sign-in from Presentation again.");
@@ -187,6 +189,14 @@ function doPost(event) {
           platformAccess_(claims.email, "spaces", claims);
           response = spaceRequest_(claims, action, value);
         } else throw new Error("Invalid Home & Errands action.");
+      } else if (app === "planning") {
+        // The Notes & Routines app at notes.charlesmaus.com.
+        if (action === "account" || action === "signout") {
+          checklistSession_(claims, action);
+          response = action === "account" ? { email: claims.email } : {};
+        } else if (action.startsWith("planning-")) {
+          response = planningRequest_(claims, action, value);
+        } else throw new Error("Invalid Notes & Routines action.");
       } else if (app === "email" || app === "document" || app === "spreadsheet" || app === "presentation") {
         if (!["account", "signout"].includes(action)) throw new Error("Invalid " + app[0].toUpperCase() + app.slice(1) + " action.");
         checklistSession_(claims, action);

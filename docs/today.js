@@ -156,8 +156,7 @@ window.openToday = () => {
       const task = result.tasks?.find(item => item.id === draftId);
       byId("capture-result").replaceChildren("Saved. ", creatingEvent
         ? eventLink(result.event, day) : planning
-          ? link("/", { planning: result.item.id }, result.item.title) : taskLink(task));
-      if (planning) byId("capture-result").querySelector("a").hash = "planning";
+          ? link("https://notes.charlesmaus.com/", { item: result.item.id }, result.item.title) : taskLink(task));
       form.reset();
       fields.day.value = today();
       draftId = crypto.randomUUID();

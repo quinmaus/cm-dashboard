@@ -4,7 +4,7 @@
   if (!window.cmSession) return;
   const appLinks = [
     ["cal", "Calendar"], ["checklist", "Checklist"], ["messaging", "Messages"], ["schedule", "Schedule"],
-    ["email", "Email"], ["motivation", "Motivation"], ["inventory", "Home Inventory"], ["home", "Home & Errands"], ["money", "Money"], ["document", "Document"], ["spreadsheet", "Spreadsheet"], ["presentation", "Presentation"]
+    ["email", "Email"], ["motivation", "Motivation"], ["inventory", "Home Inventory"], ["home", "Home & Errands"], ["money", "Money"], ["planning", "Notes"], ["document", "Document"], ["spreadsheet", "Spreadsheet"], ["presentation", "Presentation"]
   ];
   const hosts = { planning: "notes", home: "errands" };
   function renderNavigation(result) {

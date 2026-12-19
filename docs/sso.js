@@ -10,6 +10,7 @@ const allowed = new Map([
   ["https://inventory.charlesmaus.com", "inventory"],
   ["https://money.charlesmaus.com", "money"],
   ["https://errands.charlesmaus.com", "home"],
+  ["https://notes.charlesmaus.com", "planning"],
   ["https://document.charlesmaus.com", "document"],
   ["https://spreadsheet.charlesmaus.com", "spreadsheet"],
   ["https://presentation.charlesmaus.com", "presentation"]

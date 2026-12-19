@@ -353,8 +353,8 @@ window.openSpaces = () => {
         result = link(schedule, { poll: item.id }, item.title);
       } else if (item.type === "Note") {
         result = item.spaceId ? link("/", { space: item.spaceId, note: item.id }, item.title)
-          : link("/", { planning: item.id }, item.title);
-        result.hash = item.spaceId ? "spaces" : "planning";
+          : link("https://notes.charlesmaus.com/", { item: item.id }, item.title);
+        if (item.spaceId) result.hash = "spaces";
       } else if (item.type === "Message" && item.spaceId) {
         result = link("/", { space: item.spaceId, message: item.id }, item.title);
         result.hash = "spaces";
