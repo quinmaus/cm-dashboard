@@ -60,9 +60,6 @@ body {
   padding: .55rem;
   font: inherit;
 }
-.planning-item { border-top: 1px solid var(--line); padding-block: .55rem; }
-.planning-item small { display: block; }
-.planning-item p { white-space: pre-wrap; }
 #home-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .65rem; }
 #home-items li p { margin-block: .25rem; }
 #home-items li a { display: inline-block; }

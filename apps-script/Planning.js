@@ -1,4 +1,5 @@
 const PLANNING_KINDS = ["note", "reminder", "routine"];
+const PLANNING_NOTE_LIMIT = 4000;
 const CHECKLIST_TEMPLATES = {
   weekly: ["Review the coming week", "Plan meals", "Check upcoming renewals"],
   groceries: ["Check the pantry", "Make the grocery list", "Put groceries away"],
@@ -41,7 +42,7 @@ function planningRequest_(claims, action, value = {}) {
     }
     return { targets };
   }
-  if (action === "planning-template" || action === "planning-template-status") {
+  if (["planning-template", "planning-template-status", "planning-template-list"].includes(action)) {
     return planningTemplates_(claims.email, action, value);
   }
   if (!scheduleId_(value.id)) throw new Error("Choose an item.");
@@ -66,7 +67,7 @@ function planningRequest_(claims, action, value = {}) {
         }
       }
       if (value.kind === "note") {
-        if (typeof value.body !== "string" || value.body.length > 650) throw new Error("Use up to 650 characters for the note.");
+        if (typeof value.body !== "string" || value.body.length > PLANNING_NOTE_LIMIT) throw new Error("Use up to " + PLANNING_NOTE_LIMIT + " characters for the note.");
         updated.body = value.body;
         updated.tag = calendarText_(value.tag || "", 40);
         updated.pinned = value.pinned === true;
@@ -88,6 +89,10 @@ function planningRequest_(claims, action, value = {}) {
       }
       planningWrite_(store, key, updated);
       return { item: updated, today };
+    }
+    if (action === "planning-delete") {
+      if (item) store.deleteProperty(key);
+      return { deleted: value.id, today };
     }
     if (!item) throw new Error("This item is unavailable.");
     if (action === "planning-note-task" && item.kind === "note") {
@@ -163,6 +168,7 @@ function planningTemplates_(email, action, value) {
     const key = checklistKey_(email);
     const record = readChecklistRecord_(store, key);
     const lists = record.lists || [];
+    if (action === "planning-template-list") return { lists };
     if (!scheduleId_(value.id)) throw new Error("Choose a checklist.");
     if (action === "planning-template") {
       if (!Object.prototype.hasOwnProperty.call(CHECKLIST_TEMPLATES, value.template)) throw new Error("Choose a checklist template.");
