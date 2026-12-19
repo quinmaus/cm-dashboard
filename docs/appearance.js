@@ -129,7 +129,12 @@
         });
         list.replaceChildren(...rows);
         requestCard.hidden = !rows.length;
-        showNoAppsGate(!requests.some(request => request.status === "granted"));
+        const noApps = !requests.some(request => request.status === "granted");
+        // Administrators with no apps still need the page for Administration, so they get no popup.
+        if (noApps && isPlatformAdmin === undefined) {
+          isPlatformAdmin = await cmSession.request("account").then(account => account.platformAdmin === true, () => false);
+        }
+        showNoAppsGate(noApps && !isPlatformAdmin);
       } catch (error) {
         feedback.textContent = error.message;
       }
@@ -137,6 +142,7 @@
     // Someone with no apps at all sees the request list as a popup they can't dismiss,
     // with a way to sign out.
     let gate;
+    let isPlatformAdmin;
     function showNoAppsGate(noApps) {
       const heading = document.getElementById("invite-request-heading");
       if (!noApps) {
