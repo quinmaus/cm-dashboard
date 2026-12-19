@@ -4,6 +4,7 @@ import {shareButton,roomId,connect} from '../live/client.js';
 import {model,updateText,Y} from './model.js';
 import {layout,shape,text,themes,fonts,font,ordered,uid,paint,clamp,picture,compress,output,hit} from './deck.js';
 import {retext} from './text.js';
+import {restore} from './embedded-fonts.js';
 import * as drive from './drive.js';
 import './style.css';
 
@@ -394,6 +395,8 @@ function ui(host){
 }
 export async function mount(email){
   prefix='cm-presentation:'+email+':';
+  // Fonts kept from imported decks; redraw once they are ready.
+  restore().then(n=>{if(n&&!locked){thumbs=new Map();render()}}).catch(()=>{});
   if(roomId){
     stop=connect(Y,email,(shared,host,seed)=>{
       doc=shared;ui(host);m=model(doc,seed?.slides,changed);choose(m.list()[0]?.[0]);
