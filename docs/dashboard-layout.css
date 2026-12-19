@@ -138,3 +138,7 @@ body:not(.is-signed-in) .app-nav { display: none; }
 #files-choices button { display:block; width:100%; text-align:left; overflow-wrap:anywhere; margin:.2rem 0; }
 #files-choices button::before { content:"› "; color:var(--accent); }
 #files-move-status { overflow-wrap:anywhere; }
+#no-apps-dialog { width: min(32rem, calc(100% - 2rem)); max-height: calc(100vh - 2rem); padding: 1.5rem; }
+#no-apps-dialog > .card { border: 0; box-shadow: none; padding: 0; margin: 0; background: none; font-size: 1rem; }
+#no-apps-dialog #invite-request-options { list-style: none; padding: 0; display: grid; gap: .5rem; }
+#no-apps-dialog .no-apps-sign-out { margin-top: 1rem; }

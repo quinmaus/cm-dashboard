@@ -128,9 +128,45 @@
         });
         list.replaceChildren(...rows);
         requestCard.hidden = !rows.length;
+        showNoAppsGate(!requests.some(request => request.status === "granted"));
       } catch (error) {
         feedback.textContent = error.message;
       }
+    }
+    // Someone with no apps at all sees the request list as a popup they can't dismiss,
+    // with a way to sign out.
+    let gate;
+    function showNoAppsGate(noApps) {
+      const heading = document.getElementById("invite-request-heading");
+      if (!noApps) {
+        if (!gate) return;
+        heading.textContent = "Request app access";
+        gate.querySelector(".no-apps-intro").remove();
+        gate.close();
+        gate.replaceWith(requestCard);
+        gate = null;
+        return;
+      }
+      if (!gate) {
+        gate = document.createElement("dialog");
+        gate.id = "no-apps-dialog";
+        gate.setAttribute("aria-labelledby", "invite-request-heading");
+        gate.addEventListener("cancel", event => event.preventDefault());
+        const intro = document.createElement("p");
+        intro.className = "no-apps-intro";
+        intro.textContent = "Request an invitation below or sign out.";
+        const signOut = document.createElement("button");
+        signOut.type = "button";
+        signOut.className = "no-apps-sign-out";
+        signOut.textContent = "Sign out";
+        signOut.onclick = () => document.getElementById("sign-out")?.click();
+        requestCard.replaceWith(gate);
+        heading.textContent = "You must be invited to use CM Apps";
+        heading.after(intro);
+        gate.append(requestCard, signOut);
+      }
+      requestCard.hidden = false;
+      if (!gate.open) gate.showModal();
     }
     let previewTimer;
     let previewRequest = 0;
