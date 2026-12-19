@@ -17,17 +17,23 @@ import '@univerjs/preset-sheets-data-validation/lib/index.css';
 import {UniverSheetsFindReplacePreset} from '@univerjs/preset-sheets-find-replace';
 import FindReplaceLocale from '@univerjs/preset-sheets-find-replace/locales/en-US';
 import '@univerjs/preset-sheets-find-replace/lib/index.css';
+import {UniverSheetsDrawingPreset} from '@univerjs/preset-sheets-drawing';
+import DrawingLocale from '@univerjs/preset-sheets-drawing/locales/en-US';
+import '@univerjs/preset-sheets-drawing/lib/index.css';
 
 export function engine() {
   const {univerAPI: api} = createUniver({
-    locale:LocaleType.EN_US, locales:{[LocaleType.EN_US]:mergeLocales(CoreLocale,SortLocale,FilterLocale,ConditionalFormattingLocale,DataValidationLocale,FindReplaceLocale)},
+    locale:LocaleType.EN_US, locales:{[LocaleType.EN_US]:mergeLocales(CoreLocale,SortLocale,FilterLocale,ConditionalFormattingLocale,DataValidationLocale,FindReplaceLocale,DrawingLocale)},
     theme:defaultTheme,
-    presets:[UniverSheetsCorePreset({container:'grid'}),
+    presets:[UniverSheetsCorePreset({container:'grid',
+      // Drawing support is here for charts. Pictures aren't offered: Excel and Drive copies can't carry them yet.
+      menu:{'sheet.menu.image':{hidden:true},'sheet.menu.worksheet-background-image':{hidden:true}}}),
       UniverSheetsSortPreset(),
       UniverSheetsFilterPreset(),
       UniverSheetsConditionalFormattingPreset(),
       UniverSheetsDataValidationPreset(),
-      UniverSheetsFindReplacePreset()]
+      UniverSheetsFindReplacePreset(),
+      UniverSheetsDrawingPreset()]
   });
   const sync = ()=>api.toggleDarkMode(document.documentElement.dataset.theme==='dark');
   const observer = new MutationObserver(sync);

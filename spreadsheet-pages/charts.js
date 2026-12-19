@@ -1,76 +1,13 @@
-// Charts that live beside the grid, update as cells change and save with the draft.
-const TYPES={column:'Column',bar:'Bar',line:'Line',area:'Area',pie:'Pie',doughnut:'Doughnut',scatter:'Scatter'};
-const STACKABLE=new Set(['column','bar','area']);
-const ROUND=new Set(['pie','doughnut']);
-// Validated categorical palette, fixed order, stepped separately for each mode.
-const PALETTE={
-  light:['#257de0','#f47230','#00b894','#f2a600','#ee7fac','#008a17','#6a4ce2','#ec4647'],
-  dark:['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23','#9887ef','#eb6263']
-};
-const MAX_SERIES=8,MAX_CATEGORIES=20,MAX_CELLS=10000,A1=/^\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?$/i;
+// Charts float on the sheet like Google Sheets charts: drag to move, drag a corner
+// to resize. Their settings live in the Charts panel. Each chart's settings save
+// with the draft; its place on the sheet saves in the workbook itself.
+import {createElement,useEffect,useRef} from 'react';
+import {TYPES,STACKABLE,PERIODS,COMBINE,PALETTE,MAX_CELLS,detect,shape,config,parseA1,toA1,shift} from './chart-data.js';
+export {number,detect,shape,config} from './chart-data.js';
 
-// Reads numbers typed as text too: "$1,200", "45%", "(30)", "1 500".
-export function number(v){
-  if(typeof v==='number')return Number.isFinite(v)?v:null;
-  if(typeof v!=='string')return null;
-  let s=v.trim();
-  const negative=/^\(.*\)$/.test(s);
-  if(negative)s=s.slice(1,-1).trim();
-  const percent=s.endsWith('%');
-  s=s.replace(/[%$€£¥\s,\u00a0]/g,'');
-  if(!/^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(s))return null;
-  let n=Number(s);
-  if(percent)n/=100;
-  return negative?-n:n;
-}
-const columnName=c=>'Column '+(c>=26?String.fromCharCode(64+Math.floor(c/26)):'')+String.fromCharCode(65+c%26);
-const blank=v=>v==null||String(v).trim()==='';
-const yearLike=v=>/^(1[89]|20|21)\d\d$/.test(String(v).trim());
-
-// Guesses whether the first row holds names and the first column holds labels.
-export function detect(values,display){
-  const width=values[0]?.length||0,height=values.length;
-  const textIn=(cells)=>cells.some(v=>!blank(v)&&number(v)===null);
-  const col0=display.slice(1).map(r=>r[0]).filter(v=>!blank(v));
-  const labels=width>1&&(textIn(display.slice(1).map(r=>r[0]))||(col0.length>0&&col0.every(yearLike)));
-  const headers=height>1&&textIn(values[0].slice(labels?1:0));
-  return {headers,labels};
-}
-
-// Turns the cells of a range into labels and series. Blank rows are skipped.
-export function shape(values,display,spec){
-  let rows=values.map((r,i)=>({raw:r,text:display[i]}));
-  const head=spec.headers?rows.shift():null;
-  rows=rows.filter(r=>r.raw.some(v=>!blank(v)));
-  const first=spec.labels?1:0,width=values[0]?.length||0;
-  const labels=rows.map((r,i)=>spec.labels?String(r.text[0]??''):String(i+1));
-  let series=[];
-  for(let c=first;c<width;c++){
-    const data=rows.map(r=>number(r.raw[c]));
-    if(data.every(v=>v===null))continue;
-    series.push({name:head?String(head.text[c]??'').trim()||'Series '+(series.length+1):'Series '+(series.length+1),data});
-  }
-  const notes=[];
-  const columns=Array.from({length:width},(_,c)=>head?String(head.text[c]??'').trim()||columnName(c):columnName(c));
-  // Text-only tables (names, emails, statuses) chart how often each value appears.
-  let count=Number.isInteger(spec.count)&&spec.count<width?spec.count:null;
-  if(count===null&&!series.length&&spec.count!=='numbers')count=columns.findIndex((_,c)=>rows.some(r=>!blank(r.text[c])));
-  if(count!==null&&count>=0){
-    const tally=new Map();
-    for(const r of rows){const v=String(r.text[count]??'').trim();if(v)tally.set(v,(tally.get(v)||0)+1)}
-    let pairs=[...tally].sort((a,b)=>b[1]-a[1]);
-    if(pairs.length>MAX_CATEGORIES){
-      const rest=pairs.slice(MAX_CATEGORIES-1).reduce((sum,p)=>sum+p[1],0);
-      notes.push(`Showing the ${MAX_CATEGORIES-1} most common of ${pairs.length} values; the rest are grouped as Other.`);
-      pairs=[...pairs.slice(0,MAX_CATEGORIES-1),['Other',rest]];
-    }
-    return {labels:pairs.map(p=>p[0]),series:[{name:'Count of '+columns[count],data:pairs.map(p=>p[1])}],notes,columns,count,x:pairs.map((_,i)=>i+1)};
-  }
-  if(!rows.length)notes.push('This range has no rows with data.');
-  else if(!series.length)notes.push('No numbers found. Include a column of numbers, or choose a column to count.');
-  if(series.length>MAX_SERIES){notes.push(`Showing the first ${MAX_SERIES} of ${series.length} number columns.`);series=series.slice(0,MAX_SERIES)}
-  return {labels,series,notes,columns,count:null,x:spec.labels?rows.map(r=>number(r.raw[0])):rows.map((r,i)=>i+1)};
-}
+const KEY='cm-chart',SIZE={width:480,height:300};
+const MUTATIONS={'sheet.mutation.insert-row':['row',true],'sheet.mutation.remove-rows':['row',false],
+  'sheet.mutation.insert-col':['col',true],'sheet.mutation.remove-col':['col',false]};
 
 function colors(){
   const css=getComputedStyle(document.documentElement);
@@ -79,71 +16,41 @@ function colors(){
   return {dark,palette:PALETTE[dark?'dark':'light'],ink:pick('--ink',dark?'#efefef':'#191919'),
     muted:pick('--muted',dark?'#9c9c9c':'#666'),line:pick('--line',dark?'#333':'#e3e3e3'),surface:pick('--surface',dark?'#191919':'#fff')};
 }
-
-// Builds a Chart.js configuration for one chart.
-export function config(spec,table,theme){
-  const {palette,ink,muted,line,surface}=theme;
-  const type=spec.type,stacked=STACKABLE.has(type)&&!!spec.stacked;
-  const background={id:'surface',beforeDraw(c){const g=c.ctx;g.save();g.globalCompositeOperation='destination-over';g.fillStyle=surface;g.fillRect(0,0,c.width,c.height);g.restore()}};
-  const font={family:'system-ui,sans-serif',size:12};
-  const plugins={
-    title:{display:!!spec.title,text:spec.title,color:ink,font:{...font,size:15,weight:'600'},padding:{bottom:10}},
-    legend:{display:ROUND.has(type)||table.series.length>1,position:'bottom',labels:{color:ink,font,boxWidth:12,boxHeight:12,useBorderRadius:true,borderRadius:3}},
-    tooltip:{mode:ROUND.has(type)||type==='scatter'?'nearest':'index',intersect:ROUND.has(type)||type==='scatter'}
-  };
-  if(ROUND.has(type)){
-    // One series; small slices past the seventh fold into "Other".
-    const s=table.series[0]||{data:[]};
-    let slices=table.labels.map((label,i)=>({label,value:s.data[i]})).filter(x=>x.value>0);
-    if(slices.length>MAX_SERIES){
-      const other=slices.slice(MAX_SERIES-1).reduce((sum,x)=>sum+x.value,0);
-      slices=[...slices.slice(0,MAX_SERIES-1),{label:'Other',value:other}];
-    }
-    return {type,plugins:[background],data:{labels:slices.map(x=>x.label),datasets:[{label:s.name,data:slices.map(x=>x.value),
-      backgroundColor:slices.map((_,i)=>palette[i]),borderColor:surface,borderWidth:2}]},
-      options:{animation:false,maintainAspectRatio:false,plugins,cutout:type==='doughnut'?'58%':0}};
-  }
-  const axis={grid:{color:line,drawTicks:false},border:{display:false},ticks:{color:muted,font,padding:6},stacked};
-  const axisFor=()=>({...axis,ticks:{...axis.ticks}});
-  const datasets=table.series.map((s,i)=>{
-    const color=palette[i];
-    if(type==='scatter')return {label:s.name,data:s.data.map((y,j)=>({x:table.x[j],y})).filter(p=>p.x!==null&&p.y!==null),
-      backgroundColor:color,borderColor:surface,borderWidth:2,pointRadius:5,pointHoverRadius:7};
-    if(type==='line'||type==='area')return {label:s.name,data:s.data,borderColor:color,backgroundColor:color+(type==='area'?'55':''),
-      borderWidth:2,pointRadius:table.labels.length>40?0:3,pointHoverRadius:5,tension:0,spanGaps:true,
-      fill:type==='area'?(stacked&&i?'-1':'origin'):false};
-    return {label:s.name,data:s.data,backgroundColor:color,borderRadius:4,borderSkipped:stacked?false:'start',
-      borderColor:surface,borderWidth:stacked?{top:2}:0,categoryPercentage:.8,barPercentage:.9};
-  });
-  const horizontal=type==='bar';
-  const scales=type==='scatter'?{x:{...axisFor(),type:'linear'},y:axisFor()}:{x:{...axisFor(),grid:{display:horizontal,color:line}},y:{...axisFor(),grid:{display:!horizontal,color:line}}};
-  scales[horizontal?'x':'y'].beginAtZero=type!=='line';
-  if(table.count!=null&&type!=='scatter')scales[horizontal?'x':'y'].ticks.precision=0;
-  if(type!=='scatter')scales[horizontal?'y':'x'].ticks.callback=function(v){const t=String(this.getLabelForValue(v));return t.length>28?t.slice(0,27)+'…':t};
-  return {type:type==='column'||type==='bar'?'bar':type==='area'?'line':type,plugins:[background],
-    data:{labels:table.labels,datasets},
-    options:{animation:false,maintainAspectRatio:false,indexAxis:horizontal?'y':'x',plugins,scales,
-      interaction:{mode:plugins.tooltip.mode,intersect:plugins.tooltip.intersect}}};
-}
+const LIGHT={palette:PALETTE.light,ink:'#191919',muted:'#666666',line:'#e3e3e3',surface:'#ffffff',dark:false};
 
 let Chart;
 async function library(){return Chart??=(await import('chart.js/auto')).default}
 
+// One Univer component draws every chart; it hands its box to whichever charts() instance is current.
+let current=null;
+function Float({data}){
+  const ref=useRef(null),id=data?.id;
+  useEffect(()=>current?.attach(id,ref.current),[id]);
+  return createElement('div',{ref,className:'chart-float'});
+}
+const registered=new WeakSet();
+
 export function charts({host,book,changed,report}){
-  let list=[],cards=new Map(),timer;
+  let list=[],cards=new Map(),timer,placing=0;
+  const views=new Map(),trash=new Map();
   const el=(tag,props={},...kids)=>{
     const e=document.createElement(tag);
     for(const [k,v] of Object.entries(props))k.includes('-')||k==='role'?e.setAttribute(k,v):e[k]=v;
     e.append(...kids);return e;
   };
-  const sheetOf=spec=>book().getSheetBySheetId(spec.sheet);
+  const sheetOf=spec=>book()?.getSheetBySheetId(spec.sheet);
   function read(spec){
     const sheet=sheetOf(spec);
     if(!sheet)return {error:'The sheet for this chart was deleted.'};
+    if(!spec.range)return {error:'The cells for this chart were deleted. Select new cells and choose Use selection.',sheet};
     const range=sheet.getRange(spec.range);
-    if(range.getWidth()*range.getHeight()>MAX_CELLS)return {error:'Charts can use up to 10,000 cells.'};
+    if(range.getWidth()*range.getHeight()>MAX_CELLS)return {error:'Charts can use up to 10,000 cells.',sheet};
     return {values:range.getValues(),display:range.getDisplayValues(),sheet};
   }
+  const table=spec=>{
+    const data=read(spec);
+    return data.error?{labels:[],series:[],notes:[data.error],sheet:data.sheet}:{...shape(data.values,data.display,spec),sheet:data.sheet};
+  };
   function fromSelection(){
     const sheet=book().getActiveSheet();
     let range=sheet.getActiveRange();
@@ -153,91 +60,184 @@ export function charts({host,book,changed,report}){
     if(range.getWidth()*range.getHeight()>MAX_CELLS)throw Error('Select up to 10,000 cells for a chart.');
     return {sheet:sheet.getSheetId(),range:range.getA1Notation()};
   }
+
+  // On the sheet.
+  function place(spec,at){
+    const sheet=sheetOf(spec);
+    if(!sheet||sheet.getFloatDomById?.(spec.id))return;
+    if(!at){
+      // Just right of the data, level with its top row.
+      const r=parseA1(spec.range)||{r1:0,c2:-1};
+      // Positions count from the sheet's corner, headers included.
+      const cfg=sheet.getSheet?.().getConfig?.()||{};
+      let x=(cfg.rowHeader?.hidden?0:cfg.rowHeader?.width??46)+16,y=cfg.columnHeader?.hidden?0:cfg.columnHeader?.height??20;
+      for(let c=0;c<=r.c2;c++)x+=sheet.getColumnWidth(c);
+      for(let i=0;i<r.r1;i++)y+=sheet.getRowHeight(i);
+      at={left:x,top:y,...SIZE};
+    }
+    placing++;
+    try{sheet.addFloatDomToPosition({componentKey:KEY,allowTransform:true,data:{id:spec.id},
+      initPosition:{startX:at.left,startY:at.top,endX:at.left+at.width,endY:at.top+at.height}},spec.id)}
+    finally{placing--}
+  }
+  function unplace(spec){
+    const sheet=sheetOf(spec);
+    if(!sheet?.getFloatDomById?.(spec.id))return;
+    placing++;try{sheet.removeFloatDom(spec.id)}finally{placing--}
+  }
+  // Places charts that aren't on the sheet yet, and removes leftovers of deleted charts.
+  function sync(){
+    if(!book())return;
+    const ids=new Set(list.map(s=>s.id));
+    for(const sheet of book().getSheets())for(const f of sheet.getAllFloatDoms?.()||[])
+      if(f.componentKey===KEY&&!ids.has(f.id)){placing++;try{sheet.removeFloatDom(f.id)}finally{placing--}}
+    list.forEach(s=>place(s));
+  }
+  function attach(id,box){
+    if(!box)return;
+    const spec=list.find(s=>s.id===id);
+    const canvas=el('canvas',{role:'img'}),edit=el('button',{type:'button',className:'chart-edit',textContent:'Edit',title:'Edit chart'});
+    edit.onclick=e=>{e.stopPropagation();focus(id)};
+    // Keep clicks on the button from starting a drag.
+    edit.onpointerdown=e=>e.stopPropagation();
+    box.replaceChildren(canvas,edit);
+    const view={box,canvas,graph:null,kind:null};
+    views.get(id)?.graph?.destroy();
+    views.set(id,view);
+    if(spec)library().then(()=>draw(spec));
+    return ()=>{if(views.get(id)===view){view.graph?.destroy();views.delete(id)}};
+  }
+
   async function add(){
-    const at=fromSelection(),{values,display}=read(at);
-    const guess=detect(values,display);
-    const table=shape(values,display,{...guess,count:null});
-    const type=table.count!==null?'bar':guess.labels&&guess.headers&&values.length>13?'line':'column';
+    const at=fromSelection(),data=read(at);
+    const guess=detect(data.values,data.display);
+    const t=shape(data.values,data.display,{...guess,count:null});
+    const type=t.dates?t.count!=null?'column':'line':t.count!==null?'bar':guess.labels&&guess.headers&&data.values.length>13?'line':'column';
     const spec={id:crypto.randomUUID(),...at,...guess,count:null,type,title:'',stacked:false};
-    list.push(spec);changed();await render();
-    cards.get(spec.id)?.card.scrollIntoView({block:'nearest'});
+    list.push(spec);place(spec);changed();await render();
+    focus(spec.id);
+  }
+  function remove(spec){
+    unplace(spec);
+    list=list.filter(s=>s!==spec);changed();render();
   }
   function update(spec,patch){Object.assign(spec,patch);changed();draw(spec)}
+  function focus(id){
+    if(host.hidden){host.hidden=false;render().then(()=>focus(id));return}
+    const card=cards.get(id)?.card;
+    if(!card)return;
+    card.scrollIntoView({block:'nearest'});
+    card.classList.remove('flash');void card.offsetWidth;card.classList.add('flash');
+  }
+
+  // The panel.
   function card(spec){
     const title=el('input',{value:spec.title,placeholder:'Chart title','aria-label':'Chart title',maxLength:120});
     title.oninput=()=>update(spec,{title:title.value});
-    const type=el('select',{'aria-label':'Chart type'});
-    for(const [v,label] of Object.entries(TYPES))type.add(new Option(label,v,false,v===spec.type));
-    const range=el('input',{value:spec.range,'aria-label':'Cells','title':'Cells, for example A1:C8',className:'chart-range'});
+    const select=(label,options,value,onchange)=>{
+      const s=el('select',{'aria-label':label});
+      for(const [v,text] of Object.entries(options))s.add(new Option(text,v,false,v===value));
+      s.onchange=()=>onchange(s.value);return s;
+    };
+    const stacked=toggle('Stacked','stacked');
+    const type=select('Chart type',TYPES,spec.type,v=>{update(spec,{type:v});stacked.hidden=!STACKABLE.has(v)});
+    stacked.hidden=!STACKABLE.has(spec.type);
+    const range=el('input',{value:spec.range||'','aria-label':'Cells','title':'Cells, for example A1:C8',className:'chart-range'});
     range.onchange=()=>{
-      const v=range.value.trim().toUpperCase();
-      if(!A1.test(v)){range.value=spec.range;return report(Error('Enter cells like A1:C8.'))}
-      update(spec,{range:v});
+      const r=parseA1(range.value.trim());
+      if(!r){range.value=spec.range||'';return report(Error('Enter cells like A1:C8.'))}
+      update(spec,{range:toA1(r)});range.value=spec.range;
     };
     const use=el('button',{textContent:'Use selection',type:'button'});
-    use.onclick=()=>{try{const at=fromSelection();range.value=at.range;update(spec,at)}catch(e){report(e)}};
-    const toggle=(label,key)=>{
+    use.onclick=()=>{
+      try{
+        const at=fromSelection(),moved=at.sheet!==spec.sheet;
+        if(moved)unplace(spec);
+        range.value=at.range;update(spec,at);
+        if(moved)place(spec);
+      }catch(e){report(e)}
+    };
+    function toggle(label,key){
       const box=el('input',{type:'checkbox',checked:!!spec[key]});
       box.onchange=()=>update(spec,{[key]:box.checked});
       return el('label',{},box,' '+label);
-    };
-    const stacked=toggle('Stacked','stacked');
+    }
     const measure=el('select',{'aria-label':'What to chart',className:'chart-measure'});
     measure.onchange=()=>update(spec,{count:measure.value==='auto'?'numbers':Number(measure.value)});
-    type.onchange=()=>{update(spec,{type:type.value});stacked.hidden=!STACKABLE.has(type.value)};
-    stacked.hidden=!STACKABLE.has(spec.type);
+    const combine=select('Repeated labels',COMBINE,spec.combine||'sum',v=>update(spec,{combine:v}));
+    const period=select('Group dates by',PERIODS,spec.period||'exact',v=>update(spec,{period:v}));
+    const combineRow=el('div',{className:'chart-row',hidden:true},el('span',{textContent:'Repeated labels'}),combine);
+    const periodRow=el('div',{className:'chart-row',hidden:true},el('span',{textContent:'Group dates by'}),period);
+    const axisTitle=(label,key)=>{
+      const i=el('input',{value:spec[key]||'',placeholder:label,'aria-label':label,maxLength:80});
+      i.oninput=()=>update(spec,{[key]:i.value});return i;
+    };
+    const legend=select('Legend',{auto:'Legend: automatic',bottom:'Legend: bottom',top:'Legend: top',right:'Legend: right',none:'No legend'},spec.legend||'auto',v=>update(spec,{legend:v}));
+    const more=el('details',{className:'chart-more'},el('summary',{textContent:'Axis titles and legend'}),
+      el('div',{className:'chart-row'},axisTitle('Horizontal axis title','xTitle')),
+      el('div',{className:'chart-row'},axisTitle('Vertical axis title','yTitle')),
+      el('div',{className:'chart-row'},legend));
+    const show=el('button',{textContent:'Show',type:'button',title:'Go to the sheet with this chart'});
+    show.onclick=()=>{const s=sheetOf(spec);if(s){book().setActiveSheet(s);place(spec)}};
     const png=el('button',{textContent:'PNG',type:'button',title:'Download as PNG'});
     png.onclick=async()=>{const blob=await picture(spec);if(blob)download(blob,(spec.title||'Chart').replace(/[\\/:*?"<>|]/g,'_')+'.png')};
-    const remove=el('button',{textContent:'Remove',type:'button'});
-    remove.onclick=()=>{list=list.filter(s=>s!==spec);changed();render()};
-    const canvas=el('canvas',{role:'img'}),note=el('p',{className:'chart-note',role:'status'}),where=el('small');
+    const del=el('button',{textContent:'Remove',type:'button'});
+    del.onclick=()=>remove(spec);
+    const note=el('p',{className:'chart-note',role:'status'}),where=el('small');
     const cardEl=el('section',{className:'chart-card'},
-      el('div',{className:'chart-row'},title,type),
-      el('div',{className:'chart-canvas'},canvas),note,
+      el('div',{className:'chart-row'},title,type),note,
       el('div',{className:'chart-row'},el('span',{textContent:'Chart'}),measure),
+      combineRow,periodRow,
       el('div',{className:'chart-row'},where,range,use),
       el('div',{className:'chart-row chart-options'},toggle('Headers in first row','headers'),toggle('Labels in first column','labels'),stacked),
-      el('div',{className:'chart-row chart-actions'},png,remove));
-    return {card:cardEl,canvas,note,where,measure,graph:null};
+      more,
+      el('div',{className:'chart-row chart-actions'},show,png,del));
+    return {card:cardEl,note,where,measure,combineRow,combine,periodRow,period};
   }
   function draw(spec){
-    const view=cards.get(spec.id);
+    const t=table(spec),view=views.get(spec.id),c=cards.get(spec.id);
+    if(c){
+      c.where.textContent=t.sheet?t.sheet.getSheetName()+' ·':'';
+      c.note.textContent=t.notes.join(' ');
+      const options=[['auto','Numbers in each column'],...(t.columns||[]).map((name,i)=>[String(i),'How often each '+name+' appears'])];
+      const chosen=t.count!=null?String(t.count):'auto';
+      c.measure.replaceChildren(...options.map(([v,label])=>new Option(label,v,false,v===chosen)));
+      c.combineRow.hidden=!t.repeats||t.count!=null;
+      if(t.combine)c.combine.value=t.combine;
+      c.periodRow.hidden=!t.dates;
+      if(t.period)c.period.value=t.period;
+    }
     if(!view||!Chart)return;
-    const data=read(spec);
-    view.where.textContent=data.sheet?data.sheet.getSheetName()+' ·':'';
-    const table=data.error?{labels:[],series:[],notes:[data.error]}:shape(data.values,data.display,spec);
-    view.note.textContent=table.notes.join(' ');
-    const options=[['auto','Numbers in each column'],...(table.columns||[]).map((name,c)=>[String(c),'How often each '+name+' appears'])];
-    const chosen=table.count!=null?String(table.count):'auto';
-    view.measure.replaceChildren(...options.map(([v,label])=>new Option(label,v,false,v===chosen)));
-    view.canvas.setAttribute('aria-label',(spec.title||TYPES[spec.type]+' chart')+(table.series.length?': '+table.series.map(s=>s.name).join(', '):''));
-    const cfg=config(spec,table,colors());
+    view.canvas.setAttribute('aria-label',(spec.title||TYPES[spec.type]+' chart')+(t.series.length?': '+t.series.map(s=>s.name).join(', '):''));
+    view.box.dataset.empty=t.series.length?'':t.notes[0]||'No data';
+    const cfg=config(spec,t,colors());
+    const points=!cfg.data.labels;
     // Rebuild when the chart type changes; otherwise update in place to keep hover smooth.
-    if(view.graph&&view.graph.config.type===cfg.type&&view.kind===spec.type){
+    if(view.graph&&view.kind===spec.type&&view.points===points){
       view.graph.data=cfg.data;view.graph.options=cfg.options;view.graph.update('none');
     }else{
-      view.graph?.destroy();view.graph=new Chart(view.canvas,cfg);view.kind=spec.type;
+      view.graph?.destroy();view.graph=new Chart(view.canvas,cfg);view.kind=spec.type;view.points=points;
     }
   }
   async function render(){
     await library();
-    for(const view of cards.values())view.graph?.destroy();
     cards=new Map();
+    if(host.hidden){list.forEach(draw);return}
     const header=el('header',{},el('h2',{textContent:'Charts'}),
       Object.assign(el('button',{textContent:'Add from selection',type:'button',className:'primary'}),{onclick:()=>add().catch(report)}),
       Object.assign(el('button',{textContent:'Close',type:'button'}),{onclick:()=>{host.hidden=true}}));
     host.replaceChildren(header);
-    if(!list.length)host.append(el('p',{className:'chart-empty',textContent:'Select a table, including its header row and label column, then choose Add from selection. Charts update as you edit and save with this spreadsheet.'}));
-    for(const spec of list){const view=card(spec);cards.set(spec.id,view);host.append(view.card);draw(spec)}
+    host.append(el('p',{className:'chart-empty',textContent:list.length
+      ?'Drag a chart to move it, or drag its corner to resize it. Click a chart and press Delete to remove it.'
+      :'Select a table, including its header row and label column, then choose Add from selection. The chart appears on the sheet, updates as you edit and saves with this spreadsheet.'}));
+    for(const spec of list){const c=card(spec);cards.set(spec.id,c);host.append(c.card);draw(spec)}
   }
   async function picture(spec,theme=colors()){
     await library();
-    const data=read(spec);
-    if(data.error)return null;
-    const table=shape(data.values,data.display,spec);
-    if(!table.series.length)return null;
+    const t=table(spec);
+    if(!t.series.length)return null;
     const canvas=el('canvas',{width:960,height:540});
-    const cfg=config(spec,table,theme);
+    const cfg=config(spec,t,theme);
     cfg.options.responsive=false;cfg.options.devicePixelRatio=1.5;
     const graph=new Chart(canvas,cfg);
     const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));
@@ -248,29 +248,54 @@ export function charts({host,book,changed,report}){
     const a=el('a',{href:URL.createObjectURL(blob),download:name});
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   }
-  new MutationObserver(()=>{if(!host.hidden)list.forEach(draw)}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-  return {
+  new MutationObserver(()=>list.forEach(draw)).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+  const self={
     get list(){return list},
-    load(saved=[]){list=saved.map(s=>({...s}));if(!host.hidden)render();},
+    // Registers the on-sheet chart component with a new editor.
+    setup(api){current=self;if(!registered.has(api)){api.registerComponent(KEY,Float);registered.add(api)}},
+    attach,
+    load(saved=[]){list=saved.map(s=>({...s}));trash.clear();sync();return render()},
     async show(){
       const empty=!list.length;
       host.hidden=false;await render();
       if(empty){try{await add()}catch{/* empty sheet: the panel explains what to do */}}
     },
-    toggle(){return host.hidden?this.show():(host.hidden=true)},
+    toggle(){if(host.hidden)return this.show();host.hidden=true},
+    // Follows rows and columns as they're inserted or removed, and notices charts deleted on the sheet.
+    command(cmd){
+      const move=MUTATIONS[cmd?.id],p=cmd?.params;
+      if(move&&p?.range){
+        const [axis,insert]=move;
+        const start=axis==='row'?p.range.startRow:p.range.startColumn,end=axis==='row'?p.range.endRow:p.range.endColumn;
+        let touched=false;
+        for(const spec of list)if(spec.sheet===p.subUnitId&&spec.range){
+          const next=shift(spec.range,axis,start,end-start+1,insert);
+          if(next!==spec.range){spec.range=next;touched=true}
+        }
+        if(touched){changed();render()}
+      }
+      if(!placing&&/drawing/i.test(cmd?.id||'')&&book()){
+        // A chart's box was deleted on the sheet (Delete key): drop the chart, but keep it for undo.
+        const gone=list.filter(s=>{const sh=sheetOf(s);return sh&&!sh.getFloatDomById?.(s.id)});
+        for(const s of gone)trash.set(s.id,s);
+        const back=[...trash.values()].filter(s=>sheetOf(s)?.getFloatDomById?.(s.id)&&!list.includes(s));
+        for(const s of back)trash.delete(s.id);
+        if(gone.length||back.length){list=list.filter(s=>!gone.includes(s)).concat(back);changed();render()}
+      }
+    },
     // Redraws shortly after cells change.
-    refresh(){if(host.hidden||!list.length)return;clearTimeout(timer);timer=setTimeout(()=>list.forEach(draw),200)},
+    refresh(){if(!list.length)return;clearTimeout(timer);timer=setTimeout(()=>list.forEach(draw),150)},
     // Light-mode pictures for Excel and Google Sheets.
     async pictures(){
-      const light={palette:PALETTE.light,ink:'#191919',muted:'#666666',line:'#e3e3e3',surface:'#ffffff',dark:false};
       const out=[];
       for(const spec of list){
-        const blob=await picture(spec,light);
+        const blob=await picture(spec,LIGHT);
         const sheet=sheetOf(spec);
         if(blob)out.push({title:spec.title||TYPES[spec.type]+' chart',source:(sheet?.getSheetName()||'')+'!'+spec.range,png:await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(blob)})});
       }
       return out;
     },
-    dispose(){clearTimeout(timer);for(const view of cards.values())view.graph?.destroy();cards=new Map()}
+    dispose(){clearTimeout(timer);for(const v of views.values())v.graph?.destroy();views.clear();cards=new Map();if(current===self)current=null}
   };
+  return self;
 }

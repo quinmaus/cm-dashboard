@@ -63,6 +63,11 @@ for(const app of process.argv.length>2?process.argv.slice(2):['document','spread
       const cells=data.sheets[data.sheetOrder[0]].cellData;
       console.log(JSON.stringify(cells).slice(0,270));assert.equal(cells[0][0].v,12);assert.equal(cells[0][1].v,18);
     }
+    // A chart added by one editor appears on the other's sheet.
+    await a.bringToFront();await click(a,'Charts');await a.locator('.chart-float canvas').waitFor();
+    await b.bringToFront();await b.locator('.chart-float canvas').waitFor({timeout:6000});
+    await click(b,'Charts');assert.equal(await b.locator('#charts .chart-card').count(),1);
+    for(const p of [a,b])await p.locator('#charts').getByRole('button',{name:'Close'}).click();
   }
   await click(a,'Share');await click(a,'Remove');await b.getByText(/Access removed/).waitFor();
   await click(a,'End sharing and delete live copy');await a.getByText('Sharing ended').waitFor();

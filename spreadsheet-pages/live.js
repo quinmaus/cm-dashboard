@@ -44,7 +44,7 @@ export function share({doc,seed,api,book,setBook,graphs,panel,edited}){
     baseline=split(next.save());
     next.onCommandExecuted(cmd=>{
       if(applying||cmd.type!==2)return;
-      edited();
+      edited(cmd);
       clearTimeout(timer);timer=setTimeout(push,60);
     });
   }

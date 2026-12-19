@@ -87,7 +87,7 @@ async function open(item={},id){
   by('state').textContent=id?'Saved on this device':'On this device';
   book=api.createWorkbook({...item.data,id:crypto.randomUUID(),name:title()});
   graphs.load(item.charts);
-  book.onCommandExecuted(cmd=>{if(cmd.type===2){changed();graphs.refresh()}});
+  book.onCommandExecuted(cmd=>{if(cmd.type===2){graphs.command(cmd);changed();graphs.refresh()}});
   if(item.data&&!id)changed();
 }
 async function drafts(){
@@ -197,8 +197,8 @@ export async function mount(email){
     stop=connect(Y,email,(doc,host,seed)=>{
       shared=doc;ui(host);
       graphs=charts({host:by('charts'),book:()=>book,changed:()=>changed(),report});
-      api=engine();
-      live=share({doc,seed,api,book:()=>book,setBook:b=>{book=b},graphs,panel:by('charts'),edited:()=>graphs.refresh()});
+      api=engine();graphs.setup(api);
+      live=share({doc,seed,api,book:()=>book,setBook:b=>{book=b},graphs,panel:by('charts'),edited:cmd=>{graphs.command(cmd);graphs.refresh()}});
     },async name=>{
       await finish();
       await set(prefix+crypto.randomUUID(),{title:name,data:book.save(),charts:graphs.list,time:Date.now()});
@@ -209,7 +209,7 @@ export async function mount(email){
   }
   ui(root);
   graphs=charts({host:by('charts'),book:()=>book,changed:()=>changed(),report});
-  api=engine();await open();
+  api=engine();graphs.setup(api);await open();
   addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
       e.preventDefault();e.stopPropagation();run(async()=>{await finish();await save()})();
