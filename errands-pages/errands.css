@@ -1,0 +1,22 @@
+.errands { max-width: 78rem; width: 100%; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+.errands-heading, .errands-actions { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; justify-content: space-between; }
+.errands h1 { margin: .35em 0; }
+.errands label { display: grid; gap: .3rem; min-width: 0; }
+.errands label.errands-check { display: flex; align-items: center; gap: .4rem; }
+.errands-actions { justify-content: flex-start; margin-block: .65rem; }
+.errands-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: .85rem; }
+.errands .card { min-width: 0; align-self: start; padding: 1rem; }
+.errands .card h2 { margin-top: 0; font-size: 1.15rem; }
+.errands .card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .65rem; }
+.errands .card li p { margin-block: .25rem; }
+.errands .card li:target, .errands .card li.highlight { outline: 2px solid currentColor; outline-offset: .35rem; border-radius: .25rem; }
+#editor { width: min(38rem, calc(100% - 2rem)); }
+#editor-form, #editor-fields { display: grid; gap: .75rem; }
+#editor-status:empty, #status:empty { display: none; }
+.errands-week { display: flex; align-items: end; gap: .4rem; flex-wrap: wrap; margin-block: 0 .75rem; }
+.errands .card li details { margin-top: .35rem; }
+.errands .card li details p { margin-block: .15rem; }
+.errands .card li > button, .errands .card li > a { margin-inline-end: .5rem; }
+.errands .card li.overdue > p { color: #b3261e; font-weight: 600; }
+[data-theme="dark"] .errands .card li.overdue > p { color: #ffaaaa; }
+.errands fieldset { border: 1px solid var(--line); border-radius: .5rem; display: grid; gap: .4rem; }

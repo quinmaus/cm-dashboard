@@ -4,7 +4,7 @@
   if (!window.cmSession) return;
   const appLinks = [
     ["cal", "Calendar"], ["checklist", "Checklist"], ["messaging", "Messages"], ["schedule", "Schedule"],
-    ["email", "Email"], ["motivation", "Motivation"], ["inventory", "Home Inventory"], ["money", "Money"], ["planning", "Notes"], ["document", "Document"], ["spreadsheet", "Spreadsheet"], ["presentation", "Presentation"]
+    ["email", "Email"], ["motivation", "Motivation"], ["inventory", "Home Inventory"], ["home", "Home & Errands"], ["money", "Money"], ["planning", "Notes"], ["document", "Document"], ["spreadsheet", "Spreadsheet"], ["presentation", "Presentation"]
   ];
   // Some apps keep their platform app id on a differently named subdomain.
   const hosts = { planning: "notes", home: "errands" };

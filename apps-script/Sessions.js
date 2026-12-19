@@ -70,7 +70,7 @@ function doPost(event) {
     if (!raw || raw.length > 12288) throw new Error("Invalid request.");
     const { app, token, verifier, action, value } = JSON.parse(raw);
     if (raw.length > 4096 && app !== "planning") throw new Error("Invalid request.");
-    if (!["login", "checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "planning", "document", "spreadsheet", "presentation"].includes(app)) throw new Error("Invalid application.");
+    if (!["login", "checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(app)) throw new Error("Invalid application.");
     if (typeof action !== "string") throw new Error("Invalid request.");
     if (app === "schedule" && ["poll-read", "poll-submit"].includes(action)) {
       const pollClaims = token ? verifySession_(token, app) : undefined;
@@ -140,7 +140,7 @@ function doPost(event) {
       } else if (action === "app-session") {
         const target = value?.target;
         if (app !== "login" || !claims.sid || typeof isChecklistApi_ !== "function" || !isChecklistApi_() ||
-            !["checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "planning", "document", "spreadsheet", "presentation"].includes(target)) throw new Error("Invalid app session request.");
+            !["checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(target)) throw new Error("Invalid app session request.");
         checklistSession_(claims, action);
         if (target === "presentation" && value.challenge !== undefined) {
           if (!/^[a-f0-9]{64}$/.test(value.challenge)) throw new Error("Start sign-in from Presentation again.");
@@ -178,6 +178,17 @@ function doPost(event) {
         } else if (action.startsWith("everyday-") && action !== "everyday-groceries" && action !== "everyday-complete") {
           response = everydayRequest_(claims, action, value, "money");
         } else throw new Error("Invalid Money action.");
+      } else if (app === "home") {
+        if (action === "account" || action === "signout") {
+          checklistSession_(claims, action);
+          response = action === "account" ? { email: claims.email } : {};
+        } else if (["everyday-list", "everyday-save", "everyday-complete", "everyday-groceries"].includes(action)) {
+          response = everydayRequest_(claims, action, value, "home");
+        } else if (action === "spaces-list") {
+          // Home & Errands lists the Group Spaces whose shared grocery lists meals can go to.
+          platformAccess_(claims.email, "spaces", claims);
+          response = spaceRequest_(claims, action, value);
+        } else throw new Error("Invalid Home & Errands action.");
       } else if (app === "planning") {
         // The Notes & Routines app at notes.charlesmaus.com.
         if (action === "account" || action === "signout") {

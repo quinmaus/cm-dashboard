@@ -62,8 +62,8 @@ function render() {
       actions.append(documentLink);
     }
     const maintenance = model.maintenance.find(record => record.id === item.maintenanceId);
-    if (maintenance) actions.append(link("https://login.charlesmaus.com/?maintenance=" + encodeURIComponent(maintenance.id) +
-      "#home-errands", "Maintenance · " + maintenance.day));
+    if (maintenance) actions.append(link("https://errands.charlesmaus.com/?" + new URLSearchParams({ item: maintenance.id }),
+      "Maintenance · " + maintenance.day));
     card.append(actions);
     list.append(card);
   }
