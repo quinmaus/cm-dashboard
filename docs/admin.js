@@ -13,20 +13,26 @@ let accounts = [];
 let owner = false;
 let reviewer = false;
 let layoutManager = false;
+// The apps this person can change in App manager.
+let adminApps = [];
 let level = 0;
 // Whether all of CM Apps is off, for each kind of device.
 const devices = { computer: "computers", phone: "phones" };
 let maintenance = { computer: false, phone: false };
 let auditCursor;
 let signedInEmail = "";
-const roleName = value => value === -1 ? "Invitation reviewer" : value === -2 ? "Layout manager" : value === -3 ? "Mix" : "Level " + value;
+const roleName = value => value === -1 ? "Invitation reviewer" : value === -2 ? "Layout manager" : value === -3 ? "Mix" : value === -4 ? "App administrator" : "Level " + value;
 // Every level outside Levels 1 to 4. The Mix level offers whatever is listed here.
-const specialties = [-1, -2];
+const specialties = [-1, -2, -4];
+const appNames = list => list.map(app => cmDesigner.pageNames[app]).join(", ");
 const mixName = mix => "Mix (" + mix.map(roleName).join(" + ") + ")";
 
 // Mirrors the checks in apps-script/PlatformAdmin.js. Each level adds to the one before it.
 const levelPermissions = [
-  { level: -3, title: "Mix", adds: ["Do everything in the two or more specialty levels picked for them, such as Invitation reviewer and Layout manager"] },
+  { level: -3, title: "Mix", adds: ["Do everything in the two or more specialty levels picked for them, such as Invitation reviewer and App administrator"] },
+  { level: -4, title: "App administrator", adds: [
+    "Change the settings, look and page sections of the chosen apps with App manager",
+    "Publish those settings to everyone who uses those apps"] },
   { level: -2, title: "Layout manager", adds: [
     "Design the menu, look and page sections of every app with Layout manager",
     "Publish a design to everyone, or go back to the previous one"] },
@@ -55,11 +61,12 @@ const levelPermissions = [
     "See, refresh and export the administrator activity log to Google Sheets",
     "See exported activity logs, which are shared with other Level 4 administrators"] },
   { level: 5, title: "Owner", adds: [
-    "Make anyone a layout manager, invitation reviewer, mix or Level 1 to 4 administrator, change any role, or remove it",
+    "Make anyone an app administrator, layout manager, invitation reviewer, mix or Level 1 to 4 administrator, change any role, or remove it",
     "Ban or unban accounts",
     "Delete accounts and allow deleted accounts to be created again",
     "Disable any number of apps at once",
     "Design the menu, look and page sections of every app with Layout manager",
+    "Change the settings, look and page sections of any app with App manager",
     "Manage administrators at every level"] }
 ];
 
@@ -71,7 +78,7 @@ function permissionsFor(value) {
     .flatMap(entry => entry.adds).filter(item => !seen.has(item) && seen.add(item));
 }
 
-const mySpecialties = () => specialties.filter(value => value === -1 ? reviewer : layoutManager);
+const mySpecialties = () => specialties.filter(value => ({ "-1": reviewer, "-2": layoutManager, "-4": adminApps.length > 0 })[value]);
 
 function listItems(items) {
   return items.map(text => {
@@ -83,7 +90,8 @@ function listItems(items) {
 
 function showPermissions(value) {
   byId("my-permissions-summary").textContent = value === 5 ? "You are the Owner and can do everything in Administration." :
-    "You are " + (value === -1 ? "an invitation reviewer" : value === -2 ? "a layout manager" : value === -3 ? "a mix of " + mySpecialties().map(roleName).join(" and ") : "a " + roleName(value) + " administrator") + ". You can:";
+    "You are " + (value === -1 ? "an invitation reviewer" : value === -2 ? "a layout manager" : value === -4 ? "an app administrator" : value === -3 ? "a mix of " + mySpecialties().map(roleName).join(" and ") : "a " + roleName(value) + " administrator") +
+    (adminApps.length ? " for " + appNames(adminApps) : "") + ". You can:";
   byId("my-permissions-list").replaceChildren(...listItems(permissionsFor(value)));
   byId("my-permissions").hidden = false;
   if (value < 4) return;
@@ -103,13 +111,14 @@ function showPermissions(value) {
   }));
 }
 
-// The dropdown's choices, by the id of the section each one opens.
+// The dropdown's choices, by the id of the section each one opens. App manager shares Layout manager's section.
 const actions = [
   { id: "invitation-requests", title: "Review invitation requests", allowed: () => reviewer || level >= 1 },
   { id: "user-accounts", title: "Manage a user account", allowed: () => level >= 1 },
   { id: "app-availability", title: "Turn apps on or off", allowed: () => level >= 2 },
   { id: "system-availability", title: "Turn all of CM Apps on or off", allowed: () => level >= 3 },
   { id: "layout-manager", title: "Design the apps with Layout manager", allowed: () => owner || layoutManager },
+  { id: "app-manager", section: "layout-manager", title: "App manager: settings for one app", allowed: () => owner || adminApps.length > 0 },
   { id: "admin-roles", title: "Manage administrators", allowed: () => level >= 4 },
   { id: "admin-audit", title: "See administrator activity", allowed: () => level >= 4 },
   { id: "admin-audit-exports", title: "Open exported logs", allowed: () => level >= 4 },
@@ -121,10 +130,15 @@ const systemControls = {
   phone: { status: byId("system-status-phone"), toggle: byId("system-toggle-phone") }
 };
 
+let shownAction = "";
 function showAction() {
-  for (const { id } of actions) byId(id).hidden = id !== actionSelect.value;
+  const chosen = actions.find(({ id }) => id === actionSelect.value);
+  for (const { id, section = id } of actions) byId(section).hidden = section !== (chosen?.section || chosen?.id);
   byId("action-panel").classList.toggle("open", Boolean(actionSelect.value));
-  if (actionSelect.value === "layout-manager") window.openLayoutManager();
+  shownAction = actionSelect.value;
+  if (chosen) byId(chosen.section || chosen.id).setAttribute("aria-label", chosen.title);
+  if (shownAction === "layout-manager") cmDesigner.openLayout();
+  if (shownAction === "app-manager") cmDesigner.openApps(owner ? Object.keys(cmDesigner.pageNames) : adminApps);
 }
 
 function showActions(pendingRequests) {
@@ -152,7 +166,8 @@ function accountRestriction(address, editingRole = false) {
   return "";
 }
 
-const accountRole = account => account.adminLevel === -3 ? mixName(account.mix || []) : roleName(account.adminLevel);
+const accountRole = account => (account.adminLevel === -3 ? mixName(account.mix || []) : roleName(account.adminLevel)) +
+  (account.adminApps ? " for " + appNames(account.adminApps) : "");
 
 function showRoleRestriction() {
   const restriction = accountRestriction(roleForm.elements.email.value, true);
@@ -234,6 +249,7 @@ async function refresh() {
   owner = Boolean(data.owner);
   reviewer = Boolean(data.reviewer);
   layoutManager = Boolean(data.layoutManager);
+  adminApps = data.adminApps || [];
   level = data.level || 0;
   const role = owner ? 5 : mySpecialties().length > 1 ? -3 : mySpecialties()[0] ?? level;
   byId("signed-in-role").textContent = owner ? "Signed in as Owner" :
@@ -342,10 +358,10 @@ async function refreshAudit(older = false) {
           pausedComputer: "Paused on computers", pausedPhone: "Paused on phones",
           restrictedComputer: "Restricted on computers", restrictedPhone: "Restricted on phones",
           banned: "Banned", emailInvited: "Email invite", motivationInvited: "Motivation invite",
-          previousLevel: "Previous level", level: "Level", mix: "Levels in the mix", app: "App", apps: "Apps", link: "Opened a share link", cleared: "Rejections cleared" };
+          previousLevel: "Previous level", level: "Level", mix: "Levels in the mix", adminApps: "Apps they manage", app: "App", apps: "Apps", link: "Opened a share link", cleared: "Rejections cleared" };
         detail.textContent = (labels[key] || key) + " · " + (Array.isArray(value)
-          ? value.map(item => key === "mix" ? roleName(item) : apps[item] || item).join(", ") || "None"
-          : typeof value === "boolean" ? value ? "Yes" : "No" : key === "app" ? apps[value] || value
+          ? value.map(item => key === "mix" ? roleName(item) : apps[item] || cmDesigner.pageNames[item] || item).join(", ") || "None"
+          : typeof value === "boolean" ? value ? "Yes" : "No" : key === "app" ? apps[value] || cmDesigner.pageNames[value] || value
             : (key === "level" || key === "previousLevel") && value < 0 ? roleName(value) : String(value));
         row.append(detail);
       }
@@ -407,6 +423,12 @@ async function save(action, data) {
 }
 
 actionSelect.addEventListener("change", () => {
+  // Both managers share one editor, so check before unpublished changes are replaced.
+  const next = { "layout-manager": "layout", "app-manager": "apps" }[actionSelect.value];
+  if (next && !cmDesigner.canLeave(next)) {
+    actionSelect.value = shownAction;
+    return;
+  }
   status.textContent = "";
   history.replaceState(null, "", "#" + actionSelect.value);
   showAction();
@@ -420,26 +442,56 @@ for (const [device, { toggle }] of Object.entries(systemControls)) toggle.onclic
 };
 byId("mix-levels").append(...specialties.map(value => {
   const label = document.createElement("label");
-  const input = Object.assign(document.createElement("input"), { type: "checkbox", value, checked: specialties.length === 2 });
-  input.onchange = showRoleRestriction;
+  const input = Object.assign(document.createElement("input"), { type: "checkbox", value });
+  input.onchange = () => { showRoleChoices(); showRoleRestriction(); };
   label.append(input, " " + roleName(value));
   return label;
 }));
-const showMix = () => { byId("mix-levels").hidden = byId("administrator-level").value !== "-3"; };
-byId("administrator-level").addEventListener("change", () => { showMix(); showRoleRestriction(); });
-roleForm.elements.email.addEventListener("input", showRoleRestriction);
+byId("administrator-apps").append(...Object.entries(cmDesigner.pageNames).map(([app, title]) => {
+  const label = document.createElement("label");
+  const input = Object.assign(document.createElement("input"), { type: "checkbox", value: app });
+  input.onchange = showRoleRestriction;
+  label.append(input, " " + title);
+  return label;
+}));
+const checkedIn = id => [...byId(id).querySelectorAll("input:checked")].map(input => input.value);
+const checkOnly = (id, values) => {
+  for (const input of byId(id).querySelectorAll("input")) input.checked = values.map(String).includes(input.value);
+};
+function showRoleChoices() {
+  const chosen = byId("administrator-level").value;
+  byId("mix-levels").hidden = chosen !== "-3";
+  byId("administrator-apps").hidden = chosen !== "-4" && !(chosen === "-3" && checkedIn("mix-levels").includes("-4"));
+}
+byId("administrator-level").addEventListener("change", () => { showRoleChoices(); showRoleRestriction(); });
+roleForm.elements.email.addEventListener("input", event => {
+  // Start from what an administrator already has, so saving changes only what's edited here.
+  const account = accounts.find(user => user.adminLevel && user.email.toLowerCase() === event.target.value.trim().toLowerCase());
+  if (owner && account) {
+    byId("administrator-level").value = account.adminLevel;
+    checkOnly("mix-levels", account.mix || []);
+    checkOnly("administrator-apps", account.adminApps || []);
+    showRoleChoices();
+  }
+  showRoleRestriction();
+});
 roleForm.onsubmit = event => {
   event.preventDefault();
   const address = event.currentTarget.elements.email.value;
   if (accountRestriction(address, true)) return;
   const nextLevel = Number(event.currentTarget.elements.level.value);
-  const mix = specialties.filter(value => byId("mix-levels").querySelector('[value="' + value + '"]').checked);
+  const mix = checkedIn("mix-levels").map(Number);
+  const managed = byId("administrator-apps").hidden ? null : checkedIn("administrator-apps");
   if (nextLevel === -3 && mix.length < 2) {
     byId("administrator-role-status").textContent = "Choose two or more levels to mix.";
     return;
   }
+  if (managed && !managed.length) {
+    byId("administrator-role-status").textContent = "Choose at least one app they can manage.";
+    return;
+  }
   if (window.confirm("Grant administrator access to " + address + "?")) {
-    save("role", { email: address, level: nextLevel, ...(nextLevel === -3 && { mix }) });
+    save("role", { email: address, level: nextLevel, ...(nextLevel === -3 && { mix }), ...(managed && { adminApps: managed }) });
   }
 };
 byId("audit-reload").onclick = () => refreshAudit().catch(error => { status.textContent = error.message; });

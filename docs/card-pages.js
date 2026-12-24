@@ -72,7 +72,8 @@ window.cmCardPages = (() => {
   }
 
   const saved = savedLimit();
-  if (Array.from(picker.options).some(option => option.value === saved)) picker.value = saved;
+  const chosen = Array.from(picker.options).some(option => option.value === saved);
+  if (chosen) picker.value = saved;
   picker.onchange = () => {
     try {
       localStorage.setItem(storageKey, picker.value);
@@ -80,5 +81,7 @@ window.cmCardPages = (() => {
     reset();
   };
   for (const id of ["today-events", "today-tasks", "waiting"]) setup(document.getElementById(id));
+  // Someone's own choice wins over the one in App manager.
+  if (!chosen) cmLayout.follow("items", value => { picker.value = value; reset(); }, { opening: true });
   return { reset };
 })();

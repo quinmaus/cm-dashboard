@@ -1066,7 +1066,7 @@ assert.ok(admin("audit").entries.some(entry=>entry.action==="Published a new des
 const designerEmail = "designer@example.com";
 const designerCall = (token,action,value) => call({app:"login",token,action:"platform-admin-"+action,value});
 assert.match(call({app:"login",token:noteToken,action:"platform-admin-role",value:{email:designerEmail,level:-2}}).error,/Only the owner/);
-assert.match(admin("role",{email:designerEmail,level:-4}).error,/valid administrator role/);
+assert.match(admin("role",{email:designerEmail,level:-5}).error,/valid administrator role/);
 assert.deepEqual(admin("role",{email:designerEmail,level:-2}),{});
 const designer = signIn(designerEmail,"login",false);
 assert.equal(designer.platformAdmin,true);
@@ -1099,6 +1099,47 @@ assert.deepEqual(admin("role",{email:mixEmail,level:-1}),{});
 assert.match(designerCall(mixed,"layout").error,/only review/);
 assert.equal(admin("list").accounts.find(account=>account.email===mixEmail).mix,undefined);
 console.log("Passed: layout publishing by the owner and layout managers only, validation, undo and signed-out reading.");
+// App administrators change only the apps picked for them.
+const appAdminEmail = "app-admin@example.com";
+for (const adminApps of [undefined,[],["nope"],["money","files"]]) assert.match(admin("role",{email:appAdminEmail,level:-4,adminApps}).error,/at least one app/);
+assert.match(call({app:"login",token:noteToken,action:"platform-admin-role",value:{email:appAdminEmail,level:-4,adminApps:["money"]}}).error,/Only the owner/);
+assert.deepEqual(admin("role",{email:appAdminEmail,level:-4,adminApps:["money","cal"]}),{});
+assert.deepEqual(admin("list").accounts.find(account=>account.email===appAdminEmail).adminApps,["cal","money"]);
+const appAdmin = signIn(appAdminEmail,"login",false).token;
+assert.deepEqual(designerCall(appAdmin,"list"),{adminApps:["cal","money"]});
+const shared = admin("layout-save",{layout:{menu:{names:{email:"Mail"}},look:{corners:"round"}}}).layout;
+const calSettings = {name:"Planner",page:{heading:" Our calendar ",notice:"Closed Friday",options:{view:"week",length:"30"},look:{font:"serif"}}};
+const appSaved = designerCall(appAdmin,"app-settings-save",{app:"cal",computer:calSettings,phone:calSettings}).layout;
+assert.deepEqual(appSaved,{menu:{names:{email:"Mail",cal:"Planner"}},look:shared.look,
+  apps:{cal:{heading:"Our calendar",notice:"Closed Friday",options:{view:"week",length:"30"},look:{font:"serif"}}}});
+assert.deepEqual(call({app:"cal",action:"layout-get"}).layout,appSaved);
+const phoneOnly = designerCall(appAdmin,"app-settings-save",{app:"money",computer:{},phone:{page:{notice:"Phone"}}}).layout;
+assert.equal(phoneOnly.apps.money,undefined);
+assert.deepEqual(phoneOnly.phone.apps,{...appSaved.apps,money:{notice:"Phone"}});
+assert.deepEqual(designerCall(appAdmin,"app-settings",{app:"money"}).layout,phoneOnly);
+for (const app of ["checklist","login",undefined]) for (const action of ["app-settings","app-settings-save"]) {
+  assert.match(designerCall(appAdmin,action,{app,computer:{},phone:{}}).error,/this app’s administrators/);
+}
+for (const page of [{css:"x"},{heading:"x".repeat(61)},{notice:""},{options:{view:"<b>"}},{options:{"a b":"x"}},{options:[1]}]) {
+  assert.ok(designerCall(appAdmin,"app-settings-save",{app:"cal",computer:{page},phone:{}}).error,JSON.stringify(page));
+}
+for (const action of ["layout","layout-save","layout-undo","audit","pause","access","invites","invite-request","role","revoke","delete","maintenance","clear-rejections"]) {
+  assert.match(designerCall(appAdmin,action,{app:"cal",email:noteSender,layout:{}}).error,/only use App manager/);
+}
+assert.match(call({app:"login",token:noteToken,action:"platform-admin-app-settings",value:{app:"cal"}}).error,/this app’s administrators/);
+assert.match(review("app-settings",{app:"cal"}).error,/only review/);
+assert.match(admin("app-settings",{app:"files"}).error,/valid app/);
+assert.ok(admin("audit").entries.some(entry=>entry.actor===appAdminEmail && entry.action==="Changed app settings" && entry.details.app==="money"));
+assert.deepEqual(admin("layout-undo").layout,appSaved);
+assert.match(admin("role",{email:appAdminEmail,level:-3,mix:[-1,-4]}).error,/at least one app/);
+assert.deepEqual(admin("role",{email:appAdminEmail,level:-3,mix:[-1,-4],adminApps:["money"]}),{});
+assert.deepEqual(Object.keys(designerCall(appAdmin,"list")).sort(),["adminApps","invitationRequests","reviewer"]);
+assert.match(designerCall(appAdmin,"app-settings",{app:"cal"}).error,/this app’s administrators/);
+assert.equal(designerCall(appAdmin,"app-settings",{app:"money"}).error,undefined);
+assert.deepEqual(admin("role",{email:appAdminEmail,level:1}),{});
+assert.equal(admin("list").accounts.find(account=>account.email===appAdminEmail).adminApps,undefined);
+admin("layout-save",{layout:{}});
+console.log("Passed: App manager settings for one app, and app administrators limited to their apps.");
 for (const folder of fs.readdirSync(".").filter(name => fs.existsSync(name + "/appearance.js") && name !== "docs")) {
   for (const file of ["appearance.js", "appearance.css", "session.js"]) {
     assert.equal(fs.readFileSync(folder + "/" + file, "utf8"), fs.readFileSync("docs/" + file, "utf8"), "Copy docs/" + file + " to " + folder);

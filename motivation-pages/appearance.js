@@ -94,6 +94,41 @@ window.cmLayout = (() => {
     document: [], spreadsheet: [], presentation: []
   };
   const editors = ["document", "spreadsheet", "presentation"];
+  // The choices each app offers in App manager. The app reads its own with setting() or follow().
+  const settings = {
+    login: [
+      { id: "items", title: "Items shown on each card", normal: "3", choices: { 3: "3", 5: "5", 10: "10", all: "All" } }],
+    cal: [
+      { id: "view", title: "Opens on", normal: "month", choices: { month: "Month", week: "Week" } },
+      { id: "agenda", title: "Agenda shows", normal: "day", choices: { day: "The selected day", period: "The whole month or week" } },
+      { id: "length", title: "New events last", normal: "60", choices: { 30: "30 minutes", 60: "1 hour", 90: "1½ hours", 120: "2 hours" } }],
+    checklist: [
+      { id: "order", title: "Task order", normal: "added", choices: { added: "Order they were added", due: "Due date, soonest first" } },
+      { id: "done", title: "Completed tasks", normal: "place", choices: { place: "Stay where they are", bottom: "Move to the bottom" } }],
+    messaging: [
+      { id: "first", title: "Shown first", normal: "compose", choices: { compose: "New message", inbox: "Inbox" } },
+      { id: "gmail", title: "“Also email via Gmail” starts", normal: "off", choices: { off: "Off", on: "On" } }],
+    // Half-hour slots of the day, as polls store them.
+    schedule: [
+      { id: "start", title: "New polls start at", normal: "18", choices: { 14: "7 AM", 16: "8 AM", 18: "9 AM", 20: "10 AM", 24: "Noon" } },
+      { id: "end", title: "New polls end at", normal: "34", choices: { 30: "3 PM", 34: "5 PM", 36: "6 PM", 40: "8 PM", 44: "10 PM" } }],
+    email: [
+      { id: "count", title: "Messages loaded at a time", normal: "15", choices: { 10: "10", 15: "15", 25: "25" } }],
+    motivation: [
+      { id: "minutes", title: "Suggested time for a task", normal: "none", choices: { 15: "15 minutes", 30: "30 minutes", 60: "1 hour", 120: "2 hours", none: "None" } }],
+    inventory: [
+      { id: "order", title: "Item order", normal: "name", choices: { name: "Name", location: "Location", category: "Category" } }],
+    home: [
+      { id: "priority", title: "New errands are", normal: "normal", choices: { high: "High priority", normal: "Normal priority", low: "Low priority" } },
+      { id: "every", title: "New maintenance repeats every", normal: "90", choices: { 30: "30 days", 90: "90 days", 180: "180 days", 365: "365 days" } }],
+    money: [
+      { id: "frequency", title: "New bills repeat", normal: "monthly", choices: { once: "Once", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" } },
+      { id: "lead", title: "New bill reminders", normal: "0", choices: { 0: "On the due date", 1: "1 day before", 3: "3 days before", 7: "7 days before" } }],
+    planning: [
+      { id: "tab", title: "Opens on", normal: "note", choices: { note: "Notes", reminder: "Reminders", routine: "Routines", checklist: "Checklists" } },
+      { id: "every", title: "New routines repeat every", normal: "7", choices: { 1: "Day", 7: "7 days", 14: "14 days", 30: "30 days" } }],
+    document: [], spreadsheet: [], presentation: []
+  };
   const known = (table, value) => Object.hasOwn(table, value) ? table[value] : undefined;
 
   function mix(from, to, amount) {
@@ -327,9 +362,52 @@ window.cmLayout = (() => {
     }
   }
 
+  // The page title and the message at the top. The editors have no room for either.
+  function arrangeText() {
+    const main = document.querySelector("main");
+    if (exempt() || !main || editors.includes(currentApp)) return;
+    const own = current.apps?.[currentApp] || {};
+    const heading = main.querySelector(currentApp === "login" ? ".today-head h1" : "h1");
+    if (heading && (own.heading || heading.dataset.original)) {
+      heading.dataset.original ||= heading.textContent;
+      heading.textContent = own.heading || heading.dataset.original;
+    }
+    let notice = main.querySelector(".app-notice");
+    if (!own.notice) return notice?.remove();
+    if (!notice) {
+      notice = document.createElement("p");
+      notice.className = "app-notice";
+      main.prepend(notice);
+    }
+    notice.textContent = own.notice;
+  }
+
+  function setting(id, app = currentApp) {
+    const entry = settings[app].find(item => item.id === id);
+    const chosen = current.apps?.[app]?.options?.[id];
+    return known(entry.choices, chosen) ? chosen : entry.normal;
+  }
+
+  // Runs now and again when a new choice is published. With opening set, it only affects how the
+  // app opens, so it stops once the person starts using the page.
+  const followers = [];
+  let used = false;
+  for (const type of ["pointerdown", "keydown"]) document.addEventListener(type, () => { used = true; }, { capture: true, once: true });
+  function follow(id, run, { app = currentApp, opening = false } = {}) {
+    const follower = { value: setting(id, app), check() {
+      const value = setting(id, app);
+      if (value === follower.value || (opening && used)) return;
+      follower.value = value;
+      run(value);
+    } };
+    followers.push(follower);
+    run(follower.value);
+  }
+
   function arrange() {
     arrangeMenu();
     arrangeSections();
+    arrangeText();
   }
 
   function apply(layout, app = currentApp) {
@@ -346,6 +424,7 @@ window.cmLayout = (() => {
     const css = styles(current, app);
     if (sheet.textContent !== css) sheet.textContent = css;
     arrange();
+    for (const follower of followers) follower.check();
   }
 
   // Remembers the published design, so the next page opens with it instead of changing after it loads.
@@ -358,7 +437,7 @@ window.cmLayout = (() => {
   setupPhoneMenu();
   phone.addEventListener("change", () => apply(whole));
   try { apply(JSON.parse(localStorage.getItem(cacheKey) || "{}")); } catch { apply({}); }
-  return { apply, arrange, arrangeMenu, openMenu, phone, update, menuFor, sectionsFor, lookFor, palette, contrast, links, pages, fonts, colors, editors };
+  return { apply, arrange, arrangeMenu, openMenu, phone, update, menuFor, sectionsFor, lookFor, palette, contrast, links, pages, fonts, colors, editors, settings, setting, follow };
 })();
 
 (() => {

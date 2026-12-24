@@ -87,6 +87,7 @@ body.admin-page { display: block; }
 #admin-controls input[type="checkbox"] { margin: 0 .35rem 0 0; }
 #admin-controls label { cursor: pointer; }
 #admin-controls fieldset label { display: block; padding-block: .25rem; }
+#administrator-apps:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); column-gap: 1rem; }
 .admin-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .admin-delete { border-top: 1px solid var(--line); padding-top: 1rem; }
 .admin-delete p { margin-top: .5rem; font-size: .9rem; }

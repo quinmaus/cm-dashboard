@@ -31,11 +31,19 @@ function renderPlaces() {
   byId("place-field").hidden = !places.length;
 }
 
+// Items without a location or category go last.
+function compareGroup(a, b) {
+  const order = cmLayout.setting("order");
+  if (order === "name") return 0;
+  const [first, second] = [a, b].map(item => item[order]?.trim() || "");
+  return Number(!first) - Number(!second) || byTitle.compare(first, second);
+}
+
 function render() {
   const query = filter.value.trim().toLowerCase();
   const matches = model.items.filter(item => (!place.value || item.location?.trim() === place.value) &&
     [item.title, item.location, item.category, item.notes].some(text => (text || "").toLowerCase().includes(query)))
-    .sort((a, b) => byTitle.compare(a.title, b.title));
+    .sort((a, b) => compareGroup(a, b) || byTitle.compare(a.title, b.title));
   const count = byId("count");
   count.hidden = !model.items.length;
   count.textContent = matches.length === model.items.length
@@ -115,6 +123,7 @@ async function save(action, value) {
   }
 }
 
+cmLayout.follow("order", () => { if (model) render(); });
 filter.oninput = render;
 place.onchange = render;
 byId("new-item").onclick = () => openItem();

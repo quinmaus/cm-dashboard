@@ -164,3 +164,23 @@
 
 /* This app is turned off on this kind of device. */
 :root[data-turned-off] :is(#sign-in, #access a) { display: none !important; }
+
+/* App manager can put the inbox before the form in Messages. */
+.inbox-pane:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.inbox-pane + .compose-pane { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--line); }
+@media (min-width: 72rem) {
+  [data-app="messaging"] .inbox-pane:first-child { padding: 0; border: 0; }
+  [data-app="messaging"] .inbox-pane + .compose-pane { margin: 0; padding: 0 0 0 1.5rem; border: 0; border-inline-start: 1px solid var(--line); }
+}
+
+/* The message an administrator can put at the top of an app. */
+.app-notice {
+  grid-column: 1 / -1;
+  margin: 0 0 1rem;
+  padding: .7rem 1rem;
+  overflow-wrap: anywhere;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: .6rem;
+}

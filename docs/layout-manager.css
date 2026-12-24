@@ -14,7 +14,9 @@
 .layout-reset { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
 #layout-controls { margin-top: 1rem; }
 .layout-field { display: grid; gap: .3rem; margin-block: .75rem; font-weight: 650; }
-.layout-field > :is(select, input) { width: 100%; font-weight: 400; }
+#layout-app-field { max-width: 26rem; margin-top: 0; }
+#layout-app-field[hidden], #layout-preview-field[hidden] { display: none; }
+.layout-field > :is(select, input, textarea) { width: 100%; font-weight: 400; }
 .layout-pair { display: grid; grid-template-columns: minmax(0, 1fr) 6rem; gap: .75rem; }
 .layout-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; margin: .5rem 0; padding: 0; list-style: none; }
 .layout-list li { display: flex; align-items: center; gap: .35rem; padding: .35rem; background: var(--surface); border: 1px solid var(--line); border-radius: .6rem; }

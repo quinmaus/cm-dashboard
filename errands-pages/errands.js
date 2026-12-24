@@ -75,10 +75,11 @@ function edit(type, item) {
       [["", "None"], ...model.tasks.map(task => [task.id, task.title])], item?.link?.id || "");
     if (type === "errand") {
       field("place", "Place", "text", item?.place, { maxLength: 100 });
-      select("priority", "Priority", [["High", "High"], ["Normal", "Normal"], ["Low", "Low"]], item?.priority || "Normal");
+      select("priority", "Priority", [["High", "High"], ["Normal", "Normal"], ["Low", "Low"]], item?.priority ||
+        { high: "High", normal: "Normal", low: "Low" }[cmLayout.setting("priority")]);
     } else {
       select("mode", "Repeat", [["fixed", "Fixed schedule"], ["completion", "After completion"]], item?.mode || "completion");
-      field("every", "Interval (days)", "number", item?.every ?? 90, { required: true, min: "1", max: "3650" });
+      field("every", "Interval (days)", "number", item?.every ?? cmLayout.setting("every"), { required: true, min: "1", max: "3650" });
       field("purchase", "Purchase date", "date", item?.purchase);
       field("warranty", "Warranty expiration", "date", item?.warranty);
       field("reference", "Reference number", "text", item?.reference, { maxLength: 120 });

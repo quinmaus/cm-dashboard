@@ -74,7 +74,7 @@ function source(target) {
 
 function remember() {
   const params = new URLSearchParams();
-  if (tab !== "note") params.set("tab", tab);
+  if (tab !== cmLayout.setting("tab")) params.set("tab", tab);
   if (search.value.trim()) params.set("q", search.value.trim());
   if (related) params.set(related.kind === "task" ? "forTask" : "forEvent", related.id);
   history.replaceState(null, "", location.pathname + (params.size ? "?" + params : ""));
@@ -142,7 +142,7 @@ function showEditor(kind, item) {
   fields.tag.value = item?.tag || "";
   fields.pinned.checked = Boolean(item?.pinned);
   fields.mode.value = item?.mode || "fixed";
-  fields.every.value = item?.every || 7;
+  fields.every.value = item?.every || cmLayout.setting("every");
   fields.lead.value = item?.lead || 0;
   const remove = byId("delete");
   remove.hidden = !item;
@@ -486,6 +486,14 @@ document.addEventListener("keydown", event => {
   }
 });
 for (const id of ["tag-filter", "show-archived", "show-completed", "show-paused"]) byId(id).onchange = render;
+
+// A link to an item, a search or a tab opens there instead.
+if (!["item", "planning", "tab", "q", "forTask", "forEvent"].some(name => query.has(name))) {
+  cmLayout.follow("tab", value => {
+    tab = value;
+    if (model.today) render();
+  }, { opening: true });
+}
 
 const actions = byId("actions");
 for (const [kind, title] of Object.entries(names)) {

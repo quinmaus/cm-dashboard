@@ -185,7 +185,9 @@ function openEditor(event) {
   fields.startDate.value = event?.start.slice(0, 10) ?? selected;
   fields.endDate.value = event?.end.slice(0, 10) ?? selected;
   fields.startTime.value = event && !event.allDay ? event.start.slice(11) : "09:00";
-  fields.endTime.value = event && !event.allDay ? event.end.slice(11) : "10:00";
+  const length = Number(cmLayout.setting("length"));
+  fields.endTime.value = event && !event.allDay ? event.end.slice(11) :
+    String(9 + Math.floor(length / 60)).padStart(2, "0") + ":" + String(length % 60).padStart(2, "0");
   fields.location.value = event?.location ?? "";
   fields.notes.value = event?.notes ?? "";
   const readOnly = Boolean(event?.readOnly);
@@ -426,6 +428,11 @@ byId("previous").addEventListener("click", () => step(-1));
 byId("next").addEventListener("click", () => step(1));
 byId("today").addEventListener("click", () => { selected = today(); wholePeriod = false; refresh(); });
 byId("view").addEventListener("change", refresh);
+cmLayout.follow("view", value => { byId("view").value = value; if (requestNumber) refresh(); }, { opening: true });
+// A link to a day or an event opens on that day.
+if (!/[?&](day|event)=/.test(location.search)) {
+  cmLayout.follow("agenda", value => { wholePeriod = value === "period"; if (requestNumber) render(); }, { opening: true });
+}
 byId("retry").addEventListener("click", refresh);
 byId("range-toggle").addEventListener("click", () => { wholePeriod = !wholePeriod; render(); });
 

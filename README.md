@@ -69,9 +69,9 @@ and Apps Script backend have separate release processes.
 
 ## Administrator specialty levels
 
-Specialty levels are the ones outside Levels 1 to 4: Invitation reviewer (-1) and Layout
-manager (-2). Mix (-3) gives one person two or more of them. To add another, use -4 or
-lower, then update both lists: `PLATFORM_SPECIALTIES` and the checks at the top of
+Specialty levels are the ones outside Levels 1 to 4: Invitation reviewer (-1), Layout
+manager (-2) and App administrator (-4, with the chosen apps in `adminApps` in the account).
+Mix (-3) gives one person two or more of them. To add another, use -5 or lower, then update both lists: `PLATFORM_SPECIALTIES` and the checks at the top of
 `platformAdmin_` in `apps-script/PlatformAdmin.js` (including the lowest level that the
 `platform-admin-role` action accepts), and `specialties`, `mySpecialties`, `roleName` and
 `levelPermissions` in `docs/admin.js`. Mix then offers it without further changes.
@@ -87,6 +87,19 @@ the Calendar, Checklist and Messaging repositories. A new movable section needs 
 `pages` in `docs/appearance.js`; a new app needs entries there and in `Layout.js`.
 
 Publish the session API first, then the frontends. Older frontends ignore the design.
+
+## App manager
+
+The owner changes one app at a time in Administration, and App administrators do the same for
+their apps only. App manager shares its editor (`docs/layout-manager.js`) and storage with Layout
+manager: an app's page title (`heading`), message (`notice`) and choices (`options`) sit beside its
+look and sections, and its name is in `menu.names`. Saving merges that one app into the published
+design on the server, so it can't change another app. Layout manager's "previous design" also goes
+back past an App manager change.
+
+To add a choice, add it to `settings` in `docs/appearance.js`, copy that file as above, and read it
+in the app with `cmLayout.setting(id)`, or `cmLayout.follow(id, run)` to also apply it when a new
+choice arrives. Release in the same order as Layout manager.
 
 ## Phone and computer settings
 

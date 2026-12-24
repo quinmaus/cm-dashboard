@@ -40,10 +40,10 @@ function layoutObject_(value, readers) {
   return result;
 }
 
-function layoutText_(limit) {
+function layoutText_(limit, name = "Menu names") {
   return value => {
     const text = typeof value === "string" ? value.trim() : "";
-    if (!text || text.length > limit) throw new Error("Menu names must be 1 to " + limit + " characters.");
+    if (!text || text.length > limit) throw new Error(name + " must be 1 to " + limit + " characters.");
     return text;
   };
 }
@@ -80,6 +80,13 @@ function layoutValidate_(value) {
     look: layoutLook_,
     apps: apps => layoutObject_(apps, layoutReaders_(LAYOUT_PAGES, page => layoutObject_(page, {
       look: layoutLook_,
+      heading: layoutText_(60, "Page titles"),
+      notice: layoutText_(200, "Messages"),
+      // The choices for each app are in docs/appearance.js, which ignores any that it doesn't know.
+      options: item => layoutObject_(item, layoutReaders_(Object.keys(item || {}).filter(block).slice(0, 10), choice => {
+        if (!/^[a-z0-9]{1,20}$/.test(choice)) throw new Error("The layout has an invalid choice.");
+        return choice;
+      })),
       hidden: item => layoutList_(item, block),
       order: item => layoutObject_(item, layoutReaders_(Object.keys(item || {}).filter(block), ids => layoutList_(ids, block)))
     })))
@@ -90,8 +97,6 @@ function layoutValidate_(value) {
 
 // The caller holds the script lock and has checked that the actor may change the design.
 function layoutAdmin_(store, actor, action, value) {
-  const current = store.getProperty(LAYOUT_KEY) || "{}";
-  const currentPhone = store.getProperty(LAYOUT_PHONE_KEY) || "";
   const previous = store.getProperty(LAYOUT_PREVIOUS_KEY);
   if (action === "platform-admin-layout") return { layout: layoutRead_(store), canUndo: Boolean(previous) };
   let next;
@@ -106,10 +111,38 @@ function layoutAdmin_(store, actor, action, value) {
     next = previous;
     nextPhone = store.getProperty(LAYOUT_PHONE_PREVIOUS_KEY) || "";
   } else throw new Error("Unknown administration action.");
-  if (next !== current || nextPhone !== currentPhone) {
-    store.setProperties({ [LAYOUT_KEY]: next, [LAYOUT_PREVIOUS_KEY]: current,
-      [LAYOUT_PHONE_KEY]: nextPhone, [LAYOUT_PHONE_PREVIOUS_KEY]: currentPhone,
-      ...platformAuditEntry_(actor, action.endsWith("undo") ? "Went back to the previous design" : "Published a new design") });
-  }
+  layoutStore_(store, next, nextPhone, actor, action.endsWith("undo") ? "Went back to the previous design" : "Published a new design");
   return { layout: layoutRead_(store), canUndo: Boolean(store.getProperty(LAYOUT_PREVIOUS_KEY)) };
+}
+
+function layoutStore_(store, next, nextPhone, actor, message, details) {
+  const current = store.getProperty(LAYOUT_KEY) || "{}";
+  const currentPhone = store.getProperty(LAYOUT_PHONE_KEY) || "";
+  if (next === current && nextPhone === currentPhone) return;
+  store.setProperties({ [LAYOUT_KEY]: next, [LAYOUT_PREVIOUS_KEY]: current,
+    [LAYOUT_PHONE_KEY]: nextPhone, [LAYOUT_PHONE_PREVIOUS_KEY]: currentPhone,
+    ...platformAuditEntry_(actor, message, "", details) });
+}
+
+// App manager changes one app and leaves the rest of the design as it is.
+// The caller holds the script lock and has checked that the actor may change this app.
+function layoutAppAdmin_(store, actor, action, value) {
+  const { app } = value;
+  if (!LAYOUT_PAGES.includes(app)) throw new Error("Choose a valid app.");
+  const { phone, ...computer } = layoutRead_(store);
+  if (action === "platform-admin-app-settings-save") {
+    const change = (layout, settings) => {
+      if (!settings || typeof settings !== "object") throw new Error("The layout is invalid.");
+      const next = JSON.parse(JSON.stringify(layout));
+      const names = { ...next.menu?.names, [app === "login" ? "today" : app]: settings.name };
+      next.menu = { ...next.menu, names };
+      next.apps = { ...next.apps, [app]: settings.page || {} };
+      // JSON drops a name that isn't set.
+      return JSON.stringify(layoutValidate_(JSON.parse(JSON.stringify(next))));
+    };
+    const next = change(computer, value.computer);
+    const nextPhone = change(phone || computer, value.phone);
+    layoutStore_(store, next, phone || nextPhone !== next ? nextPhone : "", actor, "Changed app settings", { app });
+  } else if (action !== "platform-admin-app-settings") throw new Error("Unknown administration action.");
+  return { layout: layoutRead_(store) };
 }

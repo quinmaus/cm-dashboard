@@ -43,9 +43,17 @@ function render({ tasks, removals = [] }) {
   }
 }
 
+// Sorting keeps the order tasks were added in when nothing else separates them.
+function ordered(tasks) {
+  const byDue = cmLayout.setting("order") === "due";
+  const doneLast = cmLayout.setting("done") === "bottom";
+  return [...tasks].sort((a, b) => (doneLast && Number(a.done) - Number(b.done)) ||
+    (byDue && (a.due || "9999").localeCompare(b.due || "9999")) || 0);
+}
+
 function renderTasks(tasks) {
   list.replaceChildren();
-  for (const task of tasks) {
+  for (const task of ordered(tasks)) {
     const row = document.createElement("li");
     row.dataset.id = task.id;
     const label = document.createElement("label");
@@ -149,6 +157,9 @@ async function save(action, value, focus, taskId) {
   }
 }
 
+for (const id of ["order", "done"]) {
+  cmLayout.follow(id, () => { if (rendered) renderTasks(JSON.parse(rendered).tasks); });
+}
 form.addEventListener("submit", event => {
   event.preventDefault();
   if (title.value.trim()) save("add", title.value, title);

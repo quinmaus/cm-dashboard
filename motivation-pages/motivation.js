@@ -61,6 +61,8 @@ function render() {
       actions.append(action("Claim", () => {
         claimId = task.id;
         byId("claim").reset();
+        const minutes = cmLayout.setting("minutes");
+        byId("claim").elements.minutes.value = minutes === "none" ? "" : minutes;
         byId("claim-title").textContent = task.title;
         claimDialog.showModal();
       }), action("Remove", () => {

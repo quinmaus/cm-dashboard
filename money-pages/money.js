@@ -82,8 +82,8 @@ function edit(type, item) {
     entryAmount(type === "bill" ? "Expected amount (USD)" : type === "goal" ? "Target (USD)" : "Amount (USD)", item?.amount);
     if (type === "bill") {
       select("frequency", "Frequency", [["once", "Once"], ["weekly", "Weekly"], ["monthly", "Monthly"], ["yearly", "Yearly"]],
-        item?.frequency || "monthly");
-      field("lead", "Remind before (days)", "number", item?.lead ?? 0, { min: "0", max: "30", required: true });
+        item?.frequency || cmLayout.setting("frequency"));
+      field("lead", "Remind before (days)", "number", item?.lead ?? cmLayout.setting("lead"), { min: "0", max: "30", required: true });
     }
     if (type === "spending") field("category", "Category", "text", item?.category, { maxLength: 60, required: true });
   }, async value => {

@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Administration | CM Apps</title>
   <link rel="stylesheet" href="theme.css?v=workspace">
-  <link rel="stylesheet" href="admin.css?v=devices">
+  <link rel="stylesheet" href="admin.css?v=app-manager">
   <script src="config.js" defer></script>
   <script src="session.js?v=devices" defer></script>
-  <script src="appearance.js?v=devices" defer></script>
-  <script src="layout-manager.js?v=phone-home" defer></script>
-  <script src="admin.js?v=devices" defer></script>
-  <link rel="stylesheet" href="layout-manager.css?v=phone">
-  <link rel="stylesheet" href="appearance.css?v=devices">
+  <script src="appearance.js?v=app-manager" defer></script>
+  <script src="layout-manager.js?v=app-manager" defer></script>
+  <script src="admin.js?v=app-manager" defer></script>
+  <link rel="stylesheet" href="layout-manager.css?v=app-manager">
+  <link rel="stylesheet" href="appearance.css?v=app-manager">
 </head>
 <body class="admin-page">
   <main>
@@ -24,7 +24,8 @@
       <section class="card" id="action-panel">
         <label for="admin-action" id="admin-action-label">What would you like to do?</label>
         <select id="admin-action"></select>
-        <section id="layout-manager" aria-label="Layout manager" hidden>
+        <section id="layout-manager" hidden>
+          <label id="layout-app-field" class="layout-field" hidden>App <select id="layout-app"></select></label>
           <p id="layout-status" role="status"></p>
           <div id="layout-workspace" hidden>
             <div class="layout-publish">
@@ -36,7 +37,7 @@
             <div class="layout-columns">
               <div>
                 <div id="layout-device"></div>
-                <p>Computers and phones each have their own design. Tablets use the computer one.</p>
+                <p id="layout-device-note"></p>
                 <div class="layout-reset">
                   <button type="button" id="layout-copy"></button>
                   <button type="button" id="layout-original"></button>
@@ -46,7 +47,7 @@
               </div>
               <div class="layout-preview">
                 <div class="layout-preview-bar">
-                  <label>Preview <select id="layout-preview-page"></select></label>
+                  <label id="layout-preview-field">Preview <select id="layout-preview-page"></select></label>
                   <div id="layout-preview-options"></div>
                 </div>
                 <div id="layout-frame-box"><iframe id="layout-frame" title="Design preview" tabindex="-1"></iframe></div>
@@ -109,6 +110,7 @@
             <label>Account email <input type="email" name="email" list="known-accounts" maxlength="254" required></label>
             <label>Level <select name="level" id="administrator-level">
               <option value="-3">Mix</option>
+              <option value="-4">App administrator</option>
               <option value="-2">Layout manager</option>
               <option value="-1">Invitation reviewer</option>
               <option value="1">Level 1</option>
@@ -117,6 +119,7 @@
               <option value="4">Level 4</option>
             </select></label>
             <fieldset id="mix-levels" hidden><legend>Levels to mix (two or more)</legend></fieldset>
+            <fieldset id="administrator-apps" hidden><legend>Apps they can manage</legend></fieldset>
             <p id="administrator-role-status" role="status"></p>
             <button class="primary" id="save-administrator-level">Save administrator level</button>
           </form>

@@ -1,8 +1,9 @@
 "use strict";
 
-// The Layout manager in Administration. It edits a copy of the design, shows it in the preview,
-// and changes the apps only when the owner publishes.
-window.openLayoutManager = (() => {
+// Layout manager and App manager in Administration. Both edit a copy of the design, show it in the
+// preview, and change the apps only when someone publishes. Layout manager covers every app, and App
+// manager covers one app, with that app's own settings.
+window.cmDesigner = (() => {
   const byId = id => document.getElementById(id);
   const status = byId("layout-status");
   const frame = byId("layout-frame");
@@ -24,13 +25,20 @@ window.openLayoutManager = (() => {
   let published = { computer: {}, phone: {} };
   let draft = structuredClone(published);
   let canUndo = false;
-  let opened = false;
+  // The app being edited in App manager, or null in Layout manager.
+  let single = null;
+  let managedApps = [];
+  let opening = 0;
+  let mode = "";
   let busy = false;
   let tab = "menu";
   let scope = everyApp;
   let page = "login";
   let theme = "light";
   let device = "computer";
+  let focusName = false;
+  const appPicker = byId("layout-app");
+  const nameId = () => single === "login" ? "today" : single;
 
   function el(tag, properties = {}, ...children) {
     const node = Object.assign(document.createElement(tag), properties);
@@ -52,6 +60,19 @@ window.openLayoutManager = (() => {
 
   const design = () => draft[device];
   const otherDevice = () => device === "phone" ? "computer" : "phone";
+
+  // Everything App manager controls for its app on one kind of device.
+  const appPart = id => ({ name: draft[id].menu?.names?.[nameId()], page: draft[id].apps?.[single] });
+  function setAppPart(id, { name, page }) {
+    draft[id].menu = { ...draft[id].menu, names: { ...draft[id].menu?.names, [nameId()]: name } };
+    draft[id].apps = { ...draft[id].apps, [single]: structuredClone(page) };
+  }
+
+  // Layout manager doesn't show these App manager settings, so going back to the original design keeps them.
+  const appSettings = ["heading", "notice", "options"];
+  const pickSettings = (value, wanted) => ({ ...value, apps: Object.fromEntries(Object.entries(value.apps || {}).map(([app, page]) =>
+    [app, Object.fromEntries(Object.entries(page).filter(([key]) => appSettings.includes(key) === wanted))])) });
+  const withoutSettings = value => pickSettings(value, false);
 
   function get(path) {
     return path.reduce((value, key) => value?.[key], design());
@@ -78,15 +99,16 @@ window.openLayoutManager = (() => {
     const unpublished = dirty();
     byId("layout-publish").disabled = byId("layout-discard").disabled = busy || !unpublished;
     byId("layout-undo").disabled = busy || !canUndo;
-    byId("layout-original").disabled = busy || same(tidy(design()), {});
-    byId("layout-copy").disabled = busy || same(tidy(draft.computer), tidy(draft.phone));
-    byId("layout-unpublished").textContent = unpublished ? "You have changes that aren’t published." : "Everyone sees this design.";
+    byId("layout-original").disabled = busy || same(tidy(single ? appPart(device) : withoutSettings(draft[device])), {});
+    byId("layout-copy").disabled = busy || same(tidy(single ? appPart("computer") : draft.computer), tidy(single ? appPart("phone") : draft.phone));
+    byId("layout-unpublished").textContent = unpublished ? "You have changes that aren’t published." :
+      single ? "Everyone has these settings." : "Everyone sees this design.";
     showPreview();
   }
 
   function showPreview() {
     // A phone's menu is behind a button, so open it while it's being designed.
-    frame.contentWindow?.showPreview?.(tidy(design()), page, theme, device === "phone" && tab === "menu");
+    frame.contentWindow?.showPreview?.(tidy(design()), page, theme, device === "phone" && (tab === "menu" || focusName));
   }
 
   function fitPreview() {
@@ -248,7 +270,7 @@ window.openLayoutManager = (() => {
       if (scope) selectPage(scope);
       draw();
     });
-    const nodes = [target];
+    const nodes = single ? [] : [target];
     if (isEditor) nodes.push(el("p", { textContent: "This changes the menu and colors around the editor. Open files stay as they are." }));
     nodes.push(el("h3", { textContent: "Colors" }),
       choiceButtons("Colors to change", { light: "Light mode", dark: "Dark mode" }, theme, value => { theme = value; draw(); showPreview(); }),
@@ -268,8 +290,38 @@ window.openLayoutManager = (() => {
     return nodes;
   }
 
+  function settingControls() {
+    const isEditor = cmLayout.editors.includes(single);
+    const path = ["apps", single];
+    const text = (label, key, limit, properties) => {
+      const input = el(properties.tag || "input", { maxLength: limit, value: get([...path, key]) || "", placeholder: properties.placeholder });
+      input.oninput = () => set([...path, key], input.value.trim() || undefined);
+      return el("label", { className: "layout-field" }, label, input);
+    };
+    const original = cmLayout.links[nameId()];
+    const name = nameField("Name in the menu", ["menu", "names", nameId()], original, 30);
+    // A phone's menu is behind a button, so open it while the name is being changed.
+    name.onfocus = () => { focusName = true; showPreview(); };
+    name.onblur = () => { focusName = false; showPreview(); };
+    const nodes = [el("label", { className: "layout-field" }, "Name in the menu", name)];
+    if (!isEditor) nodes.push(
+      text("Page title", "heading", 60, { placeholder: "Original title" }),
+      text("Message at the top", "notice", 200, { tag: "textarea", placeholder: "Nothing shown" }));
+    const options = cmLayout.settings[single];
+    if (options.length) nodes.push(el("h3", { textContent: "How " + pageNames[single] + " works" }),
+      el("p", { textContent: "The preview doesn’t show these. They start when you publish." }));
+    for (const { id, title, normal, choices: values } of options) {
+      const select = el("select", {}, ...Object.entries(values).map(([value, label]) => new Option(label, value)));
+      select.value = get([...path, "options", id]) || normal;
+      select.onchange = () => set([...path, "options", id], select.value === normal ? undefined : select.value);
+      nodes.push(el("label", { className: "layout-field" }, title, select));
+    }
+    if (isEditor) nodes.push(el("p", { textContent: "The editor fills the page, so it has no title or message to set. You can change its colors and style under Look." }));
+    return nodes;
+  }
+
   function sectionControls() {
-    const nodes = [choiceField("Page", Object.fromEntries(Object.entries(pageNames).filter(([id]) => id !== "login")),
+    const nodes = single ? [] : [choiceField("Page", Object.fromEntries(Object.entries(pageNames).filter(([id]) => id !== "login")),
       page === "login" ? "" : page, "Today", value => { selectPage(value || "login"); draw(); })];
     const groups = cmLayout.sectionsFor(design(), page);
     if (!groups.length) {
@@ -345,15 +397,19 @@ window.openLayoutManager = (() => {
   }
 
   function draw() {
-    const tabs = { menu: ["Menu bar", menuControls], look: ["Look", lookControls], sections: ["Page sections", sectionControls] };
+    const tabs = single ? { settings: ["App settings", settingControls], look: ["Look", lookControls],
+      ...(cmLayout.sectionsFor({}, single).length && { sections: ["Page sections", sectionControls] }) }
+      : { menu: ["Menu bar", menuControls], look: ["Look", lookControls], sections: ["Page sections", sectionControls] };
+    if (!tabs[tab]) tab = Object.keys(tabs)[0];
+    const noun = single ? "settings" : "design";
     byId("layout-device").replaceChildren(choiceButtons("Design for", deviceNames, device, value => {
       device = value;
       draw();
       fitPreview();
       changed();
     }));
-    byId("layout-copy").textContent = "Copy the " + otherDevice() + " design here";
-    byId("layout-original").textContent = "Use the original " + device + " design";
+    byId("layout-copy").textContent = "Copy the " + otherDevice() + " " + noun + " here";
+    byId("layout-original").textContent = "Use the original " + device + " " + noun;
     byId("layout-tabs").replaceChildren(choiceButtons("What to design",
       Object.fromEntries(Object.entries(tabs).map(([id, [title]]) => [id, title])), tab, value => { tab = value; draw(); showPreview(); }));
     controls.replaceChildren(...tabs[tab][1]());
@@ -371,6 +427,7 @@ window.openLayoutManager = (() => {
     changed();
   }
 
+  // In App manager the server changes only that app, so nothing else in the design is sent.
   async function send(action, value, message) {
     if (busy) return;
     busy = true;
@@ -378,7 +435,7 @@ window.openLayoutManager = (() => {
     byId("layout-workspace").inert = true;
     status.textContent = "Saving…";
     try {
-      const result = await cmSession.request("platform-admin-layout" + action, value);
+      const result = await cmSession.request("platform-admin-" + (single ? "app-settings" : "layout") + action, value);
       receive(result);
       cmLayout.update(result.layout);
       status.textContent = message;
@@ -391,7 +448,8 @@ window.openLayoutManager = (() => {
     }
   }
 
-  byId("layout-publish").onclick = () => send("-save", { layout: { ...tidy(draft.computer), phone: tidy(draft.phone) } },
+  byId("layout-publish").onclick = () => single ? send("-save", { app: single, computer: tidy(appPart("computer")), phone: tidy(appPart("phone")) },
+    "Published. People get the new " + pageNames[single] + " settings the next time they open or return to it.") : send("-save", { layout: { ...tidy(draft.computer), phone: tidy(draft.phone) } },
     "Published. People see the new design the next time they open or return to an app.");
   byId("layout-undo").onclick = () => {
     if (window.confirm("Go back to the design that was published before this one, for everyone?" +
@@ -405,16 +463,20 @@ window.openLayoutManager = (() => {
     status.textContent = "Changes discarded.";
   };
   byId("layout-original").onclick = () => {
-    draft[device] = {};
+    if (single) setAppPart(device, {});
+    else draft[device] = { apps: pickSettings(draft[device], true).apps };
     draw();
     changed();
-    status.textContent = "This is the original " + device + " design. Publish it to use it for everyone.";
+    status.textContent = single ? "These are the original " + device + " settings for " + pageNames[single] + ". Publish them to use them for everyone."
+      : "This is the original " + device + " design. Publish it to use it for everyone.";
   };
   byId("layout-copy").onclick = () => {
-    draft[device] = structuredClone(draft[otherDevice()]);
+    if (single) setAppPart(device, appPart(otherDevice()));
+    else draft[device] = structuredClone(draft[otherDevice()]);
     draw();
     changed();
-    status.textContent = "The " + device + " design now matches the " + otherDevice() + " design. Publish it to use it for everyone.";
+    const noun = single ? "settings" : "design";
+    status.textContent = "The " + device + " " + noun + " now match" + (single ? "" : "es") + " the " + otherDevice() + " " + noun + ". Publish to use " + (single ? "them" : "it") + " for everyone.";
   };
   const previewPage = byId("layout-preview-page");
   previewPage.append(...Object.entries(pageNames).map(([id, title]) => new Option(title, id)));
@@ -426,18 +488,75 @@ window.openLayoutManager = (() => {
   new ResizeObserver(fitPreview).observe(byId("layout-frame-box"));
   window.addEventListener("beforeunload", event => { if (dirty()) event.preventDefault(); });
 
-  return async () => {
-    if (opened) return;
-    opened = true;
-    status.textContent = "Loading the design…";
+  async function load() {
+    const attempt = ++opening;
+    byId("layout-workspace").hidden = true;
+    status.textContent = "Loading…";
     try {
-      receive(await cmSession.request("platform-admin-layout"));
+      const result = await cmSession.request("platform-admin-" + (single ? "app-settings" : "layout"), single ? { app: single } : undefined);
+      if (attempt !== opening) return;
+      receive(result);
       byId("layout-workspace").hidden = false;
-      frame.src = "layout-preview.html?v=phone-home";
+      if (!frame.src) frame.src = "layout-preview.html?v=app-manager";
+      fitPreview();
       status.textContent = "";
     } catch (error) {
-      opened = false;
+      if (attempt !== opening) return;
+      mode = "";
       status.textContent = error.message;
+    }
+  }
+
+  function openApp(app) {
+    single = scope = page = app;
+    appPicker.value = previewPage.value = app;
+    return load();
+  }
+  appPicker.onchange = () => {
+    if (!canLeave()) {
+      appPicker.value = single;
+      return;
+    }
+    openApp(appPicker.value);
+  };
+
+  function show(name) {
+    byId("layout-app-field").hidden = name !== "apps";
+    byId("layout-preview-field").hidden = byId("layout-undo").hidden = name === "apps";
+    byId("layout-device-note").textContent = name === "apps" ? "Computers and phones each have their own settings. Tablets use the computer ones."
+      : "Computers and phones each have their own design. Tablets use the computer one.";
+  }
+
+  // Asks before unpublished changes are lost, and forgets them if that's fine.
+  function canLeave(next) {
+    if (next && next === mode) return true;
+    if (busy) return false;
+    if (!dirty()) return true;
+    if (!window.confirm("Discard your unpublished changes?")) return false;
+    draft = structuredClone(published);
+    return true;
+  }
+
+  return {
+    canLeave, pageNames,
+    openLayout() {
+      if (mode === "layout") return;
+      mode = "layout";
+      single = null;
+      scope = everyApp;
+      page = previewPage.value = "login";
+      tab = "menu";
+      show(mode);
+      load();
+    },
+    openApps(apps) {
+      if (mode === "apps" && same(apps, managedApps)) return;
+      mode = "apps";
+      managedApps = apps;
+      appPicker.replaceChildren(...apps.map(app => new Option(pageNames[app], app)));
+      tab = "settings";
+      show(mode);
+      openApp(apps.includes(single) ? single : apps[0]);
     }
   };
 })();

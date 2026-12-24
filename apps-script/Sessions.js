@@ -117,7 +117,7 @@ function doPost(event) {
     if (!raw || raw.length > 20480) throw new Error("Invalid request.");
     const { app, token, verifier, action, value, phone } = JSON.parse(raw);
     platformPhone_ = phone === true;
-    if (raw.length > (app === "planning" ? 12288 : 4096) && action !== "platform-admin-layout-save") throw new Error("Invalid request.");
+    if (raw.length > (app === "planning" ? 12288 : 4096) && !["platform-admin-layout-save", "platform-admin-app-settings-save"].includes(action)) throw new Error("Invalid request.");
     if (!["login", "checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(app)) throw new Error("Invalid application.");
     if (typeof action !== "string") throw new Error("Invalid request.");
     if (app === "schedule" && ["poll-read", "poll-submit"].includes(action)) {

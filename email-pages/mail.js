@@ -208,7 +208,7 @@ async function changeMessage(message, button, action) {
 async function list(append = false) {
   const current = ++request;
   await checkAccess();
-  const params = new URLSearchParams({ maxResults: 15 });
+  const params = new URLSearchParams({ maxResults: cmLayout.setting("count") });
   if (folder) params.append("labelIds", folder);
   if (query) params.set("q", query);
   if (append && page) params.set("pageToken", page);

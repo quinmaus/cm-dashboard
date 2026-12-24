@@ -57,10 +57,10 @@ function renderDates() {
 
 function setupCreate() {
   byId("home").hidden = false;
-  for (const [name, first, last, initial] of [["start", 0, 47, 18], ["end", 1, 48, 34]]) {
+  for (const [name, first, last] of [["start", 0, 47], ["end", 1, 48]]) {
     const select = create.elements[name];
     for (let slot = first; slot <= last; slot++) select.add(new Option(timeLabel(slot), slot));
-    select.value = initial;
+    cmLayout.follow(name, value => { select.value = value; }, { opening: true });
   }
   const local = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const id = crypto.randomUUID();

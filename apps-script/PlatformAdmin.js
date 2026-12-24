@@ -10,7 +10,9 @@ const PLATFORM_INVITATION_REVIEWER = -1;
 const PLATFORM_LAYOUT_MANAGER = -2;
 // A mix combines two or more of the specialty levels, which are the ones outside Levels 1 to 4.
 const PLATFORM_MIX = -3;
-const PLATFORM_SPECIALTIES = [PLATFORM_INVITATION_REVIEWER, PLATFORM_LAYOUT_MANAGER];
+// An app administrator uses App manager, for the apps in account.adminApps only.
+const PLATFORM_APP_ADMINISTRATOR = -4;
+const PLATFORM_SPECIALTIES = [PLATFORM_INVITATION_REVIEWER, PLATFORM_LAYOUT_MANAGER, PLATFORM_APP_ADMINISTRATOR];
 const PLATFORM_INVITABLE = Object.fromEntries(PLATFORM_APPS.filter(app => app !== "search").map(app => [app, app + "Invited"]));
 
 // Phones and computers keep separate settings. doPost sets this from what the browser reports, so it
@@ -90,12 +92,25 @@ function platformSpecialties_(store, email, level) {
   return PLATFORM_SPECIALTIES.filter(specialty => mix?.includes(specialty));
 }
 
+function platformAdminApps_(store, email, specialties) {
+  if (!specialties.includes(PLATFORM_APP_ADMINISTRATOR)) return [];
+  const { adminApps } = JSON.parse(store.getProperty(platformUserKey_(email)) || "{}");
+  return LAYOUT_PAGES.filter(app => adminApps?.includes(app));
+}
+
 function platformMix_(mix) {
   if (!Array.isArray(mix) || mix.length < 2 || new Set(mix).size !== mix.length ||
       !mix.every(specialty => PLATFORM_SPECIALTIES.includes(specialty))) {
     throw new Error("Choose two or more levels to mix.");
   }
   return PLATFORM_SPECIALTIES.filter(specialty => mix.includes(specialty));
+}
+
+function platformAppChoice_(apps) {
+  if (!Array.isArray(apps) || !apps.length || !apps.every(app => LAYOUT_PAGES.includes(app))) {
+    throw new Error("Choose at least one app for this app administrator.");
+  }
+  return LAYOUT_PAGES.filter(app => apps.includes(app));
 }
 
 function platformIsAdmin_(email) {
@@ -281,17 +296,24 @@ function platformAdmin_(actor, action, value = {}) {
     const specialties = platformSpecialties_(store, actor, level);
     const reviewer = specialties.includes(PLATFORM_INVITATION_REVIEWER);
     const layoutManager = specialties.includes(PLATFORM_LAYOUT_MANAGER);
+    const adminApps = platformAdminApps_(store, actor, specialties);
+    const appManager = action.startsWith("platform-admin-app-settings");
     if (!level) throw new Error("Administrator access is required.");
     const maintenance = phone => deviceRead_(store, PLATFORM_MAINTENANCE_KEY, phone) === "true";
     if (maintenance(platformPhone_) && level < 3) throw new Error("CM Apps is temporarily disabled.");
     if (level < 0 && action !== "platform-admin-list" && !(reviewer && action === "platform-admin-invite-request") &&
-        !(layoutManager && action.startsWith("platform-admin-layout"))) {
+        !(layoutManager && action.startsWith("platform-admin-layout")) && !(adminApps.length && appManager)) {
       throw new Error(level === PLATFORM_MIX ? "Your administrator level can’t do this." : reviewer
-        ? "Invitation reviewers can only review invitation requests." : "Layout managers can only use Layout manager.");
+        ? "Invitation reviewers can only review invitation requests." : layoutManager
+        ? "Layout managers can only use Layout manager." : "App administrators can only use App manager.");
     }
-    if (layoutManager && !reviewer && action === "platform-admin-list") {
-      store.setProperties(platformAuditEntry_(actor, "Opened Layout manager"));
-      return { layoutManager };
+    if (level < 0 && !reviewer && action === "platform-admin-list") {
+      store.setProperties(platformAuditEntry_(actor, layoutManager ? "Opened Layout manager" : "Opened App manager"));
+      return { ...(layoutManager && { layoutManager }), ...(adminApps.length && { adminApps }) };
+    }
+    if (appManager) {
+      if (!owner && !adminApps.includes(value.app)) throw new Error("Only the owner and this app’s administrators can change its settings.");
+      return layoutAppAdmin_(store, actor, action, value);
     }
     if (action === "platform-admin-maintenance") {
       if (level < 3) throw new Error("Level 3 administrator access is required.");
@@ -330,7 +352,7 @@ function platformAdmin_(actor, action, value = {}) {
         .sort((a, b) => a.at.localeCompare(b.at));
       if (reviewer) {
         store.setProperties(platformAuditEntry_(actor, "Opened invitation requests"));
-        return { reviewer, ...(layoutManager && { layoutManager }), invitationRequests };
+        return { reviewer, ...(layoutManager && { layoutManager }), ...(adminApps.length && { adminApps }), invitationRequests };
       }
       const accounts = new Map();
       for (const [key, json] of Object.entries(records)) {
@@ -401,7 +423,7 @@ function platformAdmin_(actor, action, value = {}) {
     }
     if (action === "platform-admin-role") {
       const nextLevel = value.level;
-      if (!Number.isInteger(nextLevel) || nextLevel < PLATFORM_MIX || nextLevel > 4) {
+      if (!Number.isInteger(nextLevel) || nextLevel < PLATFORM_APP_ADMINISTRATOR || nextLevel > 4) {
         throw new Error("Choose a valid administrator role.");
       }
       if (!owner && (targetLevel !== 0 || level < 4 || nextLevel < 1 || nextLevel > 2)) {
@@ -409,13 +431,17 @@ function platformAdmin_(actor, action, value = {}) {
       }
       if (nextLevel && (account.banned || account.deleted)) throw new Error("Choose an active account.");
       const mix = nextLevel === PLATFORM_MIX ? platformMix_(value.mix) : undefined;
+      const adminApps = nextLevel === PLATFORM_APP_ADMINISTRATOR || mix?.includes(PLATFORM_APP_ADMINISTRATOR)
+        ? platformAppChoice_(value.adminApps) : undefined;
       account.adminLevel = nextLevel;
       delete account.mix;
+      delete account.adminApps;
       if (mix) account.mix = mix;
+      if (adminApps) account.adminApps = adminApps;
       delete account.administrator;
       store.setProperties({ [key]: JSON.stringify(account), ...platformAuditEntry_(actor,
         nextLevel ? "Set administrator level" : "Revoked administrator access", account.email,
-        { previousLevel: targetLevel, level: nextLevel, ...(mix && { mix }) }) });
+        { previousLevel: targetLevel, level: nextLevel, ...(mix && { mix }), ...(adminApps && { adminApps }) }) });
       return {};
     }
     if (action === "platform-admin-invite-request") {

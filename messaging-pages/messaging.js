@@ -38,6 +38,10 @@ window.openMessaging = () => {
   const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
   const pollUrl = id => "https://schedule.charlesmaus.com/?poll=" + id;
   if (uuid.test(pollId || "")) form.elements.body.value = pollUrl(pollId);
+  cmLayout.follow("first", value => {
+    panel.prepend(panel.querySelector(value === "inbox" ? ".inbox-pane" : ".compose-pane"));
+  }, { app: "messaging", opening: true });
+  cmLayout.follow("gmail", value => { form.elements.gmail.defaultChecked = value === "on"; }, { app: "messaging", opening: true });
   panel.hidden = false;
 
   function render(messages) {
