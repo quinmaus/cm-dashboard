@@ -124,6 +124,34 @@ function calendarGoogleImport_(store, account, value) {
   }
 }
 
+// Anyone opening an invitation link joins that event, even if the link was made for another
+// address. Returns their own invitation, or null if the link is closed. The caller must hold the script lock.
+function calendarLinkInvite_(store, account, id) {
+  const email = account.toLowerCase();
+  const link = scheduleId_(id) && JSON.parse(store.getProperty("calendar.invite." + id) || "null");
+  if (!link || link.deleted || link.owner.toLowerCase() === email || !store.getProperty(link.eventKey)) return null;
+  if (link.email === email) return link;
+  if (link.response) return null;
+  const invites = calendarInviteRecords_(store.getProperties()).filter(invite => invite.eventKey === link.eventKey && !invite.deleted);
+  let invite = invites.find(invite => invite.email === email);
+  if (!invite) {
+    if (invites.length >= 25) return null;
+    invite = { id: Utilities.getUuid(), owner: link.owner, email, eventKey: link.eventKey, accepted: false };
+    store.setProperty("calendar.invite." + invite.id, JSON.stringify(invite));
+  }
+  return invite;
+}
+
+function calendarLinkSignIn_(account, id) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    calendarLinkInvite_(PropertiesService.getScriptProperties(), account, id);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 // Covers invitations sent before they granted Calendar on their own.
 function calendarSignInInvite_(account) {
   const store = PropertiesService.getScriptProperties();
@@ -183,7 +211,8 @@ function calendarInvites_(store, account, action, value) {
   try {
     if (["calendar-invite-accept", "calendar-invite-decline", "calendar-invite-leave",
       "calendar-invite-dismiss", "calendar-invite-dismiss-update"].includes(action)) {
-      const key = scheduleId_(value.id) && "calendar.invite." + value.id;
+      const id = action === "calendar-invite-accept" ? calendarLinkInvite_(store, account, value.id)?.id : value.id;
+      const key = scheduleId_(id) && "calendar.invite." + id;
       const invite = key && JSON.parse(store.getProperty(key) || "null");
       if (action === "calendar-invite-dismiss-update") {
         if (invite?.email === email && !invite.response) {

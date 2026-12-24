@@ -92,6 +92,7 @@ function doPost(event) {
         checklistSession_({app:"login", email:claims.email, sid:claims.handoff}, "account");
       }
       platformRegister_(claims.email);
+      if (app === "cal" && value?.invite) calendarLinkSignIn_(claims.email, value.invite);
       calendarSignInInvite_(claims.email);
       const expires = claims.handoff ? claims.parentExpires : Date.now() + 8 * 60 * 60 * 1000;
       response = newAppSession_(claims.email, app, expires);
@@ -138,6 +139,9 @@ function doPost(event) {
         if (!claims.sid || typeof isChecklistApi_ !== "function" || !isChecklistApi_()) throw new Error("Sign in again.");
         checklistSession_(claims, action);
         response = platformInvitationRequest_(claims.email, action, value);
+      } else if (app === "login" && action === "share-link") {
+        checklistSession_(claims, action);
+        response = platformLinkInvite_(claims, value);
       } else if (action === "app-session") {
         const target = value?.target;
         if (app !== "login" || !claims.sid || typeof isChecklistApi_ !== "function" || !isChecklistApi_() ||

@@ -399,7 +399,7 @@ function platformAdmin_(actor, action, value = {}) {
 
 // Being invited to a file or event also grants its app. An administrator's ban, restriction,
 // decline or removed invitation still wins. The caller must hold the script lock.
-function platformAutoInvite_(store, actor, emails, app) {
+function platformAutoInvite_(store, actor, emails, app, details = {}) {
   const field = PLATFORM_INVITABLE[app];
   for (const email of emails) {
     if (checklistIsAdmin_(email)) continue;
@@ -413,7 +413,7 @@ function platformAutoInvite_(store, actor, emails, app) {
     account[field] = true;
     const updates = { [key]: JSON.stringify(account) };
     if (request) updates[requestKey] = JSON.stringify({ ...request, status: "granted" });
-    store.setProperties({ ...updates, ...platformAuditEntry_(actor, "Automatic app invitation", account.email, { app }) });
+    store.setProperties({ ...updates, ...platformAuditEntry_(actor, "Automatic app invitation", account.email, { app, ...details }) });
   }
 }
 
@@ -432,6 +432,30 @@ function platformShareInvite_(claims, value) {
   } finally {
     lock.releaseLock();
   }
+  return {};
+}
+
+// Opening the link to a live file grants its app. Ask the live server whether the file
+// exists first, so a made-up link opens nothing.
+function platformLinkInvite_(claims, value) {
+  const { target, live } = value || {};
+  if (!["document", "spreadsheet", "presentation"].includes(target) || !/^[a-f0-9-]{36}$/.test(live || "")) {
+    throw new Error("This link is invalid.");
+  }
+  if (platformCanUse_(claims.email, target, claims)) return {};
+  const code = UrlFetchApp.fetch("https://live.charlesmaus.com/" + target + "/" + live,
+    { muteHttpExceptions: true, followRedirects: false }).getResponseCode();
+  if (code === 404) throw new Error("This shared file is no longer available. Ask the owner for a new link.");
+  if (code !== 204) throw new Error("Could not check this link. Try again.");
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    platformAutoInvite_(PropertiesService.getScriptProperties(), claims.email, [claims.email], target, { link: true });
+  } finally {
+    lock.releaseLock();
+  }
+  // Explains a ban, restriction, decline or removed invitation.
+  platformAccess_(claims.email, target, claims);
   return {};
 }
 

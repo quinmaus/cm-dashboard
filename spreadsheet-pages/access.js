@@ -30,6 +30,12 @@ async function start() {
   const account = await session.load();
   if (!account) {
     const access = await session.navigationAccess();
+    // A shared link grants this app, so let the sign-in page do that and come back.
+    if (roomId && access && !access.appVisibility?.spreadsheet) {
+      status.textContent = "Opening the shared file…";
+      location.replace(signIn.href);
+      return;
+    }
     signIn.hidden = Boolean(access);
     status.textContent = !access ? "Sign in to open Spreadsheet." : access.appVisibility?.spreadsheet
       ? "Spreadsheet is temporarily restricted or unavailable." : "Spreadsheet is invite-only.";

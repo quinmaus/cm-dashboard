@@ -79,7 +79,7 @@ export function connect(Y,email,setup,copy){
     tell('Owner · '+owner);
     tell('Online · '+people.join(', '));
     if(self()){
-      tell('Add an editor by CM Apps email, then send them the link. They also get full access to this app.');
+      tell('Anyone with the link can edit this file and gets full access to this app after signing in. You can also add editors by email. Remove someone to keep them out.');
       if(inviteError)tell(inviteError);
       const input=document.createElement('input');input.type='email';input.placeholder='Editor email';input.required=true;
       dlg.append(input,button('Add editor',()=>{if(input.reportValidity())send({address:input.value})}));

@@ -30,6 +30,12 @@ async function start() {
   const account = await session.load();
   if (!account) {
     const access = await session.navigationAccess();
+    // A shared link grants this app, so let the sign-in page do that and come back.
+    if (roomId && access && !access.appVisibility?.document) {
+      status.textContent = "Opening the shared file…";
+      location.replace(signIn.href);
+      return;
+    }
     signIn.hidden = Boolean(access);
     status.textContent = !access ? "Sign in to open Document." : access.appVisibility?.document
       ? "Document is temporarily restricted or unavailable." : "Document is invite-only.";

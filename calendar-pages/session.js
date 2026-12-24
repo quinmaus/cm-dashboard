@@ -93,7 +93,9 @@ window.cmSession = (() => {
       history.replaceState(null, "", location.pathname + (search ?? location.search));
       const verifier = sessionStorage.getItem(verifierKey);
       sessionStorage.removeItem(verifierKey);
-      const session = await request("exchange", { share: app !== "login" }, ticket, verifier);
+      // An event invitation link also grants Calendar to whoever opens it.
+      const invite = new URLSearchParams(location.search).get("invite") || undefined;
+      const session = await request("exchange", { share: app !== "login", invite }, ticket, verifier);
       sessionStorage.setItem(sessionKey, session.token);
       if (session.hubToken) await broker("cm-sso-store", session.hubToken);
       return { email: session.email, admin: session.admin };

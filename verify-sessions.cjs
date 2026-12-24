@@ -478,7 +478,7 @@ const invitationSaved = cal("calendar-save", invitationEvent).event;
 const inviteOptions = { eventId: invitationSaved.id, email: invitedEmail };
 const invitation = calendarInvite(calToken, "add", inviteOptions).invites[0];
 assert.deepEqual(calendarInvite(calToken, "add", inviteOptions).invites, [invitation]);
-assert.match(calendarInvite(calOther, "accept", { id: invitation.id }).error, /unavailable/);
+assert.match(calendarInvite(calOther, "accept", { id: crypto.randomUUID() }).error, /unavailable/);
 assert.match(calendarInvite(calOther, "add", inviteOptions).error, /Save your event/);
 const invitedCalendar = signIn(invitedEmail, "cal").token;
 assert.equal(calendarInvite(invitedCalendar, "inbox").invites[0].event.id, invitationSaved.id);
@@ -902,7 +902,48 @@ const declinedInvite = cal("calendar-invite-add",{eventId:hostEvent.id,email:dec
 cal("calendar-invite-decline",{id:declinedInvite.id},signIn(decliner,"cal",false).token);
 records.delete(context.platformUserKey_(decliner));
 assert.match(signIn(decliner,"cal",false).error,/invite-only/);
-console.log("Passed: file and event invitations grant their app without overriding administrators.");
+// Links work for people whose email was never added.
+let liveStatus = 204, liveChecks = 0;
+context.UrlFetchApp = { fetch(url) {
+  assert.match(url, /^https:\/\/live\.charlesmaus\.com\/(document|spreadsheet|presentation)\/[a-f0-9-]{36}$/);
+  liveChecks++;
+  return { getResponseCode: () => liveStatus };
+} };
+const live = crypto.randomUUID();
+for (const target of ["document", "spreadsheet", "presentation"]) {
+  const visitor = "link-" + target + "@example.com";
+  const token = signIn(visitor,"login",false).token;
+  const open = value => call({app:"login",token,action:"share-link",value:{target,live,...value}});
+  liveStatus = 404;
+  assert.match(open().error, /no longer available/);
+  liveStatus = 500;
+  assert.match(open().error, /Try again/);
+  assert.ok(!autoAccount(visitor)[target + "Invited"]);
+  assert.match(open({live:"nope"}).error, /invalid/);
+  assert.match(open({target:"money"}).error, /invalid/);
+  liveStatus = 204;
+  assert.deepEqual(open(), {});
+  const checks = liveChecks;
+  assert.deepEqual(open(), {});
+  assert.equal(liveChecks, checks);
+  assert.ok(call({app:"login",token,action:"app-session",value:{target}}).token);
+  admin("invites", {email:visitor,[target + "Invited"]:false});
+  assert.match(open().error, /invite-only/);
+}
+const linkInvite = cal("calendar-invite-add",{eventId:hostEvent.id,email:"link-owner@example.com"},calHost).invites.find(invite=>invite.email==="link-owner@example.com");
+const openCalendarLink = (email, invite) => call({app:"cal",token:context.issueTicket_(email,"cal",state),action:"exchange",verifier,value:{invite}});
+assert.match(openCalendarLink("link-guest@example.com", crypto.randomUUID()).error, /invite-only/);
+const linkGuest = openCalendarLink("link-guest@example.com", linkInvite.id).token;
+assert.ok(linkGuest);
+const joined = cal("calendar-invite-accept",{id:linkInvite.id},linkGuest).event;
+assert.equal(joined.id, hostEvent.id);
+assert.notEqual(joined.invitationId, linkInvite.id);
+assert.equal(cal("calendar-invite-accept",{id:linkInvite.id},linkGuest).event.invitationId, joined.invitationId);
+assert.equal(cal("calendar-invite-list",{eventId:hostEvent.id},calHost).invites.filter(invite=>invite.email==="link-guest@example.com").length, 1);
+assert.match(cal("calendar-invite-accept",{id:linkInvite.id},calHost).error, /unavailable/);
+cal("calendar-invite-remove",{eventId:hostEvent.id,id:linkInvite.id},calHost);
+assert.match(openCalendarLink("too-late@example.com", linkInvite.id).error, /invite-only/);
+console.log("Passed: file and event invitations and links grant their app without overriding administrators.");
 const presentationUser = "presentation-user@example.com";
 const presentationHub = signIn(presentationUser, "login", false).token;
 const presentationSession = () => call({app:"login",token:presentationHub,action:"app-session",value:{target:"presentation"}});

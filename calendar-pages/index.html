@@ -7,10 +7,10 @@
   <title>Calendar | CM Apps</title>
   <link rel="stylesheet" href="styles.css?v=invites">
   <script src="config.js?v=google-calendar" defer></script>
-  <script src="session.js?v=sidebar-access" defer></script>
+  <script src="session.js?v=share-link" defer></script>
   <script src="appearance.js?v=presentation" defer></script>
   <script src="calendar-dates.js?v=sunday" defer></script>
-  <script src="calendar.js?v=close-after-save" defer></script>
+  <script src="calendar.js?v=share-link" defer></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="google-calendar.js?v=transfer" defer></script>
   <link rel="stylesheet" href="theme.css?v=workspace">
@@ -104,7 +104,7 @@
     <section id="event-invitations" hidden>
       <h3>Invite people</h3>
       <button type="button" id="google-export">Export to Google Calendar</button>
-      <p>Invitees can see this event’s details, including its notes. They also get full access to Calendar.</p>
+      <p>Invitees can see this event’s details, including its notes. Anyone who opens an invitation link can join the event and gets full access to Calendar.</p>
       <form id="invite-form">
         <label>Invitee’s Google account email<input name="email" type="email" maxlength="254" required></label>
         <button type="submit" class="primary">Create invitation</button>
