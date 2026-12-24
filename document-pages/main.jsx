@@ -4,11 +4,12 @@ import {createRoot} from "react-dom/client";
 import {DocxEditor} from "@docx-editor.dev/react";
 import "@docx-editor.dev/core/styles/editor.css";
 import {get, set, del, keys, createStore} from "idb-keyval";
-import {Cloud, CloudOff, Copy, Download, FilePlus2, FolderOpen, FileText, Upload, Trash2, X, Search, Check, RefreshCw, TriangleAlert, Unlink} from "lucide-react";
+import {Cloud, CloudOff, Copy, Download, FilePlus2, FolderOpen, FileText, Upload, Trash2, X, Search, Check, Menu, RefreshCw, TriangleAlert, Unlink} from "lucide-react";
 import * as drive from "./drive";
 import {menu} from "./export";
 import {checklistButton} from "./checklist.jsx";
 import {MAX_SNAPSHOT} from "./collab.js";
+import {PhoneMenu, PhoneView, usePhone} from "./phone.jsx";
 import "./style.css";
 
 const fonts = [];
@@ -38,6 +39,8 @@ const syncLabels = {
 };
 
 function App(){
+  const phone = usePhone();
+  const [finding, setFinding] = useState(false);
   const [theme, setTheme] = useState(document.documentElement.dataset.theme || "light");
   useEffect(() => {
     const observer = new MutationObserver(() => setTheme(document.documentElement.dataset.theme || "light"));
@@ -324,17 +327,18 @@ function App(){
 
   const syncOn = Boolean(doc.drive && doc.autoSync === true);
   const label = doc.drive && !syncOn ? status + " · Drive sync off" : (sync && syncLabels[sync]) || status;
-  const titles={library:"Documents",drive:"Google Drive",conflict:"Sync conflict",opened:"Opened from Google Drive"};
+  const titles={library:"Documents",drive:"Google Drive",conflict:"Sync conflict",opened:"Opened from Google Drive",menu:"Menu"};
   return <>
     <nav className="cmNav" aria-label="Document controls">
+      {phone && <button onClick={()=>show("menu")} disabled={busy} title="Menu" aria-label="Menu"><Menu/></button>}
       <a className="brand" href="https://login.charlesmaus.com/" target="_blank" rel="noopener" title="CM Apps"><img src="/mark.svg" alt=""/>CM Document</a>
-      <button onClick={()=>run(()=>switchTo(empty()))} disabled={busy} title="New document"><FilePlus2/><span>New</span></button>
+      <button className="wide" onClick={()=>run(()=>switchTo(empty()))} disabled={busy} title="New document"><FilePlus2/><span>New</span></button>
       <button onClick={()=>run(library)} disabled={busy} title="Open a document"><FolderOpen/><span>Open</span></button>
       <div className={"saveState"+(["reconnect","conflict","error"].includes(sync)?" warn":"")} role="status">{label}</div>
       {sync==="reconnect" && syncOn && <button className="syncFix" disabled={busy} onClick={()=>run(reconnect)} title="Reconnect Google Drive"><RefreshCw/><span>Reconnect Drive</span></button>}
       {sync==="conflict" && <button className="syncFix" disabled={busy} onClick={()=>show("conflict")} title="Resolve sync conflict"><TriangleAlert/><span>Resolve</span></button>}
       {sync==="error" && syncOn && <button className="syncFix" disabled={busy} onClick={()=>run(()=>syncNow())} title="Retry Drive sync"><RefreshCw/><span>Retry sync</span></button>}
-      <button onClick={()=>run(download)} disabled={busy} title="Download Word file"><Download/><span>Word</span></button>
+      <button className="wide" onClick={()=>run(download)} disabled={busy} title="Download Word file"><Download/><span>Word</span></button>
       <div ref={share}/><button className="primary" disabled={busy} onClick={driveMenu} title="Open or save in Google Drive"><Cloud/> <span>Google Drive</span></button>
     </nav>
     <input hidden type="file" ref={input} accept=".docx" onChange={e=>{
@@ -350,9 +354,12 @@ function App(){
         title={doc.title} onTitleChange={title=>{changeDoc({...current.current,title});changed()}}
         onChange={event=>{if(event.source!=="load" && event.source!=="refresh")changed()}}
         onSave={()=>run(async()=>{ await persist(true); if(linkedSync())await syncNow(); })} onOpen={()=>run(library)}
-        menu={menu} renderTitleBarRight={checklistButton} />
+        menu={menu} renderTitleBarRight={checklistButton}
+        rulers={!phone} navigation={{open:finding,onOpenChange:setFinding,toggle:!phone}}><PhoneView/></DocxEditor>
     </main>
     {modal && <Modal title={titles[modal]} close={close} busy={busy}>
+      {modal==="menu" && <PhoneMenu onNew={()=>run(()=>switchTo(empty()))} onDownload={()=>run(async()=>{await download();close()})}
+        onFind={()=>{close();setFinding(true)}}/>}
       {modal==="library" && <>
         <div className="actions">
           <button className="primary" onClick={()=>input.current.click()}><Upload/>Open .docx</button>

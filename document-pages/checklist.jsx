@@ -240,7 +240,7 @@ export function ChecklistButton() {
   // Pressing a button must not take the caret out of the document.
   return <div className="cmChecklist" ref={wrap} onMouseDown={e => e.preventDefault()}>
     <button type="button" aria-pressed={!!active} disabled={disabled} onClick={() => choose(active && active !== "mixed" ? active : preferred)}
-      title="Checklist (Ctrl+Shift+9)"><ListChecks/><span>Checklist</span></button>
+      aria-label="Checklist" title="Checklist (Ctrl+Shift+9)"><ListChecks/><span>Checklist</span></button>
     <button type="button" aria-label="Checklist options" aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)}><ChevronDown/></button>
     {open && <div role="menu" aria-label="Checklist options">
       {option("strike", "Cross out when checked", "Done")}

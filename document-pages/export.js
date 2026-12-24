@@ -2,7 +2,25 @@
 // capturing it, and restore the reader's position even if conversion fails.
 const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
 
+// The open editor, set by phone.jsx.
+export const view = {editor: null, exporting: false};
+
+// Pages are captured at the size they are drawn, so draw them at 100% first.
 async function pdf() {
+  const {editor} = view, zoom = editor?.getZoom(), mode = editor?.getZoomMode();
+  if (!editor || zoom === 1) return capture();
+  view.exporting = true;
+  try {
+    editor.setZoom(1);
+    await frame(); await frame();
+    return await capture();
+  } finally {
+    if (mode.type === "fit") editor.setZoomMode(mode); else editor.setZoom(zoom);
+    view.exporting = false;
+  }
+}
+
+async function capture() {
   const [{jsPDF},{default:render}] = await Promise.all([import("jspdf"),import("html2canvas-pro")]);
   const pages = Array.from(document.querySelectorAll("main .docx-pages > .docx-page"));
   if (!pages.length) throw Error("Wait until the document has finished opening.");

@@ -8,6 +8,7 @@ import {createStore, set} from "idb-keyval";
 import {createLiveSession, seedSnapshot} from "./collab.js";
 import {menu} from "./export";
 import {checklistButton} from "./checklist.jsx";
+import {PhoneView, usePhone} from "./phone.jsx";
 import "./style.css";
 
 let stop, root, live, editor = React.createRef();
@@ -35,7 +36,7 @@ async function convertQuillRoom(doc) {
 }
 
 function LiveEditor({doc, email, bytes}) {
-  const meta = doc.getMap("meta");
+  const meta = doc.getMap("meta"), phone = usePhone();
   const [title, setTitle] = useState(meta.get("title") || "Untitled document");
   const [theme, setTheme] = useState(document.documentElement.dataset.theme || "light");
   const [error, setError] = useState("");
@@ -51,7 +52,7 @@ function LiveEditor({doc, email, bytes}) {
     <main>
       <DocxEditor ref={editor} document={bytes} fonts={[]} mode="edit" colorMode={theme}
         modules={[live.module]} menu={menu} renderTitleBarRight={checklistButton}
-        title={title} onTitleChange={value => meta.set("title", value)} />
+        title={title} onTitleChange={value => meta.set("title", value)} rulers={!phone}><PhoneView/></DocxEditor>
     </main>
   </>;
 }
