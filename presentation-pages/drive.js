@@ -1,48 +1,20 @@
-const hub = "https://login.charlesmaus.com";
+import * as connection from "../auth/google-drive.js";
+export {resume, connected, connect, disconnect, lock} from "../auth/google-drive.js";
 const googleDoc = "application/vnd.google-apps.presentation";
 export const pptx = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 const fields = "id,name,version,mimeType,modifiedTime,capabilities(canEdit)";
 const base = "https://www.googleapis.com";
-let session;
 
-export function disconnect() { session = null; }
-export function connected() { return session?.expires > Date.now() ? session : null; }
+export const pick = () => connection.pick("presentation");
 
-export function authorize(all = false) {
-  const nonce = crypto.randomUUID();
-  const popup = window.open(hub + "/presentation-drive.html#nonce=" + nonce + "&access=" + (all ? "all" : "limited"),
-    "_blank", "popup,width=540,height=610");
-  if (!popup) throw Error("Allow popups for CM Presentation and try again.");
-  return new Promise((resolve, reject) => {
-    const stop = () => {
-      clearInterval(timer);
-      removeEventListener("message", receive);
-    };
-    const deadline = Date.now() + 240000;
-    const timer = setInterval(() => {
-      if (popup.closed || Date.now() > deadline) {
-        stop();
-        reject(Error("Drive connection cancelled or timed out."));
-      }
-    }, 800);
-    function receive({origin, source, data}) {
-      if (origin !== hub || source !== popup || data?.nonce !== nonce ||
-          data.type !== "cm-presentation-drive" || !data.token || !Number.isFinite(data.expires)) return;
-      stop();
-      session = { token: data.token, all, expires: Date.now() + (data.expires - 40) * 1000 };
-      resolve();
-    }
-    addEventListener("message", receive);
-  });
-}
-
-async function request(path, options = {}) {
-  const current = connected();
-  if (!current) throw Error("Reconnect Google Drive to continue.");
+async function request(path, options = {}, retried = false) {
+  const token = await connection.token();
+  if (!token) throw Error("Reconnect Google Drive to continue.");
   const r = await fetch(base + path, { ...options, redirect: "error",
-    headers: { ...options.headers, Authorization: "Bearer " + current.token } });
+    headers: { ...options.headers, Authorization: "Bearer " + token } });
   if (r.status === 401) {
-    disconnect();
+    connection.refused();
+    if (!retried) return request(path, options, true);
     throw Error("Google access expired. Connect again.");
   }
   if (!r.ok) {

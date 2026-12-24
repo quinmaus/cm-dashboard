@@ -2,15 +2,12 @@ import {chromium} from "playwright-core";
 import {readFileSync} from "node:fs";
 import Excel from "exceljs";
 import assert from "node:assert/strict";
+import {mockSignIn} from "../auth/mock.mjs";
 const browser=await chromium.launch({channel:"chrome",headless:true});
 try{
 const page=await browser.newPage({viewport:{width:1260,height:820}});
 page.setDefaultTimeout(12000);
-await page.route("https://login.charlesmaus.com/sso.html", route => route.fulfill({
-  contentType:"text/html", body:`<script>addEventListener("message", ({source,origin,data})=>{
-    source.postMessage({type:"cm-sso-response",id:data.id,session:{token:"test-only",email:"test@example.com"}},origin);
-  })</script>`
-}));
+await mockSignIn(page.context(),"spreadsheet",{picked:"example"});
 await page.route("https://script.google.com/**", route => route.fulfill({
   json:{email:"test@example.com",theme:"light",appAccess:{spreadsheet:true,cal:true}}
 }));
@@ -122,9 +119,6 @@ await page.locator('#charts').getByRole('button',{name:'Close'}).click();
 console.log('Dates, moving and deleting charts passed');
 let version="7",updates=0,creates=0;
 const file=()=>({name:"Test Google Sheet",id:"example",mimeType:"application/vnd.google-apps.spreadsheet",version,capabilities:{canEdit:true},modifiedTime:new Date().toISOString()});
-await page.context().route("https://login.charlesmaus.com/spreadsheet-drive.html**",route=>route.fulfill({
-  contentType:"text/html",body:'<script>opener.postMessage({type:"cm-spreadsheet-drive",nonce:new URLSearchParams(location.hash.slice(1)).get("nonce"),token:"test-only",expires:3600},"https://spreadsheet.charlesmaus.com");close()</script>'
-}));
 await page.route("https://www.googleapis.com/**",route=>{
  const r=route.request(),path=new URL(r.url()).pathname;
  assert.equal(r.headers().authorization,"Bearer test-only");
@@ -137,8 +131,9 @@ await page.route("https://www.googleapis.com/**",route=>{
  }
  return route.fulfill({json:path.endsWith("/files")?{files:[file()]}:file()});
 });
-await click('Google Drive');await click('Connect Google Drive');
-await click('Open app spreadsheets');await click('Test Google Sheet');await page.waitForTimeout(1100);
+await click('Google Drive');await click('Choose from Google Drive');await page.waitForTimeout(1500);
+assert.equal(await page.locator('#title').inputValue(),'Test Google Sheet');
+await click('Google Drive');await click('Open app spreadsheets');await click('Test Google Sheet');await page.waitForTimeout(1100);
 await check(await download('Excel'));
 version='8';await click('Google Drive');await click('Update original');
 await page.getByText(/original changed/).waitFor();assert.equal(updates,0);

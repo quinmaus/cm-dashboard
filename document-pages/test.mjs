@@ -2,15 +2,12 @@ import {chromium} from "playwright-core";
 import {readFileSync} from "node:fs";
 import {unzipSync,strFromU8} from "fflate";
 import assert from "node:assert/strict";
+import {mockSignIn} from "../auth/mock.mjs";
 const browser=await chromium.launch({channel:"chrome",headless:true});
 try{
 const page=await browser.newPage({viewport:{width:1260,height:820}});
 page.setDefaultTimeout(6000);
-await page.route("https://login.charlesmaus.com/sso.html", route => route.fulfill({
-  contentType:"text/html", body:`<script>addEventListener("message", ({source,origin,data})=>{
-    source.postMessage({type:"cm-sso-response",id:data.id,session:{token:"test-only",email:"test@example.com"}},origin);
-  })</script>`
-}));
+const signIn=await mockSignIn(page.context(),"document");
 await page.route("https://script.google.com/**", route => route.fulfill({
   json:{email:"test@example.com",theme:"light",appAccess:{document:true,cal:true}}
 }));
@@ -65,8 +62,6 @@ for(const label of [/PDF/i,/Markdown/i]){
 let stamp=Date.parse("2026-01-01T00:00:00Z"),updates=0,creates=0,exports=0,failNext="",lastName="";
 const iso=()=>new Date(stamp).toISOString();
 const file=(id="example",name="Test Google Doc")=>({name,id,mimeType:"application/vnd.google-apps.document",capabilities:{canEdit:true},modifiedTime:iso()});
-await page.context().route("https://login.charlesmaus.com/document-drive.html**",route=>route.fulfill({contentType:"text/html",
-  body:'<script>const h=new URLSearchParams(location.hash.slice(1));opener.postMessage({type:"cm-document-drive",nonce:h.get("nonce"),token:"test-only",expires:3600,file:h.get("pick")?{id:"picked"}:undefined},"https://document.charlesmaus.com");close()</script>'}));
 await page.route("https://www.googleapis.com/**",route=>{
  const r=route.request(),url=new URL(r.url()),path=url.pathname,id=path.split("/files/")[1]?.split("/")[0];
  assert.equal(r.headers().authorization,"Bearer test-only");
@@ -88,7 +83,6 @@ const status=text=>page.locator(".saveState").filter({hasText:text}).waitFor({ti
 const typeMore=async text=>{await page.mouse.click(360,370);await page.keyboard.press("Control+End");await page.keyboard.type(text)};
 
 await click("Google Drive");
-await click("Connect Google Drive");
 await page.locator(".items b").first().click();
 await click("Keep in sync");
 await status("Synced to Google Drive");
@@ -120,11 +114,20 @@ console.log("Changes in Google Docs are replaced without a prompt");
 
 failNext=401;
 await typeMore(" after expiry");
+await page.waitForTimeout(6500);
+await status("Synced to Google Drive");
+assert.equal(updates,4);
+assert.equal(signIn.prompts,0);
+console.log("Expired token renewed without asking");
+
+failNext=401;signIn.needed=true;
+await typeMore(" after removal");
 await page.getByRole("button",{name:"Reconnect Drive"}).waitFor({timeout:15000});
 await page.getByRole("button",{name:"Reconnect Drive"}).click();
 await status("Synced to Google Drive");
-assert.equal(updates,4);
-console.log("Expired token: reconnect resumed sync");
+assert.equal(updates,5);
+assert.equal(signIn.prompts,1);
+console.log("Permission removed: reconnect resumed sync");
 
 await page.reload();
 await page.waitForTimeout(2500);
@@ -135,7 +138,7 @@ await status("Synced to Google Drive");
 assert.equal(creates,1);
 await typeMore(" new doc edit");
 await page.waitForTimeout(6500);
-assert.equal(updates,5);
+assert.equal(updates,6);
 console.log("Connection survived reload; new Google Doc created and synced");
 
 await click("Google Drive");
@@ -145,7 +148,7 @@ await click("Not now");
 assert.equal(exports,2);
 await typeMore(" not synced");
 await page.waitForTimeout(6000);
-assert.equal(updates,5);
+assert.equal(updates,6);
 await status("Drive sync off");
 console.log("Picker open and sync-off mode passed");
 }finally{await browser.close()}

@@ -318,29 +318,6 @@ async function refreshAuditExports() {
   byId("audit-exports").replaceChildren(...rows);
 }
 
-function authorizeAuditExport() {
-  const oauth = window.google?.accounts?.oauth2;
-  if (!oauth || !window.CM_GMAIL_CLIENT_ID) throw new Error("Google authorization is unavailable. Refresh the page and try again.");
-  return new Promise((resolve, reject) => {
-    const scope = "https://www.googleapis.com/auth/drive.file";
-    const client = oauth.initTokenClient({
-      client_id: window.CM_GMAIL_CLIENT_ID,
-      scope: "openid email " + scope,
-      login_hint: signedInEmail,
-      include_granted_scopes: false,
-      callback: result => {
-        if (result.error || !result.access_token || !oauth.hasGrantedAllScopes(result, scope)) {
-          reject(new Error("Google Drive permission was not granted."));
-          return;
-        }
-        resolve(result.access_token);
-      },
-      error_callback: () => reject(new Error("Google authorization was closed or blocked."))
-    });
-    client.requestAccessToken({ prompt: "" });
-  });
-}
-
 byId("clear-rejections").onclick = () => save("clear-rejections", { email: email.value.trim() });
 byId("clear-all-rejections").onclick = () => {
   if (window.confirm("Clear invitation rejections for every account? Everyone who was rejected can request those apps again.")) {
@@ -385,9 +362,9 @@ byId("audit-export").onclick = async event => {
   const button = event.currentTarget;
   const message = byId("audit-export-status");
   button.disabled = true;
-  message.textContent = "Waiting for Google Drive authorization…";
+  message.textContent = "Connecting to Google Drive…";
   try {
-    const driveToken = await authorizeAuditExport();
+    const driveToken = await cmSession.allowGoogle("drive");
     message.textContent = "Creating and sharing the spreadsheet…";
     const { failed } = await cmSession.request("platform-admin-audit-export", { driveToken });
     message.textContent = failed.length

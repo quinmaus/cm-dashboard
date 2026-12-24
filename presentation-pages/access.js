@@ -20,24 +20,9 @@ const controls = document.getElementById("account-controls");
 const session = window.cmSession;
 
 if(roomId)signIn.href+="&live="+roomId;
-signIn.onclick = async event => {
+signIn.onclick = event => {
   event.preventDefault();
-  signIn.hidden = true;
-  status.textContent = "Connecting to CM Apps…";
-  try {
-    const hex = bytes => Array.from(bytes, n=>n.toString(16).padStart(2,"0")).join("");
-    const verifier = hex(crypto.getRandomValues(new Uint8Array(32)));
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
-    const url = new URL(signIn.href);
-    url.searchParams.set("challenge",hex(new Uint8Array(digest)));
-    sessionStorage.removeItem("cm-apps.skip-shared-signin");
-    sessionStorage.setItem("cm-apps.verifier", verifier);
-    sessionStorage.setItem("cm-apps.return-search", location.search);
-    location.assign(url);
-  } catch (error) {
-    status.textContent = error.message;
-    signIn.hidden = false;
-  }
+  session.start();
 };
 document.getElementById("sign-out").onclick = async () => {
   try { await session.request("signout"); }

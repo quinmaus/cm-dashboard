@@ -193,6 +193,15 @@ function platformCanUse_(email, app, claims, includeRestricted = false) {
   } catch { return false; }
 }
 
+function platformAppAccess_(email, claims) {
+  const appAccess = {}, appVisibility = {};
+  for (const app of PLATFORM_APPS) {
+    appAccess[app] = platformCanUse_(email, app, claims);
+    appVisibility[app] = appAccess[app] || platformCanUse_(email, app, claims, true);
+  }
+  return { appAccess, appVisibility };
+}
+
 function platformSearchEligible_(email, claims) {
   let count = 0;
   for (const app of Object.keys(PLATFORM_INVITABLE)) {

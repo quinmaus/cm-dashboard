@@ -2,19 +2,24 @@
 
 const id = name => document.getElementById(name);
 const status = id("status");
-const readScope = "https://www.googleapis.com/auth/gmail.readonly";
-const sendScope = "https://www.googleapis.com/auth/gmail.send";
-const modifyScope = "https://www.googleapis.com/auth/gmail.modify";
-let email, token, page, request = 0, folder = "INBOX", query = "";
-let modifyToken, modifyExpires = 0;
+let email, connected = false, page, request = 0, folder = "INBOX", query = "";
 let replyTo;
 
-async function gmail(path, options = {}, accessToken = token) {
+async function gmail(path, options = {}, retried = false) {
+  const accessToken = await cmSession.google("mail");
+  if (!accessToken) {
+    id("connect").hidden = false;
+    throw new Error("Gmail needs your permission. Choose Connect Gmail.");
+  }
   const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/" + path, {
     ...options, credentials: "omit", cache: "no-store",
     headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" }
   });
-  if (response.status === 401) throw new Error("Gmail connection expired. Reconnect Gmail.");
+  if (response.status === 401) {
+    cmSession.forgetGoogle("mail");
+    if (!retried) return gmail(path, options, true);
+    throw new Error("Gmail did not accept the connection. Reload and try again.");
+  }
   if (!response.ok) {
     const result = await response.json().catch(() => null);
     const reasons = [...(result?.error?.errors || []), ...(result?.error?.details || [])].map(entry => entry.reason);
@@ -31,9 +36,7 @@ async function gmail(path, options = {}, accessToken = token) {
 }
 
 function lock(error) {
-  token = undefined;
-  modifyToken = undefined;
-  modifyExpires = 0;
+  connected = false;
   id("mailbox").hidden = true;
   id("messages").replaceChildren();
   id("message").textContent = "Select a message to read it.";
@@ -151,50 +154,20 @@ async function openMessage(messageId) {
   id("message").replaceChildren(title, sender, body, reply, " ", archive, " ", remove, " ", original);
 }
 
-function authorizeModify() {
-  const oauth = window.google?.accounts?.oauth2;
-  if (!oauth) return Promise.reject(new Error("Gmail authorization is unavailable. Refresh and try again."));
-  return new Promise((resolve, reject) => {
-    const client = oauth.initTokenClient({
-      client_id: window.CM_GMAIL_CLIENT_ID,
-      scope: modifyScope,
-      include_granted_scopes: false,
-      login_hint: email,
-      error_callback: () => reject(new Error("Gmail authorization was closed or blocked.")),
-      callback: result => {
-        if (!result.access_token || !oauth.hasGrantedAllScopes(result, modifyScope)) {
-          reject(new Error(result.error_description || "Permission to change Gmail messages was declined."));
-        } else resolve(result);
-      }
-    });
-    client.requestAccessToken();
-  });
-}
-
 async function changeMessage(message, button, action) {
   const trash = action === "trash";
   if (trash && !window.confirm("Move this message to Gmail Trash?")) return;
   const buttons = [...id("message").querySelectorAll("button")];
   for (const control of buttons) control.disabled = true;
   try {
-    if (!modifyToken || Date.now() >= modifyExpires) {
-      const result = await authorizeModify();
-      const profile = await gmail("profile", {}, result.access_token);
-      if (profile.emailAddress.toLowerCase() !== email.toLowerCase()) {
-        throw new Error("Authorize Gmail using your invited email address.");
-      }
-      modifyToken = result.access_token;
-      modifyExpires = Date.now() + Number(result.expires_in) * 1000 - 30000;
-    }
     await checkAccess();
     const options = { method: "POST" };
     if (!trash) options.body = JSON.stringify({ removeLabelIds: ["INBOX"] });
-    await gmail("messages/" + encodeURIComponent(message.id) + (trash ? "/trash" : "/modify"), options, modifyToken);
+    await gmail("messages/" + encodeURIComponent(message.id) + (trash ? "/trash" : "/modify"), options);
     if (button.isConnected) id("message").textContent = "Select a message to read it.";
     await list();
     status.textContent = trash ? "Moved to Gmail Trash." : "Archived.";
   } catch (error) {
-    modifyToken = undefined;
     report(error);
   } finally {
     for (const control of buttons) control.disabled = false;
@@ -212,7 +185,7 @@ async function list(append = false) {
   const result = await gmail("messages?" + params);
   const messages = await Promise.all((result.messages || []).map(item =>
     gmail("messages/" + encodeURIComponent(item.id) + "?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=To")));
-  if (current !== request || !token) return;
+  if (current !== request || !connected) return;
   if (!append) id("messages").replaceChildren();
   for (const message of messages) {
     const row = document.createElement("li");
@@ -243,31 +216,22 @@ async function list(append = false) {
   status.textContent = messages.length ? "" : "No messages found.";
 }
 
-id("connect").onclick = () => {
-  const oauth = window.google?.accounts?.oauth2;
-  if (!oauth || !window.CM_GMAIL_CLIENT_ID) return report(new Error("Gmail connection is unavailable."));
-  const client = oauth.initTokenClient({
-    client_id: window.CM_GMAIL_CLIENT_ID,
-    scope: readScope + " " + sendScope,
-    include_granted_scopes: false,
-    login_hint: email,
-    error_callback: () => report(new Error("Gmail authorization was closed or blocked.")),
-    callback: async result => {
-      try {
-        await checkAccess();
-        if (result.error) throw new Error("Google declined Gmail authorization: " + (result.error_description || result.error));
-        if (!result.access_token || !oauth.hasGrantedAllScopes(result, readScope, sendScope)) {
-          throw new Error("Gmail read and send permissions are required.");
-        }
-        const profile = await gmail("profile", {}, result.access_token);
-        if (profile.emailAddress.toLowerCase() !== email.toLowerCase()) throw new Error("Connect Gmail using your invited email address.");
-        token = result.access_token;
-        id("mailbox").hidden = false;
-        await list();
-      } catch (error) { lock(error); }
-    }
-  });
-  client.requestAccessToken();
+// Opens the mailbox with the Gmail permission from the CM Apps sign-in.
+async function openMailbox() {
+  if (!await cmSession.google("mail")) {
+    id("connect").hidden = false;
+    return;
+  }
+  id("connect").hidden = true;
+  connected = true;
+  id("mailbox").hidden = false;
+  await list();
+}
+id("connect").onclick = async () => {
+  try {
+    await cmSession.allowGoogle("mail");
+    await openMailbox();
+  } catch (error) { report(error); }
 };
 
 for (const [button, label] of [["inbox", "INBOX"], ["sent", "SENT"]]) {
@@ -345,14 +309,15 @@ id("logout").onclick = async () => {
   finally { cmSession.clear(); location.reload(); }
 };
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && token) checkAccess().catch(report);
+  if (!document.hidden && connected) checkAccess().catch(report);
 });
 cmSession.load().then(session => {
   id("sign-in").hidden = Boolean(session);
   if (!session) return;
   email = session.email;
   id("identity").textContent = email;
-  id("logout").hidden = id("connect").hidden = false;
+  id("logout").hidden = false;
+  openMailbox().catch(report);
 }).catch(error => {
   report(error);
   id("sign-in").hidden = false;

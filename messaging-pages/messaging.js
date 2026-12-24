@@ -34,7 +34,6 @@ window.openMessaging = () => {
   const refresh = panel.querySelector(".message-refresh");
   const params = new URLSearchParams(location.search);
   let requestedMessage = params.get("message");
-  const loginHint = document.getElementById("account").textContent.trim();
   const pollId = params.get("sharePoll");
   const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
   const pollUrl = id => "https://schedule.charlesmaus.com/?poll=" + id;
@@ -158,7 +157,7 @@ window.openMessaging = () => {
     send.disabled = true;
     status.textContent = "Sending…";
     try {
-      const token = gmail ? await cmGmail.authorize(loginHint) : undefined;
+      const token = gmail ? await cmGmail.authorize() : undefined;
       await cmSession.request("messages-send", { to, body });
       form.reset();
       status.textContent = "Message sent.";
@@ -173,7 +172,7 @@ window.openMessaging = () => {
             retry.textContent = "Retry Gmail only";
             retry.onclick = async () => {
               retry.disabled = true;
-              try { await reportEmail(await cmGmail.authorize(loginHint)); }
+              try { await reportEmail(await cmGmail.authorize()); }
               catch (error) { emailStatus.replaceChildren("In-app message sent. " + error.message + " ", retry); }
               finally { retry.disabled = false; }
             };

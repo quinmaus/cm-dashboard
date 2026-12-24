@@ -56,7 +56,6 @@ function App(){
   const [query, search] = useState("");
   const [filter, setFilter] = useState("");
   const [conflict, setConflict] = useState(null);
-  const [pickerFailed, setPickerFailed] = useState(false);
   const [, refresh] = useState(0);
   const editor = useRef(), input = useRef(), timer = useRef(), dirty = useRef(0), queue = useRef(Promise.resolve());
   const syncTimer = useRef(), syncQueue = useRef(Promise.resolve()), edits = useRef(0), synced = useRef(0);
@@ -88,8 +87,15 @@ function App(){
       if(dirty.current) persist().catch(storageError);
       if(syncTimer.current && linkedSync()){ clearTimeout(syncTimer.current); syncNow().catch(()=>{}); }
     };
-    // Bring back the right label once the Drive token has quietly expired.
-    const tick = setInterval(()=>{ if(linkedSync() && !drive.connected()) setSync(s=>s==="reconnect"?s:"reconnect"); },30000);
+    // Drive connects by itself through the CM Apps sign-in, and recovers after a network problem.
+    drive.resume().then(()=>refresh(n=>n+1)).catch(()=>{});
+    const tick = setInterval(async ()=>{
+      if(!linkedSync() || drive.connected()) return;
+      const back = await drive.resume().catch(()=>false);
+      if(!back) return setSync("reconnect");
+      refresh(n=>n+1);
+      checkDrive(current.current).catch(()=>{});
+    },30000);
     addEventListener("beforeunload",warn);
     addEventListener("keydown",save,true);
     document.addEventListener("visibilitychange",flush);
@@ -179,7 +185,7 @@ function App(){
     return syncQueue.current;
   }
   async function reconnect(){
-    await drive.authorize({hint:account});
+    await drive.connect();
     refresh(n=>n+1);
     if(current.current.drive){
       if(current.current.unsynced) await syncNow();
@@ -188,7 +194,8 @@ function App(){
   }
   // When a linked draft opens, pull newer content from Google Docs.
   async function checkDrive(item){
-    if(!item.drive || !drive.connected()) { if(item.drive) setSync("reconnect"); return; }
+    if(!item.drive) return;
+    if(!await drive.resume().catch(()=>false)) { setSync("reconnect"); return; }
     const latest=await drive.changedSince(item.drive);
     if(current.current.key!==item.key) return;
     if(!latest){ setSync(item.unsynced ? "pending" : "synced"); if(item.unsynced && linkedSync()) scheduleSync(); return; }
@@ -265,10 +272,10 @@ function App(){
   }
   function driveMenu(){
     show("drive");fail("");search("");setFiles([]);next("");
-    if(drive.connected())run(()=>list("",""));
+    run(async()=>{ if(await drive.resume()) await list("",""); });
   }
-  async function connect(all=false){
-    await drive.authorize({all, hint:account});
+  async function connect(){
+    await drive.connect();
     refresh(n=>n+1);
     search("");await list("","");
     if(current.current.drive && current.current.unsynced && linkedSync()) syncNow().catch(()=>{});
@@ -291,12 +298,9 @@ function App(){
     if(!reuse) show("opened");
   }
   async function pick(){
-    setPickerFailed(false);
-    let file;
-    try { file=await drive.authorize({pick:true, hint:account}); }
-    catch(e){ if(/No Google Doc/.test(e.message)) setPickerFailed(true); throw e; }
+    const id=await drive.pick();
     refresh(n=>n+1);
-    if(file?.id) await openFromDrive(file.id);
+    if(id) await openFromDrive(id);
   }
   async function createInDrive(){
     const bytes=await serialize();
@@ -395,20 +399,19 @@ function App(){
         {!active ? <>
           <p>Connect once to save documents to Google Drive and keep them in sync. CM Document can only see Google Docs you create or choose with it.</p>
           <div className="actions">
-            <button className="primary" onClick={()=>run(()=>connect(false))}><Cloud/>Connect Google Drive</button>
+            <button className="primary" onClick={()=>run(connect)}><Cloud/>Connect Google Drive</button>
             <button onClick={()=>run(pick)}><FolderOpen/>Open from Google Drive</button>
           </div>
         </> : <>
           <h3>Open a Google Doc</h3>
           <div className="actions"><button onClick={()=>run(pick)}><FolderOpen/>Choose from Google Drive…</button></div>
-          <h4>{active.all?"All Google Docs":"Recently used with CM Document"}</h4>
+          <h4>Recently used with CM Document</h4>
           <form onSubmit={e=>{e.preventDefault();run(()=>list())}}><input aria-label="Search Drive" placeholder="Search Google Docs" type="search" value={query} onChange={e=>{search(e.target.value);next("")}}/><button aria-label="Search"><Search/></button></form>
           <div className="items">{files.map(file=><div key={file.id}><button onClick={()=>run(()=>openFromDrive(file.id))}>
             <FileText/><b>{file.name}</b><small>{date(file.modifiedTime)}</small></button></div>)}
           {nextPage && <button onClick={()=>run(()=>list(nextPage))}>Load more</button>}</div>
           {!busy && !files.length && <p>No Google Docs here yet. Use Choose from Google Drive to open one.</p>}
         </>}
-        {pickerFailed && !active?.all && <p className="hint">Google's picker didn't work? <button className="linkButton" onClick={()=>run(()=>connect(true))}>Browse with full Drive access instead</button></p>}
         {active && <button onClick={()=>{drive.disconnect();setFiles([]);setSync(s=>doc.drive?"reconnect":s);close()}}><CloudOff/>Disconnect Drive</button>}
       </>}
       {modal==="opened" && doc.drive && <>
@@ -431,9 +434,8 @@ function App(){
     </Modal>}
   </>
 }
-let drafts, root, account;
+let drafts, root;
 export function mount(email) {
-  account = email;
   drafts = createStore("cm-document-" + email, "drafts");
   root = createRoot(document.getElementById("root"));
   root.render(<App/>);

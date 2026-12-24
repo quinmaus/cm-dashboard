@@ -1,0 +1,14 @@
+{
+  "name": "cm-auth",
+  "main": "worker.js",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": false, "preview_urls": false,
+  "routes": [{"pattern":"auth.charlesmaus.com","custom_domain":true}],
+  "vars": {
+    "CLIENT_ID": "161759381778-2ftjngkqjsb1j19clksg05jo7cm6ru0b.apps.googleusercontent.com",
+    "SESSION_API": "https://script.google.com/macros/s/AKfycbzHj6mff2HxpQTSHO4qmQvIqGlRCOw0NQjPd42V8uOvBmL95gfUST5zplGjKAOi0ajF/exec"
+  },
+  // Secrets, set with wrangler secret put: CLIENT_SECRET, SIGNING_KEY, TOKEN_KEY.
+  "durable_objects":{"bindings":[{"name":"VAULTS","class_name":"Vault"}]},
+  "migrations":[{"tag":"v1","new_sqlite_classes":["Vault"]}]
+}

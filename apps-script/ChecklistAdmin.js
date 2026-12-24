@@ -31,6 +31,7 @@ function checklistSession_(session, action) {
       }
       record.lastSignIn = now;
       record.sessions[session.sid] = { seen: now, expires: session.expires };
+      if (session.parent) record.sessions[session.sid].parent = session.parent;
     } else {
       const current = record.sessions[session.sid];
       if (!current) throw new Error("Sign in again.");
@@ -39,6 +40,26 @@ function checklistSession_(session, action) {
       else current.seen = now;
     }
     store.setProperty(key, JSON.stringify(record));
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Ends every app session that came from one shared sign-in.
+function checklistEndSessions_(email, parent) {
+  if (!parent) return;
+  const store = PropertiesService.getScriptProperties();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    for (const key of [checklistActivityKey_(email), "messaging.session." + emailDigest_(email)]) {
+      const record = JSON.parse(store.getProperty(key) || "null");
+      if (!record) continue;
+      for (const sid of Object.keys(record.sessions)) {
+        if (record.sessions[sid].parent === parent) delete record.sessions[sid];
+      }
+      store.setProperty(key, JSON.stringify(record));
+    }
   } finally {
     lock.releaseLock();
   }

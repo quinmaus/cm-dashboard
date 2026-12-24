@@ -9,7 +9,6 @@
   const close = byId("google-transfer-close");
   const zone = "America/Denver";
   const endpoint = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
-  const scope = "https://www.googleapis.com/auth/calendar.events.owned";
   const formatter = new Intl.DateTimeFormat("en-CA", {
     timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
     hour: "2-digit", minute: "2-digit", hourCycle: "h23"
@@ -23,38 +22,17 @@
       Authorization: "Bearer " + token, ...(options.body && { "Content-Type": "application/json" })
     } });
     if (!response.ok) {
-      if (response.status === 401) throw new Error("Google authorization expired. Close this window and try again.");
+      if (response.status === 401) {
+        cmSession.forgetGoogle("calendar");
+        throw new Error("Google access was refreshed. Close this window and try again.");
+      }
       if (response.status === 403) throw new Error("Google Calendar denied access. Check the account and Calendar permission.");
       throw new Error("Google Calendar could not complete the request (" + response.status + ").");
     }
     return response.json();
   }
 
-  function authorize() {
-    const oauth = window.google?.accounts?.oauth2;
-    if (!oauth || !window.CM_GOOGLE_CALENDAR_CLIENT_ID) {
-      throw new Error("Google authorization is unavailable. Refresh and try again.");
-    }
-    return new Promise((resolve, reject) => {
-      const client = oauth.initTokenClient({
-        client_id: window.CM_GOOGLE_CALENDAR_CLIENT_ID,
-        scope: "openid email " + scope, login_hint: email, include_granted_scopes: false,
-        callback: result => {
-          if (result.error || !result.access_token || !oauth.hasGrantedAllScopes(result, scope)) {
-            reject(new Error("Google Calendar permission was not granted."));
-          } else resolve(result.access_token);
-        },
-        error_callback: () => reject(new Error("The Google authorization window was closed or blocked."))
-      });
-      client.requestAccessToken({ prompt: "" });
-    }).then(async token => {
-      const identity = await googleRequest("https://openidconnect.googleapis.com/v1/userinfo", token);
-      if (!identity.email_verified || identity.email?.toLowerCase() !== email) {
-        throw new Error("Choose the Google account you use to sign in to CM Apps.");
-      }
-      return token;
-    });
-  }
+  const authorize = () => cmSession.allowGoogle("calendar");
 
   function open(title, description, action) {
     list.replaceChildren();

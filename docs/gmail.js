@@ -1,42 +1,7 @@
 "use strict";
 
 window.cmGmail = (() => {
-  const scope = "https://www.googleapis.com/auth/gmail.send";
-  let authorization;
-  const clientId = window.CM_GMAIL_CLIENT_ID;
-  if (clientId) {
-    const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client";
-    script.async = true;
-    document.head.append(script);
-  }
-
-  function authorize(loginHint) {
-    if (authorization?.expires > Date.now() + 30000) return Promise.resolve(authorization.token);
-    const oauth = window.google?.accounts?.oauth2;
-    if (!clientId || !oauth) return Promise.reject(new Error("Direct Gmail sending is unavailable. You can still send an in-app message."));
-    return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error("Gmail authorization timed out. Try again.")), 60000);
-      const finish = (callback, value) => { clearTimeout(timeout); callback(value); };
-      const client = oauth.initTokenClient({
-        client_id: clientId,
-        scope,
-        login_hint: loginHint,
-        include_granted_scopes: false,
-        callback: result => {
-          if (result.error || !result.access_token || !oauth.hasGrantedAllScopes(result, scope)) {
-            finish(reject, new Error("Gmail send permission was not granted."));
-            return;
-          }
-          authorization = { token: result.access_token, expires: Date.now() + Number(result.expires_in) * 1000 };
-          finish(resolve, authorization.token);
-        },
-        error_callback: () => finish(reject, new Error("Google sign-in was closed or blocked. Try again to authorize Gmail."))
-      });
-      try { client.requestAccessToken({ prompt: "" }); }
-      catch { finish(reject, new Error("Could not start Gmail authorization.")); }
-    });
-  }
+  const authorize = () => cmSession.allowGoogle("send");
 
   function encode(value) {
     return btoa(String.fromCharCode(...new TextEncoder().encode(value)));
@@ -60,8 +25,8 @@ window.cmGmail = (() => {
       throw new Error("Gmail did not confirm delivery. Check your Sent folder before trying again.");
     }
     if (response.status === 401 || response.status === 403) {
-      authorization = undefined;
-      throw new Error("Gmail denied permission. Reconnect Gmail before retrying the email.");
+      cmSession.forgetGoogle("send");
+      throw new Error("Gmail did not accept the request.");
     }
     if (!response.ok) {
       throw new Error(response.status >= 500 ? "Gmail did not confirm delivery. Check your Sent folder before trying again."

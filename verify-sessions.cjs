@@ -921,3 +921,50 @@ assert.deepEqual(noteRequest("money","New reason"),{status:"pending"});
 const retryRequest = review("list").invitationRequests.find(request=>request.email===noteSender && request.app==="money");
 assert.equal(retryRequest.previouslyRejected,true);
 assert.equal(retryRequest.note,"New reason");
+
+// Shared sign-in service (auth/worker.js): signed requests only, no wider access than a normal sign-in.
+const authKey = crypto.randomBytes(32).toString("hex");
+const assertion = (claims, key = authKey) => {
+  const payload = Buffer.from(JSON.stringify({ expires: Date.now() + 60000, ...claims })).toString("base64url");
+  return payload + "." + crypto.createHmac("sha256", key).update("assertion." + payload).digest("base64url");
+};
+const auth = (action, claims, key) => call({ app: "login", action, value: { assertion: assertion({ action, ...claims }, key) } });
+const sharedUser = "Shared.Signin@example.com";
+assert.match(auth("auth-needs", { email: sharedUser }).error, /Sign in/);
+records.set("auth.signing-key", authKey);
+assert.match(auth("auth-needs", { email: sharedUser }, "0".repeat(64)).error, /Sign in/);
+assert.match(call({ app: "login", action: "auth-needs" }).error, /Sign in/);
+assert.match(call({ app: "login", action: "auth-session", value: { assertion: assertion({ action: "auth-needs", email: sharedUser }) } }).error, /Sign in/);
+assert.match(auth("auth-needs", { email: sharedUser, expires: Date.now() - 1 }).error, /Sign in/);
+assert.equal(auth("auth-needs", { email: sharedUser }).needs.length, 0);
+const sharedPolicy = change => {
+  const key = context.platformUserKey_(sharedUser);
+  records.set(key, JSON.stringify({ ...JSON.parse(records.get(key)), ...change }));
+};
+sharedPolicy({ calInvited: true, messagingInvited: true, checklistInvited: true });
+assert.equal(auth("auth-needs", { email: sharedUser.toLowerCase() }).needs.join(), "calendar,send");
+sharedPolicy({ documentInvited: true, emailInvited: true });
+assert.equal(auth("auth-needs", { email: sharedUser }).needs.join(), "drive,calendar,mail,send");
+const until = Date.now() + 86400000;
+const sharedSession = (app, parent = "browser-one") => auth("auth-session", { email: sharedUser.toLowerCase(), app, parent, until });
+assert.equal(sharedSession("checklist").email, sharedUser);
+assert.match(sharedSession("inventory").error, /invite-only/);
+assert.match(sharedSession("files").error, /Invalid/);
+assert.match(auth("auth-session", { email: sharedUser, app: "checklist", until }).error, /Invalid/);
+const firstBrowser = ["login", "checklist", "messaging"].map(app => [app, sharedSession(app).token]);
+const secondBrowser = sharedSession("checklist", "browser-two").token;
+const sharedAccount = (app, token) => call({ app, token, action: "account" });
+for (const [app, token] of firstBrowser) assert.equal(sharedAccount(app, token).email, sharedUser);
+assert.equal(auth("auth-access", { email: sharedUser }).appAccess.document, true);
+assert.equal(auth("auth-access", { email: sharedUser }).appAccess.inventory, false);
+assert.deepEqual(auth("auth-signout", { email: sharedUser, parent: "browser-one" }), {});
+for (const [app, token] of firstBrowser) assert.match(sharedAccount(app, token).error, /Sign in/);
+assert.equal(sharedAccount("checklist", secondBrowser).email, sharedUser);
+sharedPolicy({ banned: true });
+assert.match(sharedSession("checklist").error, /blocked/);
+assert.match(auth("auth-needs", { email: sharedUser }).error, /blocked/);
+sharedPolicy({ banned: false });
+console.log("Passed: shared sign-in service requests, Google permissions per app, sign-out everywhere, and blocked accounts.");
+
+// auth/test.mjs drives this backend from a browser.
+module.exports = { context, records };

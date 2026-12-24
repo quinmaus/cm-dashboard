@@ -20,7 +20,10 @@ const controls = document.getElementById("account-controls");
 const session = window.cmSession;
 
 if(roomId)signIn.href+="&live="+roomId;
-signIn.onclick = () => sessionStorage.removeItem("cm-apps.skip-shared-signin");
+signIn.onclick = event => {
+  event.preventDefault();
+  session.start();
+};
 document.getElementById("sign-out").onclick = async () => {
   try { await session.request("signout"); }
   finally { session.clear(); location.reload(); }

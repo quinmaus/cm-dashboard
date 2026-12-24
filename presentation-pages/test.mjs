@@ -2,6 +2,7 @@ import {chromium} from 'playwright-core';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {unzipSync,strFromU8} from 'fflate';
+import {mockSignIn} from '../auth/mock.mjs';
 const base='https://presentation.charlesmaus.com/';
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const errors=[];
@@ -16,6 +17,7 @@ async function page(name){
     const WS=window.WebSocket;
     window.WebSocket=class extends WS{constructor(url){super(url.replace('wss://live.charlesmaus.com','ws://127.0.0.1:8793'))}};
   },name);
+  await mockSignIn(p.context(),'presentation',{picked:'demo'});
   await p.context().grantPermissions(['local-network-access'],{origin:base});
   await p.route('https://script.google.com/**',r=>r.fulfill({json:{email:name+'@example.com',appAccess:{presentation:true,cal:true,document:true,spreadsheet:true},theme:'light'}}));
   if(!process.argv.includes('--published'))await p.route(base+'**',r=>{
@@ -73,7 +75,6 @@ console.log('Complex PowerPoint import, summary, export and hidden slides passed
 if(process.argv.includes('--drive')){
  let version='7',updates=0,creates=0;
  const file=()=>({name:'Demo Slides',id:'demo',version,capabilities:{canEdit:true},mimeType:'application/vnd.google-apps.presentation'});
- await a.context().route('https://login.charlesmaus.com/presentation-drive.html**',r=>r.fulfill({contentType:'text/html',body:'<script>opener.postMessage({type:"cm-presentation-drive",nonce:new URLSearchParams(location.hash.slice(1)).get("nonce"),token:"test-only",expires:3600},"https://presentation.charlesmaus.com");close()</script>'}));
  await a.route('https://www.googleapis.com/**',r=>{
    const req=r.request(),path=new URL(req.url()).pathname;
    assert.equal(req.headers().authorization,'Bearer test-only');
@@ -85,7 +86,9 @@ if(process.argv.includes('--drive')){
    }
    return r.fulfill({json:path.endsWith('/files')?{files:[file()]}:file()});
  });
- await click('Google Drive');await click('Connect Google Drive');await click('Open presentations');await click('Demo Slides');
+ await click('Google Drive');await click('Choose from Google Drive');await a.waitForFunction(()=>document.getElementById('name').value==='Demo Slides');
+ if(await a.locator('#dialog').isVisible())await click('Close');
+ await click('Google Drive');await click('Open presentations');await click('Demo Slides');
  await a.locator('#dialog').waitFor({state:'hidden'});
  version='8';await click('Google Drive');await click('Update original');await a.getByText(/original changed/).waitFor();assert.equal(updates,0);
  version='7';await click('Google Drive');await click('Update original');await a.getByText('Saved to Google Drive').waitFor();await click('Close');assert.equal(updates,1);
