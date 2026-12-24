@@ -140,5 +140,10 @@ body:not(.is-signed-in) :is(.app-nav, .dashboard-inbox, .dashboard-schedule) { d
 #files-move-status { overflow-wrap:anywhere; }
 #no-apps-dialog { width: min(32rem, calc(100% - 2rem)); max-height: calc(100vh - 2rem); padding: 1.5rem; }
 #no-apps-dialog > .card { border: 0; box-shadow: none; padding: 0; margin: 0; background: none; font-size: 1rem; }
-#no-apps-dialog #invite-request-options { list-style: none; padding: 0; display: grid; gap: .5rem; }
 #no-apps-dialog .no-apps-sign-out { margin-top: 1rem; }
+#invite-request-form { display: grid; gap: .75rem; }
+#invite-request-form label { display: grid; gap: .3rem; }
+#invite-request-form textarea { resize: vertical; }
+#invite-request-form button { justify-self: start; }
+#invite-request-notice { margin: 0; font-weight: 650; }
+#invite-request-card p:empty { display: none; }
