@@ -72,7 +72,6 @@ function showPermissions(value) {
     "You are " + (value === -1 ? "an invitation reviewer" : "a " + roleName(value) + " administrator") + ". You can:";
   byId("my-permissions-list").replaceChildren(...listItems(permissionsFor(value)));
   byId("my-permissions").hidden = false;
-  byId("admin-levels").hidden = value < 4;
   if (value < 4) return;
   byId("admin-level-list").replaceChildren(...levelPermissions.map(entry => {
     const panel = document.createElement("section");
@@ -88,6 +87,36 @@ function showPermissions(value) {
     panel.append(heading, intro, list);
     return panel;
   }));
+}
+
+// The dropdown's choices, by the id of the section each one opens.
+const actions = [
+  { id: "invitation-requests", title: "Review invitation requests", allowed: () => true },
+  { id: "user-accounts", title: "Manage a user account", allowed: () => !reviewer },
+  { id: "app-availability", title: "Turn apps on or off", allowed: () => level >= 2 },
+  { id: "system-availability", title: "Turn all of CM Apps on or off", allowed: () => level >= 3 },
+  { id: "admin-roles", title: "Manage administrators", allowed: () => level >= 4 },
+  { id: "admin-audit", title: "See administrator activity", allowed: () => level >= 4 },
+  { id: "admin-audit-exports", title: "Open exported logs", allowed: () => level >= 4 },
+  { id: "admin-levels", title: "See what each level can do", allowed: () => level >= 4 }
+];
+const actionSelect = byId("admin-action");
+
+function showAction() {
+  for (const { id } of actions) byId(id).hidden = id !== actionSelect.value;
+  byId("action-panel").classList.toggle("open", Boolean(actionSelect.value));
+}
+
+function showActions(pendingRequests) {
+  const available = actions.filter(action => action.allowed());
+  // Before anything is loaded, a #section link opens that section.
+  const wanted = actionSelect.value || location.hash.slice(1);
+  const prompt = new Option("What would you like to do?", "");
+  prompt.hidden = prompt.disabled = true;
+  actionSelect.replaceChildren(prompt, ...available.map(({ id, title }) =>
+    new Option(title + (id === "invitation-requests" && pendingRequests ? " (" + pendingRequests + ")" : ""), id)));
+  actionSelect.value = available.length === 1 ? available[0].id : available.some(({ id }) => id === wanted) ? wanted : "";
+  showAction();
 }
 
 function accountRestriction(address, editingRole = false) {
@@ -228,14 +257,10 @@ async function refresh() {
   showApps("paused-apps", data.paused || []);
   showAccount();
   showRoleRestriction();
-  byId("app-availability").hidden = level < 2;
-  byId("user-accounts").hidden = reviewer;
-  byId("system-availability").hidden = level < 3;
+  showActions(requests.length);
   byId("system-toggle").textContent = maintenance ? "Re-enable CM Apps" : "Temporarily disable CM Apps";
   byId("system-status").textContent = maintenance ? "CM Apps is temporarily disabled." : "CM Apps is available.";
   byId("ban-control").hidden = byId("delete-control").hidden = !owner;
-  byId("admin-audit").hidden = byId("admin-audit-exports").hidden = level < 4;
-  byId("admin-roles").hidden = level < 4;
   byId("clear-all-rejections").hidden = level < 4;
   for (const option of byId("administrator-level").options) {
     option.hidden = !owner && ![1, 2].includes(Number(option.value));
@@ -363,6 +388,11 @@ async function save(action, data) {
   }
 }
 
+actionSelect.addEventListener("change", () => {
+  status.textContent = "";
+  history.replaceState(null, "", "#" + actionSelect.value);
+  showAction();
+});
 email.addEventListener("input", showAccount);
 byId("system-toggle").onclick = () => {
   if (maintenance || window.confirm("Temporarily disable CM Apps for all users? Level 3 and higher administrators can re-enable it.")) {
