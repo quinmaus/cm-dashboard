@@ -85,7 +85,7 @@ window.openSpaces = () => {
     }
     if (overview.preferences.polls) {
       for (const poll of overview.polls) {
-        listItem(waiting, "Poll · ", link(schedule, { poll: poll.id }, poll.title), " · " + poll.space.title);
+        listItem(waiting, "Poll · ", link(schedule, { poll: poll.id }, poll.title), cmHomeItem.note(poll.space.title));
       }
     }
     if (!waiting.children.length) listItem(waiting, "Nothing needs your response.");

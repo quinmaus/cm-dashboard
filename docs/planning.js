@@ -26,7 +26,9 @@ window.openPlanning = () => {
   }
 
   function change(item, action) {
-    const control = node("button", action === "complete" ? "Complete" : "Snooze until tomorrow");
+    const control = node("button", "Complete");
+    if (action === "complete") cmHomeItem.done(control);
+    else cmHomeItem.later(control, "Snooze until ", "tomorrow");
     control.type = "button";
     control.onclick = async () => {
       if (working) return;
@@ -52,7 +54,7 @@ window.openPlanning = () => {
       const row = node("li");
       const anchor = node("a", item.title);
       anchor.href = notes + "?" + new URLSearchParams({ item: item.id });
-      row.append(anchor, " · " + (item.day > today ? "Due " + item.day : item.day < today ? "Overdue" : "Today"));
+      row.append(anchor, cmHomeItem.note(item.day > today ? "Due " + cmHomeItem.day(item.day) : item.day < today ? "Overdue" : "Today"));
       if (item.day <= today) row.append(change(item, "complete"));
       row.append(change(item, "snooze"));
       due.append(row);

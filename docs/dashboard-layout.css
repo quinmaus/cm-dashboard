@@ -156,25 +156,92 @@ body:not(.is-signed-in) :is(.app-nav, .dashboard-inbox, .dashboard-schedule) { d
 #invite-request-notice { margin: 0; font-weight: 650; }
 #invite-request-card p:empty { display: none; }
 
+.card-toggle { display: none; }
+
 /* Phones. The size matches "phone" in appearance.js. */
 @media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
-  .app-nav { gap: .5rem; }
-  .app-nav a, .app-nav summary { display: flex; align-items: center; min-height: 2.75rem; padding-block: .3rem; }
-  .app-nav summary { display: list-item; line-height: 2.1rem; }
-  .today-head h1 { font-size: 2.6rem; }
-  .today-actions { flex: 1 1 100%; justify-content: space-between; }
+  .login { padding: .9rem 1rem 2rem; gap: .75rem; }
+  /* The menu bar and the folded cards below cover these links. */
+  .app-nav { display: none; }
+
+  /* Today: a plain page of cards. A design's own background would leave a box around them. */
+  .today { display: flex; flex-direction: column; gap: .75rem; padding: 0; border: 0; box-shadow: none; background: none !important; }
+  .today > * { margin: 0; }
+  .today-head { display: contents; }
+  .today-head > :first-child { order: -1; }
+  .today-head h1 { font-size: 2.1rem; }
+  #today-date { color: var(--muted); font-weight: 600; }
+  .today-actions { order: 1; justify-content: flex-end; font-size: .9rem; }
+  body:has(.site-quick-add:not([hidden])) #quick-add { display: none; }
   .today-grid { gap: .75rem; }
-  /* Each item is a full-width row with its buttons side by side underneath. */
-  .today ul { padding: 0; list-style: none; }
-  .today li { margin: 0; padding-block: .65rem; border-block-start: 1px solid var(--line); }
-  .today li:first-child { border: 0; }
-  .today li button { margin: .5rem .5rem 0 0; }
+  .today-grid section, #planning-today, #everyday-today, .today > details, .preview-extra {
+    padding: .85rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--surface);
+  }
+  [data-theme="dark"] .today-grid section { background: var(--surface); }
+  .today h2, #everyday-today::before { margin: 0 0 .25rem; color: var(--ink); font-size: 1.05rem; font-weight: 700; line-height: 1.4; }
+  #everyday-today::before { content: attr(aria-label); display: block; }
+  .today summary { padding: 0; }
+  .today > details[open] summary { margin-block-end: .4rem; }
+  /* Every title in the list already opens Notes & Routines. */
+  #planning-today > p { display: none; }
+
+  /* Each item: a circle to complete it, its title with a short note below, and Tomorrow. */
+  .today ul { margin: 0; padding: 0; list-style: none; }
+  .today li { margin: 0; padding-block: .7rem; border-block-start: 1px solid var(--line); }
+  .today h2 + ul > li:first-child, .today .card-pager + ul > li:first-child, .today li:first-child { border: 0; }
+  .today ul > li:last-child { padding-block-end: .2rem; }
+  .today li a { color: var(--ink); font-weight: 600; text-decoration: none; }
+  .today li:not(:has(a)) { color: var(--muted); }
+  .item-note { display: block; color: var(--muted); font-size: .9rem; }
+  .item-dot, .item-prefix { display: none; }
+  .today li:has(button) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: .25rem; align-items: center; padding-block: .3rem; }
+  .today li:has(button) > * { grid-column: 1 / -1; }
+  .today li:has(button) > a { grid-area: 1 / 2; padding-block: .35rem; }
+  .today li:has(button) > .item-note { grid-area: 2 / 2; margin-block: -.45rem .35rem; }
+  .today li > button.item-done { grid-area: 1 / 1 / span 2; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: 0 0 0 -.6rem; padding: 0; border: 0; background: none; font-size: 0; }
+  .item-done::before { content: ""; width: 1.5rem; height: 1.5rem; border: 2px solid var(--accent); border-radius: 50%; }
+  .item-done:is(:active, :disabled)::before { background: var(--accent); }
+  .today li > button.item-later { grid-area: 1 / 3 / span 2; margin: 0; padding: .3rem .7rem; color: var(--accent); font-size: .85rem; }
+  .item-later { text-transform: capitalize; }
   .today-grid .card-pager button { min-width: 2.75rem; }
-  .today li:has(button) > a { display: inline-block; font-weight: 650; }
-  .today li:has(button) > a:first-child { display: block; }
-  #planning-due li > button:first-of-type { margin-inline-start: .5rem; }
+
+  /* The other cards fold down to their titles. */
+  .dashboard-columns, .dashboard-work, .dashboard-side { gap: .5rem; }
+  .is-signed-in .dashboard-columns .card { position: relative; padding: 0 1rem; border-radius: 1rem; box-shadow: none; }
+  .is-signed-in .dashboard-columns .card > :is(h1, h2):first-child {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 3.25rem;
+    margin: 0;
+    font-family: inherit;
+    font-size: 1.05rem;
+    font-weight: 650;
+    line-height: 1.3;
+    letter-spacing: normal;
+  }
+  .is-signed-in .dashboard-columns .card > :is(h1, h2):first-child::after {
+    content: "";
+    flex: none;
+    width: .55rem;
+    height: .55rem;
+    margin-inline: .75rem .2rem;
+    border: solid var(--accent);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg) translate(-.1rem, -.1rem);
+  }
+  .is-signed-in .dashboard-columns .card[data-open] > :is(h1, h2):first-child::after { transform: rotate(-135deg) translate(-.1rem, -.1rem); }
+  .is-signed-in .dashboard-columns .card[data-open] { padding-block-end: 1rem; }
+  .is-signed-in .dashboard-columns .card:not([data-open]) > :not(:first-child, .card-toggle, .status) { display: none !important; }
+  .is-signed-in .dashboard-columns .card-toggle { display: block; position: absolute; inset: 0 0 auto; width: 100%; height: 3.25rem; border: 0; background: none !important; }
+
   .login .card :is(input:not([type="checkbox"], [type="radio"]), textarea), .workspace-form label { width: 100%; }
   #files .files-location input { width: 0; }
   #files-entries { max-block-size: none; }
   .messages li > :is(a, button) { margin-block: .4rem; margin-inline-end: .75rem; }
 }
+
+#notification-preferences :is(label, small) { display: block; margin-block: .5rem; }

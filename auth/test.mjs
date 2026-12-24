@@ -273,7 +273,17 @@ try {
     assert.equal(await page.locator("#sign-in").isVisible(), false);
     if (process.env.SHOTS) await page.screenshot({path: process.env.SHOTS + "/phone-" + name + ".png"});
   }
+  // Notification preferences are separate too. The Group Spaces card starts folded on phones.
+  await phoneHome.evaluate(() => { location.hash = "#spaces"; });
+  await phoneHome.keyboard.press("Escape");
+  await phoneHome.getByText("Notification preferences").click();
+  const polls = phoneHome.locator("#notification-preferences [name=polls]");
+  await polls.uncheck();
+  await phoneHome.getByRole("button", {name: "Save preferences"}).click();
+  await phoneHome.getByText("Preferences saved.").waitFor();
+  if (process.env.SHOTS) await phoneHome.locator("#spaces").screenshot({path: process.env.SHOTS + "/phone-spaces.png"});
   // Appearance on the phone leaves the computer alone, and the closed app didn't sign the phone out.
+  await phoneHome.getByRole("button", {name: "Menu"}).click();
   await phoneHome.getByLabel("Appearance").selectOption("dark");
   await phoneHome.locator('html[data-theme="dark"]').waitFor();
   await phoneHome.reload();
@@ -281,6 +291,7 @@ try {
   const computerHome = await open(computer, site("login"));
   await computerHome.locator('[data-app-link="document"]').waitFor();
   assert.equal(await computerHome.locator("html").getAttribute("data-theme"), "light");
+  await computerHome.locator("#notification-preferences [name=polls]:checked").waitFor({state: "attached"});
   await (await open(computer, site("document"))).locator("#root").waitFor();
   // One person's restrictions, and all of CM Apps, on phones only.
   await adminPage.locator("#admin-action").selectOption("user-accounts");
