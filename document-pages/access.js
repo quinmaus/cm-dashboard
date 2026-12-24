@@ -33,6 +33,12 @@ async function start() {
   const account = await session.load();
   if (!account) {
     const access = await session.navigationAccess();
+    // A shared link grants this app, so let the sign-in page do that and come back.
+    if (roomId && access && !access.appVisibility?.document) {
+      status.textContent = "Opening the shared file…";
+      location.replace(signIn.href);
+      return;
+    }
     signIn.hidden = Boolean(access);
     status.textContent = !access ? "Sign in to open Document." : access.appVisibility?.document
       ? "Document is temporarily restricted or unavailable." : "Document is invite-only.";
@@ -61,7 +67,15 @@ async function start() {
   document.addEventListener("visibilitychange", checkAccess);
   setInterval(checkAccess, 60000);
 }
+// Opens faster from the home screen. It never stores documents or account data.
+navigator.serviceWorker?.register("/assets/sw.js", {scope: "/"}).catch(() => {});
+
+// Signing in can finish in another window, so check again when the app comes back.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && root.hidden && !signIn.hidden) location.reload();
+});
+
 start().catch(error => {
-  status.textContent = error.message;
+  status.textContent = navigator.onLine ? error.message : "You're offline. Connect to the internet to open Document.";
   signIn.hidden = false;
 });

@@ -113,6 +113,9 @@ async function toGoogle(env, flow, cookies = []) {
   return redirect(url, [...cookies, setCookie(FLOW + state, value, 1200)]);
 }
 
+// An event invitation link gives Calendar to whoever opens it.
+const invitation = (app, id) => app === "cal" && /^[\w-]{1,100}$/.test(id || "") ? id : undefined;
+
 async function start(request, env) {
   const params = new URL(request.url).searchParams;
   const app = params.get("app"), need = params.get("need");
@@ -174,7 +177,7 @@ async function callback(request, env) {
     return finish(env, flow, done);
   }
   const {scopes, asked} = await mine.identify(identity.sub);
-  const account = await appsScript(env, "auth-needs", {email});
+  const account = await appsScript(env, "auth-needs", {email, invite: invitation(flow.app, new URL(flow.back).searchParams.get("invite"))});
   if (account.error) return page("Sign-in is unavailable", escape(account.error), 403, done);
   const missing = account.needs.filter(need => Object.hasOwn(NEEDS, need) && !covers(scopes, need) &&
     (need === flow.need || !asked.includes(need)));
@@ -216,6 +219,7 @@ async function api(path, request, env, ctx) {
 async function apiReply(path, app, request, env, ctx, headers) {
   const reply = (body, more = {}) => Response.json(body, {headers: {...headers, ...more}});
   const session = await signedIn(request, env);
+  const body = await request.json().catch(() => ({}));
   if (path === "/signout") {
     if (session) {
       await vault(env, session.email).close(session.sid);
@@ -225,14 +229,13 @@ async function apiReply(path, app, request, env, ctx, headers) {
   }
   if (!session) return reply({signedIn: false});
   if (path === "/status") return reply({signedIn: true});
-  const body = await request.json().catch(() => ({}));
   if (path === "/session") {
     return reply({signedIn: true, ...await appsScript(env, "auth-session",
-      {email: session.email, app, parent: session.sid, until: session.expires})});
+      {email: session.email, app, parent: session.sid, until: session.expires, invite: invitation(app, body?.invite)})});
   }
   if (path === "/access") return reply({signedIn: true, ...await appsScript(env, "auth-access", {email: session.email})});
   if (path === "/google") {
-    const need = body.need;
+    const need = body?.need;
     if (!Object.hasOwn(NEEDS, need) || !NEEDS[need].apps.includes(app)) return reply({signedIn: true, error: "This app cannot use that Google permission."});
     return reply({signedIn: true, email: session.email, ...await vault(env, session.email).access(session.email, need)});
   }

@@ -442,7 +442,7 @@ signIn.addEventListener("click", () => {
 byId("sign-out").addEventListener("click", () => { cmSession.clear(); location.reload(); });
 cmSession.load().then(async session => {
   if (!session) {
-    if (invitationId()) byId("account").textContent = "Sign in or create a Google account using the invited email address. The event will be added after sign-in.";
+    if (invitationId()) byId("account").textContent = "Sign in with your Google account. The event will be added after sign-in.";
     signIn.hidden = false;
     return;
   }

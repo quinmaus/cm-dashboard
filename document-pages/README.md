@@ -54,6 +54,14 @@ key, set window.CM_GOOGLE_API_KEY in docs/config.js to a browser key
 restricted to login.charlesmaus.com and the Picker API. No other Google
 credentials belong in this directory.
 
+## Phones and the home screen
+
+phone.jsx turns on the phone layout for small screens and fits the text to the
+screen width. public/assets holds the app manifest, icons and sw.js, which keeps
+only the program files on the device, never documents or account data. They sit
+in assets because the router Worker only serves that folder; _headers lets sw.js
+cover the whole site.
+
 ## Deployment and tests
 
 Push to main in quinmaus/cm-dashboard. The cm-document Cloudflare Pages
@@ -62,7 +70,7 @@ The cm-document-router Worker serves that output on document.charlesmaus.com.
 Only router changes require redeploying deployment/wrangler-document.jsonc.
 GitHub Pages publishes docs/picker.html and docs/picker.js.
 
-Run npm ci, npm run build, then node test.mjs and node test-checklist.mjs
+Run npm ci, npm run build, then node test.mjs, node test-checklist.mjs and node test-phone.mjs
 with Chrome installed. The test
 serves the built files inside a temporary browser context, mocks Google, and
 uses disposable local drafts. Pass the production URL as the first argument

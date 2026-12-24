@@ -6,7 +6,9 @@ export default {
   fetch(req,env){
     const path=new URL(req.url).pathname;
     const match=/^\/(document|spreadsheet|presentation)\/[a-f0-9-]{36}$/.exec(path);
-    if(!match||req.headers.get('Origin')!=='https://'+match[1]+'.charlesmaus.com'||req.headers.get('Upgrade')!=='websocket')
+    // The session API asks whether a file exists before its link grants the app.
+    const check=match&&req.method==='GET'&&!req.headers.has('Upgrade')&&!req.headers.has('Origin');
+    if(!match||!check&&(req.headers.get('Origin')!=='https://'+match[1]+'.charlesmaus.com'||req.headers.get('Upgrade')!=='websocket'))
       return new Response('CM Apps collaboration',{status:403});
     return env.ROOMS.get(env.ROOMS.idFromName(path)).fetch(req);
   }
@@ -17,8 +19,11 @@ export class Room extends DurableObject {
     super(ctx,env);
     this.sql=ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY, owner TEXT, editors TEXT, data BLOB)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS removed (email TEXT PRIMARY KEY)');
   }
   fetch(req){
+    if(req.headers.get('Upgrade')!=='websocket')
+      return new Response(null,{status:this.sql.exec('SELECT id FROM state').toArray().length?204:404});
     if(this.ctx.getWebSockets().length>=32)return new Response(null,{status:429});
     const [client,s]=Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(s);
@@ -54,8 +59,18 @@ export class Room extends DurableObject {
         const row=this.sql.exec('SELECT owner,editors,data FROM state').toArray()[0];
         if(!row&&msg.create&&!a.email){
           this.sql.exec("INSERT INTO state VALUES (1,?,'[]',NULL)",email);
-        }else if(!row||row.owner!==email&&!JSON.parse(row.editors).includes(email)){
-          return s.close(4003,'Ask the owner for access with your CM Apps email');
+        }else if(!row){
+          return s.close(4003,'This shared file is no longer available');
+        }else if(row.owner!==email&&!JSON.parse(row.editors).includes(email)){
+          // Anyone with the link joins as an editor, unless the owner removed them.
+          const editors=JSON.parse(row.editors);
+          if(this.sql.exec('SELECT email FROM removed WHERE email=?',email).toArray().length)
+            return s.close(4003,'The owner removed your access');
+          if(editors.length>=20)return s.close(4003,'This file has reached 20 collaborators');
+          editors.push(email);
+          this.sql.exec('UPDATE state SET editors=?',JSON.stringify(editors));
+          for(const peer of this.peers())
+            if(peer.deserializeAttachment().email===row.owner)send(peer,{editors});
         }
         s.serializeAttachment({app:a.app,email,until:Date.now()+100000});
         if(a.email)return;
@@ -71,6 +86,7 @@ export class Room extends DurableObject {
         if(row.owner!==a.email)throw Error();
         if(msg.end){
           this.sql.exec('DELETE FROM state');
+          this.sql.exec('DELETE FROM removed');
           for(const peer of this.peers())peer.close(4004,'Sharing ended');
           return;
         }
@@ -80,6 +96,7 @@ export class Room extends DurableObject {
         if(!msg.remove)next.push(address);
         if(next.length>20)return send(s,{error:'Up to 20 collaborators per file.'});
         this.sql.exec('UPDATE state SET editors=?',JSON.stringify(next));
+        this.sql.exec(msg.remove?'INSERT OR IGNORE INTO removed VALUES (?)':'DELETE FROM removed WHERE email=?',address);
         for(const peer of this.peers()){
           const user=peer.deserializeAttachment().email;
           if(user===a.email)send(peer,{editors:next});

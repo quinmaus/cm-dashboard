@@ -39,7 +39,9 @@ window.cmSession = (() => {
   // Gets this app's session from the shared sign-in, without asking the person.
   async function renew() {
     if (sessionStorage.getItem(skipKey)) return null;
-    const session = await shared("/session");
+    // An event invitation link also grants Calendar to whoever opens it.
+    const invite = app === "cal" && new URLSearchParams(location.search).get("invite") || undefined;
+    const session = await shared("/session", { invite });
     if (!session.signedIn) return null;
     if (session.error) throw new Error(session.error);
     sessionStorage.setItem(sessionKey, session.token);

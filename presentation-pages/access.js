@@ -33,6 +33,12 @@ async function start() {
   const account = await session.load();
   if (!account) {
     const access = await session.navigationAccess();
+    // A shared link grants this app, so let the sign-in page do that and come back.
+    if (roomId && access && !access.appVisibility?.presentation) {
+      status.textContent = "Opening the shared file…";
+      signIn.click();
+      return;
+    }
     signIn.hidden = Boolean(access && !access.appAccess?.presentation);
     status.textContent = !access ? "Sign in to open Presentation." : access.appAccess?.presentation
       ? "Your CM Apps session is available. Continue to Presentation." : access.appVisibility?.presentation

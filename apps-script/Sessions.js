@@ -89,6 +89,8 @@ function sharedSignIn_(action, value) {
   if (action === "auth-needs") {
     platformAccess_(email, "login");
     platformRegister_(email);
+    if (claims.invite) calendarLinkSignIn_(email, claims.invite);
+    calendarSignInInvite_(email);
     const uses = app => platformCanUse_(email, app);
     return { needs: [
       ["document", "spreadsheet", "presentation"].some(uses) || platformAdminLevel_(email) >= 4 ? "drive" : null,
@@ -100,6 +102,7 @@ function sharedSignIn_(action, value) {
   if (action === "auth-access") return platformAppAccess_(email);
   if (action === "auth-session") {
     if (!["login", "checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(claims.app) || !claims.parent) throw new Error("Invalid application.");
+    if (claims.app === "cal" && claims.invite) calendarLinkSignIn_(email, claims.invite);
     return newAppSession_(email, claims.app, Math.min(claims.until, Date.now() + 8 * 60 * 60 * 1000), claims.parent);
   }
   throw new Error("Invalid request.");
@@ -136,6 +139,8 @@ function doPost(event) {
         checklistSession_({app:"login", email:claims.email, sid:claims.handoff}, "account");
       }
       platformRegister_(claims.email);
+      if (app === "cal" && value?.invite) calendarLinkSignIn_(claims.email, value.invite);
+      calendarSignInInvite_(claims.email);
       const expires = claims.handoff ? claims.parentExpires : Date.now() + 8 * 60 * 60 * 1000;
       response = newAppSession_(claims.email, app, expires);
       if (!claims.handoff && value?.share === true && app !== "login" && typeof isChecklistApi_ === "function" && isChecklistApi_()) {
@@ -168,6 +173,9 @@ function doPost(event) {
         if (!claims.sid || typeof isChecklistApi_ !== "function" || !isChecklistApi_()) throw new Error("Sign in again.");
         checklistSession_(claims, action);
         response = platformInvitationRequest_(claims.email, action, value);
+      } else if (app === "login" && action === "share-link") {
+        checklistSession_(claims, action);
+        response = platformLinkInvite_(claims, value);
       } else if (action === "app-session") {
         const target = value?.target;
         if (app !== "login" || !claims.sid || typeof isChecklistApi_ !== "function" || !isChecklistApi_() ||
@@ -229,9 +237,10 @@ function doPost(event) {
           response = planningRequest_(claims, action, value);
         } else throw new Error("Invalid Notes & Routines action.");
       } else if (app === "email" || app === "document" || app === "spreadsheet" || app === "presentation") {
-        if (!["account", "signout"].includes(action)) throw new Error("Invalid " + app[0].toUpperCase() + app.slice(1) + " action.");
+        const sharing = action === "share-invite" && app !== "email";
+        if (!sharing && !["account", "signout"].includes(action)) throw new Error("Invalid " + app[0].toUpperCase() + app.slice(1) + " action.");
         checklistSession_(claims, action);
-        response = { email: claims.email };
+        response = sharing ? platformShareInvite_(claims, value) : { email: claims.email };
       } else if (app === "schedule") {
         response = action === "account" ? { email: claims.email } : scheduleRequest_(action, value, claims);
       } else if (app === "cal" || (app === "login" && ["calendar-list", "calendar-save"].includes(action))) {

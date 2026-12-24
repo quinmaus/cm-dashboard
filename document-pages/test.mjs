@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {mockSignIn} from "../auth/mock.mjs";
 const browser=await chromium.launch({channel:"chrome",headless:true});
 try{
-const page=await browser.newPage({viewport:{width:1260,height:820}});
+const page=await browser.newPage({viewport:{width:1260,height:820},serviceWorkers:"block"});
 page.setDefaultTimeout(6000);
 const signIn=await mockSignIn(page.context(),"document");
 await page.route("https://script.google.com/**", route => route.fulfill({

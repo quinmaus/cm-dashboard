@@ -276,7 +276,7 @@ async function refreshAudit(older = false) {
         const detail = document.createElement("small");
         const labels = { previous: "Previously paused", paused: "Paused", restricted: "Temporarily restricted",
           banned: "Banned", emailInvited: "Email invite", motivationInvited: "Motivation invite",
-          previousLevel: "Previous level", level: "Level", app: "App", apps: "Apps", cleared: "Rejections cleared" };
+          previousLevel: "Previous level", level: "Level", app: "App", apps: "Apps", link: "Opened a share link", cleared: "Rejections cleared" };
         detail.textContent = (labels[key] || key) + " · " + (Array.isArray(value)
           ? value.map(app => apps[app] || app).join(", ") || "None"
           : typeof value === "boolean" ? value ? "Yes" : "No" : key === "app" ? apps[value] || value

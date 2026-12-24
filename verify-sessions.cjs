@@ -478,7 +478,7 @@ const invitationSaved = cal("calendar-save", invitationEvent).event;
 const inviteOptions = { eventId: invitationSaved.id, email: invitedEmail };
 const invitation = calendarInvite(calToken, "add", inviteOptions).invites[0];
 assert.deepEqual(calendarInvite(calToken, "add", inviteOptions).invites, [invitation]);
-assert.match(calendarInvite(calOther, "accept", { id: invitation.id }).error, /unavailable/);
+assert.match(calendarInvite(calOther, "accept", { id: crypto.randomUUID() }).error, /unavailable/);
 assert.match(calendarInvite(calOther, "add", inviteOptions).error, /Save your event/);
 const invitedCalendar = signIn(invitedEmail, "cal").token;
 assert.equal(calendarInvite(invitedCalendar, "inbox").invites[0].event.id, invitationSaved.id);
@@ -851,6 +851,99 @@ assert.deepEqual(admin("access",{email:spreadsheetUser,banned:false,apps:[]}),{}
 assert.equal(checkSpreadsheet().email, spreadsheetUser);
 assert.deepEqual(admin("invites",{email:spreadsheetUser,spreadsheetInvited:false}),{});
 assert.match(checkSpreadsheet().error,/invite-only/);
+// Sharing a file or event grants its app, but never overrides an administrator.
+const autoAccount = email => JSON.parse(records.get(context.platformUserKey_(email)) || "{}");
+const shareUser = "share-owner@example.com";
+for (const app of ["document", "spreadsheet", "presentation"]) {
+  admin("invites", {email:shareUser, [app + "Invited"]:true});
+  const token = call({app:"login",token:signIn(shareUser,"login",false).token,action:"app-session",value:{target:app}}).token;
+  const share = (...emails) => call({app,token,action:"share-invite",value:{emails}});
+  const editor = "new-" + app + "-editor@example.com";
+  assert.deepEqual(share(editor.toUpperCase()), {});
+  assert.ok(signIn(editor,app,false).token);
+  assert.equal(autoAccount(editor).calInvited, undefined);
+  assert.ok(admin("audit").entries.some(entry=>entry.action==="Automatic app invitation" && entry.actor===shareUser &&
+    entry.target.toLowerCase()===editor && entry.details.app===app));
+  admin("invites", {email:editor, [app + "Invited"]:false});
+  assert.deepEqual(share(editor), {});
+  assert.match(signIn(editor,app,false).error, /invite-only/);
+  const banned = "banned-" + app + "@example.com", limited = "limited-" + app + "@example.com";
+  admin("access", {email:banned,banned:true,apps:[]});
+  admin("access", {email:limited,banned:false,apps:[app]});
+  assert.deepEqual(share(banned, limited), {});
+  assert.ok(!autoAccount(banned)[app + "Invited"] && !autoAccount(limited)[app + "Invited"]);
+  assert.match(share("not-an-email").error, /valid editor/);
+  assert.match(share().error, /valid editor/);
+  admin("invites", {email:shareUser, [app + "Invited"]:false});
+  assert.match(share("late@example.com").error, /invite-only/);
+}
+const asker = "asked-first@example.com";
+const askerToken = signIn(asker,"login",false).token;
+const ask = app => call({app:"login",token:askerToken,action:"invite-request-create",value:{app}});
+ask("cal"); ask("document");
+admin("invite-request", {email:asker,app:"document",decision:"decline"});
+context.platformAutoInvite_(properties(records), shareUser, [asker], "document");
+assert.ok(!autoAccount(asker).documentInvited);
+context.platformAutoInvite_(properties(records), shareUser, [asker], "cal");
+assert.equal(autoAccount(asker).calInvited, true);
+assert.ok(!admin("list").invitationRequests.some(request=>request.email===asker));
+const oldGuest = "old-calendar-guest@example.com";
+const calHost = signIn("calendar-host@example.com","cal").token;
+const hostEvent = {...event,id:crypto.randomUUID(),revision:null,title:"Auto access"};
+assert.ok(cal("calendar-save",hostEvent,calHost).event);
+assert.equal(cal("calendar-invite-add",{eventId:hostEvent.id,email:oldGuest},calHost).invites.length,1);
+assert.equal(autoAccount(oldGuest).calInvited, true);
+records.delete(context.platformUserKey_(oldGuest)); // As if invited before this rule existed.
+assert.ok(signIn(oldGuest,"cal",false).token);
+admin("invites",{email:oldGuest,calInvited:false});
+assert.match(signIn(oldGuest,"cal",false).error,/invite-only/);
+const decliner = "calendar-decliner@example.com";
+const declinedInvite = cal("calendar-invite-add",{eventId:hostEvent.id,email:decliner},calHost).invites.find(invite=>invite.email===decliner);
+cal("calendar-invite-decline",{id:declinedInvite.id},signIn(decliner,"cal",false).token);
+records.delete(context.platformUserKey_(decliner));
+assert.match(signIn(decliner,"cal",false).error,/invite-only/);
+// Links work for people whose email was never added.
+let liveStatus = 204, liveChecks = 0;
+context.UrlFetchApp = { fetch(url) {
+  assert.match(url, /^https:\/\/live\.charlesmaus\.com\/(document|spreadsheet|presentation)\/[a-f0-9-]{36}$/);
+  liveChecks++;
+  return { getResponseCode: () => liveStatus };
+} };
+const live = crypto.randomUUID();
+for (const target of ["document", "spreadsheet", "presentation"]) {
+  const visitor = "link-" + target + "@example.com";
+  const token = signIn(visitor,"login",false).token;
+  const open = value => call({app:"login",token,action:"share-link",value:{target,live,...value}});
+  liveStatus = 404;
+  assert.match(open().error, /no longer available/);
+  liveStatus = 500;
+  assert.match(open().error, /Try again/);
+  assert.ok(!autoAccount(visitor)[target + "Invited"]);
+  assert.match(open({live:"nope"}).error, /invalid/);
+  assert.match(open({target:"money"}).error, /invalid/);
+  liveStatus = 204;
+  assert.deepEqual(open(), {});
+  const checks = liveChecks;
+  assert.deepEqual(open(), {});
+  assert.equal(liveChecks, checks);
+  assert.ok(call({app:"login",token,action:"app-session",value:{target}}).token);
+  admin("invites", {email:visitor,[target + "Invited"]:false});
+  assert.match(open().error, /invite-only/);
+}
+const linkInvite = cal("calendar-invite-add",{eventId:hostEvent.id,email:"link-owner@example.com"},calHost).invites.find(invite=>invite.email==="link-owner@example.com");
+const openCalendarLink = (email, invite) => call({app:"cal",token:context.issueTicket_(email,"cal",state),action:"exchange",verifier,value:{invite}});
+assert.match(openCalendarLink("link-guest@example.com", crypto.randomUUID()).error, /invite-only/);
+const linkGuest = openCalendarLink("link-guest@example.com", linkInvite.id).token;
+assert.ok(linkGuest);
+const joined = cal("calendar-invite-accept",{id:linkInvite.id},linkGuest).event;
+assert.equal(joined.id, hostEvent.id);
+assert.notEqual(joined.invitationId, linkInvite.id);
+assert.equal(cal("calendar-invite-accept",{id:linkInvite.id},linkGuest).event.invitationId, joined.invitationId);
+assert.equal(cal("calendar-invite-list",{eventId:hostEvent.id},calHost).invites.filter(invite=>invite.email==="link-guest@example.com").length, 1);
+assert.match(cal("calendar-invite-accept",{id:linkInvite.id},calHost).error, /unavailable/);
+cal("calendar-invite-remove",{eventId:hostEvent.id,id:linkInvite.id},calHost);
+assert.match(openCalendarLink("too-late@example.com", linkInvite.id).error, /invite-only/);
+console.log("Passed: file and event invitations and links grant their app without overriding administrators.");
 const presentationUser = "presentation-user@example.com";
 const presentationHub = signIn(presentationUser, "login", false).token;
 const presentationSession = () => call({app:"login",token:presentationHub,action:"app-session",value:{target:"presentation"}});
@@ -960,6 +1053,14 @@ assert.equal(auth("auth-access", { email: sharedUser }).appAccess.inventory, fal
 assert.deepEqual(auth("auth-signout", { email: sharedUser, parent: "browser-one" }), {});
 for (const [app, token] of firstBrowser) assert.match(sharedAccount(app, token).error, /Sign in/);
 assert.equal(sharedAccount("checklist", secondBrowser).email, sharedUser);
+// An event link gives Calendar to whoever signs in with it.
+const partyHost = signIn("party-host@example.com", "cal").token;
+const party = call({ app: "cal", token: partyHost, action: "calendar-save", value: { ...event, id: crypto.randomUUID(), title: "Party" } }).event;
+const partyInvites = call({ app: "cal", token: partyHost, action: "calendar-invite-add", value: { eventId: party.id, email: "first-guest@example.com" } }).invites;
+const partyGuest = "party-guest@example.com";
+assert.equal(auth("auth-needs", { email: partyGuest }).needs.length, 0);
+assert.equal(auth("auth-needs", { email: partyGuest, invite: partyInvites[0].id }).needs.join(), "calendar");
+assert.equal(auth("auth-session", { email: partyGuest, app: "cal", parent: "browser", until }).email, partyGuest);
 sharedPolicy({ banned: true });
 assert.match(sharedSession("checklist").error, /blocked/);
 assert.match(auth("auth-needs", { email: sharedUser }).error, /blocked/);

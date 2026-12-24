@@ -60,10 +60,12 @@ window.openToday = () => {
       }).format(new Date());
       const todayEvents = calendarData.events.filter(event => overlaps(event, day));
       const next = isToday && todayEvents.find(event => !event.allDay && event.end > day + "T" + now);
-      for (const event of todayEvents) {
+      const ended = event => isToday && !event.allDay && event.end <= day + "T" + now;
+      // Ended events go last so they don't push the next one off the card's first page.
+      for (const event of [...todayEvents.filter(event => !ended(event)), ...todayEvents.filter(ended)]) {
         append(events, event === next ? "Next · " : "", eventLink(event, day), " · " + summary(event),
           event.location ? " · " + event.location : "",
-          isToday && !event.allDay && event.end <= day + "T" + now ? " · Ended" : "");
+          ended(event) ? " · Ended" : "");
       }
       for (const task of checklistData.tasks.filter(task => !task.done && (!task.due || task.due <= day))
         .sort((first, second) => (first.due || "9999").localeCompare(second.due || "9999"))) {
@@ -173,7 +175,10 @@ window.openToday = () => {
     }
   };
   retry.onclick = refresh;
-  dayPicker.onchange = refresh;
+  dayPicker.onchange = () => {
+    cmCardPages.reset();
+    refresh();
+  };
   window.addEventListener("pageshow", event => { if (event.persisted) refresh(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   window.refreshToday = refresh;
