@@ -67,79 +67,80 @@
     else main.prepend(bar);
     let theme = "light";
     const requestCard = document.getElementById("invite-request-card");
-    const requestDialog = document.getElementById("invite-request-dialog");
     const requestForm = document.getElementById("invite-request-form");
-    let selectedApp;
+    const requestFeedback = document.getElementById("invite-request-feedback");
+    const requestNotice = document.getElementById("invite-request-notice");
+    const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
+      files: "Files", email: "Email", motivation: "Motivation", planning: "Notes & Routines",
+      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
+    let appRequests = [];
+    let openedFromLink = false;
+    function showRejectionNotice() {
+      const request = appRequests.find(request => request.app === requestForm.elements.app.value);
+      requestNotice.textContent = request?.previouslyRejected
+        ? "Your request for " + (requestNames[request.app] || request.app) + " was previously rejected. You can still ask again." : "";
+    }
     if (requestForm) {
-      const status = document.getElementById("invite-note-status");
+      const appSelect = requestForm.elements.app;
+      const submit = requestForm.querySelector("button");
       let submitting = false;
-      document.getElementById("invite-note-cancel").onclick = () => { if (!submitting) requestDialog.close(); };
-      requestDialog.addEventListener("cancel", event => { if (submitting) event.preventDefault(); });
+      appSelect.onchange = () => {
+        requestFeedback.textContent = "";
+        showRejectionNotice();
+      };
       requestForm.onsubmit = async event => {
         event.preventDefault();
-        if (submitting || !selectedApp) return;
+        if (submitting) return;
+        const app = appSelect.value;
         submitting = true;
-        event.submitter.disabled = true;
-        status.textContent = "";
+        submit.disabled = true;
+        requestFeedback.textContent = "Sending…";
         try {
-          await cmSession.request("invite-request-create", { app: selectedApp, note: requestForm.elements.note.value });
-          requestDialog.close();
+          const { status } = await cmSession.request("invite-request-create", { app, note: requestForm.elements.note.value });
+          const appName = requestNames[app] || app;
+          requestForm.reset();
+          requestFeedback.textContent = status === "granted" ? "You already have access to " + appName + ". Reload the page to open it."
+            : "Request for " + appName + " sent. An administrator will review it.";
           await loadAppRequests();
         } catch (error) {
-          status.textContent = error.message;
+          requestFeedback.textContent = error.message;
         } finally {
           submitting = false;
-          event.submitter.disabled = false;
+          submit.disabled = false;
         }
       };
     }
     async function loadAppRequests() {
       if (!requestCard || !requestForm) return;
-      const list = document.getElementById("invite-request-options");
-      const feedback = document.getElementById("invite-request-feedback");
       try {
         const { requests } = await cmSession.request("invite-request-list");
-        const names = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
-          files: "Files", email: "Email", motivation: "Motivation", planning: "Notes & Routines",
-          money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
-        const rows = requests.filter(request => request.status !== "granted").map(request => {
-          const appName = names[request.app] || request.app;
-          const row = document.createElement("li");
-          if (request.status === "pending") {
-            row.textContent = appName + " · Request pending";
-          } else {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.textContent = (request.status === "declined" ? "Request again for " : "Request an invitation to ") + appName;
-            button.onclick = () => {
-              selectedApp = request.app;
-              requestForm.reset();
-              document.getElementById("invite-note-status").textContent = "";
-              document.getElementById("invite-note-heading").textContent = "Request an invitation to " + appName;
-              requestDialog.showModal();
-            };
-            row.append(button);
-          }
-          if (request.previouslyRejected) {
-            const note = document.createElement("small");
-            note.textContent = "Invitation previously rejected";
-            row.append(" · ", note);
-          }
-          return row;
-        });
-        list.replaceChildren(...rows);
-        requestCard.hidden = !rows.length;
+        appRequests = requests.filter(request => request.status !== "granted");
+        const appSelect = requestForm.elements.app;
+        const chosen = appSelect.value;
+        appSelect.replaceChildren(new Option("Choose an app", ""), ...appRequests.map(request => {
+          const pending = request.status === "pending";
+          const option = new Option((requestNames[request.app] || request.app) + (pending ? " (request pending)" : ""), request.app);
+          option.disabled = pending;
+          return option;
+        }));
+        // Keep the choice someone was making when the list refreshes.
+        if (appRequests.some(request => request.app === chosen && request.status !== "pending")) appSelect.value = chosen;
+        showRejectionNotice();
+        requestCard.hidden = !appRequests.length;
         const noApps = !requests.some(request => request.status === "granted");
         // Administrators with no apps still need the page for Administration, so they get no popup.
         if (noApps && isPlatformAdmin === undefined) {
           isPlatformAdmin = await cmSession.request("account").then(account => account.platformAdmin === true, () => false);
         }
         showNoAppsGate(noApps && !isPlatformAdmin);
+        // Other apps link here before the form is visible, so the browser can't scroll to it by itself.
+        if (!openedFromLink && location.hash === "#invite-request-card" && !requestCard.hidden) requestCard.scrollIntoView();
+        openedFromLink = true;
       } catch (error) {
-        feedback.textContent = error.message;
+        requestFeedback.textContent = error.message;
       }
     }
-    // Someone with no apps at all sees the request list as a popup they can't dismiss,
+    // Someone with no apps at all sees the request form as a popup they can't dismiss,
     // with a way to sign out.
     let gate;
     let isPlatformAdmin;
@@ -147,7 +148,7 @@
       const heading = document.getElementById("invite-request-heading");
       if (!noApps) {
         if (!gate) return;
-        heading.textContent = "Request app access";
+        heading.textContent = "Request an invitation";
         gate.querySelector(".no-apps-intro").remove();
         gate.close();
         gate.replaceWith(requestCard);
