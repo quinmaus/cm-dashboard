@@ -61,3 +61,53 @@
 .cmChecklist [role=menu] svg{margin-left:auto}
 .cmChecklist .sample{min-width:64px;text-align:left}
 .cmChecklist .sample.strike span{text-decoration:line-through}
+
+/* Phone layout. phone.jsx sets data-phone; --app-height leaves room for the keyboard. */
+html[data-phone] body{height:var(--app-height,100dvh);min-height:0;overflow:hidden}
+html[data-phone]:has(#root:not([hidden])) :is(.site-header,#document-workspace>#account-controls){display:none}
+html[data-phone] #document-workspace{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+html[data-phone] .cmNav{padding:4px 6px;gap:2px}
+html[data-phone] .cmNav :is(.brand,.wide){display:none}
+html[data-phone] .cmNav button{min-width:44px;min-height:44px}
+html[data-phone] .cmNav svg{width:20px;height:20px}
+html[data-phone] .cmNav .saveState{display:block;flex:1;margin:0 4px}
+html[data-phone] .cmDialog{width:100%;max-width:none;margin:auto 0 0;max-height:85dvh;border-radius:18px 18px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+html[data-phone] .cmDialog button{min-height:44px}
+html[data-phone] :is(.cmDialog,.live-bar,.live-dialog) :is(input,select){font-size:16px}
+.phoneMenu>button{display:flex;align-items:center;gap:12px;width:100%;justify-content:flex-start!important}
+.phoneMenu #account-controls{padding:12px 0 0;border:0}
+.phoneMenu .site-links{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.phoneMenu .site-links a{display:flex;align-items:center;min-height:44px;padding:4px 8px;border-radius:8px;text-decoration:none}
+.phoneMenu .site-links a[aria-current]{background:#ebf3f0}
+html[data-theme=dark] .phoneMenu .site-links a[aria-current]{background:var(--soft)}
+
+/* Title and menus share the top row; formatting moves below the page. */
+html[data-phone] .docx-editor{position:relative}
+html[data-phone] .docx-editor>div:has(.docx-toolbar){display:contents!important}
+html[data-phone] .docx-editor div:has(>div>.docx-menubar){padding:2px 6px!important;border-bottom:1px solid var(--doc-border);background:var(--doc-surface)}
+html[data-phone] .docx-editor div:has(>.docx-menubar){position:relative;flex-direction:row!important;align-items:center}
+html[data-phone] .docx-editor input[aria-label="Document name"]{font-size:16px!important;min-height:40px;text-overflow:ellipsis}
+html[data-phone] .docx-menubar__trigger{min-height:40px;padding-inline:8px}
+html[data-phone] .docx-editor div:has(>.docx-toolbar){order:1;position:relative;z-index:var(--doc-z-overlay);padding:4px 88px calc(4px + env(safe-area-inset-bottom)) 4px!important;border-top:1px solid var(--doc-border);background:var(--doc-surface)}
+html[data-phone] .docx-toolbar{margin:0;padding:0;background:transparent;border-radius:0;min-height:44px}
+html[data-phone] .docx-toolbar__button{width:40px;height:40px}
+html[data-phone] .docx-toolbar__more-panel{top:auto;bottom:calc(100% + 6px);inset-inline-end:-80px;max-height:calc(var(--app-height,100dvh)*.55)}
+html[data-phone] .docx-toolbar__more-panel :is(.docx-toolbar__more-command,.docx-toolbar__more-control){min-height:44px}
+html[data-phone] .cmChecklist{position:absolute;right:4px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:calc(var(--doc-z-overlay) + 1)}
+html[data-phone] .cmChecklist>button{min-height:44px;min-width:40px;justify-content:center}
+html[data-phone] .cmChecklist>button>span{display:none}
+html[data-phone] .cmChecklist>button svg{width:20px;height:20px}
+html[data-phone] .cmChecklist [role=menu]{top:auto;bottom:calc(100% + 6px)}
+html[data-phone] .cmChecklist [role=menu] button{min-height:44px}
+html[data-phone] .live-bar{padding:4px 8px;gap:6px}
+html[data-phone] .docx-toolbar :is([data-toolbar-item="review.comments"],[data-toolbar-item="review.editingMode"]){display:none}
+html[data-phone] .docx-editor__scroll-container{touch-action:pan-x pan-y pinch-zoom}
+html[data-phone] .docx-editor .docx-editor-one-surface__viewport{padding-block:0}
+html[data-phone] .docx-editor .docx-menubar__menu-root{position:static}
+html[data-phone] .docx-editor .docx-menubar__menu-root>.docx-menubar__menu{inset-inline:auto 6px;margin-top:2px;max-width:calc(100vw - 12px);max-height:calc(var(--app-height,100dvh) - 116px);overflow-y:auto;overscroll-behavior:contain}
+html[data-phone] .docx-editor .docx-menubar__item{min-height:40px}
+html[data-phone] .docx-editor .docx-menubar__item kbd,html[data-phone] .docx-editor .docx-menubar__item-shortcut{display:none}
+@media(max-width:400px){
+  html[data-phone] .docx-toolbar__button{width:36px}
+  html[data-phone] .docx-toolbar__separator{margin:0 2px}
+}
