@@ -29,7 +29,7 @@
   border-radius: .65rem;
 }
 .app-nav details a { padding-inline: .75rem; }
-body:not(.is-signed-in) .app-nav { display: none; }
+body:not(.is-signed-in) :is(.app-nav, .dashboard-inbox, .dashboard-schedule) { display: none; }
 
 .today {
   grid-column: 1 / -1;
