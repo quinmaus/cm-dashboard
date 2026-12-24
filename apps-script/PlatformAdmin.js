@@ -397,6 +397,44 @@ function platformAdmin_(actor, action, value = {}) {
   }
 }
 
+// Being invited to a file or event also grants its app. An administrator's ban, restriction,
+// decline or removed invitation still wins. The caller must hold the script lock.
+function platformAutoInvite_(store, actor, emails, app) {
+  const field = PLATFORM_INVITABLE[app];
+  for (const email of emails) {
+    if (checklistIsAdmin_(email)) continue;
+    const key = platformUserKey_(email);
+    const account = JSON.parse(store.getProperty(key) || JSON.stringify({ email }));
+    if (account[field] || account.banned || account.deleted || account.restricted?.includes(app)) continue;
+    const requestKey = platformRequestKey_(email, app);
+    const request = JSON.parse(store.getProperty(requestKey) || "null");
+    // Only an administrator removing an invitation leaves a blank status with no app name.
+    if (request && (request.status === "declined" || (!request.status && !request.app))) continue;
+    account[field] = true;
+    const updates = { [key]: JSON.stringify(account) };
+    if (request) updates[requestKey] = JSON.stringify({ ...request, status: "granted" });
+    store.setProperties({ ...updates, ...platformAuditEntry_(actor, "Automatic app invitation", account.email, { app }) });
+  }
+}
+
+// Live file owners send their editors here, so each one can open the app.
+function platformShareInvite_(claims, value) {
+  const emails = value?.emails;
+  if (!Array.isArray(emails) || !emails.length || emails.length > 20 || emails.some(email =>
+    typeof email !== "string" || email.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email))) {
+    throw new Error("Enter valid editor emails.");
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    platformAutoInvite_(PropertiesService.getScriptProperties(), claims.email,
+      [...new Set(emails.map(email => email.toLowerCase()))], claims.app);
+  } finally {
+    lock.releaseLock();
+  }
+  return {};
+}
+
 function platformClearedRejection_(json) {
   const request = JSON.parse(json || "{}");
   if (request.previouslyRejected !== true && request.status !== "declined") return null;

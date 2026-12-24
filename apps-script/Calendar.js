@@ -117,7 +117,26 @@ function calendarGoogleImport_(store, account, value) {
       });
     }
     store.setProperties(updates);
+    platformAutoInvite_(store, account, guests, "cal");
     return { imported: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Covers invitations sent before they granted Calendar on their own.
+function calendarSignInInvite_(account) {
+  const store = PropertiesService.getScriptProperties();
+  const email = account.toLowerCase();
+  if (JSON.parse(store.getProperty(platformUserKey_(email)) || "{}").calInvited) return;
+  const records = store.getProperties();
+  const invite = calendarInviteRecords_(records)
+    .find(invite => invite.email === email && !invite.deleted && !invite.response && records[invite.eventKey]);
+  if (!invite) return;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    platformAutoInvite_(store, invite.owner, [email], "cal");
   } finally {
     lock.releaseLock();
   }
@@ -219,6 +238,7 @@ function calendarInvites_(store, account, action, value) {
         const invite = { id: Utilities.getUuid(), owner: account, email: to, eventKey, accepted: false };
         store.setProperty("calendar.invite." + invite.id, JSON.stringify(invite));
         invites.push(invite);
+        platformAutoInvite_(store, account, [to], "cal");
       }
     } else if (action === "calendar-invite-remove") {
       const index = invites.findIndex(invite => invite.id === value.id);

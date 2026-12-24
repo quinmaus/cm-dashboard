@@ -851,6 +851,58 @@ assert.deepEqual(admin("access",{email:spreadsheetUser,banned:false,apps:[]}),{}
 assert.equal(checkSpreadsheet().email, spreadsheetUser);
 assert.deepEqual(admin("invites",{email:spreadsheetUser,spreadsheetInvited:false}),{});
 assert.match(checkSpreadsheet().error,/invite-only/);
+// Sharing a file or event grants its app, but never overrides an administrator.
+const autoAccount = email => JSON.parse(records.get(context.platformUserKey_(email)) || "{}");
+const shareUser = "share-owner@example.com";
+for (const app of ["document", "spreadsheet", "presentation"]) {
+  admin("invites", {email:shareUser, [app + "Invited"]:true});
+  const token = call({app:"login",token:signIn(shareUser,"login",false).token,action:"app-session",value:{target:app}}).token;
+  const share = (...emails) => call({app,token,action:"share-invite",value:{emails}});
+  const editor = "new-" + app + "-editor@example.com";
+  assert.deepEqual(share(editor.toUpperCase()), {});
+  assert.ok(signIn(editor,app,false).token);
+  assert.equal(autoAccount(editor).calInvited, undefined);
+  assert.ok(admin("audit").entries.some(entry=>entry.action==="Automatic app invitation" && entry.actor===shareUser &&
+    entry.target.toLowerCase()===editor && entry.details.app===app));
+  admin("invites", {email:editor, [app + "Invited"]:false});
+  assert.deepEqual(share(editor), {});
+  assert.match(signIn(editor,app,false).error, /invite-only/);
+  const banned = "banned-" + app + "@example.com", limited = "limited-" + app + "@example.com";
+  admin("access", {email:banned,banned:true,apps:[]});
+  admin("access", {email:limited,banned:false,apps:[app]});
+  assert.deepEqual(share(banned, limited), {});
+  assert.ok(!autoAccount(banned)[app + "Invited"] && !autoAccount(limited)[app + "Invited"]);
+  assert.match(share("not-an-email").error, /valid editor/);
+  assert.match(share().error, /valid editor/);
+  admin("invites", {email:shareUser, [app + "Invited"]:false});
+  assert.match(share("late@example.com").error, /invite-only/);
+}
+const asker = "asked-first@example.com";
+const askerToken = signIn(asker,"login",false).token;
+const ask = app => call({app:"login",token:askerToken,action:"invite-request-create",value:{app}});
+ask("cal"); ask("document");
+admin("invite-request", {email:asker,app:"document",decision:"decline"});
+context.platformAutoInvite_(properties(records), shareUser, [asker], "document");
+assert.ok(!autoAccount(asker).documentInvited);
+context.platformAutoInvite_(properties(records), shareUser, [asker], "cal");
+assert.equal(autoAccount(asker).calInvited, true);
+assert.ok(!admin("list").invitationRequests.some(request=>request.email===asker));
+const oldGuest = "old-calendar-guest@example.com";
+const calHost = signIn("calendar-host@example.com","cal").token;
+const hostEvent = {...event,id:crypto.randomUUID(),revision:null,title:"Auto access"};
+assert.ok(cal("calendar-save",hostEvent,calHost).event);
+assert.equal(cal("calendar-invite-add",{eventId:hostEvent.id,email:oldGuest},calHost).invites.length,1);
+assert.equal(autoAccount(oldGuest).calInvited, true);
+records.delete(context.platformUserKey_(oldGuest)); // As if invited before this rule existed.
+assert.ok(signIn(oldGuest,"cal",false).token);
+admin("invites",{email:oldGuest,calInvited:false});
+assert.match(signIn(oldGuest,"cal",false).error,/invite-only/);
+const decliner = "calendar-decliner@example.com";
+const declinedInvite = cal("calendar-invite-add",{eventId:hostEvent.id,email:decliner},calHost).invites.find(invite=>invite.email===decliner);
+cal("calendar-invite-decline",{id:declinedInvite.id},signIn(decliner,"cal",false).token);
+records.delete(context.platformUserKey_(decliner));
+assert.match(signIn(decliner,"cal",false).error,/invite-only/);
+console.log("Passed: file and event invitations grant their app without overriding administrators.");
 const presentationUser = "presentation-user@example.com";
 const presentationHub = signIn(presentationUser, "login", false).token;
 const presentationSession = () => call({app:"login",token:presentationHub,action:"app-session",value:{target:"presentation"}});

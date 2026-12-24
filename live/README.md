@@ -1,6 +1,6 @@
 # CM Apps live editing
 
-Share creates an independent CM Apps copy and opens a private URL. Add editors by their CM Apps email and give them the link. No invitation email is sent. Everyone must also have active access to the corresponding app. The owner can revoke editors or delete the shared copy. Removing access cannot recall copies already saved. Live files lists recent links in this browser for this account.
+Share creates an independent CM Apps copy and opens a private URL. Add editors by their CM Apps email and give them the link. No invitation email is sent. Adding an editor also gives them access to the corresponding app, unless an administrator banned, restricted, declined or removed them. Each time the owner connects, the page sends the editor list to the CM Apps session API, so older shares are covered too. Removing an editor does not remove their app access. The owner can revoke editors or delete the shared copy. Removing access cannot recall copies already saved. Live files lists recent links in this browser for this account.
 
 Content lives in a Cloudflare Durable Object identified by app and room UUID. The Worker validates the app session with the CM Apps account endpoint on connect and during refresh. Only the owner can edit the allowlist. The room stores owner and editor email addresses and Yjs state. The regular browser drafts and Google Drive files are separate. Use Save local copy to work with the normal export and Drive tools.
 

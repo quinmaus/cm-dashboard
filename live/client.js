@@ -57,13 +57,30 @@ export function connect(Y,email,setup,copy){
   }
   function tell(message){const p=document.createElement('p');p.textContent=message;dlg.append(p)}
   function send(data){if(online)ws.send(JSON.stringify(data))}
+  // Everyone the owner adds also gets access to this app.
+  const invited=new Set();
+  let inviteError='';
+  async function inviteEditors(){
+    const emails=editors.filter(address=>!invited.has(address));
+    if(!self()||!emails.length)return;
+    const previous=inviteError;
+    emails.forEach(address=>invited.add(address));
+    try{await window.cmSession.request('share-invite',{emails});inviteError=''}
+    catch{
+      emails.forEach(address=>invited.delete(address));
+      inviteError='Could not give '+emails.join(', ')+' access to this app. Reload this page to try again.';
+    }
+    // Redrawing clears a half-typed address, so only do it when the message changes.
+    if(dlg.open&&inviteError!==previous)show();
+  }
   function show(){
     dlg.replaceChildren(button('Close',()=>dlg.close()));
     const h=document.createElement('h2');h.textContent='Share '+title.value;dlg.append(h);
     tell('Owner · '+owner);
     tell('Online · '+people.join(', '));
     if(self()){
-      tell('Add an editor by CM Apps email, then send them the link. They also need access to this app.');
+      tell('Add an editor by CM Apps email, then send them the link. They also get full access to this app.');
+      if(inviteError)tell(inviteError);
       const input=document.createElement('input');input.type='email';input.placeholder='Editor email';input.required=true;
       dlg.append(input,button('Add editor',()=>{if(input.reportValidity())send({address:input.value})}));
       for(const address of editors){
@@ -140,7 +157,7 @@ export function connect(Y,email,setup,copy){
           }
         }
         if(m.people){people=m.people;if(dlg.open)dlg.querySelector('p:nth-of-type(2)').textContent='Online · '+people.join(', ');bar.querySelector('.people').textContent=people.length+' online'}
-        if(m.editors){editors=m.editors;if(dlg.open)show()}
+        if(m.editors){editors=m.editors;if(dlg.open)show();inviteEditors()}
         if(m.ack){sessionStorage.removeItem(seedKey);pending=Math.max(0,pending-1);setStatus()}
         if(m.error)tell(m.error);
       }catch(e){console.error(e);ws.close(4002,'Unable to open live file')}
