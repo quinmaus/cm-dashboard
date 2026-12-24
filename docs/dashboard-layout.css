@@ -155,3 +155,26 @@ body:not(.is-signed-in) :is(.app-nav, .dashboard-inbox, .dashboard-schedule) { d
 #invite-request-form button { justify-self: start; }
 #invite-request-notice { margin: 0; font-weight: 650; }
 #invite-request-card p:empty { display: none; }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .app-nav { gap: .5rem; }
+  .app-nav a, .app-nav summary { display: flex; align-items: center; min-height: 2.75rem; padding-block: .3rem; }
+  .app-nav summary { display: list-item; line-height: 2.1rem; }
+  .today-head h1 { font-size: 2.6rem; }
+  .today-actions { flex: 1 1 100%; justify-content: space-between; }
+  .today-grid { gap: .75rem; }
+  /* Each item is a full-width row with its buttons side by side underneath. */
+  .today ul { padding: 0; list-style: none; }
+  .today li { margin: 0; padding-block: .65rem; border-block-start: 1px solid var(--line); }
+  .today li:first-child { border: 0; }
+  .today li button { margin: .5rem .5rem 0 0; }
+  .today-grid .card-pager button { min-width: 2.75rem; }
+  .today li:has(button) > a { display: inline-block; font-weight: 650; }
+  .today li:has(button) > a:first-child { display: block; }
+  #planning-due li > button:first-of-type { margin-inline-start: .5rem; }
+  .login .card :is(input:not([type="checkbox"], [type="radio"]), textarea), .workspace-form label { width: 100%; }
+  #files .files-location input { width: 0; }
+  #files-entries { max-block-size: none; }
+  .messages li > :is(a, button) { margin-block: .4rem; margin-inline-end: .75rem; }
+}

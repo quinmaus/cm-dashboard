@@ -105,3 +105,10 @@ body.admin-page { display: block; }
 #my-permissions-list li { break-inside: avoid; }
 #rejection-control { margin: 0 0 1rem; }
 #clear-all-rejections { margin-top: .5rem; }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .admin-page main > p:first-child a, .admin-page main > a:first-child { display: inline-block; padding-block: .6rem; }
+  .account-access-table { font-size: .92rem; }
+  #layout-manager .layout-publish > button { flex: 1 1 auto; }
+}

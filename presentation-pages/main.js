@@ -125,11 +125,14 @@ function begin(){
 function pointers(){
   const board=$('board');
   const point=e=>{const b=board.getBoundingClientRect();return [(e.clientX-b.left)*960/b.width,(e.clientY-b.top)*540/b.height]};
+  let again=false;
   function start(e){
     if(e.button!==0)return;
+    const before=selected;
     const [x,y]=point(e),resize=e.target===$('handle');
     if(!resize)selected=ordered(objects().toJSON()).reverse().find(([,o])=>!o.lock&&hit(o,x,y,4))?.[0];
     editing=null;
+    again=e.pointerType==='touch'&&!resize&&!!selected&&selected===before;
     // Items in the same group (a shape and its text, a table) move together. Alt moves one item.
     const all=objects().toJSON(),me=all[selected];
     const members=me?.group&&!e.altKey&&!resize?Object.keys(all).filter(k=>all[k].group===me.group):[selected];
@@ -141,6 +144,7 @@ function pointers(){
     if(!drag||!target())return;
     const [x,y]=point(e),dx=x-drag.x,dy=y-drag.y,{o,resize}=drag;
     if(Math.abs(dx)+Math.abs(dy)<2)return;
+    again=false;
     const s=current().toJSON();
     if(resize){
       drag.preview={[selected]:{w:clamp(o.w+dx,Math.min(4,o.w),1920),h:clamp(o.h+dy,Math.min(4,o.h),1080)}};
@@ -157,6 +161,8 @@ function pointers(){
     drag=null;m.history.stopCapturing();
   };
   board.onpointercancel=()=>{drag=null;render()};board.ondblclick=begin;
+  // On a touch screen, tapping the selected text box again edits it.
+  board.onclick=()=>{if(again){again=false;begin()}};
   $('edit').oninput=e=>{
     if(!editing||!target())return;
     const t=target(),next=e.target.value,extra=retext(t.toJSON(),next);

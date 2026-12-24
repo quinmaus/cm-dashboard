@@ -21,3 +21,22 @@
 #messages .mail-subject { grid-column: 1 / -1; font-size: .92em; opacity: .85; }
 #messages button.unread .mail-from, #messages button.unread .mail-subject { font-weight: 700; opacity: 1; }
 #send-status:empty { display: none; }
+#message .mail-back { display: none; }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .mail { padding-block: .5rem 2rem; }
+  .mail h1 { margin: .4rem 0; }
+  #search label { flex: 1 1 100%; }
+  #search input { width: 100%; }
+  #search button { flex: 1 1 auto; padding-inline: .5rem; }
+  .mail-columns > * { padding: .75rem; }
+  #messages button { padding: .7rem .8rem; }
+  /* One thing at a time: the list, or the open message with a way back. */
+  .mail-columns:not([data-reading]) > #message, .mail-columns[data-reading] > :not(#message),
+    #mailbox:has([data-reading]) > #search { display: none; }
+  #message .mail-back { display: inline-flex; }
+  #message > button, #message > a { margin-block: .25rem; }
+  #composer { width: calc(100% - 1rem); padding: 1rem; }
+  #composer :is(input, textarea) { width: 100%; }
+}

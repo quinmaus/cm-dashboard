@@ -39,3 +39,18 @@
 #editor fieldset { display: grid; gap: .5rem; }
 #editor-status:empty, #status:empty, #panel-status:empty, #link-status:empty { display: none; }
 [hidden] { display: none !important; }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .notes { padding-block: .5rem 2rem; }
+  .notes h1 { margin: .4rem 0; }
+  .notes-toolbar { margin-block: .5rem 1rem; }
+  .notes-toolbar .notes-actions { display: grid; flex: 1 1 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* The four tabs stay on one line. */
+  .notes-tabs { flex-wrap: nowrap; gap: .2rem; }
+  .notes-tabs [role=tab] { flex: 1 1 auto; min-width: 0; padding-inline: .2rem; font-size: .85rem; }
+  .notes-link { min-height: 0; }
+  .notes-due li { padding-block: .4rem; border-block-start: 1px solid var(--line); }
+  .notes-due li:first-child { border: 0; }
+  .notes-template label, .notes-template :is(select, input, button) { width: 100%; }
+}

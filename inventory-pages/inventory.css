@@ -15,3 +15,13 @@
 #editor-status:empty, #status:empty { display: none; }
 .inventory-toolbar #place-field { flex: 0 1 14rem; }
 .inventory-count { margin: 0 0 .65rem; color: var(--muted); }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .inventory { padding-block: .5rem 2rem; }
+  .inventory h1 { margin: .4rem 0; }
+  .inventory-toolbar { margin-block: .5rem 1rem; }
+  .inventory-toolbar > * { flex: 1 1 100%; max-width: none; }
+  .inventory-toolbar #place-field { flex: 1 1 8rem; }
+  .inventory-toolbar #new-item { flex: 1 1 7rem; }
+}

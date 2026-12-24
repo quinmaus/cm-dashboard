@@ -55,3 +55,23 @@ textarea { resize: vertical; }
   .calendar-workspace { grid-template-columns: minmax(0, 1.6fr) minmax(15rem, 1fr); align-items: start; }
   .calendar-workspace .agenda { margin-top: .75rem; }
 }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  main { padding-block: .75rem 2rem; }
+  h1 { margin: .35rem 0; }
+  #calendar > .toolbar { gap: .5rem; }
+  #calendar > .toolbar .group { flex: 1 1 100%; }
+  #calendar > .toolbar :is(#today, #add, #view) { flex: 1 1 0; }
+  #calendar > .toolbar .group:last-child { flex-wrap: wrap; }
+  #calendar > .toolbar :is(#previous, #next) { min-width: 3.25rem; }
+  #google-import { flex: 1 1 100%; }
+  .days { gap: .2rem; }
+  .days button { min-height: 3rem; padding: .2rem; border-radius: .5rem; }
+  .event, #events a { min-height: 2.75rem; }
+  .agenda .toolbar h2 { flex: 1 1 8rem; }
+  .agenda .toolbar button { flex: none; }
+  .fields { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: .5rem; }
+  .fields input { padding-inline: .5rem; }
+  dialog .toolbar .group { flex: 1; justify-content: flex-end; }
+}

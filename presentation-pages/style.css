@@ -53,3 +53,30 @@
 @media(max-width:800px){.deck .top{padding:5px;gap:4px}.deck .top strong{display:none}.deck{font-size:12px}.deck .body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.deck .rail{flex-direction:row}.deck #slides{display:flex;gap:3px;padding:0}.deck .thumb{width:106px;flex:none}.deck #notes{height:42px}.deck .below{gap:0}.deck .rail>.line{padding:4px}.deck .below button{padding:4px}}
 .deck .thumb.hidden-slide canvas{opacity:.45}
 .deck dialog ul{margin:6px 0 12px;padding-left:20px}
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width:640px),(pointer:coarse) and (max-height:500px){
+  /* The name and buttons share one row that scrolls sideways, which leaves the screen to the slide. */
+  .deck{font-size:14px}
+  .deck .top{flex:none;flex-wrap:nowrap;gap:6px;padding:4px 8px;overflow-x:auto;scrollbar-width:none}
+  .deck .top>*{flex:none}
+  .deck .top #name{order:-2;width:9.5rem}
+  .deck .top .prime{order:-1}
+  .deck #state{margin:0}
+  .deck :is(.top,.rail,dialog) button:not(.thumb){min-height:44px}
+  .deck :is(.bar,.below) button{min-width:44px;min-height:44px}
+  .deck .bar{padding:2px 8px}
+  .deck .bar input[type=color]{width:44px;height:36px}
+  .deck :is(input:not([type=color]),select,#notes){font-size:16px}
+  .deck .bar :is(select,input[type=number]){min-height:44px}
+  .deck .below{flex-wrap:nowrap;padding:0 8px;overflow-x:auto}
+  .deck .below>*{flex:none}
+  .deck .below button{padding:6px}
+  .deck #notes{min-height:48px;padding:10px 14px}
+  .deck #handle{width:26px;height:26px;right:-13px;bottom:-13px;border-radius:50%}
+  .deck dialog:not(#show){width:calc(100vw - 16px);max-width:none;max-height:calc(100dvh - 16px);padding:16px}
+  .deck #show button{min-width:44px;min-height:44px}
+  .deck .top strong{display:none}
+}
+/* Sideways, speaker notes would leave no room for the slide. */
+@media (orientation:landscape) and (pointer:coarse) and (max-height:500px){.deck #notes{display:none}}

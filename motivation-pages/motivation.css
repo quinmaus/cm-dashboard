@@ -21,3 +21,15 @@
 .motivation .import-task label:first-child { display: flex; gap: .4rem; align-items: center; flex: 1 1 12rem; }
 .motivation .import-task input[type=number] { width: 6rem; }
 @media (min-width: 52rem) { .task-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .motivation { padding-block: .5rem 2rem; }
+  .motivation h1 { margin: .4rem 0; }
+  .goals { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+  .goal { padding: .65rem .5rem; font-size: .9rem; }
+  .motivation form > label { flex: 1 1 6rem; }
+  .motivation #create > label:first-child, .motivation #claim > label { flex-basis: 100%; }
+  .motivation form > label > input { width: 100%; }
+  .motivation form > button { flex: 1 1 auto; }
+}

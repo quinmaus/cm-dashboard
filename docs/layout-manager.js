@@ -85,7 +85,8 @@ window.openLayoutManager = (() => {
   }
 
   function showPreview() {
-    frame.contentWindow?.showPreview?.(tidy(design()), page, theme);
+    // A phone's menu is behind a button, so open it while it's being designed.
+    frame.contentWindow?.showPreview?.(tidy(design()), page, theme, device === "phone" && tab === "menu");
   }
 
   function fitPreview() {
@@ -354,7 +355,7 @@ window.openLayoutManager = (() => {
     byId("layout-copy").textContent = "Copy the " + otherDevice() + " design here";
     byId("layout-original").textContent = "Use the original " + device + " design";
     byId("layout-tabs").replaceChildren(choiceButtons("What to design",
-      Object.fromEntries(Object.entries(tabs).map(([id, [title]]) => [id, title])), tab, value => { tab = value; draw(); }));
+      Object.fromEntries(Object.entries(tabs).map(([id, [title]]) => [id, title])), tab, value => { tab = value; draw(); showPreview(); }));
     controls.replaceChildren(...tabs[tab][1]());
     drawPreviewBar();
     warnings();
@@ -432,7 +433,7 @@ window.openLayoutManager = (() => {
     try {
       receive(await cmSession.request("platform-admin-layout"));
       byId("layout-workspace").hidden = false;
-      frame.src = "layout-preview.html";
+      frame.src = "layout-preview.html?v=mobile";
       status.textContent = "";
     } catch (error) {
       opened = false;

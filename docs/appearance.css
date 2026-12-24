@@ -64,3 +64,100 @@
   [data-app="checklist"] #checklist[data-layout-swapped] { grid-template-columns: minmax(0, 1.6fr) minmax(14rem, .9fr); }
   [data-layout-swapped] > .checklist-entry { border-inline: 1px solid var(--line); border-inline-end: 0; padding-inline: 1.5rem 0; }
 }
+
+/* Phones: one slim bar that stays at the top, with the app links in a panel below it.
+   The size matches "phone" in appearance.js. */
+.site-quick-add, .site-menu-button, .site-links .site-account { display: none; }
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  /* The editors scope this file, where only :root can name the page itself. */
+  :root { --bar: 3.5rem; scroll-padding-top: calc(var(--bar) + .75rem); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  .site-header { position: sticky; top: 0; z-index: 20; min-height: 0; border: 0; }
+  .site-header-inner {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: .5rem;
+    max-width: none;
+    height: var(--bar);
+    padding: 0 max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left));
+    background: var(--surface);
+    border-block-end: 1px solid var(--line);
+  }
+  .site-brand { flex: 0 1 auto; min-width: 0; min-height: 2.75rem; margin-inline-end: auto; overflow: hidden; }
+  .site-mark { flex: none; }
+  .site-quick-add, .site-menu-button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-height: 2.5rem;
+    padding: .2rem .8rem;
+    border: 1px solid var(--line);
+    border-radius: .6rem;
+    color: var(--accent);
+    background: var(--surface);
+    font-size: .95rem;
+    font-weight: 650;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .site-menu-button::before {
+    content: "";
+    width: 1rem;
+    height: .7rem;
+    margin-inline-end: .5rem;
+    background: linear-gradient(currentColor, currentColor) 0 0 / 100% 2px no-repeat,
+      linear-gradient(currentColor, currentColor) 0 50% / 100% 2px no-repeat,
+      linear-gradient(currentColor, currentColor) 0 100% / 100% 2px no-repeat;
+  }
+  .site-menu-button[aria-expanded="true"] { background: var(--soft); border-color: var(--accent); }
+  .site-header .site-links { display: none; }
+  :root[data-menu-open] { overflow: hidden; }
+  :root[data-menu-open] .site-header::after { content: ""; position: fixed; inset: 0; background: #172b2677; }
+  :root[data-menu-open] .site-header .site-links {
+    position: fixed;
+    inset: var(--bar) 0 auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .5rem;
+    max-height: calc(100vh - var(--bar));
+    max-height: calc(100dvh - var(--bar));
+    padding: .85rem max(1rem, env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--surface);
+    border-block-end: 1px solid var(--line);
+    border-radius: 0 0 1.15rem 1.15rem;
+  }
+  .site-header .site-links :is(a, .site-sign-out) {
+    width: 100%;
+    min-height: 3rem;
+    padding: .4rem .85rem;
+    border: 1px solid var(--line);
+    border-radius: .7rem;
+    color: var(--ink);
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+  }
+  .site-header .site-links a[aria-current="page"] { color: var(--accent); border-color: var(--accent); }
+  /* Quick Add is already in the bar. */
+  .site-header .site-links .site-action { display: none; }
+  .site-links .cm-appearance, .site-links .site-account, .site-links .site-sign-out { grid-column: 1 / -1; }
+  .site-links .cm-appearance { margin: .35rem 0 0; }
+  .site-links .cm-appearance label { display: flex; flex: 1; align-items: center; justify-content: space-between; font-weight: 650; }
+  .site-links .site-account { display: block; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
+  .site-links .site-sign-out { text-align: center; }
+
+  /* Every app: room for fingers, and text large enough that phones don't zoom in on a box being typed in. */
+  button, select, input:not([type="checkbox"], [type="radio"]), textarea { min-height: 2.75rem; font-size: max(1rem, 16px); }
+  input[type="checkbox"], input[type="radio"] { flex: none; width: 1.35rem; height: 1.35rem; }
+  summary { padding-block: .5rem; }
+  body > main { padding-inline: 1rem; }
+  main h1 { font-size: 2.1rem; }
+  /* The menu has the only sign out button a phone needs. */
+  body:has(.site-links .site-sign-out) main :is(#sign-out, #logout) { display: none; }
+}
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 500px) {
+  :root[data-menu-open] .site-header .site-links { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

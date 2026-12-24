@@ -27,3 +27,9 @@ html[data-theme="dark"] :is(.cmNav button:hover,.cmDialog button:hover) { backgr
   html[data-app="spreadsheet"] body { display: flex; flex-direction: column; height: 100dvh; min-height: 0; }
   #spreadsheet-workspace { flex: 1; min-height: 0; }
 }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width:640px),(pointer:coarse) and (max-height:500px){
+  /* The phone menu has the account, Appearance and Sign out. */
+  body:has(.site-links .site-sign-out) #account-controls { display: none; }
+}

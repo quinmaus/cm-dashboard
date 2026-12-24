@@ -48,3 +48,18 @@
 .chart-card.flash {animation:chart-flash 1.2s ease-out}
 @keyframes chart-flash {from {border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}}
 .chart-more summary {cursor:pointer; margin-top:8px; font-size:13px; color:var(--muted)}
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width:640px),(pointer:coarse) and (max-height:500px){
+  /* The name and buttons share one row that scrolls sideways, which leaves the screen to the sheet. */
+  .sheet-tools{flex:none;flex-wrap:nowrap;gap:6px;padding:4px 8px;overflow-x:auto;scrollbar-width:none;font-size:14px}
+  .sheet-tools>*{flex:none}
+  .sheet-tools :is(button,input){min-height:44px;padding:6px 12px}
+  .sheet-tools input{width:9.5rem;font-size:16px}
+  #state{width:auto;margin:0;white-space:nowrap}
+  .sheet-app dialog{width:calc(100vw - 16px);max-width:none;max-height:calc(100dvh - 16px);padding:16px}
+  .sheet-app dialog :is(input,button,select),#charts :is(button,input:not([type=checkbox]),select){min-height:44px}
+  .sheet-app dialog :is(input,select),#charts :is(input,select){font-size:16px}
+}
+/* Touch screens have no pointer to hover with. */
+@media(hover:none){.chart-edit{opacity:1;padding:8px 12px}}

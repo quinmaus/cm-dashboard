@@ -71,7 +71,7 @@ window.showPreview = (() => {
     page.replaceChildren(Object.assign(el("div", "preview-workspace", controls, root), { id: app + "-workspace" }));
   }
 
-  return (layout, app, theme) => {
+  return (layout, app, theme, menuOpen) => {
     document.documentElement.dataset.app = app;
     document.documentElement.dataset.theme = theme;
     if (navigation.querySelectorAll("[data-app-link]").length < 2) {
@@ -91,6 +91,7 @@ window.showPreview = (() => {
     else if (isEditor) editor(app);
     else ordinary(app, groups);
     cmLayout.apply(layout, app);
+    cmLayout.openMenu(menuOpen);
     for (const link of navigation.querySelectorAll("a")) {
       if (link.dataset.appLink === (app === "login" ? "today" : app)) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");

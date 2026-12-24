@@ -35,3 +35,18 @@ td { min-width: 4rem; background: #eff5f6; border-radius: .3rem; padding: .2rem;
 }
 .poll-page body { display: block; }
 .poll-page .site-header { display: none; }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  main { margin-block: 1rem 2rem; }
+  form, #poll > section { padding: 1rem; margin-block: 1rem; }
+  label, label > :is(input, select) { width: 100%; }
+  /* Fits about four days across. The times stay in view while the days scroll sideways. */
+  .grid { margin-inline: -.5rem; overscroll-behavior-x: contain; }
+  th { padding: .2rem; font-size: .8rem; line-height: 1.25; }
+  thead th { white-space: normal; }
+  tbody th { z-index: 1; padding-inline-end: .4rem; }
+  td { min-width: 4.1rem; }
+  .slot { min-height: 2.75rem; }
+  .poll-actions, .poll-actions button { width: 100%; }
+}

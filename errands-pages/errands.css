@@ -20,3 +20,15 @@
 .errands .card li.overdue > p { color: #b3261e; font-weight: 600; }
 [data-theme="dark"] .errands .card li.overdue > p { color: #ffaaaa; }
 .errands fieldset { border: 1px solid var(--line); border-radius: .5rem; display: grid; gap: .4rem; }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .errands { padding-block: .5rem 2rem; }
+  .errands h1 { margin: .4rem 0; }
+  #errands-workspace > .errands-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #errands-workspace > .errands-actions > a { justify-self: center; padding-block: .6rem; }
+  .errands-week label { flex: 1; }
+  .errands-week > button { min-width: 2.9rem; }
+  .errands-week > button:last-child { flex: 1 1 100%; }
+  #editor .errands-actions > button { flex: 1; }
+}

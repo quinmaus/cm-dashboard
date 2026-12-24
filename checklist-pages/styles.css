@@ -37,3 +37,15 @@ section + section { margin-top: 1rem; }
   #checklist { display: grid; grid-template-columns: minmax(14rem, .9fr) minmax(0, 1.6fr); gap: 2rem; }
   .checklist-entry { border: 0; border-inline-end: 1px solid var(--line); padding-inline-end: 1.5rem; margin: 0; }
 }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  main { padding-block: 0 2rem; }
+  .app-heading { padding: 1rem .25rem; }
+  .app-heading > a { display: inline-block; padding-block: .5rem; margin-inline-end: 1rem; }
+  section { padding: 1rem; border-radius: 1rem; }
+  #tasks li label:first-child { min-height: 2.75rem; }
+  #tasks li { gap: .5rem; }
+  #tasks li label:not(:first-child) { flex: 1 1 100%; white-space: nowrap; }
+  #tasks li input[type="date"] { flex: 1; }
+}

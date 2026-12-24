@@ -37,6 +37,7 @@ async function gmail(path, options = {}, retried = false) {
 
 function lock(error) {
   connected = false;
+  closeReader();
   id("mailbox").hidden = true;
   id("messages").replaceChildren();
   id("message").textContent = "Select a message to read it.";
@@ -49,6 +50,28 @@ async function checkAccess() {
   try { await cmSession.request("account"); }
   catch (error) { lock(error); throw error; }
 }
+
+// Phones show either the message list or one message, and the phone's own Back button closes a message.
+const columns = document.querySelector(".mail-columns");
+let listScroll = 0;
+function showReader() {
+  if (!columns.hasAttribute("data-reading")) {
+    listScroll = scrollY;
+    if (cmLayout.phone.matches) history.pushState({ reading: true }, "");
+  }
+  columns.setAttribute("data-reading", "");
+  if (cmLayout.phone.matches) scrollTo(0, 0);
+}
+function closeReader() {
+  if (!columns.hasAttribute("data-reading")) return;
+  columns.removeAttribute("data-reading");
+  if (cmLayout.phone.matches) scrollTo(0, listScroll);
+}
+function leaveReader() {
+  if (history.state?.reading) history.back();
+  else closeReader();
+}
+window.addEventListener("popstate", closeReader);
 
 function report(error) { status.textContent = error.message; }
 // "Sam Lee <sam@example.com>, other@example.com" -> "Sam Lee, other@example.com"
@@ -151,7 +174,12 @@ async function openMessage(messageId) {
   archive.textContent = "Archive";
   archive.hidden = !message.labelIds?.includes("INBOX");
   archive.onclick = () => changeMessage(message, archive, "archive");
-  id("message").replaceChildren(title, sender, body, reply, " ", archive, " ", remove, " ", original);
+  const back = document.createElement("button");
+  back.className = "mail-back";
+  back.textContent = "‹ Back to messages";
+  back.onclick = leaveReader;
+  id("message").replaceChildren(back, title, sender, body, reply, " ", archive, " ", remove, " ", original);
+  showReader();
 }
 
 async function changeMessage(message, button, action) {
@@ -164,7 +192,10 @@ async function changeMessage(message, button, action) {
     const options = { method: "POST" };
     if (!trash) options.body = JSON.stringify({ removeLabelIds: ["INBOX"] });
     await gmail("messages/" + encodeURIComponent(message.id) + (trash ? "/trash" : "/modify"), options);
-    if (button.isConnected) id("message").textContent = "Select a message to read it.";
+    if (button.isConnected) {
+      id("message").textContent = "Select a message to read it.";
+      leaveReader();
+    }
     await list();
     status.textContent = trash ? "Moved to Gmail Trash." : "Archived.";
   } catch (error) {

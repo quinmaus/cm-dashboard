@@ -246,6 +246,54 @@ window.cmLayout = (() => {
       action.textContent = add.title;
       action.toggleAttribute("data-layout-hidden", add.hidden);
     }
+    const shortcut = header.querySelector(".site-quick-add");
+    if (shortcut && action) {
+      shortcut.textContent = add.title;
+      if (action.href) shortcut.href = action.href;
+      shortcut.hidden = action.hidden || add.hidden;
+    }
+    // Someone who is signed out has nowhere to go but Today, which the logo already opens.
+    if (menuButton) menuButton.hidden = navigation.querySelectorAll("a:not(.site-action, [data-layout-hidden])").length < 2;
+  }
+
+  // Phones show a slim bar with Quick Add and a Menu button. The links open below it as a panel.
+  let menuButton;
+  function openMenu(open) {
+    document.documentElement.toggleAttribute("data-menu-open", open);
+    menuButton?.setAttribute("aria-expanded", String(open));
+  }
+
+  function setupPhoneMenu() {
+    const header = document.querySelector(".site-header");
+    const navigation = header?.querySelector(".site-links");
+    if (!navigation) return;
+    navigation.id ||= "site-links";
+    const shortcut = document.createElement("a");
+    shortcut.className = "site-quick-add";
+    shortcut.hidden = true;
+    menuButton = document.createElement("button");
+    menuButton.type = "button";
+    menuButton.className = "site-menu-button";
+    menuButton.textContent = "Menu";
+    menuButton.setAttribute("aria-controls", navigation.id);
+    navigation.before(shortcut, menuButton);
+    openMenu(false);
+    const isOpen = () => document.documentElement.hasAttribute("data-menu-open");
+    menuButton.onclick = () => openMenu(!isOpen());
+    document.addEventListener("click", event => {
+      if (isOpen() && !event.target.closest(".site-header-inner")) openMenu(false);
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || !isOpen()) return;
+      openMenu(false);
+      menuButton.focus();
+    });
+    header.addEventListener("focusout", event => {
+      if (event.relatedTarget && !header.contains(event.relatedTarget)) openMenu(false);
+    });
+    // Otherwise the browser's Back button returns to a page with its menu still open.
+    window.addEventListener("pagehide", () => openMenu(false));
+    phone.addEventListener("change", () => openMenu(false));
   }
 
   function arrangeSections() {
@@ -307,9 +355,10 @@ window.cmLayout = (() => {
     if (JSON.stringify(layout) !== JSON.stringify(whole)) apply(layout);
   }
 
+  setupPhoneMenu();
   phone.addEventListener("change", () => apply(whole));
   try { apply(JSON.parse(localStorage.getItem(cacheKey) || "{}")); } catch { apply({}); }
-  return { apply, arrange, arrangeMenu, update, menuFor, sectionsFor, lookFor, palette, contrast, links, pages, fonts, colors, editors };
+  return { apply, arrange, arrangeMenu, openMenu, phone, update, menuFor, sectionsFor, lookFor, palette, contrast, links, pages, fonts, colors, editors };
 })();
 
 (() => {
@@ -350,12 +399,17 @@ window.cmLayout = (() => {
         cmSession.clear();
         location.reload();
       };
-      quickAdd.after(signOut);
+      const account = document.createElement("span");
+      account.className = "site-account";
+      account.textContent = accountEmail;
+      // On phones the Appearance choice is in the menu too, above these.
+      (navigation.querySelector(".cm-appearance") || quickAdd).after(account, signOut);
     }
     cmLayout.arrangeMenu();
   }
 
   const load = cmSession.load;
+  let accountEmail = "";
   let initialized = false;
   function loadNavigation() {
     cmSession.navigationAccess?.().then(renderNavigation).catch(() => {});
@@ -366,6 +420,7 @@ window.cmLayout = (() => {
       const session = await load(...args);
       if (session && !initialized) {
         initialized = true;
+        accountEmail = session.email || "";
         setupAppearance();
       } else if (!session) loadNavigation();
       return session;
@@ -391,6 +446,25 @@ window.cmLayout = (() => {
     const heading = main.querySelector("h1");
     if (heading) heading.after(bar);
     else main.prepend(bar);
+    // Phones keep the Appearance choice in the menu, so each app starts closer to the top.
+    const place = document.createComment("");
+    function placeAppearance() {
+      const quickAdd = document.querySelector(".site-links .site-action");
+      if (cmLayout.phone.matches && quickAdd) {
+        if (bar.closest(".site-links")) return;
+        bar.replaceWith(place);
+        quickAdd.after(bar);
+      } else if (place.isConnected) {
+        // The editors keep it with the account controls.
+        const controls = document.getElementById("account-controls");
+        if (controls) {
+          place.remove();
+          controls.prepend(bar);
+        } else place.replaceWith(bar);
+      }
+    }
+    placeAppearance();
+    cmLayout.phone.addEventListener("change", placeAppearance);
     let theme = "light";
     const requestCard = document.getElementById("invite-request-card");
     const requestForm = document.getElementById("invite-request-form");

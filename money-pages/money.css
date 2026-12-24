@@ -20,3 +20,15 @@
 [data-theme="dark"] .money .card li.overdue > p { color: #ffaaaa; }
 .money .card li progress { display: block; width: 100%; margin-block: .2rem .45rem; }
 .money progress { accent-color: var(--accent); }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .money { padding-block: .5rem 2rem; }
+  .money h1 { margin: .4rem 0; }
+  .money-month { flex: 1 1 100%; flex-wrap: wrap; }
+  .money-month label { flex: 1; }
+  .money-month :is(#previous-month, #next-month) { min-width: 2.9rem; }
+  .money-month #this-month { flex: 1 1 100%; }
+  #money-workspace > .money-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #editor .money-actions > button { flex: 1; }
+}

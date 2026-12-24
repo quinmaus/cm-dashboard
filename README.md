@@ -88,6 +88,14 @@ the Calendar, Checklist and Messaging repositories. A new movable section needs 
 
 Publish the session API first, then the frontends. Older frontends ignore the design.
 
+## Phones
+
+On phones, `docs/appearance.js` and `docs/appearance.css` turn the menu into a bar with Quick
+Add and a Menu button. The app links, Appearance and Sign out open below it. The same files
+set tap sizes for every app, and each app's own stylesheet ends with its phone layout. Keep
+the phone size in those stylesheets the same as `phone` in `docs/appearance.js`. Document
+has its own phone menu in `document-pages/phone.jsx`, which borrows the same links.
+
 ## Phase 2 release
 
 Publish the existing Apps Script API and visitor deployments, then the login,
