@@ -10,7 +10,7 @@
   <script src="session.js?v=one-sign-in" defer></script>
   <script src="appearance.js?v=layout" defer></script>
   <script src="layout-manager.js" defer></script>
-  <script src="admin.js?v=layout-role" defer></script>
+  <script src="admin.js?v=mix" defer></script>
   <link rel="stylesheet" href="layout-manager.css">
   <link rel="stylesheet" href="appearance.css">
 </head>
@@ -94,6 +94,7 @@
           <form id="administrator-form">
             <label>Account email <input type="email" name="email" list="known-accounts" maxlength="254" required></label>
             <label>Level <select name="level" id="administrator-level">
+              <option value="-3">Mix</option>
               <option value="-2">Layout manager</option>
               <option value="-1">Invitation reviewer</option>
               <option value="1">Level 1</option>
@@ -101,6 +102,7 @@
               <option value="3">Level 3</option>
               <option value="4">Level 4</option>
             </select></label>
+            <fieldset id="mix-levels" hidden><legend>Levels to mix (two or more)</legend></fieldset>
             <p id="administrator-role-status" role="status"></p>
             <button class="primary" id="save-administrator-level">Save administrator level</button>
           </form>

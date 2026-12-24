@@ -8,6 +8,9 @@ const PLATFORM_MAINTENANCE_KEY = "platform.maintenance";
 const PLATFORM_REQUEST_PREFIX = "platform.invite-request.";
 const PLATFORM_INVITATION_REVIEWER = -1;
 const PLATFORM_LAYOUT_MANAGER = -2;
+// A mix combines two or more of the specialty levels, which are the ones outside Levels 1 to 4.
+const PLATFORM_MIX = -3;
+const PLATFORM_SPECIALTIES = [PLATFORM_INVITATION_REVIEWER, PLATFORM_LAYOUT_MANAGER];
 const PLATFORM_INVITABLE = Object.fromEntries(PLATFORM_APPS.filter(app => app !== "search").map(app => [app, app + "Invited"]));
 
 function platformRequestKey_(email, app) {
@@ -55,6 +58,20 @@ function platformAdminLevel_(email) {
   const store = PropertiesService.getScriptProperties();
   const account = JSON.parse(store.getProperty(platformUserKey_(email)) || "{}");
   return account.banned || account.deleted ? 0 : platformAccountLevel_(account);
+}
+
+function platformSpecialties_(store, email, level) {
+  if (level !== PLATFORM_MIX) return PLATFORM_SPECIALTIES.filter(specialty => specialty === level);
+  const { mix } = JSON.parse(store.getProperty(platformUserKey_(email)) || "{}");
+  return PLATFORM_SPECIALTIES.filter(specialty => mix?.includes(specialty));
+}
+
+function platformMix_(mix) {
+  if (!Array.isArray(mix) || mix.length < 2 || new Set(mix).size !== mix.length ||
+      !mix.every(specialty => PLATFORM_SPECIALTIES.includes(specialty))) {
+    throw new Error("Choose two or more levels to mix.");
+  }
+  return PLATFORM_SPECIALTIES.filter(specialty => mix.includes(specialty));
 }
 
 function platformIsAdmin_(email) {
@@ -228,20 +245,20 @@ function platformAdmin_(actor, action, value = {}) {
   try {
     const level = platformAdminLevel_(actor);
     const owner = level === 5;
-    const reviewer = level === PLATFORM_INVITATION_REVIEWER;
+    const specialties = platformSpecialties_(store, actor, level);
+    const reviewer = specialties.includes(PLATFORM_INVITATION_REVIEWER);
+    const layoutManager = specialties.includes(PLATFORM_LAYOUT_MANAGER);
     if (!level) throw new Error("Administrator access is required.");
     const maintenance = store.getProperty(PLATFORM_MAINTENANCE_KEY) === "true";
     if (maintenance && level < 3) throw new Error("CM Apps is temporarily disabled.");
-    if (reviewer && !["platform-admin-list", "platform-admin-invite-request"].includes(action)) {
-      throw new Error("Invitation reviewers can only review invitation requests.");
+    if (level < 0 && action !== "platform-admin-list" && !(reviewer && action === "platform-admin-invite-request") &&
+        !(layoutManager && action.startsWith("platform-admin-layout"))) {
+      throw new Error(level === PLATFORM_MIX ? "Your administrator level can’t do this." : reviewer
+        ? "Invitation reviewers can only review invitation requests." : "Layout managers can only use Layout manager.");
     }
-    const layoutManager = level === PLATFORM_LAYOUT_MANAGER;
-    if (layoutManager && action === "platform-admin-list") {
+    if (layoutManager && !reviewer && action === "platform-admin-list") {
       store.setProperties(platformAuditEntry_(actor, "Opened Layout manager"));
       return { layoutManager };
-    }
-    if (layoutManager && !action.startsWith("platform-admin-layout")) {
-      throw new Error("Layout managers can only use Layout manager.");
     }
     if (action === "platform-admin-maintenance") {
       if (level < 3) throw new Error("Level 3 administrator access is required.");
@@ -277,7 +294,7 @@ function platformAdmin_(actor, action, value = {}) {
         .sort((a, b) => a.at.localeCompare(b.at));
       if (reviewer) {
         store.setProperties(platformAuditEntry_(actor, "Opened invitation requests"));
-        return { reviewer, invitationRequests };
+        return { reviewer, ...(layoutManager && { layoutManager }), invitationRequests };
       }
       const accounts = new Map();
       for (const [key, json] of Object.entries(records)) {
@@ -337,18 +354,21 @@ function platformAdmin_(actor, action, value = {}) {
     }
     if (action === "platform-admin-role") {
       const nextLevel = value.level;
-      if (!Number.isInteger(nextLevel) || nextLevel < PLATFORM_LAYOUT_MANAGER || nextLevel > 4) {
+      if (!Number.isInteger(nextLevel) || nextLevel < PLATFORM_MIX || nextLevel > 4) {
         throw new Error("Choose a valid administrator role.");
       }
       if (!owner && (targetLevel !== 0 || level < 4 || nextLevel < 1 || nextLevel > 2)) {
         throw new Error("Only the owner can change roles or grant levels above 2.");
       }
       if (nextLevel && (account.banned || account.deleted)) throw new Error("Choose an active account.");
+      const mix = nextLevel === PLATFORM_MIX ? platformMix_(value.mix) : undefined;
       account.adminLevel = nextLevel;
+      delete account.mix;
+      if (mix) account.mix = mix;
       delete account.administrator;
       store.setProperties({ [key]: JSON.stringify(account), ...platformAuditEntry_(actor,
         nextLevel ? "Set administrator level" : "Revoked administrator access", account.email,
-        { previousLevel: targetLevel, level: nextLevel }) });
+        { previousLevel: targetLevel, level: nextLevel, ...(mix && { mix }) }) });
       return {};
     }
     if (action === "platform-admin-invite-request") {

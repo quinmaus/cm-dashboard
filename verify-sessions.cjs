@@ -1059,7 +1059,7 @@ assert.ok(admin("audit").entries.some(entry=>entry.action==="Published a new des
 const designerEmail = "designer@example.com";
 const designerCall = (token,action,value) => call({app:"login",token,action:"platform-admin-"+action,value});
 assert.match(call({app:"login",token:noteToken,action:"platform-admin-role",value:{email:designerEmail,level:-2}}).error,/Only the owner/);
-assert.match(admin("role",{email:designerEmail,level:-3}).error,/valid administrator role/);
+assert.match(admin("role",{email:designerEmail,level:-4}).error,/valid administrator role/);
 assert.deepEqual(admin("role",{email:designerEmail,level:-2}),{});
 const designer = signIn(designerEmail,"login",false);
 assert.equal(designer.platformAdmin,true);
@@ -1073,6 +1073,24 @@ for (const action of ["audit","audit-exports","pause","access","invites","invite
 assert.match(designerCall(designer.token,"audit-export",{}).error,/Level 4/);
 assert.deepEqual(admin("role",{email:designerEmail,level:0}),{});
 assert.match(designerCall(designer.token,"layout-save",{layout:{}}).error,/Administrator access/);
+const mixEmail = "mix@example.com";
+for (const mix of [undefined,[],[-1],[-1,-1],[-1,2],[-1,-2,-3]]) assert.match(admin("role",{email:mixEmail,level:-3,mix}).error,/two or more/);
+assert.match(call({app:"login",token:noteToken,action:"platform-admin-role",value:{email:mixEmail,level:-3,mix:[-1,-2]}}).error,/Only the owner/);
+assert.deepEqual(admin("role",{email:mixEmail,level:-3,mix:[-2,-1]}),{});
+assert.deepEqual(admin("list").accounts.find(account=>account.email===mixEmail).mix,[-1,-2]);
+const mixed = signIn(mixEmail,"login",false).token;
+const mixList = designerCall(mixed,"list");
+assert.deepEqual(Object.keys(mixList).sort(),["invitationRequests","layoutManager","reviewer"]);
+assert.ok(mixList.invitationRequests.some(request=>request.email===noteSender && request.app==="money"));
+assert.deepEqual(designerCall(mixed,"invite-request",{email:noteSender,app:"money",decision:"decline"}),{});
+assert.deepEqual(designerCall(mixed,"layout-save",{layout:{menu:{position:"right"}}}).layout,{menu:{position:"right"}});
+assert.deepEqual(designerCall(mixed,"layout-undo").layout,{});
+for (const action of ["audit","audit-exports","pause","access","invites","role","revoke","delete","maintenance","allow-recreation","clear-rejections","clear-all-rejections"]) {
+  assert.match(designerCall(mixed,action,{email:noteSender,app:"money",level:0}).error,/can’t do this/);
+}
+assert.deepEqual(admin("role",{email:mixEmail,level:-1}),{});
+assert.match(designerCall(mixed,"layout").error,/only review/);
+assert.equal(admin("list").accounts.find(account=>account.email===mixEmail).mix,undefined);
 console.log("Passed: layout publishing by the owner and layout managers only, validation, undo and signed-out reading.");
 for (const folder of fs.readdirSync(".").filter(name => fs.existsSync(name + "/appearance.js") && name !== "docs")) {
   for (const file of ["appearance.js", "appearance.css"]) {

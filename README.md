@@ -67,9 +67,18 @@ and an authenticated Wrangler session to run
 Verify the preview, then repeat with `-Branch main`. The Files gateway
 and Apps Script backend have separate release processes.
 
+## Administrator specialty levels
+
+Specialty levels are the ones outside Levels 1 to 4: Invitation reviewer (-1) and Layout
+manager (-2). Mix (-3) gives one person two or more of them. To add another, use -4 or
+lower, then update both lists: `PLATFORM_SPECIALTIES` and the checks at the top of
+`platformAdmin_` in `apps-script/PlatformAdmin.js` (including the lowest level that the
+`platform-admin-role` action accepts), and `specialties`, `mySpecialties`, `roleName` and
+`levelPermissions` in `docs/admin.js`. Mix then offers it without further changes.
+
 ## Layout manager
 
-The owner, or anyone with the Layout manager role, designs the apps in Administration: menu, look and page sections. Publishing
+The owner, or anyone with the Layout manager level or a mix that includes it, designs the apps in Administration: menu, look and page sections. Publishing
 stores the design in the Apps Script property `platform.layout` (`apps-script/Layout.js`),
 and every app applies it through `cmLayout` in `docs/appearance.js`. Copy
 `docs/appearance.js` and `docs/appearance.css` unchanged to every `*-pages` folder and to
