@@ -5,11 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>CM Schedule</title>
-  <link rel="stylesheet" href="styles.css?v=workspace">
+  <script>
+    // Poll pages have no sidebar. Set this before the page is drawn.
+    if (new URLSearchParams(location.search).get("poll")) document.documentElement.classList.add("poll-page");
+  </script>
+  <link rel="stylesheet" href="styles.css?v=open-polls">
   <script src="config.js" defer></script>
   <script src="session.js?v=sidebar-access" defer></script>
   <script src="appearance.js?v=presentation" defer></script>
-  <script src="schedule.js?v=temporary-restrictions" defer></script>
+  <script src="schedule.js?v=open-polls" defer></script>
   <link rel="stylesheet" href="theme.css?v=workspace">
   <link rel="stylesheet" href="appearance.css">
 </head>
@@ -25,7 +29,6 @@
   </header>
   <main>
     <p id="status" role="status"></p>
-    <button id="poll-sign-in" type="button" hidden>Sign in to Schedule</button>
     <section id="home" hidden>
       <div class="schedule-intro">
       <h1>Find a time together</h1>
@@ -80,6 +83,7 @@
         <button>Confirm and create calendar event</button>
       </form>
     </section>
+    <button id="poll-sign-in" type="button" class="secondary" hidden>Organizer or member? Sign in</button>
   </main>
 </body>
 </html>

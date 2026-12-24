@@ -33,3 +33,5 @@ td { min-width: 4rem; background: #eff5f6; border-radius: .3rem; padding: .2rem;
   #create { max-width: none; margin: 0; }
   .schedule-intro { padding-top: 1rem; }
 }
+.poll-page body { display: block; }
+.poll-page .site-header { display: none; }
