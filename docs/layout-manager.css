@@ -11,6 +11,7 @@
 .layout-choices button { border: 0; border-radius: 0; background: transparent; }
 .layout-choices button:focus-visible { outline-offset: -3px; }
 .layout-choices button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+.layout-reset { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
 #layout-controls { margin-top: 1rem; }
 .layout-field { display: grid; gap: .3rem; margin-block: .75rem; font-weight: 650; }
 .layout-field > :is(select, input) { width: 100%; font-weight: 400; }

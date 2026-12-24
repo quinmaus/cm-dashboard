@@ -8,10 +8,10 @@
   <link rel="stylesheet" href="admin.css?v=action-panel">
   <script src="config.js" defer></script>
   <script src="session.js?v=one-sign-in" defer></script>
-  <script src="appearance.js?v=layout" defer></script>
-  <script src="layout-manager.js" defer></script>
+  <script src="appearance.js?v=phone" defer></script>
+  <script src="layout-manager.js?v=phone" defer></script>
   <script src="admin.js?v=mix" defer></script>
-  <link rel="stylesheet" href="layout-manager.css">
+  <link rel="stylesheet" href="layout-manager.css?v=phone">
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body class="admin-page">
@@ -29,13 +29,18 @@
           <div id="layout-workspace" hidden>
             <div class="layout-publish">
               <p id="layout-unpublished" role="status"></p>
-              <button type="button" id="layout-original">Start from the original</button>
               <button type="button" id="layout-undo">Go back to the previous design</button>
               <button type="button" id="layout-discard">Discard changes</button>
               <button type="button" id="layout-publish" class="primary">Publish to everyone</button>
             </div>
             <div class="layout-columns">
               <div>
+                <div id="layout-device"></div>
+                <p>Computers and phones each have their own design. Tablets use the computer one.</p>
+                <div class="layout-reset">
+                  <button type="button" id="layout-copy"></button>
+                  <button type="button" id="layout-original"></button>
+                </div>
                 <div id="layout-tabs"></div>
                 <div id="layout-controls"></div>
               </div>

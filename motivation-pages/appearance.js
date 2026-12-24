@@ -212,6 +212,9 @@ window.cmLayout = (() => {
       ({ ...block, hidden: !block.fixed && Boolean(own.hidden?.includes(block.id)) })) }));
   }
 
+  // Phones can have their own design. This matches the phone layout in Document, so tablets use the computer design.
+  const phone = matchMedia("(max-width: 640px), (pointer: coarse) and (max-height: 500px)");
+  let whole = {};
   let current = {};
   let currentApp = document.documentElement.dataset.app || "login";
   // The Administration page keeps the original design, so no design can make it unusable.
@@ -282,7 +285,8 @@ window.cmLayout = (() => {
   }
 
   function apply(layout, app = currentApp) {
-    current = layout && typeof layout === "object" ? layout : {};
+    whole = layout && typeof layout === "object" ? layout : {};
+    current = phone.matches && whole.phone || whole;
     currentApp = app;
     if (exempt()) return;
     let sheet = document.getElementById("cm-layout");
@@ -300,9 +304,10 @@ window.cmLayout = (() => {
   function update(layout) {
     if (!layout) return;
     try { localStorage.setItem(cacheKey, JSON.stringify(layout)); } catch { /* It still applies to this page. */ }
-    if (JSON.stringify(layout) !== JSON.stringify(current)) apply(layout);
+    if (JSON.stringify(layout) !== JSON.stringify(whole)) apply(layout);
   }
 
+  phone.addEventListener("change", () => apply(whole));
   try { apply(JSON.parse(localStorage.getItem(cacheKey) || "{}")); } catch { apply({}); }
   return { apply, arrange, arrangeMenu, update, menuFor, sectionsFor, lookFor, palette, contrast, links, pages, fonts, colors, editors };
 })();

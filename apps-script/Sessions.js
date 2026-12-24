@@ -110,10 +110,10 @@ function doPost(event) {
   let response;
   try {
     const raw = event && event.postData && event.postData.contents;
-    // Notes of up to 4,000 characters and the Layout manager's design are longer; everything else stays under 4 KB.
-    if (!raw || raw.length > 12288) throw new Error("Invalid request.");
+    // Notes of up to 4,000 characters and the Layout manager's two designs are longer; everything else stays under 4 KB.
+    if (!raw || raw.length > 20480) throw new Error("Invalid request.");
     const { app, token, verifier, action, value } = JSON.parse(raw);
-    if (raw.length > 4096 && app !== "planning" && action !== "platform-admin-layout-save") throw new Error("Invalid request.");
+    if (raw.length > (app === "planning" ? 12288 : 4096) && action !== "platform-admin-layout-save") throw new Error("Invalid request.");
     if (!["login", "checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(app)) throw new Error("Invalid application.");
     if (typeof action !== "string") throw new Error("Invalid request.");
     if (app === "schedule" && ["poll-read", "poll-submit"].includes(action)) {

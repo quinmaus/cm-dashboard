@@ -80,7 +80,8 @@ lower, then update both lists: `PLATFORM_SPECIALTIES` and the checks at the top 
 
 The owner, or anyone with the Layout manager level or a mix that includes it, designs the apps in Administration: menu, look and page sections. Publishing
 stores the design in the Apps Script property `platform.layout` (`apps-script/Layout.js`),
-and every app applies it through `cmLayout` in `docs/appearance.js`. Copy
+with the phone design in `platform.layout.phone` (phones use the computer design until one is
+published), and every app applies it through `cmLayout` in `docs/appearance.js`. Copy
 `docs/appearance.js` and `docs/appearance.css` unchanged to every `*-pages` folder and to
 the Calendar, Checklist and Messaging repositories. A new movable section needs an entry in
 `pages` in `docs/appearance.js`; a new app needs entries there and in `Layout.js`.

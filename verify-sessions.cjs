@@ -1054,6 +1054,13 @@ const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging
   look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
 assert.equal(admin("layout-save",{layout:fullDesign}).error,undefined);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
+// Phones have their own design, and each one can be as long as a single design used to be.
+assert.deepEqual(admin("layout-save",{layout:{...fullDesign,phone:fullDesign}}).layout.phone,admin("layout").layout.phone);
+assert.deepEqual(admin("layout-save",{layout:{menu:{mark:"A"},phone:{}}}).layout,{menu:{mark:"A"},phone:{}});
+assert.deepEqual(call({app:"cal",action:"layout-get"}).layout,{menu:{mark:"A"},phone:{}});
+assert.deepEqual(admin("layout-save",{layout:{menu:{mark:"A"},phone:{menu:{mark:"B"}}}}).layout.phone,{menu:{mark:"B"}});
+assert.deepEqual(admin("layout-undo").layout,{menu:{mark:"A"},phone:{}});
+for (const phone of [null,[],{css:"x"},{phone:{}}]) assert.ok(admin("layout-save",{layout:{phone}}).error,JSON.stringify(phone));
 assert.deepEqual(admin("layout-save",{layout:{}}),{layout:{},canUndo:true});
 assert.ok(admin("audit").entries.some(entry=>entry.action==="Published a new design"));
 const designerEmail = "designer@example.com";

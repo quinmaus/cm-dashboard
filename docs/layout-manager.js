@@ -19,8 +19,10 @@ window.openLayoutManager = (() => {
     shadow: ["Panel shadow", { none: "None", normal: "Soft", strong: "Strong" }, "normal"],
     width: ["Page width", { narrow: "Narrow", normal: "Normal", wide: "Wide", full: "Full screen" }, "normal"]
   };
-  let published = {};
-  let draft = {};
+  const deviceNames = { computer: "Computer", phone: "Phone" };
+  // Computers and phones each have a full design, so changing one never changes the other.
+  let published = { computer: {}, phone: {} };
+  let draft = structuredClone(published);
   let canUndo = false;
   let opened = false;
   let busy = false;
@@ -48,12 +50,15 @@ window.openLayoutManager = (() => {
       .filter(([, item]) => item !== undefined && item !== "" && !(typeof item === "object" && !Array.isArray(item) && !Object.keys(item).length)));
   }
 
+  const design = () => draft[device];
+  const otherDevice = () => device === "phone" ? "computer" : "phone";
+
   function get(path) {
-    return path.reduce((value, key) => value?.[key], draft);
+    return path.reduce((value, key) => value?.[key], design());
   }
 
   function set(path, value) {
-    let target = draft;
+    let target = design();
     for (const key of path.slice(0, -1)) target = target[key] ??= {};
     if (value === undefined) delete target[path.at(-1)];
     else target[path.at(-1)] = value;
@@ -66,20 +71,21 @@ window.openLayoutManager = (() => {
     set(path, list.length ? list.sort() : undefined);
   }
 
-  const dirty = () => !same(tidy(draft), tidy(published));
+  const dirty = () => ["computer", "phone"].some(id => !same(tidy(draft[id]), tidy(published[id])));
   const lookPath = () => scope ? ["apps", scope, "look"] : ["look"];
 
   function changed() {
     const unpublished = dirty();
     byId("layout-publish").disabled = byId("layout-discard").disabled = busy || !unpublished;
     byId("layout-undo").disabled = busy || !canUndo;
-    byId("layout-original").disabled = busy || same(tidy(draft), {});
+    byId("layout-original").disabled = busy || same(tidy(design()), {});
+    byId("layout-copy").disabled = busy || same(tidy(draft.computer), tidy(draft.phone));
     byId("layout-unpublished").textContent = unpublished ? "You have changes that aren’t published." : "Everyone sees this design.";
     showPreview();
   }
 
   function showPreview() {
-    frame.contentWindow?.showPreview?.(tidy(draft), page, theme);
+    frame.contentWindow?.showPreview?.(tidy(design()), page, theme);
   }
 
   function fitPreview() {
@@ -179,7 +185,7 @@ window.openLayoutManager = (() => {
   }
 
   function menuControls() {
-    const { items, add } = cmLayout.menuFor(draft);
+    const { items, add } = cmLayout.menuFor(design());
     const defaults = Object.keys(cmLayout.links);
     const list = sortable(items, {
       name: "menu",
@@ -195,8 +201,9 @@ window.openLayoutManager = (() => {
     const quickAdd = el("div", { className: "layout-row layout-single" },
       nameField("Name for Quick Add", ["menu", "names", "add"], "Quick Add", 30), showSwitch({ id: "add", hidden: add.hidden }, ["menu", "hidden"]));
     return [
-      choiceField("Menu position on computers", { right: "Right side", top: "Across the top" }, get(["menu", "position"]), "Left side",
-        value => set(["menu", "position"], value)),
+      // Phones are too narrow for a menu at the side, so it's always across the top there.
+      ...(device === "phone" ? [] : [choiceField("Menu position", { right: "Right side", top: "Across the top" }, get(["menu", "position"]), "Left side",
+        value => set(["menu", "position"], value))]),
       el("div", { className: "layout-pair" },
         el("label", { className: "layout-field" }, "Site name", nameField("Site name", ["menu", "brand"], "CM Apps", 30)),
         el("label", { className: "layout-field" }, "Badge", nameField("Badge", ["menu", "mark"], "CM", 3))),
@@ -208,7 +215,7 @@ window.openLayoutManager = (() => {
 
   function colorField(name) {
     const path = [...lookPath(), theme, name];
-    const inherited = () => cmLayout.palette(cmLayout.lookFor(scope ? { look: draft.look } : {}, scope), theme)[name];
+    const inherited = () => cmLayout.palette(cmLayout.lookFor(scope ? { look: design().look } : {}, scope), theme)[name];
     const input = el("input", { type: "color", value: get(path) || inherited() });
     const reset = button(scope ? "Match every app" : "Use original", () => {
       set(path, undefined);
@@ -227,7 +234,7 @@ window.openLayoutManager = (() => {
   function warnings() {
     const node = byId("layout-warning");
     if (!node) return;
-    const { accent, page, surface, ink } = cmLayout.palette(cmLayout.lookFor(draft, scope), theme);
+    const { accent, page, surface, ink } = cmLayout.palette(cmLayout.lookFor(design(), scope), theme);
     const weak = [[ink, surface, "Text on panels"], [ink, page, "Text on the page background"], [accent, surface, "Links on panels"]]
       .filter(([first, second]) => cmLayout.contrast(first, second) < 4.5).map(([, , title]) => title.toLowerCase());
     node.textContent = weak.length ? "Hard to read: " + weak.join(", ") + ". Pick colors that are further apart." : "";
@@ -249,6 +256,8 @@ window.openLayoutManager = (() => {
       el("h3", { textContent: "Style" }));
     for (const [key, [title, options, normal]] of Object.entries(choices)) {
       if (isEditor && (key === "size" || key === "width")) continue;
+      // Pages always fill a phone's screen.
+      if (device === "phone" && key === "width") continue;
       // For every app, the normal option is the original design. One app can still pick it over the shared choice.
       const shown = scope ? options : Object.fromEntries(Object.entries(options).filter(([id]) => id !== normal));
       nodes.push(choiceField(title, shown, get([...lookPath(), key]), scope ? "Match every app" : normal ? options[normal] : "Original (serif titles)",
@@ -261,7 +270,7 @@ window.openLayoutManager = (() => {
   function sectionControls() {
     const nodes = [choiceField("Page", Object.fromEntries(Object.entries(pageNames).filter(([id]) => id !== "login")),
       page === "login" ? "" : page, "Today", value => { selectPage(value || "login"); draw(); })];
-    const groups = cmLayout.sectionsFor(draft, page);
+    const groups = cmLayout.sectionsFor(design(), page);
     if (!groups.length) {
       nodes.push(el("p", { textContent: pageNames[page] + " has one main area, so there are no sections to arrange. You can still change its look and its place in the menu." }));
       return nodes;
@@ -331,12 +340,19 @@ window.openLayoutManager = (() => {
 
   function drawPreviewBar() {
     byId("layout-preview-options").replaceChildren(
-      choiceButtons("Preview mode", { light: "Light", dark: "Dark" }, theme, value => { theme = value; draw(); showPreview(); }),
-      choiceButtons("Preview size", { computer: "Computer", phone: "Phone" }, device, value => { device = value; draw(); fitPreview(); }));
+      choiceButtons("Preview mode", { light: "Light", dark: "Dark" }, theme, value => { theme = value; draw(); showPreview(); }));
   }
 
   function draw() {
     const tabs = { menu: ["Menu bar", menuControls], look: ["Look", lookControls], sections: ["Page sections", sectionControls] };
+    byId("layout-device").replaceChildren(choiceButtons("Design for", deviceNames, device, value => {
+      device = value;
+      draw();
+      fitPreview();
+      changed();
+    }));
+    byId("layout-copy").textContent = "Copy the " + otherDevice() + " design here";
+    byId("layout-original").textContent = "Use the original " + device + " design";
     byId("layout-tabs").replaceChildren(choiceButtons("What to design",
       Object.fromEntries(Object.entries(tabs).map(([id, [title]]) => [id, title])), tab, value => { tab = value; draw(); }));
     controls.replaceChildren(...tabs[tab][1]());
@@ -345,7 +361,9 @@ window.openLayoutManager = (() => {
   }
 
   function receive(result) {
-    published = result.layout;
+    const { phone, ...computer } = result.layout;
+    // Designs published before phones had their own apply to both.
+    published = { computer, phone: phone || structuredClone(computer) };
     draft = structuredClone(published);
     canUndo = result.canUndo;
     draw();
@@ -372,7 +390,7 @@ window.openLayoutManager = (() => {
     }
   }
 
-  byId("layout-publish").onclick = () => send("-save", { layout: tidy(draft) },
+  byId("layout-publish").onclick = () => send("-save", { layout: { ...tidy(draft.computer), phone: tidy(draft.phone) } },
     "Published. People see the new design the next time they open or return to an app.");
   byId("layout-undo").onclick = () => {
     if (window.confirm("Go back to the design that was published before this one, for everyone?" +
@@ -386,10 +404,16 @@ window.openLayoutManager = (() => {
     status.textContent = "Changes discarded.";
   };
   byId("layout-original").onclick = () => {
-    draft = {};
+    draft[device] = {};
     draw();
     changed();
-    status.textContent = "This is the original design. Publish it to use it for everyone.";
+    status.textContent = "This is the original " + device + " design. Publish it to use it for everyone.";
+  };
+  byId("layout-copy").onclick = () => {
+    draft[device] = structuredClone(draft[otherDevice()]);
+    draw();
+    changed();
+    status.textContent = "The " + device + " design now matches the " + otherDevice() + " design. Publish it to use it for everyone.";
   };
   const previewPage = byId("layout-preview-page");
   previewPage.append(...Object.entries(pageNames).map(([id, title]) => new Option(title, id)));

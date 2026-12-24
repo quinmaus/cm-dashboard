@@ -2,6 +2,9 @@
 // Only changes from the original design are stored, so an empty object is the original design.
 const LAYOUT_KEY = "platform.layout";
 const LAYOUT_PREVIOUS_KEY = "platform.layout.previous";
+// Phones have their own design, in its own property. Without one, phones use the computer design.
+const LAYOUT_PHONE_KEY = "platform.layout.phone";
+const LAYOUT_PHONE_PREVIOUS_KEY = "platform.layout.phone.previous";
 // Script Properties hold at most 9 KB per value.
 const LAYOUT_LIMIT = 8800;
 const LAYOUT_LINKS = ["today", "cal", "checklist", "messaging", "schedule", "email", "motivation", "inventory",
@@ -13,8 +16,9 @@ const LAYOUT_CHOICES = { font: LAYOUT_FONTS, headings: LAYOUT_FONTS, size: ["sma
   width: ["narrow", "normal", "wide", "full"] };
 const LAYOUT_COLORS = ["accent", "page", "surface", "ink"];
 
-function layoutRead_() {
-  return JSON.parse(PropertiesService.getScriptProperties().getProperty(LAYOUT_KEY) || "{}");
+function layoutRead_(store = PropertiesService.getScriptProperties()) {
+  const phone = store.getProperty(LAYOUT_PHONE_KEY);
+  return { ...JSON.parse(store.getProperty(LAYOUT_KEY) || "{}"), ...(phone && { phone: JSON.parse(phone) }) };
 }
 
 function layoutList_(value, allowed) {
@@ -87,17 +91,25 @@ function layoutValidate_(value) {
 // The caller holds the script lock and has checked that the actor may change the design.
 function layoutAdmin_(store, actor, action, value) {
   const current = store.getProperty(LAYOUT_KEY) || "{}";
+  const currentPhone = store.getProperty(LAYOUT_PHONE_KEY) || "";
   const previous = store.getProperty(LAYOUT_PREVIOUS_KEY);
-  if (action === "platform-admin-layout") return { layout: JSON.parse(current), canUndo: Boolean(previous) };
+  if (action === "platform-admin-layout") return { layout: layoutRead_(store), canUndo: Boolean(previous) };
   let next;
-  if (action === "platform-admin-layout-save") next = JSON.stringify(layoutValidate_(value.layout));
-  else if (action === "platform-admin-layout-undo") {
+  let nextPhone;
+  if (action === "platform-admin-layout-save") {
+    if (!value.layout || typeof value.layout !== "object" || Array.isArray(value.layout)) throw new Error("The layout is invalid.");
+    const { phone, ...computer } = value.layout;
+    next = JSON.stringify(layoutValidate_(computer));
+    nextPhone = phone === undefined ? "" : JSON.stringify(layoutValidate_(phone));
+  } else if (action === "platform-admin-layout-undo") {
     if (!previous) throw new Error("There is no earlier design to go back to.");
     next = previous;
+    nextPhone = store.getProperty(LAYOUT_PHONE_PREVIOUS_KEY) || "";
   } else throw new Error("Unknown administration action.");
-  if (next !== current) {
+  if (next !== current || nextPhone !== currentPhone) {
     store.setProperties({ [LAYOUT_KEY]: next, [LAYOUT_PREVIOUS_KEY]: current,
+      [LAYOUT_PHONE_KEY]: nextPhone, [LAYOUT_PHONE_PREVIOUS_KEY]: currentPhone,
       ...platformAuditEntry_(actor, action.endsWith("undo") ? "Went back to the previous design" : "Published a new design") });
   }
-  return { layout: JSON.parse(next), canUndo: Boolean(store.getProperty(LAYOUT_PREVIOUS_KEY)) };
+  return { layout: layoutRead_(store), canUndo: Boolean(store.getProperty(LAYOUT_PREVIOUS_KEY)) };
 }
