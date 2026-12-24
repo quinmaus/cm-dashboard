@@ -56,8 +56,6 @@ body.admin-page { display: block; }
 [data-theme="dark"] #action-panel > section { background: var(--page); }
 #action-panel > section > :first-child { margin-top: 0; }
 #action-panel > section > :last-child { margin-bottom: 0; }
-#paused-apps { columns: 3 13rem; }
-#paused-apps > div { break-inside: avoid; }
 #audit-entries li, #administrator-list li { margin-block: .65rem; }
 #audit-entries small { display: block; }
 
@@ -65,7 +63,7 @@ body.admin-page { display: block; }
 #admin-controls form { display: grid; gap: 1rem; }
 .account-access-table { width: 100%; border-collapse: collapse; }
 .account-access-table :is(th, td) { padding: .35rem .3rem; border-bottom: 1px solid var(--line); }
-.account-access-table th:first-child { text-align: left; }
+.account-access-table tr > th:first-child:is([scope="row"], [rowspan]) { text-align: left; }
 .account-access-table td { text-align: center; }
 #admin-controls form > button { justify-self: start; }
 #admin-controls form > p, .admin-delete p { margin: 0; }
@@ -109,6 +107,8 @@ body.admin-page { display: block; }
 /* Phones. The size matches "phone" in appearance.js. */
 @media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
   .admin-page main > p:first-child a, .admin-page main > a:first-child { display: inline-block; padding-block: .6rem; }
-  .account-access-table { font-size: .92rem; }
+  .account-access-table { font-size: .85rem; overflow-wrap: normal; }
+  .account-access-table :is(th, td) { padding-inline: .15rem; }
+  #admin-controls :is(#account-apps, #paused-apps) { padding-inline: 0; border: 0; }
   #layout-manager .layout-publish > button { flex: 1 1 auto; }
 }

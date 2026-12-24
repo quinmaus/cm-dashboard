@@ -36,7 +36,7 @@ function spaceSpaces_(records) {
 
 function spacePrefs_(store, email) {
   return { invitations: true, assignments: true, polls: true,
-    ...JSON.parse(store.getProperty("preferences." + emailDigest_(email)) || "{}") };
+    ...JSON.parse(deviceRead_(store, "preferences." + emailDigest_(email)) || "{}") };
 }
 
 function spaceOverview_(store, email) {
@@ -86,7 +86,7 @@ function spaceRequest_(claims, action, value = {}) {
     const { invitations, assignments, polls = true } = value;
     if ([invitations, assignments, polls].some(setting => typeof setting !== "boolean")) throw new Error("Choose notification preferences.");
     const preferences = { invitations, assignments, polls };
-    store.setProperty("preferences." + emailDigest_(email), JSON.stringify(preferences));
+    deviceSave_(store, "preferences." + emailDigest_(email), JSON.stringify(preferences), "{}");
     return { preferences };
   }
 

@@ -271,7 +271,8 @@ async function init() {
   } catch (error) {
     if (pollId) forgetSession();
     else {
-      cmSession.clear();
+      // Clearing signs out of every app, which a turned off Schedule shouldn't do.
+      if (!error.turnedOff) cmSession.clear();
       status(error.message);
     }
   }

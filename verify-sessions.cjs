@@ -1100,10 +1100,78 @@ assert.match(designerCall(mixed,"layout").error,/only review/);
 assert.equal(admin("list").accounts.find(account=>account.email===mixEmail).mix,undefined);
 console.log("Passed: layout publishing by the owner and layout managers only, validation, undo and signed-out reading.");
 for (const folder of fs.readdirSync(".").filter(name => fs.existsSync(name + "/appearance.js") && name !== "docs")) {
-  for (const file of ["appearance.js", "appearance.css"]) {
+  for (const file of ["appearance.js", "appearance.css", "session.js"]) {
     assert.equal(fs.readFileSync(folder + "/" + file, "utf8"), fs.readFileSync("docs/" + file, "utf8"), "Copy docs/" + file + " to " + folder);
   }
 }
+const phoneSize = file => fs.readFileSync(file, "utf8").match(/const phone = matchMedia\((".*?")\);/)[1];
+assert.equal(phoneSize("docs/session.js"), phoneSize("docs/appearance.js"));
+// Phones and computers keep separate settings.
+const deviceEmail = "device-user@example.com";
+const deviceLogin = signIn(deviceEmail, "login").token;
+const deviceCal = signIn(deviceEmail, "cal").token;
+const device = (phone, action, value, app = "login") =>
+  call({ app, token: app === "cal" ? deviceCal : deviceLogin, action, value, phone });
+const access = phone => device(phone, "theme-get").appAccess.cal;
+assert.deepEqual(admin("pause", { apps: ["cal"] }), {});
+assert.deepEqual([access(false), access(true)], [false, false]);
+assert.equal(device(true, "account", undefined, "cal").error, "This app is temporarily unavailable.");
+assert.deepEqual(admin("pause", { apps: [], phoneApps: ["cal"] }), {});
+assert.deepEqual([access(false), access(true)], [true, false]);
+assert.deepEqual([admin("list").paused, admin("list").pausedPhone], [[], ["cal"]]);
+assert.match(device(true, "account", undefined, "cal").error, /turned off on phones.*use it on a computer/);
+assert.equal(device(true, "account", undefined, "cal").turnedOff, true);
+assert.equal(device(false, "account", undefined, "cal").email, deviceEmail);
+// An older Administration page changes computers only, once phones have their own list.
+admin("pause", { apps: ["files"] });
+assert.deepEqual(admin("list").pausedPhone, ["cal"]);
+// A token from a phone still counts as one for services that don't say.
+admin("pause", { apps: [], phoneApps: [] });
+const phoneTicket = context.issueTicket_(deviceEmail, "cal", state);
+const phoneCal = call({ token: phoneTicket, app: "cal", action: "exchange", verifier, phone: true }).token;
+admin("pause", { apps: [], phoneApps: ["cal"] });
+assert.match(call({ token: phoneCal, app: "cal", action: "account" }).error, /phones/);
+assert.equal(call({ token: phoneCal, app: "cal", action: "account", phone: false }).email, deviceEmail);
+admin("pause", { apps: [], phoneApps: [] });
+// Restrictions for one person.
+admin("access", { email: deviceEmail, banned: false, apps: ["cal"] });
+assert.deepEqual([access(false), access(true)], [false, false]);
+admin("access", { email: deviceEmail, banned: false, apps: ["cal"], phoneApps: [] });
+assert.deepEqual([access(false), access(true)], [false, true]);
+const deviceLog = admin("audit").entries.find(entry => entry.target === deviceEmail && entry.details.restrictedPhone).details;
+assert.deepEqual([deviceLog.restrictedComputer, deviceLog.restrictedPhone, deviceLog.restricted], [["cal"], [], undefined]);
+admin("access", { email: deviceEmail, banned: false, apps: [], phoneApps: [] });
+// Up to two apps on each for Level 2, who can still save around what the owner turned off.
+const deviceAdmin = "device-admin@example.com";
+admin("role", { email: deviceAdmin, level: 2 });
+const deviceAdminToken = signIn(deviceAdmin, "login").token;
+const pauseAs = value => call({ app: "login", token: deviceAdminToken, action: "platform-admin-pause", value });
+assert.match(pauseAs({ apps: [], phoneApps: ["cal", "files", "email"] }).error, /up to two/);
+admin("pause", { apps: [], phoneApps: ["cal", "files", "email"] });
+assert.deepEqual(pauseAs({ apps: ["money"], phoneApps: ["cal", "files", "email"] }), {});
+assert.match(pauseAs({ apps: ["money"], phoneApps: ["cal", "files", "email", "home"] }).error, /up to two/);
+admin("pause", { apps: [], phoneApps: [] });
+// All of CM Apps.
+assert.match(admin("maintenance", { disabled: true, device: "tablet" }).error, /computers or phones/);
+admin("maintenance", { disabled: true, device: "phone" });
+assert.match(device(true, "theme-get").error, /CM Apps is turned off on phones/);
+assert.equal(device(false, "theme-get").error, undefined);
+assert.deepEqual([admin("list").maintenance, admin("list").maintenancePhone], [false, true]);
+admin("maintenance", { disabled: true });
+assert.equal(device(false, "theme-get").error, "CM Apps is temporarily disabled.");
+admin("maintenance", { disabled: false });
+assert.equal(device(true, "theme-get").error, undefined);
+// Personal settings: saving on one device never changes the other.
+device(false, "theme-save", { theme: "dark" });
+assert.deepEqual([device(false, "theme-get").theme, device(true, "theme-get").theme], ["dark", "light"]);
+device(true, "theme-save", { theme: "dark" });
+device(false, "theme-save", { theme: "light" });
+assert.deepEqual([device(false, "theme-get").theme, device(true, "theme-get").theme], ["light", "dark"]);
+device(true, "spaces-preferences", { invitations: false, assignments: true, polls: true });
+assert.deepEqual([false, true].map(phone => device(phone, "spaces-list").preferences.invitations), [true, false]);
+device(false, "everyday-preferences", { showBillTitles: true });
+assert.deepEqual([false, true].map(phone => device(phone, "everyday-list").preferences.showBillTitles), [true, false]);
+console.log("Passed: separate phone and computer settings for apps, restrictions, availability and preferences.");
 // Shared sign-in service (auth/worker.js): signed requests only, no wider access than a normal sign-in.
 const authKey = crypto.randomBytes(32).toString("hex");
 const assertion = (claims, key = authKey) => {

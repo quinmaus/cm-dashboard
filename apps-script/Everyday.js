@@ -70,7 +70,7 @@ function everydayRequest_(claims, action, value = {}, only) {
   if (action === "everyday-preferences") {
     platformAccess_(claims.email, "money", claims);
     if (typeof value.showBillTitles !== "boolean") throw new Error("Choose how to display bill reminders.");
-    store.setProperty(settingsKey, JSON.stringify({ showBillTitles: value.showBillTitles }));
+    deviceSave_(store, settingsKey, JSON.stringify({ showBillTitles: value.showBillTitles }), '{"showBillTitles":false}');
     return { showBillTitles: value.showBillTitles };
   }
   if (action === "everyday-list") {
@@ -82,7 +82,7 @@ function everydayRequest_(claims, action, value = {}, only) {
     else if (!access.money && !access.home) platformAccess_(claims.email, "money", claims);
     const records = Object.entries(store.getProperties()).filter(([key]) => key.startsWith(prefix))
       .map(([, json]) => JSON.parse(json)).filter(item => item.type !== "grocery-transfer" && access[everydayApp_(item.type)]);
-    const preferences = access.money ? JSON.parse(store.getProperty(settingsKey) || '{"showBillTitles":false}') : {};
+    const preferences = access.money ? JSON.parse(deviceRead_(store, settingsKey) || '{"showBillTitles":false}') : {};
     return { items: records, preferences, today: planningDay_(), tasks: access.home && platformCanUse_(claims.email, "checklist", claims)
       ? readChecklist_(store, checklistKey_(claims.email)) : [] };
   }

@@ -161,3 +161,6 @@
 @media (orientation: landscape) and (pointer: coarse) and (max-height: 500px) {
   :root[data-menu-open] .site-header .site-links { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* This app is turned off on this kind of device. */
+:root[data-turned-off] :is(#sign-in, #access a) { display: none !important; }

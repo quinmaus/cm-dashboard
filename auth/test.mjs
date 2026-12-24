@@ -44,7 +44,7 @@ const mf = new Miniflare({modules: true, scriptPath: "auth/worker.js", compatibi
   durableObjects: {VAULTS: {className: "Vault", useSQLite: true}}, outboundService: outbound});
 
 const folders = {login: "docs", cal: "calendar-pages", email: "email-pages", checklist: "checklist-pages",
-  messaging: "messaging-pages", document: "document-pages/dist"};
+  messaging: "messaging-pages", schedule: "schedule-pages", document: "document-pages/dist"};
 const types = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".wasm": "application/wasm"};
 const gmailTokens = [];
 async function serve(req, res) {
@@ -244,6 +244,66 @@ try {
   const elsewhere = await open(ended, "https://signin.charlesmaus.com/start?app=email&return=" + encodeURIComponent("https://evil.example/"));
   assert.equal(elsewhere.url(), site("email"));
   console.log("Passed: account mix-ups and outside return addresses are refused.");
+
+  // The owner turns apps off on phones in Administration, and computers keep them.
+  const signIn = async (where, address) => {
+    const page = await open(where, site("login"));
+    google.email = address;
+    await page.locator("#sign-in").click();
+    await page.locator("#sign-out").waitFor({state: "attached"});
+    return page;
+  };
+  const computer = await fresh();
+  await (await signIn(computer, "owner@example.com")).close();
+  const adminPage = await open(computer, site("login") + "admin.html#app-availability");
+  for (const name of ["Document", "Schedule"]) await adminPage.getByLabel("Turn off " + name + " on phones").check();
+  if (process.env.SHOTS) await adminPage.screenshot({path: process.env.SHOTS + "/admin-apps.png", fullPage: true});
+  await adminPage.getByRole("button", {name: "Save availability"}).click();
+  await adminPage.getByText("Changes saved.").waitFor();
+  const phone = await browser.newContext({ignoreHTTPSErrors: true, viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, deviceScaleFactor: 2});
+  phone.setDefaultTimeout(15000);
+  const phoneHome = await signIn(phone, "owner@example.com");
+  await phoneHome.locator('[data-app-link="email"]').waitFor({state: "attached"});
+  assert.equal(await phoneHome.locator('[data-app-link="document"]').count(), 0);
+  await phoneHome.getByRole("button", {name: "Menu"}).click();
+  if (process.env.SHOTS) await phoneHome.screenshot({path: process.env.SHOTS + "/phone-menu.png"});
+  for (const name of ["document", "schedule"]) {
+    const page = await open(phone, site(name));
+    await page.getByText("This app is turned off on phones. You can still use it on a computer.").first().waitFor();
+    assert.equal(await page.locator("#sign-in").isVisible(), false);
+    if (process.env.SHOTS) await page.screenshot({path: process.env.SHOTS + "/phone-" + name + ".png"});
+  }
+  // Appearance on the phone leaves the computer alone, and the closed app didn't sign the phone out.
+  await phoneHome.getByLabel("Appearance").selectOption("dark");
+  await phoneHome.locator('html[data-theme="dark"]').waitFor();
+  await phoneHome.reload();
+  await phoneHome.locator('html[data-theme="dark"]').waitFor();
+  const computerHome = await open(computer, site("login"));
+  await computerHome.locator('[data-app-link="document"]').waitFor();
+  assert.equal(await computerHome.locator("html").getAttribute("data-theme"), "light");
+  await (await open(computer, site("document"))).locator("#root").waitFor();
+  // One person's restrictions, and all of CM Apps, on phones only.
+  await adminPage.locator("#admin-action").selectOption("user-accounts");
+  await adminPage.locator("#user-accounts [name=email]").fill(email);
+  await adminPage.getByLabel("Temporarily restrict Calendar on phones").check();
+  if (process.env.SHOTS) await adminPage.screenshot({path: process.env.SHOTS + "/admin-user.png", fullPage: true});
+  await adminPage.getByRole("button", {name: "Save user access"}).click();
+  await adminPage.getByText("Changes saved.").waitFor();
+  assert.equal(await adminPage.getByLabel("Temporarily restrict Calendar on phones").isChecked(), true);
+  assert.equal(await adminPage.getByLabel("Temporarily restrict Calendar on computers").isChecked(), false);
+  await adminPage.locator("#admin-action").selectOption("system-availability");
+  adminPage.once("dialog", dialog => dialog.accept());
+  await adminPage.getByRole("button", {name: "Temporarily disable CM Apps on phones"}).click();
+  await adminPage.getByRole("button", {name: "Re-enable CM Apps on phones"}).waitFor();
+  if (process.env.SHOTS) await adminPage.screenshot({path: process.env.SHOTS + "/admin-system.png", fullPage: true});
+  await adminPage.setViewportSize({width: 390, height: 844});
+  for (const action of ["app-availability", "user-accounts"]) {
+    await adminPage.locator("#admin-action").selectOption(action);
+    assert.ok(await adminPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), action + " fits a phone");
+    assert.ok(await adminPage.locator("#" + action + " table").evaluate(table => table.offsetWidth <= table.parentElement.clientWidth), action + " table fits");
+    if (process.env.SHOTS) await adminPage.screenshot({path: process.env.SHOTS + "/small-" + action + ".png", fullPage: true});
+  }
+  console.log("Passed: apps, restrictions and Appearance are separate for phones and computers.");
 } finally {
   await browser.close();
   server.close();

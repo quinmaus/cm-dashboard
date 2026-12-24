@@ -88,6 +88,18 @@ the Calendar, Checklist and Messaging repositories. A new movable section needs 
 
 Publish the session API first, then the frontends. Older frontends ignore the design.
 
+## Phone and computer settings
+
+Phones and computers keep separate settings: which apps are off, each person's restricted apps,
+whether all of CM Apps is off, Appearance, notification preferences and bill names on Today. Phone
+values are stored beside the computer ones with `.phone` on the end (`restrictedPhone` in an
+account), and phones use the computer value until they have one. `docs/session.js` tells the
+session API and the sign-in service which kind of device it is, using the same size as Layout
+manager. The browser reports this itself, so only turning something off on both truly blocks it.
+Bans, invitations, administrator levels and sign-outs always cover both.
+
+Release: the sign-in service (`auth/`), then the session API, then the frontends.
+
 ## Phones
 
 On phones, `docs/appearance.js` and `docs/appearance.css` turn the menu into a bar with Quick

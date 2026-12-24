@@ -13,6 +13,30 @@ const PLATFORM_MIX = -3;
 const PLATFORM_SPECIALTIES = [PLATFORM_INVITATION_REVIEWER, PLATFORM_LAYOUT_MANAGER];
 const PLATFORM_INVITABLE = Object.fromEntries(PLATFORM_APPS.filter(app => app !== "search").map(app => [app, app + "Invited"]));
 
+// Phones and computers keep separate settings. doPost sets this from what the browser reports, so it
+// is a convenience, not a lock: only something turned off on both can't be opened another way.
+let platformPhone_ = false;
+
+// The phone value is stored beside the computer one. Until there is one, phones use the computer's.
+function deviceRead_(store, key, phone = platformPhone_) {
+  return (phone && store.getProperty(key + ".phone")) || store.getProperty(key);
+}
+
+// Saves a person's setting for the device they are using, and leaves the other device as it was.
+function deviceSave_(store, key, value, original) {
+  if (platformPhone_) store.setProperty(key + ".phone", value);
+  else store.setProperties({ [key]: value, [key + ".phone"]: deviceRead_(store, key, true) || original });
+}
+
+const platformRestricted_ = (account, phone = platformPhone_) => (phone && account.restrictedPhone) || account.restricted || [];
+const platformDeviceNames_ = phone => phone ? ["phones", "computer"] : ["computers", "phone"];
+
+// One log entry when phones and computers match, and one for each when they differ.
+function platformDeviceLog_(name, computer, phone) {
+  return [...computer].sort().join() === [...phone].sort().join() ? { [name]: computer }
+    : { [name + "Computer"]: computer, [name + "Phone"]: phone };
+}
+
 function platformRequestKey_(email, app) {
   return PLATFORM_REQUEST_PREFIX + emailDigest_(email.toLowerCase()) + "." + app;
 }
@@ -170,12 +194,21 @@ function platformUserKey_(email) {
 // Checks the sitewide switches, which also apply to people without an account.
 function platformAvailable_(app, recovery) {
   const store = PropertiesService.getScriptProperties();
-  if (store.getProperty(PLATFORM_MAINTENANCE_KEY) === "true" && !recovery?.()) {
-    throw new Error("CM Apps is temporarily disabled.");
+  const [here, other] = platformDeviceNames_(platformPhone_);
+  const stop = (name, everywhere, both) => {
+    throw Object.assign(new Error(both ? everywhere : name + " is turned off on " + here + ". You can still use it on a " + other + "."),
+      { turnedOff: true });
+  };
+  const disabled = phone => deviceRead_(store, PLATFORM_MAINTENANCE_KEY, phone) === "true";
+  if (disabled(platformPhone_) && !recovery?.()) {
+    stop("CM Apps", "CM Apps is temporarily disabled.", disabled(!platformPhone_));
   }
-  if (JSON.parse(store.getProperty(PLATFORM_PAUSED_KEY) || "[]").includes(app)) {
-    throw new Error("This app is temporarily unavailable.");
-  }
+  const paused = phone => platformPaused_(store, phone).includes(app);
+  if (paused(platformPhone_)) stop("This app", "This app is temporarily unavailable.", paused(!platformPhone_));
+}
+
+function platformPaused_(store, phone) {
+  return JSON.parse(deviceRead_(store, PLATFORM_PAUSED_KEY, phone) || "[]");
 }
 
 function platformAccess_(email, app, claims, action, includeRestricted = false) {
@@ -185,7 +218,7 @@ function platformAccess_(email, app, claims, action, includeRestricted = false) 
   if (claims && claims.generation !== policy.generation) throw new Error("Sign in again.");
   platformAvailable_(app, () => app === "login" && platformAdminLevel_(email) >= 3 &&
     (!claims || action === "account" || action === "signout" || action?.startsWith("platform-admin-")));
-  if (!includeRestricted && policy.restricted?.includes(app)) throw new Error("Your access to this app is temporarily restricted.");
+  if (!includeRestricted && platformRestricted_(policy).includes(app)) throw new Error("Your access to this app is temporarily restricted.");
   if (app === "search" && !platformSearchEligible_(email, claims)) {
     throw new Error("Search unlocks when you have access to at least three apps.");
   }
@@ -249,8 +282,8 @@ function platformAdmin_(actor, action, value = {}) {
     const reviewer = specialties.includes(PLATFORM_INVITATION_REVIEWER);
     const layoutManager = specialties.includes(PLATFORM_LAYOUT_MANAGER);
     if (!level) throw new Error("Administrator access is required.");
-    const maintenance = store.getProperty(PLATFORM_MAINTENANCE_KEY) === "true";
-    if (maintenance && level < 3) throw new Error("CM Apps is temporarily disabled.");
+    const maintenance = phone => deviceRead_(store, PLATFORM_MAINTENANCE_KEY, phone) === "true";
+    if (maintenance(platformPhone_) && level < 3) throw new Error("CM Apps is temporarily disabled.");
     if (level < 0 && action !== "platform-admin-list" && !(reviewer && action === "platform-admin-invite-request") &&
         !(layoutManager && action.startsWith("platform-admin-layout"))) {
       throw new Error(level === PLATFORM_MIX ? "Your administrator level can’t do this." : reviewer
@@ -263,8 +296,11 @@ function platformAdmin_(actor, action, value = {}) {
     if (action === "platform-admin-maintenance") {
       if (level < 3) throw new Error("Level 3 administrator access is required.");
       if (typeof value.disabled !== "boolean") throw new Error("Choose a valid system status.");
-      store.setProperties({ [PLATFORM_MAINTENANCE_KEY]: String(value.disabled),
-        ...platformAuditEntry_(actor, value.disabled ? "Disabled CM Apps" : "Re-enabled CM Apps") });
+      if (![undefined, "computer", "phone"].includes(value.device)) throw new Error("Choose computers or phones.");
+      const next = phone => String(value.device === (phone ? "computer" : "phone") ? maintenance(phone) : value.disabled);
+      store.setProperties({ [PLATFORM_MAINTENANCE_KEY]: next(false), [PLATFORM_MAINTENANCE_KEY + ".phone"]: next(true),
+        ...platformAuditEntry_(actor, (value.disabled ? "Disabled CM Apps" : "Re-enabled CM Apps") +
+          (value.device ? " on " + value.device + "s" : "")) });
       return {};
     }
     if (action.startsWith("platform-admin-layout")) {
@@ -312,20 +348,31 @@ function platformAdmin_(actor, action, value = {}) {
         }
       }
       store.setProperties(platformAuditEntry_(actor, "Opened user management"));
-      return { owner, level, maintenance,
+      return { owner, level, maintenance: maintenance(false), maintenancePhone: maintenance(true),
         invitationRequests,
         accounts: [...accounts.values()].filter(account => !checklistIsAdmin_(account.email))
         .map(({ generation, ...account }) => ({ ...account, adminLevel: platformAccountLevel_(account),
           searchEligible: platformSearchEligible_(account.email), rejectedApps: platformRejectedApps_(records, account.email) }))
-        .sort((a, b) => a.email.localeCompare(b.email)), paused: JSON.parse(store.getProperty(PLATFORM_PAUSED_KEY) || "[]") };
+        .sort((a, b) => a.email.localeCompare(b.email)), paused: platformPaused_(store, false),
+        pausedPhone: platformPaused_(store, true) };
     }
     if (action === "platform-admin-pause") {
       if (level < 2) throw new Error("Level 2 administrator access is required.");
+      const previous = platformPaused_(store, false);
+      const previousPhone = platformPaused_(store, true);
       const paused = platformValidateApps_(value.apps);
-      if (!owner && paused.length > 2) throw new Error("You can disable up to two apps at a time.");
-      const previous = JSON.parse(store.getProperty(PLATFORM_PAUSED_KEY) || "[]");
+      // An Administration page left open from before phones had their own list sends only one.
+      const pausedPhone = value.phoneApps !== undefined ? platformValidateApps_(value.phoneApps)
+        : store.getProperty(PLATFORM_PAUSED_KEY + ".phone") ? previousPhone : null;
+      // The owner can turn off more, and other administrators can save around those.
+      const tooMany = (next, before) => next.length > 2 && next.some(app => !before.includes(app));
+      if (!owner && (tooMany(paused, previous) || tooMany(pausedPhone || [], previousPhone))) {
+        throw new Error("You can disable up to two apps at a time on computers, and up to two on phones.");
+      }
       store.setProperties({ [PLATFORM_PAUSED_KEY]: JSON.stringify(paused),
-        ...platformAuditEntry_(actor, "Changed app availability", "", { previous, paused }) });
+        ...(pausedPhone && { [PLATFORM_PAUSED_KEY + ".phone"]: JSON.stringify(pausedPhone) }),
+        ...platformAuditEntry_(actor, "Changed app availability", "",
+          { ...platformDeviceLog_("previous", previous, previousPhone), ...platformDeviceLog_("paused", paused, pausedPhone || paused) }) });
       return {};
     }
     if (action === "platform-admin-clear-all-rejections") {
@@ -401,10 +448,12 @@ function platformAdmin_(actor, action, value = {}) {
       if (!owner && value.banned !== Boolean(account.banned)) throw new Error("Only the owner can ban or unban users.");
       const invites = platformUpdateInvites_(account, value, level);
       account.restricted = platformValidateApps_(value.apps);
+      if (value.phoneApps !== undefined) account.restrictedPhone = platformValidateApps_(value.phoneApps);
       if (value.banned && !account.banned) account.generation = Utilities.getUuid();
       account.banned = value.banned;
       store.setProperties({ [key]: JSON.stringify(account), ...platformInvitationUpdates_(store, account, invites), ...platformAuditEntry_(actor, "Changed user access", account.email, {
-        banned: account.banned, restricted: account.restricted, ...invites
+        banned: account.banned,
+        ...platformDeviceLog_("restricted", platformRestricted_(account, false), platformRestricted_(account, true)), ...invites
       }) });
     } else if (action === "platform-admin-delete") {
       if (!owner) throw new Error("Only the owner can delete users.");
@@ -452,7 +501,8 @@ function platformAutoInvite_(store, actor, emails, app, details = {}) {
     if (checklistIsAdmin_(email)) continue;
     const key = platformUserKey_(email);
     const account = JSON.parse(store.getProperty(key) || JSON.stringify({ email }));
-    if (account[field] || account.banned || account.deleted || account.restricted?.includes(app)) continue;
+    if (account[field] || account.banned || account.deleted ||
+        [false, true].every(phone => platformRestricted_(account, phone).includes(app))) continue;
     const requestKey = platformRequestKey_(email, app);
     const request = JSON.parse(store.getProperty(requestKey) || "null");
     // Only an administrator removing an invitation leaves a blank status with no app name.
@@ -551,9 +601,10 @@ function platformDeletePrivateData_(store, email) {
   const normalized = email.toLowerCase();
   const addresses = [...new Set([email, normalized])];
   const exact = addresses.flatMap(address => [checklistKey_(address), checklistActivityKey_(address), inboxKey_(address),
-    "messaging.session." + emailDigest_(address), "preferences." + emailDigest_(address)]);
+    "messaging.session." + emailDigest_(address), "preferences." + emailDigest_(address), "preferences." + emailDigest_(address) + ".phone"]);
   const prefixes = addresses.flatMap(address => [calendarPrefix_(address), "messaging.poll." + emailDigest_(address) + "."]);
-  exact.push("theme." + emailDigest_(normalized), "motivation." + emailDigest_(normalized));
+  exact.push(...["theme.", "money-preferences."].flatMap(name =>
+    [name + emailDigest_(normalized), name + emailDigest_(normalized) + ".phone"]), "motivation." + emailDigest_(normalized));
   prefixes.push("motivation." + emailDigest_(normalized) + ".tasks.");
   exact.push(...Object.keys(PLATFORM_INVITABLE).map(app => platformRequestKey_(email, app)));
   prefixes.push(inventoryPrefix_(email));

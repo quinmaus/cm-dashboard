@@ -14,7 +14,9 @@ let owner = false;
 let reviewer = false;
 let layoutManager = false;
 let level = 0;
-let maintenance = false;
+// Whether all of CM Apps is off, for each kind of device.
+const devices = { computer: "computers", phone: "phones" };
+let maintenance = { computer: false, phone: false };
 let auditCursor;
 let signedInEmail = "";
 const roleName = value => value === -1 ? "Invitation reviewer" : value === -2 ? "Layout manager" : value === -3 ? "Mix" : "Level " + value;
@@ -34,15 +36,15 @@ const levelPermissions = [
   { level: 1, title: "Level 1", adds: [
     "Open user accounts and see their app access",
     "See pending invitation requests",
-    "Temporarily restrict or restore a person’s access to apps",
+    "Temporarily restrict or restore a person’s access to apps, on computers, phones or both",
     "Sign a person out of every device (revoke sessions)"] },
   { level: 2, title: "Level 2", adds: [
     "Invite people to apps",
     "Approve or decline invitation requests",
-    "Temporarily disable up to two apps for everyone"] },
+    "Temporarily disable up to two apps for everyone on computers, and up to two on phones"] },
   { level: 3, title: "Level 3", adds: [
     "Remove a person’s app invitations",
-    "Temporarily disable or re-enable all of CM Apps",
+    "Temporarily disable or re-enable all of CM Apps, on computers, phones or both",
     "Keep using Administration while CM Apps is disabled",
     "Clear a person’s invitation rejections so they can request again"] },
   { level: 4, title: "Level 4", adds: [
@@ -114,6 +116,10 @@ const actions = [
   { id: "admin-levels", title: "See what each level can do", allowed: () => level >= 4 }
 ];
 const actionSelect = byId("admin-action");
+const systemControls = {
+  computer: { status: byId("system-status"), toggle: byId("system-toggle") },
+  phone: { status: byId("system-status-phone"), toggle: byId("system-toggle-phone") }
+};
 
 function showAction() {
   for (const { id } of actions) byId(id).hidden = id !== actionSelect.value;
@@ -155,48 +161,56 @@ function showRoleRestriction() {
 }
 
 const appRows = new Map();
-for (const [app, title] of Object.entries(apps)) {
-  const label = document.createElement("label");
-  const pause = document.createElement("input");
-  pause.type = "checkbox";
-  pause.value = app;
-  label.append(pause, " " + title);
-  const item = document.createElement("div");
-  item.append(label);
-  byId("paused-apps").append(item);
-
-  const row = document.createElement("tr");
+const pausedRows = new Map();
+// One checkbox for computers and one for phones.
+function deviceCells(name) {
+  const inputs = {}, cells = [];
+  for (const [device, title] of Object.entries(devices)) {
+    const cell = document.createElement("td");
+    inputs[device] = Object.assign(document.createElement("input"), { type: "checkbox" });
+    inputs[device].setAttribute("aria-label", name + " on " + title);
+    cell.append(inputs[device]);
+    cells.push(cell);
+  }
+  return { inputs, cells };
+}
+function appHeading(title) {
   const name = document.createElement("th");
   name.scope = "row";
   name.textContent = title;
+  return name;
+}
+for (const [app, title] of Object.entries(apps)) {
+  const paused = deviceCells("Turn off " + title);
+  const pausedRow = document.createElement("tr");
+  pausedRow.append(appHeading(title), ...paused.cells);
+  byId("paused-app-rows").append(pausedRow);
+  pausedRows.set(app, paused.inputs);
+
+  const row = document.createElement("tr");
   const invitation = document.createElement("td");
-  const restrictedCell = document.createElement("td");
-  const restricted = document.createElement("input");
-  restricted.type = "checkbox";
-  restricted.setAttribute("aria-label", "Temporarily restrict " + title);
-  restrictedCell.append(restricted);
+  const { inputs: restricted, cells } = deviceCells("Temporarily restrict " + title);
   const invited = app === "search" ? null : document.createElement("input");
   if (invited) {
     invited.type = "checkbox";
     invited.setAttribute("aria-label", "Invite to " + title);
     invitation.append(invited);
   } else invitation.textContent = "Automatic";
-  row.append(name, invitation, restrictedCell);
+  row.append(appHeading(title), invitation, ...cells);
   byId("account-app-rows").append(row);
   appRows.set(app, { invited, restricted });
 }
 
-const appInputs = group => [...byId(group).querySelectorAll("input")];
-const readApps = group => appInputs(group).filter(input => input.checked).map(input => input.value);
-function showApps(group, selected) {
-  for (const input of appInputs(group)) input.checked = selected.includes(input.value);
-}
+const pausedOn = device => [...pausedRows].filter(([, inputs]) => inputs[device].checked).map(([app]) => app);
 
 function showAccount() {
   const account = accounts.find(user => user.email.toLowerCase() === email.value.trim().toLowerCase());
   const restriction = accountRestriction(email.value);
   for (const [app, { invited, restricted }] of appRows) {
-    restricted.checked = Boolean(account?.restricted?.includes(app));
+    const everywhere = account?.restricted || [];
+    restricted.computer.checked = everywhere.includes(app);
+    // Without their own list, phones have the same restrictions as computers.
+    restricted.phone.checked = (account?.restrictedPhone || everywhere).includes(app);
     if (invited) {
       invited.checked = Boolean(account?.[app + "Invited"]);
       invited.disabled = level < (invited.checked ? 3 : 2);
@@ -226,7 +240,7 @@ async function refresh() {
     "Signed in as " + (role === -3 ? mixName(mySpecialties()) : roleName(role)) + (role < 0 ? "" : " administrator");
   byId("signed-in-role").hidden = false;
   showPermissions(role);
-  maintenance = data.maintenance;
+  maintenance = { computer: data.maintenance, phone: data.maintenancePhone ?? data.maintenance };
   accounts = data.accounts || [];
   const requests = data.invitationRequests || [];
   const requestList = byId("invitation-request-list");
@@ -272,12 +286,18 @@ async function refresh() {
     option.value = account.email;
     return option;
   }));
-  showApps("paused-apps", data.paused || []);
+  const paused = { computer: data.paused || [], phone: data.pausedPhone || data.paused || [] };
+  for (const [app, inputs] of pausedRows) {
+    for (const device of Object.keys(devices)) inputs[device].checked = paused[device].includes(app);
+  }
   showAccount();
   showRoleRestriction();
   showActions(requests.length);
-  byId("system-toggle").textContent = maintenance ? "Re-enable CM Apps" : "Temporarily disable CM Apps";
-  byId("system-status").textContent = maintenance ? "CM Apps is temporarily disabled." : "CM Apps is available.";
+  for (const [device, { status, toggle }] of Object.entries(systemControls)) {
+    const title = devices[device];
+    toggle.textContent = (maintenance[device] ? "Re-enable" : "Temporarily disable") + " CM Apps on " + title;
+    status.textContent = "CM Apps is " + (maintenance[device] ? "temporarily disabled" : "available") + " on " + title + ".";
+  }
   byId("ban-control").hidden = byId("delete-control").hidden = !owner;
   byId("clear-all-rejections").hidden = level < 4;
   for (const option of byId("administrator-level").options) {
@@ -318,6 +338,9 @@ async function refreshAudit(older = false) {
       for (const [key, value] of Object.entries(entry.details || {})) {
         const detail = document.createElement("small");
         const labels = { previous: "Previously paused", paused: "Paused", restricted: "Temporarily restricted",
+          previousComputer: "Previously paused on computers", previousPhone: "Previously paused on phones",
+          pausedComputer: "Paused on computers", pausedPhone: "Paused on phones",
+          restrictedComputer: "Restricted on computers", restrictedPhone: "Restricted on phones",
           banned: "Banned", emailInvited: "Email invite", motivationInvited: "Motivation invite",
           previousLevel: "Previous level", level: "Level", mix: "Levels in the mix", app: "App", apps: "Apps", link: "Opened a share link", cleared: "Rejections cleared" };
         detail.textContent = (labels[key] || key) + " · " + (Array.isArray(value)
@@ -389,9 +412,10 @@ actionSelect.addEventListener("change", () => {
   showAction();
 });
 email.addEventListener("input", showAccount);
-byId("system-toggle").onclick = () => {
-  if (maintenance || window.confirm("Temporarily disable CM Apps for all users? Level 3 and higher administrators can re-enable it.")) {
-    save("maintenance", { disabled: !maintenance });
+for (const [device, { toggle }] of Object.entries(systemControls)) toggle.onclick = () => {
+  if (maintenance[device] || window.confirm("Temporarily disable CM Apps on " + devices[device] +
+      " for all users? Level 3 and higher administrators can re-enable it.")) {
+    save("maintenance", { disabled: !maintenance[device], device });
   }
 };
 byId("mix-levels").append(...specialties.map(value => {
@@ -442,14 +466,15 @@ byId("audit-export").onclick = async event => {
 };
 appForm.addEventListener("submit", event => {
   event.preventDefault();
-  save("pause", { apps: readApps("paused-apps") });
+  save("pause", { apps: pausedOn("computer"), phoneApps: pausedOn("phone") });
 });
 userForm.addEventListener("submit", event => {
   event.preventDefault();
   if (byId("save-user-access").disabled) return;
-  const data = { email: email.value, banned: userForm.elements.banned.checked, apps: [] };
+  const data = { email: email.value, banned: userForm.elements.banned.checked, apps: [], phoneApps: [] };
   for (const [app, { invited, restricted }] of appRows) {
-    if (restricted.checked) data.apps.push(app);
+    if (restricted.computer.checked) data.apps.push(app);
+    if (restricted.phone.checked) data.phoneApps.push(app);
     if (invited && !invited.disabled) data[app + "Invited"] = invited.checked;
   }
   save("access", data);

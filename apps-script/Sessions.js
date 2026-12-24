@@ -51,6 +51,8 @@ function checklistKey_(email) {
 function newAppSession_(email, app, expires, parent) {
   const session = { email, app, expires };
   if (parent) session.parent = parent;
+  // Services that only have the token, such as live sharing, still follow the phone settings.
+  if (platformPhone_) session.phone = true;
   const policy = platformAccess_(email, app);
   if (policy.generation) session.generation = policy.generation;
   if (app !== "schedule" && app !== "cal" && typeof isChecklistApi_ === "function" && isChecklistApi_()) {
@@ -77,6 +79,7 @@ function sharedSignIn_(action, value) {
   if (code !== 204) throw new Error("Could not check this sign-in. Try again.");
   const payload = assertion.split(".")[0];
   const claims = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(payload)).getDataAsString());
+  platformPhone_ = claims.phone === true;
   if (claims.action !== action || !(claims.expires > Date.now()) || !claims.email) throw new Error("Sign in again.");
   // Some records are keyed by the address exactly as it was first registered.
   const email = JSON.parse(store.getProperty(platformUserKey_(claims.email)) || "{}").email || claims.email;
@@ -112,7 +115,8 @@ function doPost(event) {
     const raw = event && event.postData && event.postData.contents;
     // Notes of up to 4,000 characters and the Layout manager's two designs are longer; everything else stays under 4 KB.
     if (!raw || raw.length > 20480) throw new Error("Invalid request.");
-    const { app, token, verifier, action, value } = JSON.parse(raw);
+    const { app, token, verifier, action, value, phone } = JSON.parse(raw);
+    platformPhone_ = phone === true;
     if (raw.length > (app === "planning" ? 12288 : 4096) && action !== "platform-admin-layout-save") throw new Error("Invalid request.");
     if (!["login", "checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(app)) throw new Error("Invalid application.");
     if (typeof action !== "string") throw new Error("Invalid request.");
@@ -128,6 +132,7 @@ function doPost(event) {
     if (action === "layout-get") return sessionResponse_({ layout: layoutRead_() });
     if (app === "login" && action.startsWith("auth-")) return sessionResponse_(sharedSignIn_(action, value));
     const claims = verifySession_(token, app);
+    if (phone === undefined) platformPhone_ = claims.phone === true;
     if (action === "exchange") {
       if (!claims.state || typeof verifier !== "string" || !/^[a-f0-9]{64}$/.test(verifier)) {
         throw new Error("Start sign-in from the app again.");
@@ -163,12 +168,12 @@ function doPost(event) {
         const key = "theme." + emailDigest_(claims.email.toLowerCase());
         if (action === "theme-save") {
           if (!["light", "dark"].includes(value?.theme)) throw new Error("Choose light or dark mode.");
-          store.setProperty(key, value.theme);
+          deviceSave_(store, key, value.theme, "light");
         }
         const { appAccess, appVisibility } = platformAppAccess_(claims.email, claims);
         const emailAvailable = appAccess.email;
         const motivationAvailable = appAccess.motivation;
-        response = { theme: store.getProperty(key) || "light", emailAvailable, motivationAvailable, appAccess, appVisibility,
+        response = { theme: deviceRead_(store, key) || "light", emailAvailable, motivationAvailable, appAccess, appVisibility,
           layout: layoutRead_() };
       } else if (app === "login" && action.startsWith("platform-admin-")) {
         response = platformAdmin_(claims.email, action, value);
@@ -259,7 +264,7 @@ function doPost(event) {
       }
     }
   } catch (error) {
-    response = { error: error.message || "Something went wrong." };
+    response = { error: error.message || "Something went wrong.", ...(error.turnedOff && { turnedOff: true }) };
   }
   return sessionResponse_(response);
 }

@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Administration | CM Apps</title>
   <link rel="stylesheet" href="theme.css?v=workspace">
-  <link rel="stylesheet" href="admin.css?v=mobile">
+  <link rel="stylesheet" href="admin.css?v=devices">
   <script src="config.js" defer></script>
-  <script src="session.js?v=one-sign-in" defer></script>
-  <script src="appearance.js?v=mobile" defer></script>
+  <script src="session.js?v=devices" defer></script>
+  <script src="appearance.js?v=devices" defer></script>
   <script src="layout-manager.js?v=mobile" defer></script>
-  <script src="admin.js?v=mix" defer></script>
+  <script src="admin.js?v=devices" defer></script>
   <link rel="stylesheet" href="layout-manager.css?v=phone">
-  <link rel="stylesheet" href="appearance.css?v=mobile">
+  <link rel="stylesheet" href="appearance.css?v=devices">
 </head>
 <body class="admin-page">
   <main>
@@ -57,10 +57,19 @@
         <section id="system-availability" aria-label="CM Apps availability" hidden>
           <p id="system-status"></p>
           <button type="button" id="system-toggle"></button>
+          <p id="system-status-phone"></p>
+          <button type="button" id="system-toggle-phone"></button>
         </section>
         <section id="app-availability" aria-label="App availability" hidden>
           <form id="app-policy">
-            <fieldset id="paused-apps"><legend>Temporarily disabled apps</legend></fieldset>
+            <fieldset id="paused-apps">
+              <legend>Temporarily disabled apps</legend>
+              <table class="account-access-table">
+                <thead><tr><th scope="col" rowspan="2">App</th><th scope="colgroup" colspan="2">Off on</th></tr><tr><th scope="col">Computers</th><th scope="col">Phones</th></tr></thead>
+                <tbody id="paused-app-rows"></tbody>
+              </table>
+            </fieldset>
+            <small>Tablets count as computers, and so does a phone that asks for the desktop site. To block an app completely, turn it off on both.</small>
             <button class="primary">Save availability</button>
           </form>
         </section>
@@ -73,11 +82,11 @@
             <fieldset id="account-apps">
               <legend>App access</legend>
               <table class="account-access-table">
-                <thead><tr><th scope="col">App</th><th scope="col">Invited</th><th scope="col">Temporarily restricted</th></tr></thead>
+                <thead><tr><th scope="col" rowspan="2">App</th><th scope="col" rowspan="2">Invited</th><th scope="colgroup" colspan="2">Restricted on</th></tr><tr><th scope="col">Computers</th><th scope="col">Phones</th></tr></thead>
                 <tbody id="account-app-rows"></tbody>
               </table>
             </fieldset>
-            <small>Invitations grant full access. Clear a temporary restriction to restore access. Search unlocks with access to three apps.</small>
+            <small>Invitations grant full access. Clear a temporary restriction to restore access. To fully block an app, restrict it on both computers and phones. Search unlocks with access to three apps.</small>
             <p id="ban-control"><label><input type="checkbox" name="banned"> Ban this account</label></p>
             <div class="admin-actions">
               <button class="primary" id="save-user-access">Save user access</button>

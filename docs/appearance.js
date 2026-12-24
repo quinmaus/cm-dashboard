@@ -437,6 +437,7 @@ window.cmLayout = (() => {
     label.textContent = "Appearance ";
     const select = document.createElement("select");
     select.append(new Option("Light", "light"), new Option("Dark", "dark"));
+    select.title = "Phones and computers each keep their own choice.";
     const feedback = document.createElement("span");
     feedback.setAttribute("role", "status");
     label.append(select);
@@ -695,6 +696,7 @@ window.cmLayout = (() => {
     });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) loadAppRequests(); });
+    cmLayout.phone.addEventListener("change", sync);
     loadAppRequests();
     await sync();
   }

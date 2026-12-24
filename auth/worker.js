@@ -231,9 +231,9 @@ async function apiReply(path, app, request, env, ctx, headers) {
   if (path === "/status") return reply({signedIn: true});
   if (path === "/session") {
     return reply({signedIn: true, ...await appsScript(env, "auth-session",
-      {email: session.email, app, parent: session.sid, until: session.expires, invite: invitation(app, body?.invite)})});
+      {email: session.email, app, parent: session.sid, until: session.expires, invite: invitation(app, body?.invite), phone: body?.phone === true})});
   }
-  if (path === "/access") return reply({signedIn: true, ...await appsScript(env, "auth-access", {email: session.email})});
+  if (path === "/access") return reply({signedIn: true, ...await appsScript(env, "auth-access", {email: session.email, phone: body?.phone === true})});
   if (path === "/google") {
     const need = body?.need;
     if (!Object.hasOwn(NEEDS, need) || !NEEDS[need].apps.includes(app)) return reply({signedIn: true, error: "This app cannot use that Google permission."});

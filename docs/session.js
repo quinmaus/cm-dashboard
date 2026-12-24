@@ -6,6 +6,8 @@ window.cmSession = (() => {
   const sharedKey = "cm-apps.shared";
   const skipKey = "cm-apps.skip-shared-signin";
   const service = "https://signin.charlesmaus.com";
+  // Phones have their own settings. Keep this the same as `phone` in appearance.js.
+  const phone = matchMedia("(max-width: 640px), (pointer: coarse) and (max-height: 500px)");
   const googleTokens = new Map();
   const permissions = {
     drive: "Google Drive", calendar: "Google Calendar", send: "sending email with Gmail", mail: "Gmail"
@@ -15,11 +17,11 @@ window.cmSession = (() => {
     const response = await fetch(window.CM_SESSION_API, {
       method: "POST", credentials: "omit", referrerPolicy: "no-referrer",
       headers: { "Content-Type": "text/plain;charset=UTF-8" },
-      body: JSON.stringify({ app, token, action, value })
+      body: JSON.stringify({ app, token, action, value, phone: phone.matches })
     });
     if (!response.ok) throw new Error("Could not reach CM Apps. Try again.");
     const body = await response.json();
-    if (body.error) throw new Error(body.error);
+    if (body.error) throw Object.assign(new Error(body.error), { turnedOff: body.turnedOff });
     return body;
   }
 
@@ -41,9 +43,9 @@ window.cmSession = (() => {
     if (sessionStorage.getItem(skipKey)) return null;
     // An event invitation link also grants Calendar to whoever opens it.
     const invite = app === "cal" && new URLSearchParams(location.search).get("invite") || undefined;
-    const session = await shared("/session", { invite });
+    const session = await shared("/session", { invite, phone: phone.matches });
     if (!session.signedIn) return null;
-    if (session.error) throw new Error(session.error);
+    if (session.error) throw Object.assign(new Error(session.error), { turnedOff: session.turnedOff });
     sessionStorage.setItem(sessionKey, session.token);
     sessionStorage.setItem(sharedKey, "1");
     return session;
@@ -73,6 +75,15 @@ window.cmSession = (() => {
   }
 
   async function load() {
+    try { return await restore(); }
+    catch (error) {
+      // Signing in again can't open an app that is turned off, so appearance.css hides the button.
+      if (error.turnedOff && app !== "login") document.documentElement.dataset.turnedOff = "";
+      throw error;
+    }
+  }
+
+  async function restore() {
     if (sessionStorage.getItem(sessionKey)) {
       try {
         return await request("account");
@@ -84,7 +95,7 @@ window.cmSession = (() => {
     }
     try { return await renew(); }
     catch (error) {
-      if (app === "login") throw error;
+      if (app === "login" || error.turnedOff) throw error;
       // The app shows its own sign-in or invitation message.
       return null;
     }
@@ -102,7 +113,7 @@ window.cmSession = (() => {
 
   async function navigationAccess() {
     if (app === "login" || sessionStorage.getItem(skipKey)) return null;
-    const access = await shared("/access").catch(() => null);
+    const access = await shared("/access", { phone: phone.matches }).catch(() => null);
     return access?.appAccess ? access : null;
   }
 
