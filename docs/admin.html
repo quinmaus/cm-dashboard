@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Administration | CM Apps</title>
   <link rel="stylesheet" href="theme.css?v=workspace">
-  <link rel="stylesheet" href="admin.css?v=rejections">
+  <link rel="stylesheet" href="admin.css?v=action-panel">
   <script src="config.js" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
   <script src="appearance.js?v=presentation" defer></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="admin.js?v=rejections" defer></script>
+  <script src="admin.js?v=action-panel" defer></script>
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body class="admin-page">
@@ -20,88 +20,84 @@
     <p id="signed-in-role" hidden></p>
     <p id="admin-status" role="status">Checking administrator access…</p>
     <div id="admin-controls" hidden>
-      <section class="card admin-wide" id="my-permissions" hidden>
+      <section class="card" id="action-panel">
+        <label for="admin-action" id="admin-action-label">What would you like to do?</label>
+        <select id="admin-action"></select>
+        <section id="system-availability" aria-label="CM Apps availability" hidden>
+          <p id="system-status"></p>
+          <button type="button" id="system-toggle"></button>
+        </section>
+        <section id="app-availability" aria-label="App availability" hidden>
+          <form id="app-policy">
+            <fieldset id="paused-apps"><legend>Temporarily disabled apps</legend></fieldset>
+            <button class="primary">Save availability</button>
+          </form>
+        </section>
+        <section id="user-accounts" aria-label="User accounts" hidden>
+          <label>Account email <input form="user-policy" type="email" name="email" list="known-accounts" maxlength="254" required></label>
+          <datalist id="known-accounts"></datalist>
+          <p id="account-state" role="status"></p>
+          <p id="rejection-control" hidden><span id="rejected-apps"></span> <button type="button" id="clear-rejections">Clear rejections</button></p>
+          <form id="user-policy">
+            <fieldset id="account-apps">
+              <legend>App access</legend>
+              <table class="account-access-table">
+                <thead><tr><th scope="col">App</th><th scope="col">Invited</th><th scope="col">Temporarily restricted</th></tr></thead>
+                <tbody id="account-app-rows"></tbody>
+              </table>
+            </fieldset>
+            <small>Invitations grant full access. Clear a temporary restriction to restore access. Search unlocks with access to three apps.</small>
+            <p id="ban-control"><label><input type="checkbox" name="banned"> Ban this account</label></p>
+            <div class="admin-actions">
+              <button class="primary" id="save-user-access">Save user access</button>
+              <button type="button" id="revoke">Revoke sessions</button>
+            </div>
+            <div class="admin-delete" id="delete-control">
+              <button type="button" id="delete-account">Delete CM Apps account</button>
+              <button type="button" id="allow-recreation" hidden>Allow account recreation</button>
+              <p>Deletion blocks future sign-in and clears private CM Apps data. Shared content, Google accounts, and Seafile files are retained.</p>
+            </div>
+          </form>
+        </section>
+        <section id="invitation-requests" aria-label="Invitation requests" hidden>
+          <ul id="invitation-request-list"></ul>
+          <button type="button" id="clear-all-rejections" hidden>Clear rejections for every account</button>
+        </section>
+        <section id="admin-roles" aria-label="Administrators" hidden>
+          <ul id="administrator-list"></ul>
+          <form id="administrator-form">
+            <label>Account email <input type="email" name="email" list="known-accounts" maxlength="254" required></label>
+            <label>Level <select name="level" id="administrator-level">
+              <option value="-1">Invitation reviewer</option>
+              <option value="1">Level 1</option>
+              <option value="2">Level 2</option>
+              <option value="3">Level 3</option>
+              <option value="4">Level 4</option>
+            </select></label>
+            <p id="administrator-role-status" role="status"></p>
+            <button class="primary" id="save-administrator-level">Save administrator level</button>
+          </form>
+        </section>
+        <section id="admin-levels" aria-label="What each level can do" hidden>
+          <p>Everyone can only manage accounts below their own level, and nobody can change their own account here.</p>
+          <div id="admin-level-list" class="level-grid"></div>
+        </section>
+        <section id="admin-audit" aria-label="Administrator activity" hidden>
+          <ol id="audit-entries"></ol>
+          <button type="button" id="audit-reload">Refresh log</button>
+          <button type="button" id="audit-more" hidden>Older entries</button>
+          <button type="button" id="audit-export">Export to Google Sheets</button>
+          <p id="audit-export-status" role="status"></p>
+        </section>
+        <section id="admin-audit-exports" aria-label="Exported logs" hidden>
+          <ul id="audit-exports"></ul>
+          <button type="button" id="audit-exports-reload">Refresh exports</button>
+        </section>
+      </section>
+      <section class="card" id="my-permissions" hidden>
         <h2>Your permissions</h2>
         <p id="my-permissions-summary"></p>
         <ul id="my-permissions-list" class="permission-list"></ul>
-      </section>
-      <section class="card admin-wide" id="system-availability" hidden>
-        <h2>CM Apps availability</h2>
-        <p id="system-status"></p>
-        <button type="button" id="system-toggle"></button>
-      </section>
-      <section class="card" id="app-availability">
-        <h2>App availability</h2>
-        <form id="app-policy">
-          <fieldset id="paused-apps"><legend>Temporarily disabled apps</legend></fieldset>
-          <button class="primary">Save availability</button>
-        </form>
-      </section>
-      <section class="card" id="user-accounts">
-        <h2>User accounts</h2>
-        <label>Account email <input form="user-policy" type="email" name="email" list="known-accounts" maxlength="254" required></label>
-        <datalist id="known-accounts"></datalist>
-        <p id="account-state" role="status"></p>
-        <p id="rejection-control" hidden><span id="rejected-apps"></span> <button type="button" id="clear-rejections">Clear rejections</button></p>
-        <form id="user-policy">
-          <fieldset id="account-apps">
-            <legend>App access</legend>
-            <table class="account-access-table">
-              <thead><tr><th scope="col">App</th><th scope="col">Invited</th><th scope="col">Temporarily restricted</th></tr></thead>
-              <tbody id="account-app-rows"></tbody>
-            </table>
-          </fieldset>
-          <small>Invitations grant full access. Clear a temporary restriction to restore access. Search unlocks with access to three apps.</small>
-          <p id="ban-control"><label><input type="checkbox" name="banned"> Ban this account</label></p>
-          <div class="admin-actions">
-            <button class="primary" id="save-user-access">Save user access</button>
-            <button type="button" id="revoke">Revoke sessions</button>
-          </div>
-          <div class="admin-delete" id="delete-control">
-            <button type="button" id="delete-account">Delete CM Apps account</button>
-            <button type="button" id="allow-recreation" hidden>Allow account recreation</button>
-            <p>Deletion blocks future sign-in and clears private CM Apps data. Shared content, Google accounts, and Seafile files are retained.</p>
-          </div>
-        </form>
-      </section>
-      <section class="card" id="invitation-requests">
-        <h2>Invitation requests</h2>
-        <ul id="invitation-request-list"></ul>
-        <button type="button" id="clear-all-rejections" hidden>Clear rejections for every account</button>
-      </section>
-      <section class="card admin-wide" id="admin-roles" hidden>
-        <h2>Administrators</h2>
-        <ul id="administrator-list"></ul>
-        <form id="administrator-form">
-          <label>Account email <input type="email" name="email" list="known-accounts" maxlength="254" required></label>
-          <label>Level <select name="level" id="administrator-level">
-            <option value="-1">Invitation reviewer</option>
-            <option value="1">Level 1</option>
-            <option value="2">Level 2</option>
-            <option value="3">Level 3</option>
-            <option value="4">Level 4</option>
-          </select></label>
-          <p id="administrator-role-status" role="status"></p>
-          <button class="primary" id="save-administrator-level">Save administrator level</button>
-        </form>
-      </section>
-      <section class="card admin-wide" id="admin-levels" hidden>
-        <h2>What each level can do</h2>
-        <p>Everyone can only manage accounts below their own level, and nobody can change their own account here.</p>
-        <div id="admin-level-list" class="level-grid"></div>
-      </section>
-      <section class="card admin-wide" id="admin-audit" hidden>
-        <h2>Administrator activity</h2>
-        <ol id="audit-entries"></ol>
-        <button type="button" id="audit-reload">Refresh log</button>
-        <button type="button" id="audit-more" hidden>Older entries</button>
-        <button type="button" id="audit-export">Export to Google Sheets</button>
-        <p id="audit-export-status" role="status"></p>
-      </section>
-      <section class="card admin-wide" id="admin-audit-exports" hidden>
-        <h2>Exported logs</h2>
-        <ul id="audit-exports"></ul>
-        <button type="button" id="audit-exports-reload">Refresh exports</button>
       </section>
     </div>
   </main>

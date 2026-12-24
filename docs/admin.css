@@ -24,7 +24,40 @@ body.admin-page { display: block; }
   padding: clamp(1rem, 2.5vw, 1.75rem);
 }
 
-.admin-wide { grid-column: 1 / -1; overflow-wrap: anywhere; }
+/* One large panel, matching Today on the homepage. */
+#action-panel {
+  overflow-wrap: anywhere;
+  background: linear-gradient(115deg, #e7f1e5, #f3f6ed 72%, #f7f7ee);
+  border-color: #cbdcca;
+}
+[data-theme="dark"] #action-panel { background: var(--surface); border-color: var(--line); }
+#admin-action-label { display: none; margin: 0 0 .15rem; color: var(--accent); font-size: .92rem; font-weight: 700; }
+#action-panel.open #admin-action-label { display: block; }
+#admin-action {
+  max-width: 100%;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 400 clamp(1.45rem, 4.5vw, 3rem)/1.25 var(--display);
+  letter-spacing: -.035em;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+#admin-action option { font: 1rem/1.5 system-ui, sans-serif; letter-spacing: normal; color: var(--ink); background: var(--surface); }
+#action-panel > section {
+  margin-top: 1rem;
+  padding: clamp(.9rem, 2vw, 1.4rem);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: .9rem;
+}
+[data-theme="dark"] #action-panel > section { background: var(--page); }
+#action-panel > section > :first-child { margin-top: 0; }
+#action-panel > section > :last-child { margin-bottom: 0; }
+#paused-apps { columns: 3 13rem; }
+#paused-apps > div { break-inside: avoid; }
 #audit-entries li, #administrator-list li { margin-block: .65rem; }
 #audit-entries small { display: block; }
 
@@ -60,10 +93,6 @@ body.admin-page { display: block; }
 .admin-delete { border-top: 1px solid var(--line); padding-top: 1rem; }
 .admin-delete p { margin-top: .5rem; font-size: .9rem; }
 #delete-account:not(:disabled) { color: #8c2f2f; }
-
-@media (min-width: 48rem) {
-  #admin-controls:not([hidden]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); }
-}
 
 .permission-list { margin: .5rem 0 0; padding-left: 1.2rem; }
 .permission-list li { margin: 0 0 .55rem; }
