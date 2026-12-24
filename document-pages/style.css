@@ -49,3 +49,15 @@
 .saveState{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .liveDocument{flex:1;min-height:0;display:flex;flex-direction:column}
 .liveDocument>main{flex:1;min-height:0;position:relative;font-family:system-ui,sans-serif}
+.cmChecklist{position:relative;display:flex;align-self:center;font:14px/1.45 system-ui,sans-serif}
+.cmChecklist button{display:flex;align-items:center;gap:8px;border:0;background:transparent;color:var(--doc-text);font:inherit;font-weight:550;padding:8px 10px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.cmChecklist>button+button{padding-inline:4px}
+.cmChecklist button:hover:not(:disabled),.cmChecklist button[aria-pressed=true]{background:color-mix(in srgb,#19594a 16%,transparent)}
+.cmChecklist button:disabled{opacity:.5;cursor:default}
+.cmChecklist svg{width:17px;height:17px;flex:none}
+.cmChecklist [role=menu]{position:absolute;top:calc(100% + 4px);right:0;z-index:60;padding:6px;border:1px solid var(--doc-border);border-radius:12px;background:var(--doc-surface);box-shadow:0 8px 30px #142e2730}
+.cmChecklist [role=menu] button{width:100%}
+.cmChecklist [role=menu] b{font-weight:550}
+.cmChecklist [role=menu] svg{margin-left:auto}
+.cmChecklist .sample{min-width:64px;text-align:left}
+.cmChecklist .sample.strike span{text-decoration:line-through}

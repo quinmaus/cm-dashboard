@@ -11,6 +11,14 @@ profile. Deleting a local draft never deletes the Drive file. Disconnect
 removes the active token from the editor. It does not remove local files or
 revoke Google's grant.
 
+## Checklists
+
+Checklist (Ctrl+Shift+9) turns the selected lines into checkbox items, or back
+into normal text. Its arrow chooses whether checking an item crosses out the
+text. The choice is stored per item in the checkbox's tag. checklist.jsx writes
+real Word checkboxes, so they stay clickable in Word, but only this editor
+adds or removes the cross-out.
+
 ## Live sharing
 
 Share creates a live copy of the current Word file and opens it in this
@@ -54,7 +62,8 @@ The cm-document-router Worker serves that output on document.charlesmaus.com.
 Only router changes require redeploying deployment/wrangler-document.jsonc.
 GitHub Pages publishes docs/document-drive.html and docs/document-drive.js.
 
-Run npm ci, npm run build, then node test.mjs with Chrome installed. The test
+Run npm ci, npm run build, then node test.mjs and node test-checklist.mjs
+with Chrome installed. The test
 serves the built files inside a temporary browser context, mocks Google, and
 uses disposable local drafts. Pass the production URL as the first argument
 to check the live build. Run node test-connection.mjs to check the live

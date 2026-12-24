@@ -7,6 +7,7 @@ import "@docx-editor.dev/core/styles/editor.css";
 import {createStore, set} from "idb-keyval";
 import {createLiveSession, seedSnapshot} from "./collab.js";
 import {menu} from "./export";
+import {checklistButton} from "./checklist.jsx";
 import "./style.css";
 
 let stop, root, live, editor = React.createRef();
@@ -49,7 +50,7 @@ function LiveEditor({doc, email, bytes}) {
     {error && <div className="cmError" role="alert">{error}<button onClick={() => setError("")}>Dismiss</button></div>}
     <main>
       <DocxEditor ref={editor} document={bytes} fonts={[]} mode="edit" colorMode={theme}
-        modules={[live.module]} menu={menu}
+        modules={[live.module]} menu={menu} renderTitleBarRight={checklistButton}
         title={title} onTitleChange={value => meta.set("title", value)} />
     </main>
   </>;

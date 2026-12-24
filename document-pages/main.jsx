@@ -7,6 +7,7 @@ import {get, set, del, keys, createStore} from "idb-keyval";
 import {Cloud, CloudOff, Copy, Download, FilePlus2, FolderOpen, FileText, Upload, Trash2, X, Search, Check, RefreshCw, TriangleAlert, Unlink} from "lucide-react";
 import * as drive from "./drive";
 import {menu} from "./export";
+import {checklistButton} from "./checklist.jsx";
 import {MAX_SNAPSHOT} from "./collab.js";
 import "./style.css";
 
@@ -349,7 +350,7 @@ function App(){
         title={doc.title} onTitleChange={title=>{changeDoc({...current.current,title});changed()}}
         onChange={event=>{if(event.source!=="load" && event.source!=="refresh")changed()}}
         onSave={()=>run(async()=>{ await persist(true); if(linkedSync())await syncNow(); })} onOpen={()=>run(library)}
-        menu={menu} />
+        menu={menu} renderTitleBarRight={checklistButton} />
     </main>
     {modal && <Modal title={titles[modal]} close={close} busy={busy}>
       {modal==="library" && <>
