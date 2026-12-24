@@ -333,6 +333,20 @@ window.cmLayout = (() => {
       navigation.insertBefore(link, quickAdd);
     }
     if (quickAdd) quickAdd.hidden = !["cal", "checklist", "planning"].some(app => result.appAccess[app]);
+    if (quickAdd && !navigation.querySelector(".site-sign-out")) {
+      const signOut = document.createElement("button");
+      signOut.type = "button";
+      signOut.className = "site-sign-out";
+      signOut.textContent = "Sign out";
+      signOut.onclick = async () => {
+        signOut.disabled = true;
+        // Clearing the session also ends the shared sign-in, so carry on if this fails.
+        await cmSession.request("signout").catch(() => {});
+        cmSession.clear();
+        location.reload();
+      };
+      quickAdd.after(signOut);
+    }
     cmLayout.arrangeMenu();
   }
 

@@ -187,6 +187,26 @@ try {
   assert.equal(google.consents.length, 3);
   console.log("Passed: signing back in asks for no new permission.");
 
+  // The menu's Sign out button is under Quick Add in every app, and ends every session.
+  const menuPages = [];
+  for (const name of ["login", "cal", "checklist", "messaging", "email", "document"]) {
+    const menuPage = await open(main, site(name));
+    const signOut = menuPage.locator(".site-links .site-sign-out");
+    await signOut.waitFor();
+    const above = await menuPage.locator(".site-links .site-action").boundingBox();
+    const below = await signOut.boundingBox();
+    assert(below.y >= above.y + above.height && Math.abs(below.x - above.x) < 1 && Math.abs(below.width - above.width) < 1, name + ": Sign out is under Quick Add");
+    assert.equal(await signOut.count(), 1);
+    menuPages.push(menuPage);
+  }
+  await menuPages[0].locator(".site-sign-out").click();
+  await menuPages[0].locator("#sign-in").waitFor();
+  assert.equal(await menuPages[0].locator(".site-sign-out").count(), 0);
+  await menuPages[4].reload();
+  await menuPages[4].locator("#sign-in").waitFor();
+  assert.equal(await menuPages[4].locator(".site-sign-out").count(), 0);
+  console.log("Passed: the menu's Sign out button signs out every app and only shows while signed in.");
+
   // Declining Gmail still signs in.
   const ended = await fresh();
   google.email = "second@example.com";
@@ -196,6 +216,9 @@ try {
   await second.locator("#sign-in").click();
   await second.locator("#connect").waitFor();
   assert.equal(await second.locator("#identity").textContent(), "second@example.com");
+  // Someone without Quick Add can still sign out from the menu.
+  await second.locator(".site-sign-out").waitFor();
+  assert.equal(await second.locator(".site-links .site-action").isVisible(), false);
   google.decline = false; google.life = 200;
   const count = google.consents.length;
   await second.locator("#connect").click();

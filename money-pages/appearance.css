@@ -32,6 +32,23 @@
 [data-theme="dark"][data-app="schedule"] td { background: var(--soft); }
 [data-theme="dark"] #delete-account:not(:disabled) { color: #ffaaaa; }
 
+/* Matches the Quick Add link above it. */
+.site-links .site-sign-out {
+  min-height: 2.4rem;
+  padding: .2rem .65rem;
+  border-radius: .5rem;
+  color: var(--muted);
+  font-size: .9rem;
+  text-align: start;
+}
+.site-links .site-sign-out:hover:not(:disabled) { color: var(--accent); }
+@media (max-width: 36rem) {
+  .site-links .site-sign-out { padding-inline: .42rem; font-size: .83rem; }
+}
+@media (min-width: 64rem) {
+  .site-links .site-sign-out { min-height: 2.65rem; }
+}
+
 /* Layout manager: when a page's two panels trade places, their column widths trade too. */
 .dashboard-columns:has(> [data-layout-empty]) { grid-template-columns: minmax(0, 1fr); }
 :is(.today-grid, .dashboard-side, .dashboard-work)[data-layout-empty] { display: none; }
