@@ -147,6 +147,22 @@ function showResults() {
   grid(byId("results"), false);
 }
 
+function forgetSession() {
+  sessionStorage.removeItem("cm-apps.session");
+}
+
+// Polls can be read and answered without an account, so carry on when a sign-in has ended.
+async function pollRequest(action, value) {
+  try {
+    return await cmSession.request(action, value);
+  } catch (error) {
+    if (error.message !== "Sign in again.") throw error;
+    forgetSession();
+    byId("poll-sign-in").hidden = false;
+    return cmSession.request(action, value);
+  }
+}
+
 async function openPoll(pollId, session) {
   const storageKey = "cm-schedule.response." + pollId;
   const guest = new URLSearchParams(location.search).get("guest") || undefined;
@@ -154,11 +170,8 @@ async function openPoll(pollId, session) {
   const signIn = byId("poll-sign-in");
   signIn.hidden = Boolean(session);
   signIn.onclick = startSignIn;
-  if (!session) {
-    if (!byId("status").textContent) status("Sign in with a CM Apps account invited to Schedule to open this poll.");
-    return;
-  }
-  poll = await cmSession.request("poll-read", access);
+  poll = await pollRequest("poll-read", access);
+  status("");
   byId("poll").hidden = false;
   byId("share-message").href = "https://messaging.charlesmaus.com/?" + new URLSearchParams({ sharePoll: poll.id });
   try {
@@ -170,7 +183,7 @@ async function openPoll(pollId, session) {
   byId("title").textContent = poll.title;
   byId("zone").textContent = "All times are in " + poll.zone.replaceAll("_", " ") + ".";
   grid(byId("grid"), true);
-  byId("share-message").hidden = poll.shared;
+  byId("share-message").hidden = poll.shared || !session;
   let managed = { organizer: false };
   const confirmation = byId("confirm-slot");
   const chosen = confirmation.elements.slot;
@@ -187,6 +200,33 @@ async function openPoll(pollId, session) {
     eventLink.href = "https://cal.charlesmaus.com/?" + new URLSearchParams({ event: poll.id });
   }
   renderPoll();
+  byId("copy").onclick = event => run(event.currentTarget, async () => {
+    await navigator.clipboard.writeText(location.href);
+    status("Poll link copied.");
+  });
+  byId("refresh").onclick = event => run(event.currentTarget, async () => {
+    poll = await pollRequest("poll-read", access);
+    renderPoll();
+  });
+  vote.onsubmit = event => {
+    event.preventDefault();
+    run(event.submitter, async () => {
+      const slots = selected.map(Number).join("");
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(saved));
+      } catch {}
+      const result = await pollRequest("poll-submit", { ...access, slots, key: saved.key });
+      saved.slots = slots;
+      poll = result.poll;
+      renderPoll();
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(saved));
+        status("Availability saved.");
+      } catch {
+        status("Availability saved. This browser could not remember the response after reload.");
+      }
+    });
+  };
   if (session) {
     managed = await cmSession.request("poll-manage", { id: poll.id });
     if (managed.spaceId) {
@@ -220,44 +260,21 @@ async function openPoll(pollId, session) {
     }
     renderPoll();
   }
-  byId("copy").onclick = event => run(event.currentTarget, async () => {
-    await navigator.clipboard.writeText(location.href);
-    status("Poll link copied.");
-  });
-  byId("refresh").onclick = event => run(event.currentTarget, async () => {
-    poll = await cmSession.request("poll-read", access);
-    renderPoll();
-  });
-  vote.onsubmit = event => {
-    event.preventDefault();
-    run(event.submitter, async () => {
-      const slots = selected.map(Number).join("");
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(saved));
-      } catch {}
-      const result = await cmSession.request("poll-submit", { ...access, slots, key: saved.key });
-      saved.slots = slots;
-      poll = result.poll;
-      renderPoll();
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(saved));
-        status("Availability saved.");
-      } catch {
-        status("Availability saved. This browser could not remember the response after reload.");
-      }
-    });
-  };
 }
 
 async function init() {
+  const pollId = new URLSearchParams(location.search).get("poll");
+  if (pollId) status("Opening poll…");
   let session;
   try {
     session = await cmSession.load();
   } catch (error) {
-    cmSession.clear();
-    status(error.message);
+    if (pollId) forgetSession();
+    else {
+      cmSession.clear();
+      status(error.message);
+    }
   }
-  const pollId = new URLSearchParams(location.search).get("poll");
   if (pollId) return openPoll(pollId, session);
   setupCreate();
   const signIn = byId("sign-in");
