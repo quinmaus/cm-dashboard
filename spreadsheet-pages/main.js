@@ -137,6 +137,10 @@ async function publish(replace){
   a.href='https://docs.google.com/spreadsheets/d/'+result.id+'/edit';
   a.textContent='Open in Google Sheets';a.target='_blank';a.rel='noopener';row(a);
 }
+async function openGoogle(id){
+  const doc=await drive.openDoc(id);
+  await open({title:doc.title,data:await parse(doc.bytes),linked:doc.drive});
+}
 async function browse(){
   const dlg=panel('Google Sheets');
   const input=document.createElement('input');input.placeholder='Search by name';
@@ -146,29 +150,28 @@ async function browse(){
     if(locked||!dlg.open||!dlg.contains(input))return;
     if(!page)while(dlg.children.length>2)dlg.lastChild.remove();
     by('more')?.remove();
-    for(const file of result.files)row(button(file.name,async()=>{
-      const doc=await drive.openDoc(file.id);
-      await open({title:doc.title,data:await parse(doc.bytes),linked:doc.drive});
-    }));
+    for(const file of result.files)row(button(file.name,()=>openGoogle(file.id)));
     if(!result.files.length&&!page)info('No spreadsheets found.');
     if(result.nextPageToken){row(button('More',()=>list(result.nextPageToken)));dlg.lastChild.id='more'}
   }
   row(input,button('Search',()=>list()));await list();
 }
-function driveMenu(){
+async function driveMenu(){
+  await drive.resume();
   panel('Google Drive');
   info('Drafts save locally. Choose when to upload an Excel conversion to Google Sheets. Some advanced features may change.');
   if(!drive.connected()){
-    row(button('Connect Google Drive',async()=>{await drive.authorize();driveMenu()}));
+    row(button('Connect Google Drive',async()=>{await drive.connect();await driveMenu()}));
     return;
   }
   row(button('Save as new Google Sheet',()=>publish(false)));
   if(linked?.capabilities?.canEdit)row(button('Update original',()=>publish(true)));
   row(button('Open app spreadsheets',browse));
-  if(!drive.connected().all)row(button('Browse existing Google Sheets (full Drive access)',async()=>{
-    await drive.authorize(true);await browse();
+  row(button('Choose from Google Drive',async()=>{
+    const id=await drive.pick();
+    if(id&&!locked)await openGoogle(id);
   }));
-  row(button('Disconnect',()=>{drive.disconnect();driveMenu()}));
+  row(button('Disconnect',()=>{drive.disconnect();return driveMenu()}));
 }
 // The same editor serves local files and live shared copies. A shared copy
 // has no local file buttons: its name, people and Save local copy are in the
@@ -219,7 +222,7 @@ export async function mount(email){
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&dirty)save().catch(report)});
 }
 export function lock(){
-  locked=true;clearTimeout(timer);drive.disconnect();
+  locked=true;clearTimeout(timer);drive.lock();
   by('panel')?.close();
   graphs?.dispose();live?.dispose();
   if(book)api.disposeUnit(book.getId());

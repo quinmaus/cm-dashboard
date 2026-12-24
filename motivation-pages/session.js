@@ -3,17 +3,19 @@
 window.cmSession = (() => {
   const app = document.documentElement.dataset.app || "login";
   const sessionKey = "cm-apps.session";
-  const verifierKey = "cm-apps.verifier";
-  const returnKey = "cm-apps.return-search";
+  const sharedKey = "cm-apps.shared";
   const skipKey = "cm-apps.skip-shared-signin";
-  const hub = "https://login.charlesmaus.com";
-  const hex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+  const service = "https://signin.charlesmaus.com";
+  const googleTokens = new Map();
+  const permissions = {
+    drive: "Google Drive", calendar: "Google Calendar", send: "sending email with Gmail", mail: "Gmail"
+  };
 
-  async function request(action, value, token = sessionStorage.getItem(sessionKey), verifier) {
+  async function post(action, value, token) {
     const response = await fetch(window.CM_SESSION_API, {
       method: "POST", credentials: "omit", referrerPolicy: "no-referrer",
       headers: { "Content-Type": "text/plain;charset=UTF-8" },
-      body: JSON.stringify({ app, token, verifier, action, value })
+      body: JSON.stringify({ app, token, action, value })
     });
     if (!response.ok) throw new Error("Could not reach CM Apps. Try again.");
     const body = await response.json();
@@ -21,112 +23,144 @@ window.cmSession = (() => {
     return body;
   }
 
-  async function start() {
-    const verifier = hex(crypto.getRandomValues(new Uint8Array(32)));
-    sessionStorage.setItem(verifierKey, verifier);
-    sessionStorage.setItem(returnKey, location.search + location.hash);
-    sessionStorage.removeItem(skipKey);
-    const popup = window.open("about:blank", "_blank", "popup,width=540,height=700");
+  // Calls the shared sign-in service with this browser's CM Apps sign-in.
+  async function shared(path, value = {}) {
+    let response;
     try {
-      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
-      const state = hex(new Uint8Array(digest));
-      const url = new URL(window.CM_APPS_SCRIPT_URL);
-      url.search = new URLSearchParams({ app, state });
-      if (!popup) {
-        location.assign(url);
-        return;
-      }
-      const receive = event => {
-        if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(event.origin) ||
-            !event.source || event.source.top !== popup ||
-            event.data?.type !== "cm-apps-return" || event.data.state !== state ||
-            !/^[\w-]+\.[\w-]{43}$/.test(event.data.ticket || "")) return;
-        window.removeEventListener("message", receive);
-        popup.close();
-        history.replaceState(null, "", "#ticket=" + event.data.ticket);
-        location.reload();
-      };
-      window.addEventListener("message", receive);
-      popup.location.replace(url);
-      const watch = setInterval(() => {
-        if (popup.closed) {
-          clearInterval(watch);
-          window.removeEventListener("message", receive);
-          for (const button of document.querySelectorAll("#sign-in, #poll-sign-in")) button.disabled = false;
-        }
-      }, 1000);
+      response = await fetch(service + path, {
+        method: "POST", credentials: "include", cache: "no-store", referrerPolicy: "no-referrer",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify(value)
+      });
+    } catch { throw new Error("Could not reach CM Apps sign-in. Check your connection and try again."); }
+    if (!response.ok) throw new Error("CM Apps sign-in is unavailable. Try again.");
+    return response.json();
+  }
+
+  // Gets this app's session from the shared sign-in, without asking the person.
+  async function renew() {
+    if (sessionStorage.getItem(skipKey)) return null;
+    // An event invitation link also grants Calendar to whoever opens it.
+    const invite = app === "cal" && new URLSearchParams(location.search).get("invite") || undefined;
+    const session = await shared("/session", { invite });
+    if (!session.signedIn) return null;
+    if (session.error) throw new Error(session.error);
+    sessionStorage.setItem(sessionKey, session.token);
+    sessionStorage.setItem(sharedKey, "1");
+    return session;
+  }
+
+  async function request(action, value) {
+    try {
+      return await post(action, value, sessionStorage.getItem(sessionKey));
     } catch (error) {
-      if (popup) popup.close();
-      throw error;
+      // App sessions are short. Renew quietly while the shared sign-in is active.
+      if (error.message !== "Sign in again." || action === "signout" || !sessionStorage.getItem(sharedKey)) throw error;
+      const session = await renew().catch(() => null);
+      if (!session) throw error;
+      return post(action, value, session.token);
     }
   }
 
-  function broker(type, token) {
-    return new Promise(resolve => {
-      const frame = document.createElement("iframe");
-      const id = crypto.randomUUID();
-      frame.hidden = true;
-      frame.src = hub + "/sso.html";
-      frame.title = "CM Apps sign-in";
-      const finish = session => {
-        clearTimeout(timer);
-        window.removeEventListener("message", receive);
-        frame.remove();
-        resolve(session);
-      };
-      const receive = event => {
-        if (event.origin === hub && event.source === frame.contentWindow &&
-            event.data?.type === "cm-sso-response" && event.data.id === id) finish(event.data.session);
-      };
-      const timer = setTimeout(() => finish(null), 4500);
-      window.addEventListener("message", receive);
-      frame.onload = () => frame.contentWindow.postMessage({ type, id, token }, hub);
-      document.body.append(frame);
-    });
+  function signInUrl(values = {}) {
+    const url = new URL(service + "/start");
+    url.search = new URLSearchParams({ app, return: location.pathname + location.search + location.hash, ...values });
+    return url;
+  }
+
+  async function start() {
+    sessionStorage.removeItem(skipKey);
+    location.assign(signInUrl());
   }
 
   async function load() {
-    const ticket = new URLSearchParams(location.hash.slice(1)).get("ticket");
-    if (ticket) {
-      const search = sessionStorage.getItem(returnKey);
-      sessionStorage.removeItem(returnKey);
-      history.replaceState(null, "", location.pathname + (search ?? location.search));
-      const verifier = sessionStorage.getItem(verifierKey);
-      sessionStorage.removeItem(verifierKey);
-      const session = await request("exchange", { share: app !== "login" }, ticket, verifier);
-      sessionStorage.setItem(sessionKey, session.token);
-      if (session.hubToken) await broker("cm-sso-store", session.hubToken);
-      return { email: session.email, admin: session.admin };
-    }
     if (sessionStorage.getItem(sessionKey)) {
       try {
         return await request("account");
       } catch (error) {
         if (error.message !== "Sign in again.") throw error;
         sessionStorage.removeItem(sessionKey);
+        sessionStorage.removeItem(sharedKey);
       }
     }
-    if (app !== "login" && !sessionStorage.getItem(skipKey)) {
-      const session = await broker("cm-sso-request");
-      if (session?.token) {
-        sessionStorage.setItem(sessionKey, session.token);
-        return session;
-      }
+    try { return await renew(); }
+    catch (error) {
+      if (app === "login") throw error;
+      // The app shows its own sign-in or invitation message.
+      return null;
     }
-    return null;
   }
 
   function clear() {
     sessionStorage.removeItem(sessionKey);
-    sessionStorage.removeItem(verifierKey);
-    sessionStorage.removeItem(returnKey);
+    sessionStorage.removeItem(sharedKey);
     sessionStorage.setItem(skipKey, "1");
+    googleTokens.clear();
+    // Signing out of one app signs this browser out of all of them.
+    fetch(service + "/signout", { method: "POST", credentials: "include", keepalive: true,
+      headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
   }
 
-  function navigationAccess() {
-    if (app === "login" || sessionStorage.getItem(skipKey)) return Promise.resolve(null);
-    return broker("cm-sso-navigation");
+  async function navigationAccess() {
+    if (app === "login" || sessionStorage.getItem(skipKey)) return null;
+    const access = await shared("/access").catch(() => null);
+    return access?.appAccess ? access : null;
   }
 
-  return { start, load, clear, request, navigationAccess };
+  // Returns a short-lived Google token, or null when the account has not
+  // allowed this permission yet.
+  async function google(need) {
+    const cached = googleTokens.get(need);
+    if (cached?.expires > Date.now() + 60000) return cached.token;
+    const result = await shared("/google", { need });
+    if (!result.signedIn) throw new Error("Sign in again.");
+    if (result.error) throw new Error(result.error);
+    if (result.needed) return null;
+    googleTokens.set(need, result);
+    return result.token;
+  }
+
+  // Like google(), but asks for a missing permission. Call it from a click.
+  const waiting = new Map();
+  async function allowGoogle(need) {
+    let popup;
+    const open = () => window.open(signInUrl({ need, popup: "1" }), "_blank", "popup,width=540,height=700");
+    // A second click opens the window straight away, for browsers that block it after a wait.
+    if (waiting.has(need)) popup = open();
+    const token = await google(need);
+    if (token) {
+      popup?.close();
+      waiting.delete(need);
+      return token;
+    }
+    waiting.set(need, true);
+    popup ||= open();
+    if (!popup) throw new Error("CM Apps needs your permission for " + permissions[need] + ". Allow popups for this site, then try again.");
+    let closedChecks = 0;
+    for (const deadline = Date.now() + 300000; Date.now() < deadline;) {
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      const allowed = await google(need).catch(() => null);
+      if (allowed) {
+        waiting.delete(need);
+        popup.close();
+        return allowed;
+      }
+      // Some browsers report the window as closed while Google is still open in it.
+      if (popup.closed && document.hasFocus() && ++closedChecks > 1) break;
+    }
+    throw new Error("Permission for " + permissions[need] + " was not granted.");
+  }
+
+  function forgetGoogle(need) { googleTokens.delete(need); }
+
+  // Lock tabs left open after signing out in another app.
+  document.addEventListener("visibilitychange", async () => {
+    if (document.hidden || !sessionStorage.getItem(sharedKey)) return;
+    const status = await shared("/status").catch(() => null);
+    if (status?.signedIn !== false) return;
+    sessionStorage.removeItem(sessionKey);
+    sessionStorage.removeItem(sharedKey);
+    location.reload();
+  });
+
+  return { start, load, clear, request, navigationAccess, google, allowGoogle, forgetGoogle };
 })();

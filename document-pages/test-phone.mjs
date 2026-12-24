@@ -3,14 +3,14 @@ import {chromium, devices} from "playwright-core";
 import {existsSync, readFileSync} from "node:fs";
 import {unzipSync, strFromU8} from "fflate";
 import assert from "node:assert/strict";
+import {mockSignIn} from "../auth/mock.mjs";
 const browser = await chromium.launch({channel: "chrome", headless: true});
 const types = {js: "text/javascript", css: "text/css", svg: "image/svg+xml", png: "image/png", webmanifest: "application/manifest+json", wasm: "application/wasm"};
 let page;
 try {
   const context = await browser.newContext({...devices["Pixel 7"], acceptDownloads: true});
   const errors = [], served = [];
-  await context.route("https://login.charlesmaus.com/sso.html", route => route.fulfill({contentType: "text/html",
-    body: `<script>addEventListener("message", ({source,origin,data})=>source.postMessage({type:"cm-sso-response",id:data.id,session:{token:"test-only",email:"test@example.com"}},origin))</script>`}));
+  await mockSignIn(context, "document");
   await context.route("https://script.google.com/**", route => route.fulfill({json: {email: "test@example.com", theme: "light", appAccess: {document: true, cal: true}}}));
   const csp = readFileSync("public/_headers", "utf8").split("Content-Security-Policy: ")[1].trim();
   await context.route("https://document.charlesmaus.com/**", route => {

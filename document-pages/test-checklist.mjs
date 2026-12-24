@@ -3,14 +3,14 @@ import {chromium} from "playwright-core";
 import {readFileSync} from "node:fs";
 import {unzipSync, strFromU8} from "fflate";
 import assert from "node:assert/strict";
+import {mockSignIn} from "../auth/mock.mjs";
 const browser = await chromium.launch({channel: "chrome", headless: true});
 try {
   const page = await browser.newPage({viewport: {width: 1260, height: 820}});
   page.setDefaultTimeout(6000);
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
-  await page.route("https://login.charlesmaus.com/sso.html", route => route.fulfill({contentType: "text/html",
-    body: `<script>addEventListener("message", ({source,origin,data})=>source.postMessage({type:"cm-sso-response",id:data.id,session:{token:"test-only",email:"test@example.com"}},origin))</script>`}));
+  await mockSignIn(page.context(), "document");
   await page.route("https://script.google.com/**", route => route.fulfill({json: {email: "test@example.com", theme: "light", appAccess: {document: true}}}));
   const csp = readFileSync("public/_headers", "utf8").split("Content-Security-Policy: ")[1].trim();
   await page.route("https://document.charlesmaus.com/**", route => {

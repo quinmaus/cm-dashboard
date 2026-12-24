@@ -48,8 +48,9 @@ function checklistKey_(email) {
   );
 }
 
-function newAppSession_(email, app, expires) {
+function newAppSession_(email, app, expires, parent) {
   const session = { email, app, expires };
+  if (parent) session.parent = parent;
   const policy = platformAccess_(email, app);
   if (policy.generation) session.generation = policy.generation;
   if (app !== "schedule" && app !== "cal" && typeof isChecklistApi_ === "function" && isChecklistApi_()) {
@@ -60,6 +61,49 @@ function newAppSession_(email, app, expires) {
   if (app === "checklist") response.admin = checklistIsAdmin_(email);
   if (app === "login") response.platformAdmin = platformIsAdmin_(email);
   return response;
+}
+
+// Requests from the shared sign-in service (auth/worker.js), which has already
+// verified the account with Google. The service confirms each short-lived
+// assertion itself, so no key is shared between the two.
+function sharedSignIn_(action, value) {
+  if (typeof isChecklistApi_ !== "function" || !isChecklistApi_()) throw new Error("Sign in again.");
+  const store = PropertiesService.getScriptProperties();
+  const assertion = value?.assertion;
+  if (typeof assertion !== "string" || !/^[\w-]{1,2048}\.[\w-]{43}$/.test(assertion)) throw new Error("Sign in again.");
+  const code = UrlFetchApp.fetch("https://signin.charlesmaus.com/verify",
+    { method: "post", contentType: "text/plain", payload: assertion, muteHttpExceptions: true, followRedirects: false }).getResponseCode();
+  if (code === 403) throw new Error("Sign in again.");
+  if (code !== 204) throw new Error("Could not check this sign-in. Try again.");
+  const payload = assertion.split(".")[0];
+  const claims = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(payload)).getDataAsString());
+  if (claims.action !== action || !(claims.expires > Date.now()) || !claims.email) throw new Error("Sign in again.");
+  // Some records are keyed by the address exactly as it was first registered.
+  const email = JSON.parse(store.getProperty(platformUserKey_(claims.email)) || "{}").email || claims.email;
+  if (action === "auth-signout") {
+    checklistEndSessions_(email, claims.parent);
+    return {};
+  }
+  if (action === "auth-needs") {
+    platformAccess_(email, "login");
+    platformRegister_(email);
+    if (claims.invite) calendarLinkSignIn_(email, claims.invite);
+    calendarSignInInvite_(email);
+    const uses = app => platformCanUse_(email, app);
+    return { needs: [
+      ["document", "spreadsheet", "presentation"].some(uses) || platformAdminLevel_(email) >= 4 ? "drive" : null,
+      uses("cal") ? "calendar" : null,
+      uses("email") ? "mail" : null,
+      uses("messaging") ? "send" : null
+    ].filter(Boolean) };
+  }
+  if (action === "auth-access") return platformAppAccess_(email);
+  if (action === "auth-session") {
+    if (!["login", "checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(claims.app) || !claims.parent) throw new Error("Invalid application.");
+    if (claims.app === "cal" && claims.invite) calendarLinkSignIn_(email, claims.invite);
+    return newAppSession_(email, claims.app, Math.min(claims.until, Date.now() + 8 * 60 * 60 * 1000), claims.parent);
+  }
+  throw new Error("Invalid request.");
 }
 
 function doPost(event) {
@@ -82,6 +126,7 @@ function doPost(event) {
     }
     // The design has nothing private in it, and signed-out pages use it too.
     if (action === "layout-get") return sessionResponse_({ layout: layoutRead_() });
+    if (app === "login" && action.startsWith("auth-")) return sessionResponse_(sharedSignIn_(action, value));
     const claims = verifySession_(token, app);
     if (action === "exchange") {
       if (!claims.state || typeof verifier !== "string" || !/^[a-f0-9]{64}$/.test(verifier)) {
@@ -120,22 +165,9 @@ function doPost(event) {
           if (!["light", "dark"].includes(value?.theme)) throw new Error("Choose light or dark mode.");
           store.setProperty(key, value.theme);
         }
-        let emailAvailable = false;
-        try {
-          platformAccess_(claims.email, "email", claims);
-          emailAvailable = true;
-        } catch {}
-        let motivationAvailable = false;
-        try {
-          platformAccess_(claims.email, "motivation", claims);
-          motivationAvailable = true;
-        } catch {}
-        const appAccess = { email: emailAvailable, motivation: motivationAvailable };
-        const appVisibility = {};
-        for (const target of PLATFORM_APPS) {
-          if (!(target in appAccess)) appAccess[target] = platformCanUse_(claims.email, target, claims);
-          appVisibility[target] = appAccess[target] || platformCanUse_(claims.email, target, claims, true);
-        }
+        const { appAccess, appVisibility } = platformAppAccess_(claims.email, claims);
+        const emailAvailable = appAccess.email;
+        const motivationAvailable = appAccess.motivation;
         response = { theme: store.getProperty(key) || "light", emailAvailable, motivationAvailable, appAccess, appVisibility,
           layout: layoutRead_() };
       } else if (app === "login" && action.startsWith("platform-admin-")) {

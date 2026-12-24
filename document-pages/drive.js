@@ -1,13 +1,11 @@
-// Google Drive access for CM Document.
-// The token comes from a popup on login.charlesmaus.com and is kept for this
-// tab only (sessionStorage), so reloading the page doesn't drop the connection.
-const hub = "https://login.charlesmaus.com";
+// Google Drive access for CM Document. The connection comes from the CM Apps
+// sign-in, so it stays on without asking Google again.
+import * as connection from "../auth/google-drive.js";
+export {connected, resume, connect, disconnect} from "../auth/google-drive.js";
 export const googleDoc = "application/vnd.google-apps.document";
 export const word = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const fields = "id,name,mimeType,modifiedTime,capabilities(canEdit)";
 const base = "https://www.googleapis.com";
-const storeKey = "cm-document.drive";
-let session = restore();
 
 // Thrown when the Google Doc changed outside CM Document since the last sync.
 export class Conflict extends Error {
@@ -19,62 +17,18 @@ export class Conflict extends Error {
 // Thrown when the connection is missing or expired; the UI offers Reconnect.
 export class NeedsConnection extends Error {}
 
-function restore() {
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(storeKey));
-    return saved?.expires > Date.now() ? saved : null;
-  } catch { return null; }
-}
-function remember(value) {
-  session = value;
-  try { value ? sessionStorage.setItem(storeKey, JSON.stringify(value)) : sessionStorage.removeItem(storeKey); }
-  catch {}
-}
-
-export function disconnect() { remember(null); }
-export function connected() { return session?.expires > Date.now() ? session : null; }
-
-// Opens the connection popup. With pick=true it also shows Google's file
-// picker and resolves with the chosen file's ID; picking grants access to
-// that one file without asking for full Drive permission.
-export function authorize({pick = false, all = false, hint = ""} = {}) {
-  const nonce = crypto.randomUUID();
-  const params = new URLSearchParams({nonce, access: all ? "all" : "limited"});
-  if (pick) params.set("pick", "1");
-  if (hint) params.set("hint", hint);
-  const size = pick ? "width=920,height=680" : "width=540,height=610";
-  const popup = window.open(hub + "/document-drive.html#" + params, "_blank", "popup," + size);
-  if (!popup) throw Error("Your browser blocked the Google Drive window. Allow popups for document.charlesmaus.com and try again.");
-  return new Promise((resolve, reject) => {
-    const stop = () => { clearInterval(timer); removeEventListener("message", receive); };
-    const deadline = Date.now() + 300000;
-    const timer = setInterval(() => {
-      if (popup.closed || Date.now() > deadline) {
-        stop();
-        reject(Error(pick ? "No Google Doc was chosen." : "Google Drive connection was cancelled."));
-      }
-    }, 800);
-    function receive({origin, source, data}) {
-      if (origin !== hub || source !== popup || data?.nonce !== nonce ||
-          data.type !== "cm-document-drive" || !data.token || !Number.isFinite(data.expires)) return;
-      stop();
-      remember({token: data.token, all: Boolean(all || session?.all), expires: Date.now() + (data.expires - 60) * 1000});
-      resolve(data.file || null);
-    }
-    addEventListener("message", receive);
-  });
-}
+export const pick = () => connection.pick("document");
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function request(path, options = {}) {
   for (let attempt = 0; ; attempt++) {
-    const current = connected();
-    if (!current) throw new NeedsConnection("Reconnect Google Drive to continue.");
+    const token = await connection.token();
+    if (!token) throw new NeedsConnection("Reconnect Google Drive to continue.");
     let r;
     try {
       r = await fetch(base + path, {...options, redirect: "error",
-        headers: {...options.headers, Authorization: "Bearer " + current.token}});
+        headers: {...options.headers, Authorization: "Bearer " + token}});
     } catch {
       if (attempt < 3) { await wait(800 * 2 ** attempt); continue; }
       throw Error("Couldn't reach Google Drive. Check your internet connection.");
@@ -83,7 +37,8 @@ async function request(path, options = {}) {
     const detail = await r.json().catch(() => null);
     const reason = detail?.error?.errors?.[0]?.reason || "";
     if (r.status === 401) {
-      disconnect();
+      connection.refused();
+      if (!attempt) continue;
       throw new NeedsConnection("Your Google Drive connection expired. Reconnect to keep syncing.");
     }
     const transient = r.status === 429 || r.status >= 500 ||

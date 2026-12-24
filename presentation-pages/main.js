@@ -330,15 +330,21 @@ async function browse(){
   }
   await list();
 }
-function driveMenu(){
+async function driveMenu(){
+  await drive.resume();
   const d=panel('Google Drive');
   d.append(make('p','Drafts save on this device. Save a Google Slides copy when ready.'));
-  if(!drive.connected())return btn(row(),'Connect Google Drive',Cloud,async()=>{await drive.authorize();driveMenu()});
+  if(!drive.connected())return btn(row(),'Connect Google Drive',Cloud,async()=>{await drive.connect();await driveMenu()});
   btn(row(),'Save as new Google Slides presentation',Cloud,()=>publish(false));
   if(linked?.capabilities?.canEdit)btn(row(),'Update original',Save,()=>publish(true));
   btn(row(),'Open presentations',FolderOpen,browse);
-  if(!drive.connected().all)btn(row(),'Browse existing Google Slides (full Drive access)',null,async()=>{await drive.authorize(true);await browse()});
-  btn(row(),'Disconnect',null,()=>{drive.disconnect();driveMenu()});
+  btn(row(),'Choose from Google Drive',FolderOpen,async()=>{
+    const id=await drive.pick();
+    if(!id||locked)return;
+    const item=await drive.openDoc(id);
+    await importFile(item.title,item.bytes,item.drive);
+  });
+  btn(row(),'Disconnect',null,()=>{drive.disconnect();return driveMenu()});
 }
 function ui(host){
   const app=make('div');app.className='deck';host.append(app);
@@ -415,7 +421,7 @@ export async function mount(email){
   }
 }
 export function lock(){
-  locked=true;clearTimeout(timer);removeEventListener('keydown',keysDown,true);drive.disconnect();
+  locked=true;clearTimeout(timer);removeEventListener('keydown',keysDown,true);drive.lock();
   if(stop)stop();else doc?.destroy();
   root.replaceChildren();
 }

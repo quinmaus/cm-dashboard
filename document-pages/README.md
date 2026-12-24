@@ -47,10 +47,10 @@ shows Reconnect Drive; edits keep saving on the device meanwhile.
   comments, suggestions and tabs can be lost.
 - Network errors, rate limits and Google outages are retried automatically.
 
-The popup page is docs/document-drive.html on login.charlesmaus.com. The
-OAuth web client in docs/config.js must allow that JavaScript origin and
-have the Drive and Google Picker APIs enabled. If the picker asks for an
-API key, set window.CM_GOOGLE_API_KEY in docs/config.js to a browser key
+Drive access comes from the CM Apps sign-in (see ../auth/README.md) through
+../auth/google-drive.js, which Spreadsheet and Presentation share. The file
+picker is docs/picker.html on login.charlesmaus.com. If it asks for an API
+key, set window.CM_GOOGLE_API_KEY in docs/config.js to a browser key
 restricted to login.charlesmaus.com and the Picker API. No other Google
 credentials belong in this directory.
 
@@ -68,14 +68,13 @@ Push to main in quinmaus/cm-dashboard. The cm-document Cloudflare Pages
 project builds this directory with npm run build and publishes dist.
 The cm-document-router Worker serves that output on document.charlesmaus.com.
 Only router changes require redeploying deployment/wrangler-document.jsonc.
-GitHub Pages publishes docs/document-drive.html and docs/document-drive.js.
+GitHub Pages publishes docs/picker.html and docs/picker.js.
 
 Run npm ci, npm run build, then node test.mjs, node test-checklist.mjs and node test-phone.mjs
 with Chrome installed. The test
 serves the built files inside a temporary browser context, mocks Google, and
 uses disposable local drafts. Pass the production URL as the first argument
-to check the live build. Run node test-connection.mjs to check the live
-sign-in prompt without granting access. To verify real Drive writes, use a
+to check the live build. To verify real Drive writes, use a
 disposable document, then check both creation and replacement in Google Docs.
 
 Open-source licenses are bundled at /licenses.txt.

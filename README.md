@@ -122,6 +122,10 @@ their email address. After Google sign-in, Continue returns to the original
 CharlesMaus site. Both sites use a short-lived handoff bound to the browser that
 started sign-in, followed by a session scoped to that app.
 
+Sign-in now goes through the shared service in `auth/`. The Apps Script web app
+sign-in described here still works in the backend, so an older frontend can be
+restored without changing it. See `auth/README.md`.
+
 ## Google Apps Script deployment
 
 1. Enable the Apps Script API in [Google Apps Script settings](https://script.google.com/home/usersettings).

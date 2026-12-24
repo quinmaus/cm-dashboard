@@ -48,13 +48,6 @@ cmSession.load().then(async session => {
         throw error;
       }
     }
-    const challenge = new URLSearchParams(location.search).get("challenge");
-    if (target === "presentation" && challenge) {
-      heading.textContent = "Opening Presentation…";
-      const {ticket} = await cmSession.request("app-session", {target, challenge});
-      if (!ticket) throw Error("Could not open Presentation. Return to Presentation and try again.");
-      destination.hash = new URLSearchParams({ticket});
-    }
     location.replace(destination.href);
     return;
   }
