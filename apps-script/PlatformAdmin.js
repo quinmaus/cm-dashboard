@@ -149,19 +149,24 @@ function platformUserKey_(email) {
   return PLATFORM_USER_PREFIX + emailDigest_(email.toLowerCase());
 }
 
+// Checks the sitewide switches, which also apply to people without an account.
+function platformAvailable_(app, recovery) {
+  const store = PropertiesService.getScriptProperties();
+  if (store.getProperty(PLATFORM_MAINTENANCE_KEY) === "true" && !recovery?.()) {
+    throw new Error("CM Apps is temporarily disabled.");
+  }
+  if (JSON.parse(store.getProperty(PLATFORM_PAUSED_KEY) || "[]").includes(app)) {
+    throw new Error("This app is temporarily unavailable.");
+  }
+}
+
 function platformAccess_(email, app, claims, action, includeRestricted = false) {
   const store = PropertiesService.getScriptProperties();
   const policy = email ? JSON.parse(store.getProperty(platformUserKey_(email)) || "{}") : {};
   if (policy.banned || policy.deleted) throw new Error("This CM Apps account is blocked.");
   if (claims && claims.generation !== policy.generation) throw new Error("Sign in again.");
-  if (store.getProperty(PLATFORM_MAINTENANCE_KEY) === "true") {
-    const recovery = app === "login" && platformAdminLevel_(email) >= 3 &&
-      (!claims || action === "account" || action === "signout" || action?.startsWith("platform-admin-"));
-    if (!recovery) throw new Error("CM Apps is temporarily disabled.");
-  }
-  if (JSON.parse(store.getProperty(PLATFORM_PAUSED_KEY) || "[]").includes(app)) {
-    throw new Error("This app is temporarily unavailable.");
-  }
+  platformAvailable_(app, () => app === "login" && platformAdminLevel_(email) >= 3 &&
+    (!claims || action === "account" || action === "signout" || action?.startsWith("platform-admin-")));
   if (!includeRestricted && policy.restricted?.includes(app)) throw new Error("Your access to this app is temporarily restricted.");
   if (app === "search" && !platformSearchEligible_(email, claims)) {
     throw new Error("Search unlocks when you have access to at least three apps.");

@@ -78,7 +78,7 @@ create or revoke a guest link for one shared poll. Members can claim tasks,
 change due dates and completion, post to the space, and vote on shared polls.
 A confirmed shared poll appears in the space calendar. In Today, each account
 can configure its in-app notices for invitations, assignments, and open polls.
-Guests can vote from the invitation link without access to the space.
+Guests can vote from the invitation link without an account or access to the space.
 
 Run `node verify-sessions.cjs`. In separate browser profiles, join a space,
 claim a task, search for it, and vote on a shared poll. Use the guest link in a
@@ -220,6 +220,8 @@ The backend uses the two existing Apps Script deployments. Include
 Run `node verify-sessions.cjs`. After the site is published, create a poll
 while signed in, open its link in a private window, and save availability
 as a guest. Reload that window, edit the response and verify the group totals.
+Anyone with a poll link can answer without an account, and poll pages show no
+sidebar, even when signed in. Creating and confirming polls needs Schedule access.
 
 ## Personal calendar
 

@@ -119,7 +119,9 @@ function doPost(event) {
     if (app === "schedule" && ["poll-read", "poll-submit"].includes(action)) {
       const pollClaims = token ? verifySession_(token, app) : undefined;
       if (pollClaims?.state) throw new Error("Finish signing in first.");
-      platformAccess_(pollClaims?.email, app, pollClaims);
+      // Anyone with a poll link can answer it, so only a signed-in account is checked for access.
+      if (pollClaims) platformAccess_(pollClaims.email, app, pollClaims);
+      else platformAvailable_(app);
       return sessionResponse_(scheduleRequest_(action, value, pollClaims));
     }
     if (app === "login" && action.startsWith("auth-")) return sessionResponse_(sharedSignIn_(action, value));
