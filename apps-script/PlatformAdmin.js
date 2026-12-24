@@ -7,6 +7,7 @@ const PLATFORM_EXPORT_PREFIX = "platform.audit-export.";
 const PLATFORM_MAINTENANCE_KEY = "platform.maintenance";
 const PLATFORM_REQUEST_PREFIX = "platform.invite-request.";
 const PLATFORM_INVITATION_REVIEWER = -1;
+const PLATFORM_LAYOUT_MANAGER = -2;
 const PLATFORM_INVITABLE = Object.fromEntries(PLATFORM_APPS.filter(app => app !== "search").map(app => [app, app + "Invited"]));
 
 function platformRequestKey_(email, app) {
@@ -234,6 +235,14 @@ function platformAdmin_(actor, action, value = {}) {
     if (reviewer && !["platform-admin-list", "platform-admin-invite-request"].includes(action)) {
       throw new Error("Invitation reviewers can only review invitation requests.");
     }
+    const layoutManager = level === PLATFORM_LAYOUT_MANAGER;
+    if (layoutManager && action === "platform-admin-list") {
+      store.setProperties(platformAuditEntry_(actor, "Opened Layout manager"));
+      return { layoutManager };
+    }
+    if (layoutManager && !action.startsWith("platform-admin-layout")) {
+      throw new Error("Layout managers can only use Layout manager.");
+    }
     if (action === "platform-admin-maintenance") {
       if (level < 3) throw new Error("Level 3 administrator access is required.");
       if (typeof value.disabled !== "boolean") throw new Error("Choose a valid system status.");
@@ -242,7 +251,7 @@ function platformAdmin_(actor, action, value = {}) {
       return {};
     }
     if (action.startsWith("platform-admin-layout")) {
-      if (!owner) throw new Error("Only the owner can change the design.");
+      if (!owner && !layoutManager) throw new Error("Only the owner and layout managers can change the design.");
       return layoutAdmin_(store, actor, action, value);
     }
     if (action === "platform-admin-audit-exports") {
@@ -328,7 +337,7 @@ function platformAdmin_(actor, action, value = {}) {
     }
     if (action === "platform-admin-role") {
       const nextLevel = value.level;
-      if (!Number.isInteger(nextLevel) || nextLevel < PLATFORM_INVITATION_REVIEWER || nextLevel > 4) {
+      if (!Number.isInteger(nextLevel) || nextLevel < PLATFORM_LAYOUT_MANAGER || nextLevel > 4) {
         throw new Error("Choose a valid administrator role.");
       }
       if (!owner && (targetLevel !== 0 || level < 4 || nextLevel < 1 || nextLevel > 2)) {

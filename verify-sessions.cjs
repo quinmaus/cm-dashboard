@@ -1030,7 +1030,7 @@ assert.equal(retryRequest.note,"New reason");
 
 // Layout manager
 assert.deepEqual(call({app:"cal",action:"layout-get"}).layout,{});
-assert.match(call({app:"login",token:noteToken,action:"platform-admin-layout"}).error,/Only the owner/);
+assert.match(call({app:"login",token:noteToken,action:"platform-admin-layout"}).error,/Only the owner and layout/);
 assert.match(call({app:"login",token:noteToken,action:"platform-admin-layout-save",value:{layout:{}}}).error,/Only the owner/);
 assert.match(review("layout-save",{layout:{}}).error,/only review/);
 const design = { menu: { order: ["money","today"], hidden: ["cal","add"], names: { money: " Budget " }, position: "top", mark: "Q" },
@@ -1056,7 +1056,24 @@ assert.equal(admin("layout-save",{layout:fullDesign}).error,undefined);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
 assert.deepEqual(admin("layout-save",{layout:{}}),{layout:{},canUndo:true});
 assert.ok(admin("audit").entries.some(entry=>entry.action==="Published a new design"));
-console.log("Passed: owner-only layout publishing, validation, undo and signed-out reading.");
+const designerEmail = "designer@example.com";
+const designerCall = (token,action,value) => call({app:"login",token,action:"platform-admin-"+action,value});
+assert.match(call({app:"login",token:noteToken,action:"platform-admin-role",value:{email:designerEmail,level:-2}}).error,/Only the owner/);
+assert.match(admin("role",{email:designerEmail,level:-3}).error,/valid administrator role/);
+assert.deepEqual(admin("role",{email:designerEmail,level:-2}),{});
+const designer = signIn(designerEmail,"login",false);
+assert.equal(designer.platformAdmin,true);
+assert.deepEqual(designerCall(designer.token,"list"),{layoutManager:true});
+assert.deepEqual(designerCall(designer.token,"layout-save",{layout:{menu:{position:"top"}}}).layout,{menu:{position:"top"}});
+assert.deepEqual(designerCall(designer.token,"layout").layout,{menu:{position:"top"}});
+assert.deepEqual(designerCall(designer.token,"layout-undo").layout,{});
+for (const action of ["audit","audit-exports","pause","access","invites","invite-request","role","revoke","delete","maintenance","allow-recreation","clear-rejections","clear-all-rejections"]) {
+  assert.match(designerCall(designer.token,action,{email:noteSender,app:"money",decision:"approve",level:0}).error,/only use Layout manager/);
+}
+assert.match(designerCall(designer.token,"audit-export",{}).error,/Level 4/);
+assert.deepEqual(admin("role",{email:designerEmail,level:0}),{});
+assert.match(designerCall(designer.token,"layout-save",{layout:{}}).error,/Administrator access/);
+console.log("Passed: layout publishing by the owner and layout managers only, validation, undo and signed-out reading.");
 for (const folder of fs.readdirSync(".").filter(name => fs.existsSync(name + "/appearance.js") && name !== "docs")) {
   for (const file of ["appearance.js", "appearance.css"]) {
     assert.equal(fs.readFileSync(folder + "/" + file, "utf8"), fs.readFileSync("docs/" + file, "utf8"), "Copy docs/" + file + " to " + folder);

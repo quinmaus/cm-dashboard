@@ -1,4 +1,4 @@
-// The design the owner publishes from the Layout manager in Administration. Every app reads it.
+// The design that the owner or a layout manager publishes from the Layout manager in Administration. Every app reads it.
 // Only changes from the original design are stored, so an empty object is the original design.
 const LAYOUT_KEY = "platform.layout";
 const LAYOUT_PREVIOUS_KEY = "platform.layout.previous";
@@ -84,7 +84,7 @@ function layoutValidate_(value) {
   return layout;
 }
 
-// The caller holds the script lock and has checked that the actor is the owner.
+// The caller holds the script lock and has checked that the actor may change the design.
 function layoutAdmin_(store, actor, action, value) {
   const current = store.getProperty(LAYOUT_KEY) || "{}";
   const previous = store.getProperty(LAYOUT_PREVIOUS_KEY);

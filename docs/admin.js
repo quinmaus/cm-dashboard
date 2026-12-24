@@ -12,14 +12,18 @@ const apps = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", s
 let accounts = [];
 let owner = false;
 let reviewer = false;
+let layoutManager = false;
 let level = 0;
 let maintenance = false;
 let auditCursor;
 let signedInEmail = "";
-const roleName = value => value === -1 ? "Invitation reviewer" : "Level " + value;
+const roleName = value => value === -1 ? "Invitation reviewer" : value === -2 ? "Layout manager" : "Level " + value;
 
 // Mirrors the checks in apps-script/PlatformAdmin.js. Each level adds to the one before it.
 const levelPermissions = [
+  { level: -2, title: "Layout manager", adds: [
+    "Design the menu, look and page sections of every app with Layout manager",
+    "Publish a design to everyone, or go back to the previous one"] },
   { level: -1, title: "Invitation reviewer", adds: [
     "See pending invitation requests",
     "Approve or decline invitation requests"] },
@@ -45,7 +49,7 @@ const levelPermissions = [
     "See, refresh and export the administrator activity log to Google Sheets",
     "See exported activity logs, which are shared with other Level 4 administrators"] },
   { level: 5, title: "Owner", adds: [
-    "Make anyone an invitation reviewer or Level 1 to 4 administrator, change any role, or remove it",
+    "Make anyone a layout manager, invitation reviewer or Level 1 to 4 administrator, change any role, or remove it",
     "Ban or unban accounts",
     "Delete accounts and allow deleted accounts to be created again",
     "Disable any number of apps at once",
@@ -54,7 +58,7 @@ const levelPermissions = [
 ];
 
 function permissionsFor(value) {
-  if (value === -1) return levelPermissions[0].adds;
+  if (value < 0) return levelPermissions.find(entry => entry.level === value).adds;
   const seen = new Set();
   return levelPermissions.filter(entry => entry.level > 0 && entry.level <= value)
     .flatMap(entry => entry.adds).filter(item => !seen.has(item) && seen.add(item));
@@ -70,7 +74,7 @@ function listItems(items) {
 
 function showPermissions(value) {
   byId("my-permissions-summary").textContent = value === 5 ? "You are the Owner and can do everything in Administration." :
-    "You are " + (value === -1 ? "an invitation reviewer" : "a " + roleName(value) + " administrator") + ". You can:";
+    "You are " + (value === -1 ? "an invitation reviewer" : value === -2 ? "a layout manager" : "a " + roleName(value) + " administrator") + ". You can:";
   byId("my-permissions-list").replaceChildren(...listItems(permissionsFor(value)));
   byId("my-permissions").hidden = false;
   if (value < 4) return;
@@ -80,7 +84,7 @@ function showPermissions(value) {
     const heading = document.createElement("h3");
     heading.textContent = entry.title + (entry.level === value ? " (you)" : "");
     const intro = document.createElement("p");
-    intro.textContent = entry.level === -1 ? "Can only:" : entry.level === 1 ? "Can:" :
+    intro.textContent = entry.level < 0 ? "Can only:" : entry.level === 1 ? "Can:" :
       "Everything " + (entry.level === 2 ? "Level 1" : levelPermissions.find(e => e.level === entry.level - 1).title) + " can do, plus:";
     const list = document.createElement("ul");
     list.className = "permission-list";
@@ -92,11 +96,11 @@ function showPermissions(value) {
 
 // The dropdown's choices, by the id of the section each one opens.
 const actions = [
-  { id: "invitation-requests", title: "Review invitation requests", allowed: () => true },
-  { id: "user-accounts", title: "Manage a user account", allowed: () => !reviewer },
+  { id: "invitation-requests", title: "Review invitation requests", allowed: () => !layoutManager },
+  { id: "user-accounts", title: "Manage a user account", allowed: () => !reviewer && !layoutManager },
   { id: "app-availability", title: "Turn apps on or off", allowed: () => level >= 2 },
   { id: "system-availability", title: "Turn all of CM Apps on or off", allowed: () => level >= 3 },
-  { id: "layout-manager", title: "Design the apps with Layout manager", allowed: () => owner },
+  { id: "layout-manager", title: "Design the apps with Layout manager", allowed: () => owner || layoutManager },
   { id: "admin-roles", title: "Manage administrators", allowed: () => level >= 4 },
   { id: "admin-audit", title: "See administrator activity", allowed: () => level >= 4 },
   { id: "admin-audit-exports", title: "Open exported logs", allowed: () => level >= 4 },
@@ -206,11 +210,13 @@ async function refresh() {
   const data = await cmSession.request("platform-admin-list");
   owner = Boolean(data.owner);
   reviewer = Boolean(data.reviewer);
+  layoutManager = Boolean(data.layoutManager);
   level = data.level || 0;
+  const role = owner ? 5 : reviewer ? -1 : layoutManager ? -2 : level;
   byId("signed-in-role").textContent = owner ? "Signed in as Owner" :
-    "Signed in as " + roleName(reviewer ? -1 : level) + (reviewer ? "" : " administrator");
+    "Signed in as " + roleName(role) + (role < 0 ? "" : " administrator");
   byId("signed-in-role").hidden = false;
-  showPermissions(owner ? 5 : reviewer ? -1 : level);
+  showPermissions(role);
   maintenance = data.maintenance;
   accounts = data.accounts || [];
   const requests = data.invitationRequests || [];
@@ -308,7 +314,7 @@ async function refreshAudit(older = false) {
         detail.textContent = (labels[key] || key) + " · " + (Array.isArray(value)
           ? value.map(app => apps[app] || app).join(", ") || "None"
           : typeof value === "boolean" ? value ? "Yes" : "No" : key === "app" ? apps[value] || value
-            : (key === "level" || key === "previousLevel") && value === -1 ? roleName(value) : String(value));
+            : (key === "level" || key === "previousLevel") && value < 0 ? roleName(value) : String(value));
         row.append(detail);
       }
       list.append(row);

@@ -10,7 +10,7 @@
   <script src="session.js?v=one-sign-in" defer></script>
   <script src="appearance.js?v=layout" defer></script>
   <script src="layout-manager.js" defer></script>
-  <script src="admin.js?v=layout-manager" defer></script>
+  <script src="admin.js?v=layout-role" defer></script>
   <link rel="stylesheet" href="layout-manager.css">
   <link rel="stylesheet" href="appearance.css">
 </head>
@@ -94,6 +94,7 @@
           <form id="administrator-form">
             <label>Account email <input type="email" name="email" list="known-accounts" maxlength="254" required></label>
             <label>Level <select name="level" id="administrator-level">
+              <option value="-2">Layout manager</option>
               <option value="-1">Invitation reviewer</option>
               <option value="1">Level 1</option>
               <option value="2">Level 2</option>
