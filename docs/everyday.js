@@ -33,7 +33,7 @@ window.openEveryday = () => {
     for (const item of dated.sort((a, b) => a.day.localeCompare(b.day))) {
       const row = document.createElement("li");
       const title = item.type === "bill" && !preferences.showBillTitles ? "Bill reminder" : item.title;
-      row.append(link(itemLink(item), title), " · " + labels[item.type] + " · " + item.day);
+      row.append(link(itemLink(item), title), cmHomeItem.note(labels[item.type] + " · " + cmHomeItem.day(item.day)));
       if (item.link) row.append(" · ", link("https://checklist.charlesmaus.com/?" +
         new URLSearchParams({ task: item.link.id }), "Open linked task"));
       list.append(row);

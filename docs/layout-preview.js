@@ -32,7 +32,7 @@ window.showPreview = (() => {
   function today(groups) {
     const [cards, extras, left, right] = groups;
     const head = el("div", "today-head", el("div", "", Object.assign(el("p", "", "Thursday, January 1"), { id: "today-date" }), el("h1", "", "Today")),
-      el("div", "today-actions", button("Quick Add", true)));
+      el("div", "today-actions", Object.assign(button("Quick Add", true), { id: "quick-add" })));
     const panel = el("section", "card today", head);
     if (visible(cards).length) {
       const grid = el("div", "today-grid", ...visible(cards).map(block => card(block, "")));

@@ -63,9 +63,8 @@ window.openToday = () => {
       const ended = event => isToday && !event.allDay && event.end <= day + "T" + now;
       // Ended events go last so they don't push the next one off the card's first page.
       for (const event of [...todayEvents.filter(event => !ended(event)), ...todayEvents.filter(ended)]) {
-        append(events, event === next ? "Next · " : "", eventLink(event, day), " · " + summary(event),
-          event.location ? " · " + event.location : "",
-          ended(event) ? " · Ended" : "");
+        append(events, event === next ? "Next · " : "", eventLink(event, day), cmHomeItem.note(summary(event) +
+          (event.location ? " · " + event.location : "") + (ended(event) ? " · Ended" : "")));
       }
       for (const task of checklistData.tasks.filter(task => !task.done && (!task.due || task.due <= day))
         .sort((first, second) => (first.due || "9999").localeCompare(second.due || "9999"))) {
@@ -74,8 +73,9 @@ window.openToday = () => {
         complete.textContent = "Complete";
         const tomorrow = document.createElement("button");
         tomorrow.type = "button";
-        tomorrow.textContent = isToday ? "Move to tomorrow" : "Move to next day";
-        const row = append(tasks, taskLink(task), task.due && task.due < today() ? " · Overdue" : "", complete, tomorrow);
+        cmHomeItem.done(complete);
+        cmHomeItem.later(tomorrow, "Move to ", isToday ? "tomorrow" : "next day");
+        const row = append(tasks, taskLink(task), task.due && task.due < today() ? cmHomeItem.note("Overdue") : "", complete, tomorrow);
         for (const [button, action, value] of [
           [complete, "complete", task.id], [tomorrow, "due", { id: task.id, due: shift(day, 1) }]
         ]) {
@@ -134,6 +134,11 @@ window.openToday = () => {
     dialog.showModal();
     fields.title.focus();
   };
+  // The phone menu bar's Quick Add opens the form here instead of reloading the page.
+  document.querySelector(".site-quick-add")?.addEventListener("click", event => {
+    event.preventDefault();
+    byId("quick-add").click();
+  });
   byId("capture-close").onclick = () => dialog.close();
   dialog.addEventListener("cancel", event => { if (saving) event.preventDefault(); });
   fields.kind.onchange = setKind;

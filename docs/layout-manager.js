@@ -433,7 +433,7 @@ window.openLayoutManager = (() => {
     try {
       receive(await cmSession.request("platform-admin-layout"));
       byId("layout-workspace").hidden = false;
-      frame.src = "layout-preview.html?v=mobile";
+      frame.src = "layout-preview.html?v=phone-home";
       status.textContent = "";
     } catch (error) {
       opened = false;
