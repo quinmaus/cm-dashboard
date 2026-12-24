@@ -1,39 +1,346 @@
 "use strict";
 
+// Applies the design that the owner publishes from the Layout manager in Administration.
+// Every app shares this file, so copy it unchanged to each *-pages folder.
+window.cmLayout = (() => {
+  const cacheKey = "cm-apps.layout";
+  const links = { today: "Today", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
+    email: "Email", motivation: "Motivation", inventory: "Home Inventory", home: "Home & Errands", money: "Money",
+    planning: "Notes", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
+  const addLink = "Quick Add";
+  const fonts = {
+    system: 'system-ui, -apple-system, "Segoe UI", sans-serif',
+    humanist: 'Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", sans-serif',
+    classic: 'Optima, Candara, "Noto Sans", sans-serif',
+    rounded: 'ui-rounded, "Hiragino Maru Gothic ProN", Quicksand, Comfortaa, "Arial Rounded MT Bold", Calibri, sans-serif',
+    serif: 'Georgia, "Times New Roman", serif',
+    oldstyle: '"Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", serif',
+    slab: 'Rockwell, "Rockwell Nova", "Roboto Slab", "DejaVu Serif", serif',
+    mono: 'ui-monospace, "Cascadia Code", Menlo, Consolas, "DejaVu Sans Mono", monospace'
+  };
+  const sizes = { small: "90%", large: "112.5%", larger: "125%" };
+  const corners = { square: ["0", "0"], slight: [".5rem", ".3rem"], round: ["1.75rem", "1.2rem"] };
+  const shadows = { none: "none", strong: "0 .6rem 1.8rem #0003" };
+  const widths = { narrow: "56rem", wide: "110rem", full: "none" };
+  // The original colors in theme.css and appearance.css.
+  const colors = {
+    light: { accent: "#19594a", page: "#f5f5ed", surface: "#fffefa", ink: "#172b26" },
+    dark: { accent: "#8bd6bd", page: "#151d1a", surface: "#202b26", ink: "#e5eee8" }
+  };
+  // The sections of each app that can move or be hidden. Sections in groups with the same zone can
+  // trade places. A fixed section can move but can't be hidden, because the app needs it.
+  const pages = {
+    login: [
+      { id: "cards", title: "Today cards", within: ".today-grid", blocks: [
+        { id: "agenda", title: "Up next", find: '[aria-labelledby="today-agenda-title"]' },
+        { id: "tasks", title: "Tasks", find: '[aria-labelledby="today-tasks-title"]' },
+        { id: "waiting", title: "Waiting on me", find: '[aria-labelledby="today-waiting-title"]' }] },
+      { id: "extras", title: "Below the Today cards", within: "#today", blocks: [
+        { id: "reminders", title: "Reminders and routines", find: "#planning-today" },
+        { id: "everyday", title: "Bills, maintenance and errands", find: "#everyday-today" },
+        { id: "soon", title: "Coming soon", find: "#today > details" }] },
+      { id: "left", title: "Left column", zone: "columns", within: ".dashboard-side", blocks: [
+        { id: "account", title: "Account", find: ".account-card", fixed: true },
+        { id: "invite", title: "Request an invitation", find: "#invite-request-card", fixed: true },
+        { id: "files", title: "Files", find: "#files", link: "#files-nav" }] },
+      { id: "right", title: "Right column", zone: "columns", within: ".dashboard-work", blocks: [
+        { id: "motivation", title: "Motivation", find: "#motivation-card" },
+        { id: "week", title: "Personal calendar", find: "#calendar-preview" },
+        { id: "messages", title: "Personal messages", find: ".dashboard-inbox" },
+        { id: "schedule", title: "Group scheduling", find: ".dashboard-schedule" },
+        { id: "checklist", title: "Personal checklist", find: "#checklist" },
+        { id: "search", title: "Search", find: "#search", link: "#search-nav" },
+        { id: "spaces", title: "Group Spaces", find: "#spaces", link: "#spaces-nav" }] }],
+    cal: [
+      { id: "page", title: "Page", within: "main", blocks: [
+        { id: "invitations", title: "Event invitations", find: "#calendar-invitations" },
+        { id: "updates", title: "Event updates", find: "#calendar-updates" },
+        { id: "responses", title: "Guest responses", find: "#calendar-responses" },
+        { id: "calendar", title: "Calendar", find: "#calendar", fixed: true }] },
+      { id: "calendar", title: "Inside the calendar", within: ".calendar-workspace", blocks: [
+        { id: "month", title: "Month or week grid", find: ".board", fixed: true },
+        { id: "agenda", title: "Agenda", find: ".agenda" }] }],
+    checklist: [{ id: "page", title: "Page", within: "#checklist", blocks: [
+      { id: "add", title: "Add a task", find: ".checklist-entry", fixed: true },
+      { id: "tasks", title: "Tasks", find: ".checklist-items", fixed: true }] }],
+    messaging: [],
+    schedule: [{ id: "poll", title: "Poll page", within: "#poll", blocks: [
+      { id: "vote", title: "Your availability", find: "#vote", fixed: true },
+      { id: "results", title: "Group availability", find: '[aria-labelledby="results-heading"]' },
+      { id: "confirm", title: "Choose a time to confirm", find: "#confirm-slot", fixed: true }] }],
+    email: [{ id: "page", title: "Page", within: ".mail-columns", blocks: [
+      { id: "list", title: "Message list", find: '[aria-label="Messages"]', fixed: true },
+      { id: "reader", title: "Open message", find: "#message", fixed: true }] }],
+    motivation: [
+      { id: "page", title: "Page", within: "#workspace", blocks: [
+        { id: "goals", title: "Point goals", find: "#workspace > .panel" },
+        { id: "tasks", title: "Tasks", find: ".task-columns", fixed: true }] },
+      { id: "tasks", title: "Tasks", within: ".task-columns", blocks: [
+        { id: "store", title: "Task store", find: ".task-columns > :has(#store)", fixed: true },
+        { id: "active", title: "In progress", find: ".task-columns > :has(#active)", fixed: true }] }],
+    inventory: [],
+    home: [{ id: "page", title: "Page", within: "#items", blocks: [
+      { id: "meal", title: "Meal plan", find: '[data-block="meal"]' },
+      { id: "maintenance", title: "Maintenance", find: '[data-block="maintenance"]' },
+      { id: "errand", title: "Errands by place", find: '[data-block="errand"]' }] }],
+    money: [{ id: "page", title: "Page", within: "#items", blocks: [
+      { id: "bills", title: "Upcoming bills and renewals", find: '[data-block="bills"]' },
+      { id: "paid", title: "Paid", find: '[data-block="paid"]' },
+      { id: "spending", title: "Spending", find: '[data-block="spending"]' },
+      { id: "goals", title: "Savings goals", find: '[data-block="goals"]' }] }],
+    planning: [{ id: "page", title: "Page", within: "#workspace", blocks: [
+      { id: "due", title: "Needs attention", find: ".notes-due" },
+      { id: "lists", title: "Notes, reminders, routines and checklists", find: ".notes-tabs, .notes-panel", fixed: true }] }],
+    document: [], spreadsheet: [], presentation: []
+  };
+  const editors = ["document", "spreadsheet", "presentation"];
+  const known = (table, value) => Object.hasOwn(table, value) ? table[value] : undefined;
+
+  function mix(from, to, amount) {
+    const part = (color, start) => parseInt(color.slice(start, start + 2), 16);
+    return "#" + [1, 3, 5].map(start => Math.round(part(from, start) * (1 - amount) + part(to, start) * amount)
+      .toString(16).padStart(2, "0")).join("");
+  }
+
+  function contrast(first, second) {
+    const light = color => [1, 3, 5].map(start => parseInt(color.slice(start, start + 2), 16) / 255)
+      .map(part => part <= .04045 ? part / 12.92 : ((part + .055) / 1.055) ** 2.4)
+      .reduce((sum, part, index) => sum + part * [.2126, .7152, .0722][index], 0);
+    const [high, low] = [light(first), light(second)].sort((a, b) => b - a);
+    return (high + .05) / (low + .05);
+  }
+
+  // One app's look: the design for every app, with that app's own choices on top.
+  function lookFor(layout, app) {
+    const every = layout.look || {};
+    const own = layout.apps?.[app]?.look || {};
+    return { ...every, ...own, light: { ...every.light, ...own.light }, dark: { ...every.dark, ...own.dark } };
+  }
+
+  function palette(look, scheme) {
+    const chosen = Object.entries(look[scheme]).filter(([name, color]) => known(colors[scheme], name) && /^#[0-9a-f]{6}$/.test(color));
+    return { ...colors[scheme], ...Object.fromEntries(chosen), changed: chosen.length > 0 };
+  }
+
+  function colorRules(look, scheme, top) {
+    const { accent, page, surface, ink, changed } = palette(look, scheme);
+    if (!changed) return "";
+    const dark = scheme === "dark";
+    const root = top + ":root" + (dark ? '[data-theme="dark"]' : ':not([data-theme="dark"])');
+    const soft = mix(surface, accent, dark ? .18 : .1);
+    const line = mix(surface, ink, dark ? .2 : .16);
+    const onAccent = contrast(accent, "#ffffff") >= contrast(accent, "#13271f") ? "#ffffff" : "#13271f";
+    return `${root} { --accent: ${accent}; --accent-hover: ${mix(accent, dark ? "#ffffff" : "#000000", .22)}; --focus: ${accent};
+        --page: ${page}; --surface: ${surface}; --ink: ${ink}; --muted: ${mix(ink, surface, .25)}; --soft: ${soft}; --line: ${line}; }
+      ${root} :is(button.primary, button.button:not(#sign-out), #quick-add, button[type="submit"], form button:not([type]),
+        #sign-in, .site-mark, .count, .slot[aria-pressed="true"], .login :is(#messaging, #checklist) button) { color: ${onAccent}; }
+      ${root}[data-app="cal"] .days .outside, ${root}[data-app="schedule"] td { background-color: ${soft}; }
+      ${dark ? "" : `${root} .today { background: linear-gradient(115deg, ${soft}, ${mix(soft, page, .6)}); border-color: ${line}; }
+      ${root} .today details { border-color: ${line}; }`}`;
+  }
+
+  function styles(layout, app) {
+    const look = lookFor(layout, app);
+    const editor = editors.includes(app);
+    // Inside @scope, only :scope can name the page itself.
+    const top = editor ? ":scope:root" : "html:root";
+    const rules = [colorRules(look, "light", top), colorRules(look, "dark", top)];
+    const font = known(fonts, look.font);
+    // The font would reach text in the open file, so the editors only change it around the file.
+    if (font) rules.push(`${editor ? top + " :is(.site-header, #access, #account-controls)" : top} { font-family: ${font}; }`);
+    const headings = known(fonts, look.headings);
+    if (headings) rules.push(`${top} { --display: ${headings}; } ${top} :is(h2, h3) { font-family: var(--display); }`);
+    const size = known(sizes, look.size);
+    if (size && !editor) rules.push(`${top} { font-size: ${size}; }`);
+    const corner = known(corners, look.corners);
+    if (corner) rules.push(`${top}:root { --radius: ${corner[0]}; }
+      ${top} :is(button, select, textarea, input:not([type="checkbox"], [type="radio"]), .site-links a, .site-mark,
+        .goal, #account-controls button) { border-radius: ${corner[1]}; }
+      ${top} .today-grid section { border-radius: var(--radius); }`);
+    const shadow = known(shadows, look.shadow);
+    if (shadow) rules.push(`${top}:root:root { --shadow: ${shadow}; }`);
+    const width = known(widths, look.width);
+    if (width && !editor) rules.push(`${top}:root body > main { width: 100%; max-width: ${width}; }`);
+    const position = layout.menu?.position;
+    if (position === "right") rules.push(`@media (min-width: 64rem) {
+      ${top} body:not(.admin-page) { grid-template-columns: minmax(0, 1fr) 13rem; }
+      ${top} .site-header { grid-area: 1 / 2; border-inline: 1px solid var(--line); border-inline-end: 0; }
+      ${top} .site-links a[aria-current="page"] { box-shadow: inset -3px 0 var(--accent); }
+    }`);
+    if (position === "top") rules.push(`@media (min-width: 64rem) {
+      ${top} body { display: block; }
+      ${top} .site-header { position: static; min-height: 0; border: 0; border-block-end: 1px solid var(--line); }
+      ${top} .site-header-inner { display: flex; gap: .65rem 1.5rem; padding: .75rem clamp(1rem, 4vw, 2.5rem); }
+      ${top} .site-links { display: flex; gap: .15rem .35rem; }
+      ${top} .site-links a { width: auto; min-height: 2.4rem; }
+      ${top} .site-links .site-action { margin-top: 0; }
+      ${top} .site-links a[aria-current="page"] { box-shadow: inset 0 -3px var(--accent); }
+      ${editor ? `${top} body { display: flex; flex-direction: column; height: 100dvh; min-height: 0; }
+      ${top} .site-header { width: 100%; }
+      ${top} #${app}-workspace { flex: 1; min-height: 0; width: 100%; }` : ""}
+    }`);
+    const css = rules.join("\n");
+    // Keep the editors' own toolbars and the open file as they are.
+    return "[data-layout-hidden] { display: none !important; }\n" + (editor ? `@scope (html) to (#root) { ${css} }` : css);
+  }
+
+  function menuFor(layout) {
+    const menu = layout.menu || {};
+    const order = [...new Set([...(menu.order || []), ...Object.keys(links)])].filter(id => known(links, id));
+    return {
+      items: order.map(id => ({ id, title: menu.names?.[id] || links[id], hidden: id !== "today" && Boolean(menu.hidden?.includes(id)) })),
+      add: { title: menu.names?.add || addLink, hidden: Boolean(menu.hidden?.includes("add")) },
+      brand: menu.brand || "CM Apps", mark: menu.mark || "CM"
+    };
+  }
+
+  // Each group of an app's sections, in the order the layout asks for.
+  function sectionsFor(layout, app) {
+    const groups = known(pages, app) || [];
+    const own = layout.apps?.[app] || {};
+    const zone = group => group.zone || group.id;
+    const placed = new Set();
+    const result = groups.map(group => {
+      const candidates = groups.filter(other => zone(other) === zone(group)).flatMap(other => other.blocks);
+      const blocks = (own.order?.[group.id] || []).map(id => candidates.find(block => block.id === id))
+        .filter(block => block && !placed.has(block) && placed.add(block));
+      return { ...group, blocks };
+    });
+    // Sections added to an app after the design was published go at the end of their usual group.
+    groups.forEach((group, index) => result[index].blocks.push(...group.blocks.filter(block => !placed.has(block))));
+    return result.map(group => ({ ...group, blocks: group.blocks.map(block =>
+      ({ ...block, hidden: !block.fixed && Boolean(own.hidden?.includes(block.id)) })) }));
+  }
+
+  let current = {};
+  let currentApp = document.documentElement.dataset.app || "login";
+  // The Administration page keeps the original design, so no design can make it unusable.
+  const exempt = () => document.body.classList.contains("admin-page");
+
+  function arrangeMenu() {
+    const header = document.querySelector(".site-header");
+    if (!header || exempt()) return;
+    const { items, add, brand, mark } = menuFor(current);
+    const markNode = header.querySelector(".site-mark");
+    if (markNode) {
+      markNode.textContent = mark;
+      if (markNode.nextSibling) markNode.nextSibling.textContent = " " + brand;
+    }
+    // On phones, Document moves the links into its own menu.
+    const navigation = document.querySelector(".site-links");
+    if (!navigation) return;
+    const today = navigation.querySelector("a:not([data-app-link], .site-action)");
+    if (today) today.dataset.appLink = "today";
+    const action = navigation.querySelector(".site-action");
+    for (const { id, title, hidden } of items) {
+      const link = navigation.querySelector('[data-app-link="' + id + '"]');
+      if (!link) continue;
+      link.textContent = title;
+      link.toggleAttribute("data-layout-hidden", hidden);
+      navigation.insertBefore(link, action);
+    }
+    if (action) {
+      action.textContent = add.title;
+      action.toggleAttribute("data-layout-hidden", add.hidden);
+    }
+  }
+
+  function arrangeSections() {
+    if (exempt()) return;
+    for (const group of sectionsFor(current, currentApp)) {
+      const container = document.querySelector(group.within);
+      if (!container) continue;
+      const nodes = [];
+      for (const block of group.blocks) {
+        for (const node of document.querySelectorAll(block.find)) {
+          // The popup for people with no apps borrows the invitation form.
+          if (node.closest("dialog")) continue;
+          node.toggleAttribute("data-layout-hidden", block.hidden);
+          nodes.push(node);
+        }
+        if (block.link) document.querySelector(block.link)?.toggleAttribute("data-layout-hidden", block.hidden);
+      }
+      const inside = nodes.filter(node => node.parentElement === container)
+        .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+      // Moving a node drops keyboard focus and scrolling, so leave a page that's already in order alone.
+      if (nodes.length !== inside.length || nodes.some((node, index) => node !== inside[index])) {
+        const place = document.createComment("");
+        if (inside[0]) inside[0].before(place);
+        else container.append(place);
+        for (const node of nodes) place.before(node);
+        place.remove();
+      }
+      const original = pages[currentApp].find(({ id }) => id === group.id).blocks[0];
+      container.toggleAttribute("data-layout-swapped", group.blocks.length === 2 && group.blocks[0].id !== original.id);
+      container.toggleAttribute("data-layout-empty", group.blocks.every(block => block.hidden));
+    }
+  }
+
+  function arrange() {
+    arrangeMenu();
+    arrangeSections();
+  }
+
+  function apply(layout, app = currentApp) {
+    current = layout && typeof layout === "object" ? layout : {};
+    currentApp = app;
+    if (exempt()) return;
+    let sheet = document.getElementById("cm-layout");
+    if (!sheet) {
+      sheet = document.createElement("style");
+      sheet.id = "cm-layout";
+      document.head.append(sheet);
+    }
+    const css = styles(current, app);
+    if (sheet.textContent !== css) sheet.textContent = css;
+    arrange();
+  }
+
+  // Remembers the published design, so the next page opens with it instead of changing after it loads.
+  function update(layout) {
+    if (!layout) return;
+    try { localStorage.setItem(cacheKey, JSON.stringify(layout)); } catch { /* It still applies to this page. */ }
+    if (JSON.stringify(layout) !== JSON.stringify(current)) apply(layout);
+  }
+
+  try { apply(JSON.parse(localStorage.getItem(cacheKey) || "{}")); } catch { apply({}); }
+  return { apply, arrange, arrangeMenu, update, menuFor, sectionsFor, lookFor, palette, contrast, links, pages, fonts, colors, editors };
+})();
+
 (() => {
   if (!window.cmSession) return;
-  const appLinks = [
-    ["cal", "Calendar"], ["checklist", "Checklist"], ["messaging", "Messages"], ["schedule", "Schedule"],
-    ["email", "Email"], ["motivation", "Motivation"], ["inventory", "Home Inventory"], ["home", "Home & Errands"], ["money", "Money"], ["planning", "Notes"], ["document", "Document"], ["spreadsheet", "Spreadsheet"], ["presentation", "Presentation"]
-  ];
+  const appLinks = Object.entries(cmLayout.links).filter(([app]) => app !== "today");
   // Some apps keep their platform app id on a differently named subdomain.
   const hosts = { planning: "notes", home: "errands" };
   function renderNavigation(result) {
+    if (result?.layout) cmLayout.update(result.layout);
     const navigation = document.querySelector(".site-links");
     if (!navigation || !result?.appAccess) return;
     const visibility = result.appVisibility || result.appAccess;
     const quickAdd = navigation.querySelector(".site-action");
-    for (const [app, title, anchor] of appLinks) {
+    for (const [app, title] of appLinks) {
       const existing = navigation.querySelector('[data-app-link="' + app + '"]');
       if (!visibility[app]) {
         existing?.remove();
         continue;
       }
       const link = existing || document.createElement("a");
-      link.href = anchor ? "https://login.charlesmaus.com/#" + anchor : "https://" + (hosts[app] || app) + ".charlesmaus.com/";
+      link.href = "https://" + (hosts[app] || app) + ".charlesmaus.com/";
       link.textContent = title;
       link.dataset.appLink = app;
       link.title = result.appAccess[app] ? "" : "Temporarily restricted";
-      if (!anchor && location.hostname === new URL(link.href).hostname) link.setAttribute("aria-current", "page");
+      if (location.hostname === new URL(link.href).hostname) link.setAttribute("aria-current", "page");
       navigation.insertBefore(link, quickAdd);
     }
     if (quickAdd) quickAdd.hidden = !["cal", "checklist", "planning"].some(app => result.appAccess[app]);
+    cmLayout.arrangeMenu();
   }
 
   const load = cmSession.load;
   let initialized = false;
   function loadNavigation() {
     cmSession.navigationAccess?.().then(renderNavigation).catch(() => {});
+    cmSession.request("layout-get").then(({ layout }) => cmLayout.update(layout)).catch(() => {});
   }
   cmSession.load = async (...args) => {
     try {
@@ -67,45 +374,114 @@
     else main.prepend(bar);
     let theme = "light";
     const requestCard = document.getElementById("invite-request-card");
+    const requestForm = document.getElementById("invite-request-form");
+    const requestFeedback = document.getElementById("invite-request-feedback");
+    const requestNotice = document.getElementById("invite-request-notice");
+    const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
+      files: "Files", email: "Email", motivation: "Motivation", planning: "Notes & Routines",
+      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
+    let appRequests = [];
+    let openedFromLink = false;
+    function showRejectionNotice() {
+      const request = appRequests.find(request => request.app === requestForm.elements.app.value);
+      requestNotice.textContent = request?.previouslyRejected
+        ? "Your request for " + (requestNames[request.app] || request.app) + " was previously rejected. You can still ask again." : "";
+    }
+    if (requestForm) {
+      const appSelect = requestForm.elements.app;
+      const submit = requestForm.querySelector("button");
+      let submitting = false;
+      appSelect.onchange = () => {
+        requestFeedback.textContent = "";
+        showRejectionNotice();
+      };
+      requestForm.onsubmit = async event => {
+        event.preventDefault();
+        if (submitting) return;
+        const app = appSelect.value;
+        submitting = true;
+        submit.disabled = true;
+        requestFeedback.textContent = "Sending…";
+        try {
+          const { status } = await cmSession.request("invite-request-create", { app, note: requestForm.elements.note.value });
+          const appName = requestNames[app] || app;
+          requestForm.reset();
+          requestFeedback.textContent = status === "granted" ? "You already have access to " + appName + ". Reload the page to open it."
+            : "Request for " + appName + " sent. An administrator will review it.";
+          await loadAppRequests();
+        } catch (error) {
+          requestFeedback.textContent = error.message;
+        } finally {
+          submitting = false;
+          submit.disabled = false;
+        }
+      };
+    }
     async function loadAppRequests() {
-      if (!requestCard) return;
-      const list = document.getElementById("invite-request-options");
-      const feedback = document.getElementById("invite-request-feedback");
+      if (!requestCard || !requestForm) return;
       try {
         const { requests } = await cmSession.request("invite-request-list");
-        const names = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
-          files: "Files", email: "Email", motivation: "Motivation", planning: "Notes & Routines",
-          money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
-        const rows = requests.filter(request => request.status !== "granted").map(request => {
-          const appName = names[request.app] || request.app;
-          const row = document.createElement("li");
-          if (request.status === "pending" || request.status === "declined") {
-            row.textContent = appName + (request.status === "pending" ? " · Request pending" : " · Request declined");
-          } else {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.textContent = "Request an invitation to " + appName;
-            button.onclick = async () => {
-              button.disabled = true;
-              feedback.textContent = "";
-              try {
-                const { status } = await cmSession.request("invite-request-create", { app: request.app });
-                row.textContent = appName + (status === "pending" ? " · Request pending" :
-                  status === "granted" ? " · Access granted" : " · Request declined");
-              } catch (error) {
-                feedback.textContent = error.message;
-                button.disabled = false;
-              }
-            };
-            row.append(button);
-          }
-          return row;
-        });
-        list.replaceChildren(...rows);
-        requestCard.hidden = !rows.length;
+        appRequests = requests.filter(request => request.status !== "granted");
+        const appSelect = requestForm.elements.app;
+        const chosen = appSelect.value;
+        appSelect.replaceChildren(new Option("Choose an app", ""), ...appRequests.map(request => {
+          const pending = request.status === "pending";
+          const option = new Option((requestNames[request.app] || request.app) + (pending ? " (request pending)" : ""), request.app);
+          option.disabled = pending;
+          return option;
+        }));
+        // Keep the choice someone was making when the list refreshes.
+        if (appRequests.some(request => request.app === chosen && request.status !== "pending")) appSelect.value = chosen;
+        showRejectionNotice();
+        requestCard.hidden = !appRequests.length;
+        const noApps = !requests.some(request => request.status === "granted");
+        // Administrators with no apps still need the page for Administration, so they get no popup.
+        if (noApps && isPlatformAdmin === undefined) {
+          isPlatformAdmin = await cmSession.request("account").then(account => account.platformAdmin === true, () => false);
+        }
+        showNoAppsGate(noApps && !isPlatformAdmin);
+        // Other apps link here before the form is visible, so the browser can't scroll to it by itself.
+        if (!openedFromLink && location.hash === "#invite-request-card" && !requestCard.hidden) requestCard.scrollIntoView();
+        openedFromLink = true;
       } catch (error) {
-        feedback.textContent = error.message;
+        requestFeedback.textContent = error.message;
       }
+    }
+    // Someone with no apps at all sees the request form as a popup they can't dismiss,
+    // with a way to sign out.
+    let gate;
+    let isPlatformAdmin;
+    function showNoAppsGate(noApps) {
+      const heading = document.getElementById("invite-request-heading");
+      if (!noApps) {
+        if (!gate) return;
+        heading.textContent = "Request an invitation";
+        gate.querySelector(".no-apps-intro").remove();
+        gate.close();
+        gate.replaceWith(requestCard);
+        gate = null;
+        return;
+      }
+      if (!gate) {
+        gate = document.createElement("dialog");
+        gate.id = "no-apps-dialog";
+        gate.setAttribute("aria-labelledby", "invite-request-heading");
+        gate.addEventListener("cancel", event => event.preventDefault());
+        const intro = document.createElement("p");
+        intro.className = "no-apps-intro";
+        intro.textContent = "Request an invitation below or sign out.";
+        const signOut = document.createElement("button");
+        signOut.type = "button";
+        signOut.className = "no-apps-sign-out";
+        signOut.textContent = "Sign out";
+        signOut.onclick = () => document.getElementById("sign-out")?.click();
+        requestCard.replaceWith(gate);
+        heading.textContent = "You must be invited to use CM Apps";
+        heading.after(intro);
+        gate.append(requestCard, signOut);
+      }
+      requestCard.hidden = false;
+      if (!gate.open) gate.showModal();
     }
     let previewTimer;
     let previewRequest = 0;

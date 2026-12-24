@@ -227,6 +227,10 @@ function platformAdmin_(actor, action, value = {}) {
         ...platformAuditEntry_(actor, value.disabled ? "Disabled CM Apps" : "Re-enabled CM Apps") });
       return {};
     }
+    if (action.startsWith("platform-admin-layout")) {
+      if (!owner) throw new Error("Only the owner can change the design.");
+      return layoutAdmin_(store, actor, action, value);
+    }
     if (action === "platform-admin-audit-exports") {
       if (level < 4) throw new Error("Level 4 administrator access is required.");
       return { exports: Object.entries(store.getProperties()).filter(([key]) => key.startsWith(PLATFORM_EXPORT_PREFIX))

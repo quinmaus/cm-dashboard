@@ -66,10 +66,10 @@ function doPost(event) {
   let response;
   try {
     const raw = event && event.postData && event.postData.contents;
-    // Notes & Routines sends notes of up to 4,000 characters; every other app stays under 4 KB.
+    // Notes of up to 4,000 characters and the Layout manager's design are longer; everything else stays under 4 KB.
     if (!raw || raw.length > 12288) throw new Error("Invalid request.");
     const { app, token, verifier, action, value } = JSON.parse(raw);
-    if (raw.length > 4096 && app !== "planning") throw new Error("Invalid request.");
+    if (raw.length > 4096 && app !== "planning" && action !== "platform-admin-layout-save") throw new Error("Invalid request.");
     if (!["login", "checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(app)) throw new Error("Invalid application.");
     if (typeof action !== "string") throw new Error("Invalid request.");
     if (app === "schedule" && ["poll-read", "poll-submit"].includes(action)) {
@@ -78,6 +78,8 @@ function doPost(event) {
       platformAccess_(pollClaims?.email, app, pollClaims);
       return sessionResponse_(scheduleRequest_(action, value, pollClaims));
     }
+    // The design has nothing private in it, and signed-out pages use it too.
+    if (action === "layout-get") return sessionResponse_({ layout: layoutRead_() });
     const claims = verifySession_(token, app);
     if (action === "exchange") {
       if (!claims.state || typeof verifier !== "string" || !/^[a-f0-9]{64}$/.test(verifier)) {
@@ -132,7 +134,8 @@ function doPost(event) {
           if (!(target in appAccess)) appAccess[target] = platformCanUse_(claims.email, target, claims);
           appVisibility[target] = appAccess[target] || platformCanUse_(claims.email, target, claims, true);
         }
-        response = { theme: store.getProperty(key) || "light", emailAvailable, motivationAvailable, appAccess, appVisibility };
+        response = { theme: store.getProperty(key) || "light", emailAvailable, motivationAvailable, appAccess, appVisibility,
+          layout: layoutRead_() };
       } else if (app === "login" && action.startsWith("platform-admin-")) {
         response = platformAdmin_(claims.email, action, value);
       } else if (app === "login" && action.startsWith("invite-request-")) {

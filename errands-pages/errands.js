@@ -138,9 +138,10 @@ function record(item, text) {
   return row;
 }
 
-function section(title, rows, empty, before = []) {
+function section(block, title, rows, empty, before = []) {
   const card = el("section");
   card.className = "card";
+  card.dataset.block = block;
   const list = el("ul");
   list.append(...(rows.length ? rows : [el("li", empty)]));
   card.append(el("h2", title), ...before, list);
@@ -176,7 +177,7 @@ function render() {
       row.append(button("Add to shared groceries", () => transfer(item).catch(error => { status.textContent = error.message; })));
       return row;
     });
-  section("Meal plan", meals, "No meals planned this week.", [weekPicker()]);
+  section("meal", "Meal plan", meals, "No meals planned this week.", [weekPicker()]);
   for (const [type, heading, extra, empty] of [
     ["maintenance", "Maintenance", item => [item.purchase && "Purchased " + item.purchase,
       item.warranty && "Warranty expires " + item.warranty, item.reference].filter(Boolean).join(" · "), "No maintenance scheduled."],
@@ -205,8 +206,9 @@ function render() {
       }
       return row;
     });
-    section(heading, rows, empty);
+    section(type, heading, rows, empty);
   }
+  window.cmLayout?.arrange();
   if (requested) {
     const target = byId("item-" + requested);
     requested = null;

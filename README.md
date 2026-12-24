@@ -67,6 +67,17 @@ and an authenticated Wrangler session to run
 Verify the preview, then repeat with `-Branch main`. The Files gateway
 and Apps Script backend have separate release processes.
 
+## Layout manager
+
+The owner designs the apps in Administration: menu, look and page sections. Publishing
+stores the design in the Apps Script property `platform.layout` (`apps-script/Layout.js`),
+and every app applies it through `cmLayout` in `docs/appearance.js`. Copy
+`docs/appearance.js` and `docs/appearance.css` unchanged to every `*-pages` folder and to
+the Calendar, Checklist and Messaging repositories. A new movable section needs an entry in
+`pages` in `docs/appearance.js`; a new app needs entries there and in `Layout.js`.
+
+Publish the session API first, then the frontends. Older frontends ignore the design.
+
 ## Phase 2 release
 
 Publish the existing Apps Script API and visitor deployments, then the login,

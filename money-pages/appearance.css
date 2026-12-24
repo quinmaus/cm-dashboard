@@ -31,3 +31,19 @@
 [data-theme="dark"][data-app="cal"] .days .outside,
 [data-theme="dark"][data-app="schedule"] td { background: var(--soft); }
 [data-theme="dark"] #delete-account:not(:disabled) { color: #ffaaaa; }
+
+/* Layout manager: when a page's two panels trade places, their column widths trade too. */
+.dashboard-columns:has(> [data-layout-empty]) { grid-template-columns: minmax(0, 1fr); }
+:is(.today-grid, .dashboard-side, .dashboard-work)[data-layout-empty] { display: none; }
+@media (min-width: 52rem) {
+  .today-grid:has(> [data-layout-hidden]) { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+}
+@media (min-width: 48rem) {
+  .mail-columns[data-layout-swapped] { grid-template-columns: minmax(0, 1.8fr) minmax(15rem, 1fr); }
+}
+@media (min-width: 76rem) {
+  .calendar-workspace:has(> .agenda[data-layout-hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .calendar-workspace[data-layout-swapped] { grid-template-columns: minmax(15rem, 1fr) minmax(0, 1.6fr); }
+  [data-app="checklist"] #checklist[data-layout-swapped] { grid-template-columns: minmax(0, 1.6fr) minmax(14rem, .9fr); }
+  [data-layout-swapped] > .checklist-entry { border-inline: 1px solid var(--line); border-inline-end: 0; padding-inline: 1.5rem 0; }
+}

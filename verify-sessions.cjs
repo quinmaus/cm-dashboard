@@ -42,7 +42,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Motivation.js", "Inventory.js", "Sessions.js"]) {
+for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Motivation.js", "Inventory.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 const verifier = crypto.randomBytes(32).toString("hex");
@@ -1014,3 +1014,38 @@ assert.deepEqual(noteRequest("money","New reason"),{status:"pending"});
 const retryRequest = review("list").invitationRequests.find(request=>request.email===noteSender && request.app==="money");
 assert.equal(retryRequest.previouslyRejected,true);
 assert.equal(retryRequest.note,"New reason");
+
+// Layout manager
+assert.deepEqual(call({app:"cal",action:"layout-get"}).layout,{});
+assert.match(call({app:"login",token:noteToken,action:"platform-admin-layout"}).error,/Only the owner/);
+assert.match(call({app:"login",token:noteToken,action:"platform-admin-layout-save",value:{layout:{}}}).error,/Only the owner/);
+assert.match(review("layout-save",{layout:{}}).error,/only review/);
+const design = { menu: { order: ["money","today"], hidden: ["cal","add"], names: { money: " Budget " }, position: "top", mark: "Q" },
+  look: { light: { accent: "#335577" }, dark: {}, corners: "round" },
+  apps: { login: { hidden: ["week"], order: { right: ["search","files"] } }, money: { look: { font: "serif" } }, cal: { look: {} } } };
+const savedDesign = admin("layout-save",{layout:design});
+assert.equal(savedDesign.error,undefined);
+assert.equal(savedDesign.layout.menu.names.money,"Budget");
+assert.equal(savedDesign.layout.look.dark,undefined);
+assert.equal(savedDesign.layout.apps.cal,undefined);
+assert.deepEqual(call({app:"cal",action:"layout-get"}).layout,savedDesign.layout);
+assert.deepEqual(visibility().layout,savedDesign.layout);
+for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font:"Comic"}},{menu:{hidden:["today"]}},{menu:{order:["cal","cal"]}},
+  {menu:{names:{cal:""}}},{menu:{brand:"x".repeat(31)}},{apps:{files:{}}},{apps:{login:{order:{"<b>":[]}}}},{apps:{login:{hidden:["a b"]}}},
+  JSON.parse('{"__proto__":{"look":{}}}')]) {
+  assert.ok(admin("layout-save",{layout:bad}).error,JSON.stringify(bad));
+}
+const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
+const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
+assert.equal(admin("layout-save",{layout:fullDesign}).error,undefined);
+assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
+assert.deepEqual(admin("layout-save",{layout:{}}),{layout:{},canUndo:true});
+assert.ok(admin("audit").entries.some(entry=>entry.action==="Published a new design"));
+console.log("Passed: owner-only layout publishing, validation, undo and signed-out reading.");
+for (const folder of fs.readdirSync(".").filter(name => fs.existsSync(name + "/appearance.js") && name !== "docs")) {
+  for (const file of ["appearance.js", "appearance.css"]) {
+    assert.equal(fs.readFileSync(folder + "/" + file, "utf8"), fs.readFileSync("docs/" + file, "utf8"), "Copy docs/" + file + " to " + folder);
+  }
+}

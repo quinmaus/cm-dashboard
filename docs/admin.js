@@ -49,6 +49,7 @@ const levelPermissions = [
     "Ban or unban accounts",
     "Delete accounts and allow deleted accounts to be created again",
     "Disable any number of apps at once",
+    "Design the menu, look and page sections of every app with Layout manager",
     "Manage administrators at every level"] }
 ];
 
@@ -95,6 +96,7 @@ const actions = [
   { id: "user-accounts", title: "Manage a user account", allowed: () => !reviewer },
   { id: "app-availability", title: "Turn apps on or off", allowed: () => level >= 2 },
   { id: "system-availability", title: "Turn all of CM Apps on or off", allowed: () => level >= 3 },
+  { id: "layout-manager", title: "Design the apps with Layout manager", allowed: () => owner },
   { id: "admin-roles", title: "Manage administrators", allowed: () => level >= 4 },
   { id: "admin-audit", title: "See administrator activity", allowed: () => level >= 4 },
   { id: "admin-audit-exports", title: "Open exported logs", allowed: () => level >= 4 },
@@ -105,6 +107,7 @@ const actionSelect = byId("admin-action");
 function showAction() {
   for (const { id } of actions) byId(id).hidden = id !== actionSelect.value;
   byId("action-panel").classList.toggle("open", Boolean(actionSelect.value));
+  if (actionSelect.value === "layout-manager") window.openLayoutManager();
 }
 
 function showActions(pendingRequests) {

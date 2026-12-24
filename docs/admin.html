@@ -8,9 +8,11 @@
   <link rel="stylesheet" href="admin.css?v=action-panel">
   <script src="config.js" defer></script>
   <script src="session.js?v=shared-signin" defer></script>
-  <script src="appearance.js?v=presentation" defer></script>
+  <script src="appearance.js?v=layout" defer></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="admin.js?v=action-panel" defer></script>
+  <script src="layout-manager.js" defer></script>
+  <script src="admin.js?v=layout" defer></script>
+  <link rel="stylesheet" href="layout-manager.css">
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body class="admin-page">
@@ -23,6 +25,31 @@
       <section class="card" id="action-panel">
         <label for="admin-action" id="admin-action-label">What would you like to do?</label>
         <select id="admin-action"></select>
+        <section id="layout-manager" aria-label="Layout manager" hidden>
+          <p id="layout-status" role="status"></p>
+          <div id="layout-workspace" hidden>
+            <div class="layout-publish">
+              <p id="layout-unpublished" role="status"></p>
+              <button type="button" id="layout-original">Start from the original</button>
+              <button type="button" id="layout-undo">Go back to the previous design</button>
+              <button type="button" id="layout-discard">Discard changes</button>
+              <button type="button" id="layout-publish" class="primary">Publish to everyone</button>
+            </div>
+            <div class="layout-columns">
+              <div>
+                <div id="layout-tabs"></div>
+                <div id="layout-controls"></div>
+              </div>
+              <div class="layout-preview">
+                <div class="layout-preview-bar">
+                  <label>Preview <select id="layout-preview-page"></select></label>
+                  <div id="layout-preview-options"></div>
+                </div>
+                <div id="layout-frame-box"><iframe id="layout-frame" title="Design preview" tabindex="-1"></iframe></div>
+              </div>
+            </div>
+          </div>
+        </section>
         <section id="system-availability" aria-label="CM Apps availability" hidden>
           <p id="system-status"></p>
           <button type="button" id="system-toggle"></button>

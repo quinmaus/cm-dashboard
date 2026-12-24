@@ -113,9 +113,10 @@ function record(item, text) {
   return row;
 }
 
-function section(title, rows, empty, extra = []) {
+function section(block, title, rows, empty, extra = []) {
   const card = el("section");
   card.className = "card";
+  card.dataset.block = block;
   const list = el("ul");
   list.append(...(rows.length ? rows : [el("li", empty)]));
   card.append(el("h2", title), list, ...extra);
@@ -137,9 +138,9 @@ function render() {
       row.append(" ", button("Record payment", () => transaction(item)));
       return row;
     });
-  section("Upcoming bills and renewals", bills, "No outstanding bills for this month.");
+  section("bills", "Upcoming bills and renewals", bills, "No outstanding bills for this month.");
   const paid = items.filter(item => item.type === "payment" && inMonth(item));
-  section("Paid · " + dollars(paid.reduce((sum, item) => sum + item.amount, 0)),
+  section("paid", "Paid · " + dollars(paid.reduce((sum, item) => sum + item.amount, 0)),
     paid.map(item => record(item, item.day + " · " + dollars(item.amount) + " paid · " + dollars(item.estimate) + " estimated")),
     "No payments this month.");
   const spending = items.filter(item => item.type === "spending" && inMonth(item))
@@ -150,7 +151,7 @@ function render() {
   summary.className = "money-totals";
   if (totals.size) summary.append(el("h3", "By category"));
   for (const [category, total] of [...totals].sort((a, b) => b[1] - a[1])) summary.append(el("p", category + " · " + dollars(total)));
-  section("Spending · " + dollars(spending.reduce((sum, item) => sum + item.amount, 0)),
+  section("spending", "Spending · " + dollars(spending.reduce((sum, item) => sum + item.amount, 0)),
     spending.map(item => record(item, item.day + " · " + item.category + " · " + dollars(item.amount))),
     "No spending entries this month.", [summary]);
   const goals = items.filter(item => item.type === "goal").map(item => {
@@ -165,7 +166,8 @@ function render() {
     row.append(progress, " ", button("Add contribution", () => transaction(item)));
     return row;
   });
-  section("Savings goals", goals, "No savings goals yet.");
+  section("goals", "Savings goals", goals, "No savings goals yet.");
+  window.cmLayout?.arrange();
   if (requested) {
     const target = byId("item-" + requested);
     requested = null;
