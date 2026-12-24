@@ -3,7 +3,7 @@
 export async function mockSignIn(context, app, {picked = "picked"} = {}) {
   const origin = "https://" + app + ".charlesmaus.com";
   const state = {needed: false, prompts: 0};
-  await context.route("https://auth.charlesmaus.com/**", route => {
+  await context.route("https://signin.charlesmaus.com/**", route => {
     const request = route.request(), {pathname} = new URL(request.url());
     if (pathname === "/start") {
       state.needed = false;

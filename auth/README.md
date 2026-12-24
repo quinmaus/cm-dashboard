@@ -1,6 +1,6 @@
 # CM Apps shared sign-in
 
-`auth.charlesmaus.com` signs people in with Google once for every CM Apps
+`signin.charlesmaus.com` signs people in with Google once for every CM Apps
 site in a browser. It asks for the Google permissions their apps use at the
 same time, so Drive, Calendar and Gmail need no separate connection.
 
@@ -28,7 +28,7 @@ same time, so Drive, Calendar and Gmail need no separate connection.
 ## Setup, once
 
 1. In Google Cloud, open the existing OAuth web client and add the redirect
-   address `https://auth.charlesmaus.com/callback`. Create a client secret.
+   address `https://signin.charlesmaus.com/callback`. Create a client secret.
    List the four permissions above, `openid` and `email` under Data access.
    Publish the app (In production), otherwise Google ends each permission
    after 7 days.

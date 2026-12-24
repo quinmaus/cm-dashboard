@@ -1026,7 +1026,7 @@ const sharedUser = "Shared.Signin@example.com";
 // Stands in for the service's /verify address.
 const otherFetch = context.UrlFetchApp.fetch;
 context.UrlFetchApp = { fetch(url, options) {
-  if (url !== "https://auth.charlesmaus.com/verify") return otherFetch(url, options);
+  if (url !== "https://signin.charlesmaus.com/verify") return otherFetch(url, options);
   const [payload, signature] = options.payload.split(".");
   const good = signature === crypto.createHmac("sha256", authKey).update("assertion." + payload).digest("base64url");
   return { getResponseCode: () => good ? 204 : 403 };

@@ -5,7 +5,7 @@ window.cmSession = (() => {
   const sessionKey = "cm-apps.session";
   const sharedKey = "cm-apps.shared";
   const skipKey = "cm-apps.skip-shared-signin";
-  const service = "https://auth.charlesmaus.com";
+  const service = "https://signin.charlesmaus.com";
   const googleTokens = new Map();
   const permissions = {
     drive: "Google Drive", calendar: "Google Calendar", send: "sending email with Gmail", mail: "Gmail"

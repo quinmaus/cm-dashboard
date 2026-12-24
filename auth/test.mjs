@@ -53,7 +53,7 @@ async function serve(req, res) {
   for await (const chunk of req) chunks.push(chunk);
   const body = Buffer.concat(chunks);
   const json = value => { res.writeHead(200, {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*"}); res.end(JSON.stringify(value)); };
-  if (url.hostname === "auth.charlesmaus.com") {
+  if (url.hostname === "signin.charlesmaus.com") {
     const reply = await mf.dispatchFetch(url, {method: req.method, redirect: "manual", headers: req.headers, body: body.length ? body : undefined});
     const headers = Object.fromEntries([...reply.headers].filter(([name]) => name !== "set-cookie"));
     delete headers["content-encoding"]; delete headers["content-length"];
@@ -112,7 +112,7 @@ const policy = change => {
   const key = context.platformUserKey_(google.email || email);
   records.set(key, JSON.stringify({email: google.email || email, ...JSON.parse(records.get(key) || "{}"), ...change}));
 };
-const api = (path, headers, body = "{}") => mf.dispatchFetch("https://auth.charlesmaus.com" + path, {method: "POST", body, headers});
+const api = (path, headers, body = "{}") => mf.dispatchFetch("https://signin.charlesmaus.com" + path, {method: "POST", body, headers});
 try {
   // The service answers only CM Apps sites.
   const jsonType = {"Content-Type": "application/json"};
@@ -122,9 +122,9 @@ try {
   assert.deepEqual(await (await api("/session", {...jsonType, Origin: "https://email.charlesmaus.com"})).json(), {signedIn: false});
   const forged = Buffer.from(JSON.stringify({email, sid: "x", expires: Date.now() + 1e6})).toString("base64url") + "." + "A".repeat(43);
   assert.deepEqual(await (await api("/session", {...jsonType, Origin: "https://email.charlesmaus.com", Cookie: "__Host-cm-session=" + forged})).json(), {signedIn: false});
-  const away = await mf.dispatchFetch("https://auth.charlesmaus.com/callback?code=x&state=" + "a".repeat(32));
+  const away = await mf.dispatchFetch("https://signin.charlesmaus.com/callback?code=x&state=" + "a".repeat(32));
   assert.equal(away.status, 400);
-  const check = value => mf.dispatchFetch("https://auth.charlesmaus.com/verify", {method: "POST", body: value});
+  const check = value => mf.dispatchFetch("https://signin.charlesmaus.com/verify", {method: "POST", body: value});
   const claims = Buffer.from(JSON.stringify({email, expires: Date.now() + 1e6})).toString("base64url");
   const mac = purpose => createHmac("sha256", signingKey).update(purpose + "." + claims).digest("base64url");
   assert.equal((await check(claims + "." + mac("assertion"))).status, 204);
@@ -214,11 +214,11 @@ try {
 
   // A different Google account in the permission window is refused.
   google.email = "third@example.com";
-  const wrong = await open(ended, "https://auth.charlesmaus.com/start?app=email&need=mail");
+  const wrong = await open(ended, "https://signin.charlesmaus.com/start?app=email&need=mail");
   await wrong.getByText("Different Google account").waitFor();
   // Returning to another site is not possible.
   google.email = "second@example.com";
-  const elsewhere = await open(ended, "https://auth.charlesmaus.com/start?app=email&return=" + encodeURIComponent("https://evil.example/"));
+  const elsewhere = await open(ended, "https://signin.charlesmaus.com/start?app=email&return=" + encodeURIComponent("https://evil.example/"));
   assert.equal(elsewhere.url(), site("email"));
   console.log("Passed: account mix-ups and outside return addresses are refused.");
 } finally {

@@ -71,7 +71,7 @@ function sharedSignIn_(action, value) {
   const store = PropertiesService.getScriptProperties();
   const assertion = value?.assertion;
   if (typeof assertion !== "string" || !/^[\w-]{1,2048}\.[\w-]{43}$/.test(assertion)) throw new Error("Sign in again.");
-  const code = UrlFetchApp.fetch("https://auth.charlesmaus.com/verify",
+  const code = UrlFetchApp.fetch("https://signin.charlesmaus.com/verify",
     { method: "post", contentType: "text/plain", payload: assertion, muteHttpExceptions: true, followRedirects: false }).getResponseCode();
   if (code === 403) throw new Error("Sign in again.");
   if (code !== 204) throw new Error("Could not check this sign-in. Try again.");

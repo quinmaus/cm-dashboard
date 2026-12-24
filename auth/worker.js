@@ -104,7 +104,7 @@ async function toGoogle(env, flow, cookies = []) {
   const value = await sign(env, "flow", {...flow, state, verifier, expires: Date.now() + 1200000});
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.search = new URLSearchParams({
-    client_id: env.CLIENT_ID, redirect_uri: env.REDIRECT || "https://auth.charlesmaus.com/callback",
+    client_id: env.CLIENT_ID, redirect_uri: env.REDIRECT || "https://signin.charlesmaus.com/callback",
     response_type: "code", scope: ["openid", "email", ...scopes].join(" "), state,
     code_challenge: base64(await crypto.subtle.digest("SHA-256", text.encode(verifier))), code_challenge_method: "S256",
     ...(flow.needs ? {access_type: "offline", prompt: "consent", include_granted_scopes: "true", login_hint: flow.email}
@@ -154,7 +154,7 @@ async function callback(request, env) {
   }
   const response = await fetch("https://oauth2.googleapis.com/token", {method: "POST", body: new URLSearchParams({
     client_id: env.CLIENT_ID, client_secret: env.CLIENT_SECRET, code: params.get("code"), code_verifier: flow.verifier,
-    grant_type: "authorization_code", redirect_uri: env.REDIRECT || "https://auth.charlesmaus.com/callback"
+    grant_type: "authorization_code", redirect_uri: env.REDIRECT || "https://signin.charlesmaus.com/callback"
   })});
   const tokens = await response.json().catch(() => ({}));
   if (!response.ok || !tokens.id_token) {
