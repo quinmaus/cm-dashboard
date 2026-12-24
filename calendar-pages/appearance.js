@@ -8,6 +8,7 @@ window.cmLayout = (() => {
     email: "Email", motivation: "Motivation", inventory: "Home Inventory", home: "Home & Errands", money: "Money",
     planning: "Notes", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
   const addLink = "Quick Add";
+  const moreLink = "More";
   const fonts = {
     system: 'system-ui, -apple-system, "Segoe UI", sans-serif',
     humanist: 'Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", sans-serif',
@@ -189,7 +190,7 @@ window.cmLayout = (() => {
     if (size && !editor) rules.push(`${top} { font-size: ${size}; }`);
     const corner = known(corners, look.corners);
     if (corner) rules.push(`${top}:root { --radius: ${corner[0]}; }
-      ${top} :is(button, select, textarea, input:not([type="checkbox"], [type="radio"]), .site-links a, .site-mark,
+      ${top} :is(button, select, textarea, input:not([type="checkbox"], [type="radio"]), .site-links :is(a, summary), .site-mark,
         .goal, #account-controls button) { border-radius: ${corner[1]}; }
       ${top} .today-grid section { border-radius: var(--radius); }`);
     const shadow = known(shadows, look.shadow);
@@ -207,7 +208,8 @@ window.cmLayout = (() => {
       ${top} .site-header { position: static; min-height: 0; border: 0; border-block-end: 1px solid var(--line); }
       ${top} .site-header-inner { display: flex; gap: .65rem 1.5rem; padding: .75rem clamp(1rem, 4vw, 2.5rem); }
       ${top} .site-links { display: flex; gap: .15rem .35rem; }
-      ${top} .site-links a { width: auto; min-height: 2.4rem; }
+      ${top} .site-links :is(a, summary) { width: auto; min-height: 2.4rem; }
+      ${top} .site-more-links { position: absolute; width: max-content; min-width: 11rem; margin: .25rem 0 0; padding: .4rem; border: 1px solid var(--line); box-shadow: var(--shadow); }
       ${top} .site-links .site-action { margin-top: 0; }
       ${top} .site-links a[aria-current="page"] { box-shadow: inset 0 -3px var(--accent); }
       ${editor ? `${top} body { display: flex; flex-direction: column; height: 100dvh; min-height: 0; }
@@ -223,7 +225,9 @@ window.cmLayout = (() => {
     const menu = layout.menu || {};
     const order = [...new Set([...(menu.order || []), ...Object.keys(links)])].filter(id => known(links, id));
     return {
-      items: order.map(id => ({ id, title: menu.names?.[id] || links[id], hidden: id !== "today" && Boolean(menu.hidden?.includes(id)) })),
+      items: order.map(id => ({ id, title: menu.names?.[id] || links[id], hidden: id !== "today" && Boolean(menu.hidden?.includes(id)),
+        more: Boolean(menu.more?.includes(id)) })),
+      more: { title: menu.names?.more || moreLink },
       add: { title: menu.names?.add || addLink, hidden: Boolean(menu.hidden?.includes("add")) },
       brand: menu.brand || "CM Apps", mark: menu.mark || "CM"
     };
@@ -255,10 +259,50 @@ window.cmLayout = (() => {
   // The Administration page keeps the original design, so no design can make it unusable.
   const exempt = () => document.body.classList.contains("admin-page");
 
+  // Puts the nodes in this order before another one. Moving a node drops keyboard focus, so leave those in place alone.
+  function place(parent, nodes, before) {
+    for (const node of [...nodes].reverse()) {
+      if (node.parentElement !== parent || node.nextElementSibling !== before) parent.insertBefore(node, before);
+      before = node;
+    }
+  }
+
+  // The apps that the Layout manager puts under More. It opens in place in a menu at the side or on a
+  // phone, and as a list over the page in a menu across the top.
+  let more;
+  function setupMore() {
+    more = document.createElement("details");
+    more.className = "site-more";
+    const title = document.createElement("summary");
+    const list = document.createElement("div");
+    list.className = "site-more-links";
+    more.append(title, list);
+    const floats = () => getComputedStyle(list).position === "absolute";
+    more.addEventListener("toggle", () => {
+      list.style.translate = "";
+      if (!more.open || !floats()) return;
+      const past = list.getBoundingClientRect().right + 8 - document.documentElement.clientWidth;
+      if (past > 0) list.style.translate = -past + "px";
+    });
+    document.addEventListener("click", event => {
+      if (more.open && floats() && !more.contains(event.target)) more.open = false;
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || !more.open || !floats()) return;
+      more.open = false;
+      title.focus();
+    });
+    more.addEventListener("focusout", event => {
+      if (event.relatedTarget && !more.contains(event.relatedTarget) && floats()) more.open = false;
+    });
+    // Otherwise the browser's Back button returns to a page with the list still over it.
+    window.addEventListener("pagehide", () => { if (floats()) more.open = false; });
+  }
+
   function arrangeMenu() {
     const header = document.querySelector(".site-header");
     if (!header || exempt()) return;
-    const { items, add, brand, mark } = menuFor(current);
+    const { items, add, more: moreItem, brand, mark } = menuFor(current);
     const markNode = header.querySelector(".site-mark");
     if (markNode) {
       markNode.textContent = mark;
@@ -270,13 +314,21 @@ window.cmLayout = (() => {
     const today = navigation.querySelector("a:not([data-app-link], .site-action)");
     if (today) today.dataset.appLink = "today";
     const action = navigation.querySelector(".site-action");
-    for (const { id, title, hidden } of items) {
+    if (!more) setupMore();
+    const [title, list] = more.children;
+    title.textContent = moreItem.title;
+    const main = [];
+    const others = [];
+    for (const { id, title, hidden, more } of items) {
       const link = navigation.querySelector('[data-app-link="' + id + '"]');
       if (!link) continue;
       link.textContent = title;
       link.toggleAttribute("data-layout-hidden", hidden);
-      navigation.insertBefore(link, action);
+      (more ? others : main).push(link);
     }
+    place(list, others, null);
+    place(navigation, [...main, more], action);
+    more.hidden = others.every(link => link.hasAttribute("data-layout-hidden"));
     if (action) {
       action.textContent = add.title;
       action.toggleAttribute("data-layout-hidden", add.hidden);
@@ -296,6 +348,11 @@ window.cmLayout = (() => {
   function openMenu(open) {
     document.documentElement.toggleAttribute("data-menu-open", open);
     menuButton?.setAttribute("aria-expanded", String(open));
+    if (!open && phone.matches) openMore(false);
+  }
+
+  function openMore(open) {
+    if (more) more.open = open;
   }
 
   function setupPhoneMenu() {
@@ -437,7 +494,7 @@ window.cmLayout = (() => {
   setupPhoneMenu();
   phone.addEventListener("change", () => apply(whole));
   try { apply(JSON.parse(localStorage.getItem(cacheKey) || "{}")); } catch { apply({}); }
-  return { apply, arrange, arrangeMenu, openMenu, phone, update, menuFor, sectionsFor, lookFor, palette, contrast, links, pages, fonts, colors, editors, settings, setting, follow };
+  return { apply, arrange, arrangeMenu, openMenu, openMore, phone, update, menuFor, sectionsFor, lookFor, palette, contrast, links, pages, fonts, colors, editors, settings, setting, follow };
 })();
 
 (() => {
@@ -463,7 +520,7 @@ window.cmLayout = (() => {
       link.dataset.appLink = app;
       link.title = result.appAccess[app] ? "" : "Temporarily restricted";
       if (location.hostname === new URL(link.href).hostname) link.setAttribute("aria-current", "page");
-      navigation.insertBefore(link, quickAdd);
+      if (!existing) navigation.insertBefore(link, quickAdd);
     }
     if (quickAdd) quickAdd.hidden = !["cal", "checklist", "planning"].some(app => result.appAccess[app]);
     if (quickAdd && !navigation.querySelector(".site-sign-out")) {

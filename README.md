@@ -86,6 +86,9 @@ published), and every app applies it through `cmLayout` in `docs/appearance.js`.
 the Calendar, Checklist and Messaging repositories. A new movable section needs an entry in
 `pages` in `docs/appearance.js`; a new app needs entries there and in `Layout.js`.
 
+`menu.more` lists the items that open from More instead of the main menu. More is hidden until
+an item the person can see is in it.
+
 Publish the session API first, then the frontends. Older frontends ignore the design.
 
 ## App manager

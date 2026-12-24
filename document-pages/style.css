@@ -80,6 +80,9 @@ html[data-phone] :is(.cmDialog,.live-bar,.live-dialog) :is(input,select){font-si
 .phoneMenu .site-links a{display:flex;align-items:center;min-height:44px;padding:4px 8px;border-radius:8px;text-decoration:none}
 .phoneMenu .site-links a[aria-current]{background:#ebf3f0}
 html[data-theme=dark] .phoneMenu .site-links a[aria-current]{background:var(--soft)}
+.phoneMenu .site-more{grid-column:1/-1}
+.phoneMenu .site-more summary{min-height:44px;padding:12px 8px;cursor:pointer}
+.phoneMenu .site-more-links{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 /* The account controls below the links already have a sign out button. */
 .phoneMenu :is(.site-sign-out,.site-account){display:none}
 .phoneMenu .site-links .cm-appearance{grid-column:1/-1;margin:8px 0 0;padding-inline:8px}

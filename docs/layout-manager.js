@@ -86,9 +86,9 @@ window.cmDesigner = (() => {
     changed();
   }
 
-  function setHidden(path, id, hidden) {
+  function setListed(path, id, listed) {
     const list = (get(path) || []).filter(item => item !== id);
-    if (hidden) list.push(id);
+    if (listed) list.push(id);
     set(path, list.length ? list.sort() : undefined);
   }
 
@@ -108,7 +108,7 @@ window.cmDesigner = (() => {
 
   function showPreview() {
     // A phone's menu is behind a button, so open it while it's being designed.
-    frame.contentWindow?.showPreview?.(tidy(design()), page, theme, device === "phone" && (tab === "menu" || focusName));
+    frame.contentWindow?.showPreview?.(tidy(design()), page, theme, device === "phone" && (tab === "menu" || focusName), tab === "menu" || focusName);
   }
 
   function fitPreview() {
@@ -183,10 +183,22 @@ window.cmDesigner = (() => {
   function showSwitch(item, path, row) {
     const input = el("input", { type: "checkbox", checked: !item.hidden });
     input.onchange = () => {
-      setHidden(path, item.id, !input.checked);
+      setListed(path, item.id, !input.checked);
       row?.classList.toggle("is-hidden", !input.checked);
     };
     return el("label", { className: "layout-show" }, input, "Show");
+  }
+
+  function placeChoice(item) {
+    const group = el("span", { className: "layout-place" });
+    group.setAttribute("role", "radiogroup");
+    group.setAttribute("aria-label", "Where " + cmLayout.links[item.id] + " goes");
+    for (const [title, more] of [["Main menu", false], ["More", true]]) {
+      const input = el("input", { type: "radio", name: "layout-place-" + item.id, checked: item.more === more });
+      input.onchange = () => setListed(["menu", "more"], item.id, more);
+      group.append(el("label", { className: "layout-show" }, input, title));
+    }
+    return group;
   }
 
   function nameField(label, path, original, limit) {
@@ -214,7 +226,8 @@ window.cmDesigner = (() => {
       name: "menu",
       content: (item, row) => [
         nameField("Name for " + cmLayout.links[item.id], ["menu", "names", item.id], cmLayout.links[item.id], 30),
-        item.id === "today" ? el("small", { textContent: "Always shown" }) : showSwitch(item, ["menu", "hidden"], row)],
+        item.id === "today" ? el("small", { textContent: "Always shown" }) : showSwitch(item, ["menu", "hidden"], row),
+        placeChoice(item)],
       move: (from, to) => {
         const order = moved(items.map(item => item.id), from, to);
         set(["menu", "order"], same(order, defaults) ? undefined : order);
@@ -232,7 +245,9 @@ window.cmDesigner = (() => {
         el("label", { className: "layout-field" }, "Badge", nameField("Badge", ["menu", "mark"], "CM", 3))),
       el("h3", { textContent: "Menu items" }),
       el("p", { textContent: "People only see apps they have access to. Hiding an app here doesn’t remove anyone’s access." }),
+      el("p", { textContent: "Items set to More open from a button at the end of the menu. The button shows once something is in it." }),
       list,
+      el("label", { className: "layout-field" }, "Name of the More button", nameField("Name of the More button", ["menu", "names", "more"], "More", 30)),
       el("h3", { textContent: "Quick Add button" }), quickAdd];
   }
 
@@ -497,7 +512,7 @@ window.cmDesigner = (() => {
       if (attempt !== opening) return;
       receive(result);
       byId("layout-workspace").hidden = false;
-      if (!frame.src) frame.src = "layout-preview.html?v=app-manager";
+      if (!frame.src) frame.src = "layout-preview.html?v=more";
       fitPreview();
       status.textContent = "";
     } catch (error) {
