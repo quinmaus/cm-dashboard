@@ -15,14 +15,15 @@
   <script src="messaging.js?v=gmail-send" defer></script>
   <script src="calendar-dates.js" defer></script>
   <script src="calendar-preview.js?v=upcoming" defer></script>
-  <script src="today.js?v=notes-app" defer></script>
+  <script src="card-pages.js" defer></script>
+  <script src="today.js?v=card-pages" defer></script>
   <script src="spaces.js?v=notes-app" defer></script>
   <script src="planning.js?v=notes-app" defer></script>
   <script src="everyday.js?v=errands-app" defer></script>
   <script src="files.js?v=move-path" defer></script>
   <script src="login.js?v=presentation-handoff" defer></script>
   <link rel="stylesheet" href="theme.css?v=workspace">
-  <link rel="stylesheet" href="dashboard-layout.css?v=invite-form">
+  <link rel="stylesheet" href="dashboard-layout.css?v=card-pages">
   <link rel="stylesheet" href="appearance.css">
 </head>
 <body>
@@ -48,7 +49,10 @@
     <section class="card today" id="today" aria-labelledby="today-heading" hidden>
       <div class="today-head">
         <div><p id="today-date"></p><h1 id="today-heading"><select id="today-day" aria-label="Agenda day"><option value="0">Today</option><option value="1">Tomorrow</option></select></h1></div>
-        <button id="quick-add" type="button">Quick Add</button>
+        <div class="today-actions">
+          <label>Items per card <select id="today-limit"><option>3</option><option>5</option><option>10</option><option value="all">All</option></select></label>
+          <button id="quick-add" type="button">Quick Add</button>
+        </div>
       </div>
       <p id="capture-result" role="status"></p>
       <p id="today-status" role="status"></p>
