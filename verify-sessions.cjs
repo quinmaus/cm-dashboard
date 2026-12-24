@@ -1023,8 +1023,14 @@ const assertion = (claims, key = authKey) => {
 };
 const auth = (action, claims, key) => call({ app: "login", action, value: { assertion: assertion({ action, ...claims }, key) } });
 const sharedUser = "Shared.Signin@example.com";
-assert.match(auth("auth-needs", { email: sharedUser }).error, /Sign in/);
-records.set("auth.signing-key", authKey);
+// Stands in for the service's /verify address.
+const otherFetch = context.UrlFetchApp.fetch;
+context.UrlFetchApp = { fetch(url, options) {
+  if (url !== "https://auth.charlesmaus.com/verify") return otherFetch(url, options);
+  const [payload, signature] = options.payload.split(".");
+  const good = signature === crypto.createHmac("sha256", authKey).update("assertion." + payload).digest("base64url");
+  return { getResponseCode: () => good ? 204 : 403 };
+} };
 assert.match(auth("auth-needs", { email: sharedUser }, "0".repeat(64)).error, /Sign in/);
 assert.match(call({ app: "login", action: "auth-needs" }).error, /Sign in/);
 assert.match(call({ app: "login", action: "auth-session", value: { assertion: assertion({ action: "auth-needs", email: sharedUser }) } }).error, /Sign in/);
@@ -1068,4 +1074,4 @@ sharedPolicy({ banned: false });
 console.log("Passed: shared sign-in service requests, Google permissions per app, sign-out everywhere, and blocked accounts.");
 
 // auth/test.mjs drives this backend from a browser.
-module.exports = { context, records };
+module.exports = { context, records, authKey };

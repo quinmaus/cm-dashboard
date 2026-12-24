@@ -4,7 +4,7 @@ import {Miniflare, Response as MfResponse} from "miniflare";
 import {createServer} from "node:https";
 import {execFileSync} from "node:child_process";
 import {createRequire} from "node:module";
-import {createHash} from "node:crypto";
+import {createHash, createHmac} from "node:crypto";
 import {existsSync, readFileSync, mkdtempSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {extname} from "node:path";
@@ -14,8 +14,7 @@ const require = createRequire(import.meta.url);
 const root = fileURLToPath(new URL("..", import.meta.url));
 process.chdir(root);
 const {chromium} = createRequire(root + "document-pages/package.json")("playwright-core");
-const {context, records} = require("../verify-sessions.cjs");
-const signingKey = records.get("auth.signing-key");
+const {context, records, authKey: signingKey} = require("../verify-sessions.cjs");
 const email = "browser@example.com";
 
 const google = {consents: [], refreshes: 0, valid: true, life: 3600, decline: false, grants: new Map(), refused: 0};
@@ -125,6 +124,12 @@ try {
   assert.deepEqual(await (await api("/session", {...jsonType, Origin: "https://email.charlesmaus.com", Cookie: "__Host-cm-session=" + forged})).json(), {signedIn: false});
   const away = await mf.dispatchFetch("https://auth.charlesmaus.com/callback?code=x&state=" + "a".repeat(32));
   assert.equal(away.status, 400);
+  const check = value => mf.dispatchFetch("https://auth.charlesmaus.com/verify", {method: "POST", body: value});
+  const claims = Buffer.from(JSON.stringify({email, expires: Date.now() + 1e6})).toString("base64url");
+  const mac = purpose => createHmac("sha256", signingKey).update(purpose + "." + claims).digest("base64url");
+  assert.equal((await check(claims + "." + mac("assertion"))).status, 204);
+  assert.equal((await check(claims + "." + mac("session"))).status, 403);
+  assert.equal((await check("junk")).status, 403);
   console.log("Passed: other sites, forged cookies and stray callbacks are refused.");
 
   policy({calInvited: true, checklistInvited: true, messagingInvited: true, emailInvited: true, documentInvited: true});

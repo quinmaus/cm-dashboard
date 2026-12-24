@@ -249,6 +249,11 @@ export default {
       if (request.method === "GET" && pathname === "/start") return await start(request, env);
       if (request.method === "GET" && pathname === "/callback") return await callback(request, env);
       if (["/session", "/access", "/google", "/signout", "/status"].includes(pathname)) return await api(pathname, request, env, ctx);
+      if (request.method === "POST" && pathname === "/verify") {
+        // Apps Script confirms here that an assertion really came from this service.
+        const value = (await request.text()).slice(0, 4096);
+        return new Response(null, {status: await unsign(env, "assertion", value) ? 204 : 403});
+      }
       return page("CM Apps sign-in", "Open an app to sign in.", pathname === "/" ? 200 : 404);
     } catch (error) {
       console.error(pathname, error.message);

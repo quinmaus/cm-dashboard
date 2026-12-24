@@ -34,8 +34,8 @@ same time, so Drive, Calendar and Gmail need no separate connection.
    after 7 days.
 2. Generate two random keys of 64 hexadecimal characters. Set the secrets from
    this folder with `npx wrangler secret put NAME`: `CLIENT_SECRET`,
-   `SIGNING_KEY` and `TOKEN_KEY`. Set the Apps Script property
-   `auth.signing-key` to the same value as `SIGNING_KEY`. Losing `TOKEN_KEY`
+   `SIGNING_KEY` and `TOKEN_KEY`. Apps Script needs no key: it asks
+   `/verify` whether a request came from this service. Losing `TOKEN_KEY`
    means everyone allows Google access again.
 
 ## Release order

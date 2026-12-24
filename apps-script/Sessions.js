@@ -64,20 +64,18 @@ function newAppSession_(email, app, expires, parent) {
 }
 
 // Requests from the shared sign-in service (auth/worker.js), which has already
-// verified the account with Google. Each one carries a short-lived signature
-// made with the script property auth.signing-key.
+// verified the account with Google. The service confirms each short-lived
+// assertion itself, so no key is shared between the two.
 function sharedSignIn_(action, value) {
   if (typeof isChecklistApi_ !== "function" || !isChecklistApi_()) throw new Error("Sign in again.");
   const store = PropertiesService.getScriptProperties();
-  const key = store.getProperty("auth.signing-key");
   const assertion = value?.assertion;
-  if (!key || typeof assertion !== "string" || !/^[\w-]{1,2048}\.[\w-]{43}$/.test(assertion)) throw new Error("Sign in again.");
-  const [payload, signature] = assertion.split(".");
-  const expected = Utilities.base64EncodeWebSafe(
-    Utilities.computeHmacSha256Signature("assertion." + payload, key)).replace(/=+$/, "");
-  let mismatch = expected.length ^ signature.length;
-  for (let i = 0; i < signature.length; i++) mismatch |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
-  if (mismatch) throw new Error("Sign in again.");
+  if (typeof assertion !== "string" || !/^[\w-]{1,2048}\.[\w-]{43}$/.test(assertion)) throw new Error("Sign in again.");
+  const code = UrlFetchApp.fetch("https://auth.charlesmaus.com/verify",
+    { method: "post", contentType: "text/plain", payload: assertion, muteHttpExceptions: true, followRedirects: false }).getResponseCode();
+  if (code === 403) throw new Error("Sign in again.");
+  if (code !== 204) throw new Error("Could not check this sign-in. Try again.");
+  const payload = assertion.split(".")[0];
   const claims = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(payload)).getDataAsString());
   if (claims.action !== action || !(claims.expires > Date.now()) || !claims.email) throw new Error("Sign in again.");
   // Some records are keyed by the address exactly as it was first registered.
