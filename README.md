@@ -31,6 +31,7 @@ its existing subdomain under `charlesmaus.com`.
 | messaging | quinmaus/messaging | repository root |
 | email | quinmaus/cm-dashboard | email-pages/ |
 | inventory | quinmaus/cm-dashboard | inventory-pages/ |
+| checkout | quinmaus/cm-dashboard | checkout-pages/ |
 | cars | quinmaus/cm-dashboard | cars-pages/ |
 | money | quinmaus/cm-dashboard | money-pages/ |
 | notes | quinmaus/cm-dashboard | notes-pages/ |
@@ -88,6 +89,7 @@ Projects does too: `cm-projects` publishes `projects-pages` at projects.charlesm
 So does Countdowns: `cm-countdowns` publishes `countdowns-pages` at countdowns.charlesmaus.com.
 Video does too: `cm-video` publishes `video-pages` at video.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
+Checkout does too: `cm-checkout` publishes `checkout-pages` at checkout.charlesmaus.com.
 And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.charlesmaus.com.
 
 ## Games
@@ -349,6 +351,17 @@ person can use 200 KB, which is roughly 1,500 log entries. A cost added to Money
 `spending` record in `apps-script/Everyday.js` with the same id as the log entry, so Car care
 can change or delete it later. Today asks for `cars-due` and lists what is due with the bills and errands.
 
+Release: the session API, the sign-in service (`auth/`), then the frontends.
+
+## Checkout
+
+`checkout-pages/` is checkout.charlesmaus.com, for things people lend out. It has nothing to do with payments.
+`apps-script/Checkout.js` keeps each thing with its loans in one record in the shared storage service. A person
+can have 300 things and 200 KB, and the last 30 returned loans of each thing are kept. Names from Home Inventory
+are suggested, but the two apps don't change each other's records. Today asks for `checkout-due` and lists what
+is late or due back within 4 days with the bills and errands.
+
+Run `node verify-sessions.cjs`, and `node auth/checkout-test.mjs` after installing `document-pages`.
 Release: the session API, the sign-in service (`auth/`), then the frontends.
 
 ## Phase 2 release
