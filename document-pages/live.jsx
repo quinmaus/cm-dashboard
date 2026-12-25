@@ -84,6 +84,9 @@ export function mount(email) {
   });
 }
 
+// Shared files are kept in the live room, not on this device.
+export async function keep() {}
+
 export function lock() {
   root?.unmount();
   live?.session.destroy();

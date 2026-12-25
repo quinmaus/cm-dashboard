@@ -1,6 +1,7 @@
 import {createElement,Undo2,Redo2,Type,ImagePlus,Square,Circle,Copy,Trash2,Plus,Play,ArrowUp,ArrowDown,BringToFront,SendToBack,AlignLeft,AlignCenter,AlignRight,Bold,Italic,ChevronLeft,ChevronRight,X,Palette,Download,FolderOpen,Cloud,Save,StickyNote,Maximize,EyeOff,Workflow} from 'lucide';
-import {get,set,del,keys} from 'idb-keyval';
+import {get,set,del,keys,update} from 'idb-keyval';
 import {shareButton,roomId,connect} from '../live/client.js';
+import {catchUp,holdDraft,notice,offline,onConnection} from '../offline/client.js';
 import {model,updateText,Y} from './model.js';
 import {layout,shape,text,themes,fonts,font,ordered,uid,paint,clamp,picture,compress,output,hit} from './deck.js';
 import {retext} from './text.js';
@@ -12,7 +13,7 @@ import './style.css';
 
 const root=document.getElementById('root'), $=id=>document.getElementById(id);
 const make=(tag,txt)=>{const n=document.createElement(tag);if(txt!=null)n.textContent=txt;return n};
-let stop,doc,m,page,selected,editing,drag,prefix,key,linked,theme=0,dirty=false,timer,frame,locked=false,rev=0,showIndex=0,thumbs=new Map();
+let stop,doc,m,page,selected,editing,drag,prefix,key,linked,queued,theme=0,dirty=false,timer,frame,locked=false,rev=0,showIndex=0,thumbs=new Map();
 const name=()=>((roomId?doc.getMap('meta').get('title'):$('name').value)||'').trim()||'Untitled presentation';
 const current=()=>m.pages.get(page);
 const objects=()=>m.items(page);
@@ -45,15 +46,20 @@ function changed(remote=false){
 async function save(){
   if(roomId||locked)return;
   clearTimeout(timer);const r=rev;
-  await set(key,{title:name(),slides:m.slides(),time:Date.now(),linked,theme});
+  await set(key,{title:name(),slides:m.slides(),time:Date.now(),linked,queued,theme});
   if(rev===r){dirty=false;$('state').textContent='Saved on this device'}
 }
 async function open(data={},id){
   if(dirty)await save();if(locked)return;
-  $('dialog').close();doc?.destroy();doc=new Y.Doc();key=id||prefix+uid();linked=data.linked;theme=data.theme||0;
+  const next=id||prefix+uid();
+  // Another tab may be sending this draft to Google Drive. Wait, then use its result.
+  const held=holdDraft(next);
+  if(id){await held;data=await get(id)||data;if(locked)return}
+  $('dialog').close();doc?.destroy();doc=new Y.Doc();key=next;linked=data.linked;queued=data.queued;theme=data.theme||0;
   $('name').value=data.title||'Untitled presentation';$('state').textContent=id?'Saved on this device':'On this device';
   m=model(doc,data.slides||[layout('Cover',theme)],changed);choose(m.list()[0][0]);
   if(!id&&data.slides)changed();
+  if(queued&&!offline())sendWaiting();
 }
 function choose(id){
   page=id;selected=editing=drag=null;render();
@@ -306,6 +312,40 @@ function exportsMenu(){
   for(const [ext,label] of Object.entries({pptx:'PowerPoint (.pptx)',pdf:'PDF',png:'Current slide (.png)',md:'Markdown outline'}))
     btn(row(),label,Download,()=>download(ext));
 }
+// ---- Saving to Google Drive once the internet is back ----
+// queued is 'copy' for a new Google Slides file or 'original' to replace the linked one.
+async function queue(value){
+  queued=value;await save();await driveMenu();
+}
+async function send(k){
+  const item=k===key?{title:name(),slides:m.slides(),linked,queued}:await get(k);
+  if(!item?.queued)return null;
+  const done=value=>{
+    if(k===key){queued=undefined;if(value)linked=value;return save()}
+    return update(k,saved=>saved&&{...saved,queued:undefined,linked:value||saved.linked});
+  };
+  try{
+    const bytes=await output('pptx',item.title,item.slides);
+    await done(await drive.publish(bytes,item.title,item.queued==='original'?item.linked:null));
+  }catch(e){
+    // Trying again can't help when the original was changed, so ask for a copy instead.
+    if(!e.conflict)throw Error('“'+item.title+'” is still waiting for Google Drive. '+(e.message||''));
+    await done();
+    throw Error('“'+item.title+'” wasn’t saved to Google Drive because the original changed or is read-only. Open it and save a new copy.');
+  }
+  return item.title;
+}
+let sending;
+function sendWaiting(){
+  return sending||=(async()=>{
+    const waiting=[];
+    for(const k of (await keys()).filter(k=>String(k).startsWith(prefix)))if(k!==key&&(await get(k))?.queued)waiting.push(k);
+    if(!queued&&!waiting.length||locked)return;
+    if(!await drive.resume())return notice('Connect Google Drive to send the files that are waiting.');
+    if(queued)try{notice('“'+await send(key)+'” was sent to Google Drive.')}catch(e){if(!offline())notice(e.message)}
+    await catchUp(waiting,send);
+  })().catch(()=>{}).finally(()=>{sending=null});
+}
 async function publish(replace){
   if(replace&&!confirm('Replace the original Google Slides file? Unsupported layouts, animations, media and formatting may be lost. Save a copy if unsure.'))return;
   const currentKey=key,original=replace?linked:null,title=name(),slides=m.slides();
@@ -314,7 +354,7 @@ async function publish(replace){
   if(locked||key!==currentKey||!d.open)return;
   const result=await drive.publish(bytes,title,original);
   if(locked||key!==currentKey)return;
-  linked=result;await save();panel('Saved to Google Drive');
+  linked=result;queued=undefined;await save();panel('Saved to Google Drive');
   const link=make('a','Open in Google Slides');link.href='https://docs.google.com/presentation/d/'+encodeURIComponent(result.id)+'/edit';
   link.target='_blank';link.rel='noopener';link.style.color='var(--accent)';d.append(link);
 }
@@ -339,6 +379,19 @@ async function browse(){
   await list();
 }
 async function driveMenu(){
+  if(offline()){
+    const d=panel('Google Drive');
+    d.append(make('p',queued?'You’re offline. '+(queued==='original'?'The original Google Slides file will be updated':'A new Google Slides copy will be saved')+' once you’re back online.'
+      :'You’re offline. Your work is saved on this device. It can go to Google Drive once you’re back online.'));
+    if(queued)btn(row(),'Don’t save to Google Drive',X,()=>queue());
+    else{
+      btn(row(),'Save as new Google Slides presentation when online',Cloud,()=>queue('copy'));
+      if(linked?.capabilities?.canEdit)btn(row(),'Update original when online',Save,()=>{
+        if(confirm('Replace the original Google Slides file once you’re online? Unsupported layouts, animations, media and formatting may be lost. Save a copy if unsure.'))return queue('original');
+      });
+    }
+    return;
+  }
   await drive.resume();
   const d=panel('Google Drive');
   d.append(make('p','Drafts save on this device. Save a Google Slides copy when ready.'));
@@ -425,10 +478,13 @@ export async function mount(email){
     });
   }else{
     ui(root);await open();
+    onConnection(away=>{if(!away)sendWaiting()});if(!offline())sendWaiting();
     document.addEventListener('visibilitychange',()=>{if(!locked&&document.hidden&&dirty)run(save)()});
     addEventListener('beforeunload',e=>{if(!locked&&dirty){e.preventDefault();e.returnValue=true}});
   }
 }
+// Shared files are kept in the live room, not on this device.
+export async function keep(){if(!roomId&&dirty)await save()}
 export function lock(){
   locked=true;clearTimeout(timer);removeEventListener('keydown',keysDown,true);drive.lock();
   if(stop)stop();else doc?.destroy();

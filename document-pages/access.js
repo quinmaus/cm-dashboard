@@ -1,4 +1,5 @@
 import {roomId} from "../live/client.js";
+import * as connection from "../offline/client.js";
 import "../inventory-pages/config.js";
 import "../inventory-pages/session.js";
 import "../inventory-pages/appearance.js";
@@ -17,7 +18,7 @@ const status = document.getElementById("access-status");
 const signIn = document.getElementById("sign-in");
 const root = document.getElementById("root");
 const controls = document.getElementById("account-controls");
-const session = window.cmSession;
+const session = connection.withSignOut(window.cmSession);
 
 if(roomId)signIn.href+="&live="+roomId;
 signIn.onclick = event => {
@@ -25,14 +26,25 @@ signIn.onclick = event => {
   session.start();
 };
 document.getElementById("sign-out").onclick = async () => {
-  try { await session.request("signout"); }
-  finally { session.clear(); location.reload(); }
+  // Without internet, session.clear() makes sure the sign-out is finished later.
+  await session.request("signout").catch(() => {});
+  session.clear();
+  location.reload();
 };
 
 async function start() {
-  const account = await session.load();
-  if (!account) {
-    const access = await session.navigationAccess();
+  const saved = connection.remembered();
+  const {account, access, denied, offline} = saved ? await connection.verifyOrGiveUp() : await connection.verify();
+  if (offline && (roomId || !saved && !access)) {
+    if (navigator.onLine) throw Error("Could not reach CM Apps. Check your connection and try again.");
+    signIn.hidden = true;
+    status.textContent = !roomId ? "You’re offline. Connect to the internet to open Document."
+      : "You’re offline. Shared live files need the internet, and this one opens once you’re back online.";
+    if (roomId && saved) status.after(Object.assign(document.createElement("a"), {href: "/", textContent: "Open my files"}));
+    addEventListener("online", () => location.reload());
+    return;
+  }
+  if (!account && !(offline && saved)) {
     // A shared link grants this app, so let the sign-in page do that and come back.
     if (roomId && access && !access.appVisibility?.document) {
       status.textContent = "Opening the shared file…";
@@ -40,35 +52,39 @@ async function start() {
       return;
     }
     signIn.hidden = Boolean(access);
-    status.textContent = !access ? "Sign in to open Document." : access.appVisibility?.document
-      ? "Document is temporarily restricted or unavailable." : "Document is invite-only.";
+    status.textContent = denied || (!access ? "Sign in to open Document." : access.appVisibility?.document
+      ? "Document is temporarily restricted or unavailable." : "Document is invite-only.");
     return;
   }
-  const verified = await session.request("account");
-  document.getElementById("account-email").textContent = verified.email;
+  const email = account ? account.email.toLowerCase() : saved;
+  if (account) connection.remember(email);
+  else connection.setOffline(true);
+  document.getElementById("account-email").textContent = email;
   controls.hidden = false;
-  const appearance = gate.querySelector(".cm-appearance");
-  if (appearance) controls.prepend(appearance);
+  const placeAppearance = () => {
+    const appearance = gate.querySelector(".cm-appearance");
+    if (appearance) controls.prepend(appearance);
+  };
+  placeAppearance();
   const editor = roomId ? await import("./live.jsx") : await import("./main.jsx");
-  editor.mount(verified.email.toLowerCase());
+  editor.mount(email);
   gate.hidden = true;
   root.hidden = false;
-  const checkAccess = async () => {
-    if (document.hidden || root.hidden) return;
-    try { await session.request("account"); }
-    catch (error) {
+  connection.watch(email, {
+    verified: placeAppearance,
+    async denied({denied: reason, reload}) {
+      // Keep the latest edits on this device before closing the editor.
+      await editor.keep().catch(() => {});
+      if (reload) return location.reload();
       root.hidden = true;
       gate.hidden = false;
-      status.textContent = error.message;
+      status.textContent = reason || "Sign in again.";
       signIn.hidden = false;
       editor.lock();
     }
-  };
-  document.addEventListener("visibilitychange", checkAccess);
-  setInterval(checkAccess, 60000);
+  });
+  connection.keepFiles();
 }
-// Opens faster from the home screen. It never stores documents or account data.
-navigator.serviceWorker?.register("/assets/sw.js", {scope: "/"}).catch(() => {});
 
 // Signing in can finish in another window, so check again when the app comes back.
 document.addEventListener("visibilitychange", () => {
@@ -76,6 +92,6 @@ document.addEventListener("visibilitychange", () => {
 });
 
 start().catch(error => {
-  status.textContent = navigator.onLine ? error.message : "You're offline. Connect to the internet to open Document.";
+  status.textContent = error.message;
   signIn.hidden = false;
 });

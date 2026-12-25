@@ -80,3 +80,4 @@
 }
 /* Sideways, speaker notes would leave no room for the slide. */
 @media (orientation:landscape) and (pointer:coarse) and (max-height:500px){.deck #notes{display:none}}
+[data-offline] .deck #state::before{content:"Offline · "}

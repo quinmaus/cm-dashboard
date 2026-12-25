@@ -3,9 +3,10 @@ import React, {useEffect, useRef, useState} from "react";
 import {createRoot} from "react-dom/client";
 import {DocxEditor} from "@docx-editor.dev/react";
 import "@docx-editor.dev/core/styles/editor.css";
-import {get, set, del, keys, createStore} from "idb-keyval";
+import {get, set, del, keys, update, createStore} from "idb-keyval";
 import {Cloud, CloudOff, Copy, Download, FilePlus2, FolderOpen, FileText, Upload, Trash2, X, Search, Check, Menu, RefreshCw, TriangleAlert, Unlink} from "lucide-react";
 import * as drive from "./drive";
+import {catchUp, holdDraft, offline, onConnection} from "../offline/client.js";
 import {menu} from "./export";
 import {insertRows} from "./diagram.jsx";
 import {titleBarButtons} from "./citations.jsx";
@@ -33,6 +34,7 @@ const syncDelay = 4000;
 const syncLabels = {
   syncing: "Syncing to Google Drive…",
   synced: "Synced to Google Drive",
+  offline: "Offline — saved on this device, syncs to Google Drive later",
   pending: "Changes will sync to Google Drive",
   reconnect: "Drive sync paused — reconnect",
   conflict: "Drive sync paused — conflict",
@@ -75,6 +77,7 @@ function App(){
       return {title:current.current.title,docx:btoa(docx)};
     });
   },[]);
+  const [away, setAway] = useState(offline);
   const active = drive.connected();
   const name = doc.title.trim() || "Untitled document";
   useEffect(()=>{document.title = name + " · CM Document"},[name]);
@@ -92,9 +95,17 @@ function App(){
       if(syncTimer.current && linkedSync()){ clearTimeout(syncTimer.current); syncNow().catch(()=>{}); }
     };
     // Drive connects by itself through the CM Apps sign-in, and recovers after a network problem.
-    drive.resume().then(()=>refresh(n=>n+1)).catch(()=>{});
+    if(!offline()) catchUpDrive();
+    const forgetConnection = onConnection(value=>{
+      setAway(value);
+      if(!value) return catchUpDrive();
+      clearTimeout(syncTimer.current); syncTimer.current=null;
+      if(waiting()) setSync("offline");
+    });
+    keepDraft = () => persist();
+    holdDraft(current.current.key);
     const tick = setInterval(async ()=>{
-      if(!linkedSync() || drive.connected()) return;
+      if(offline() || !linkedSync() || drive.connected()) return;
       const back = await drive.resume().catch(()=>false);
       if(!back) return setSync("reconnect");
       refresh(n=>n+1);
@@ -103,10 +114,12 @@ function App(){
     addEventListener("beforeunload",warn);
     addEventListener("keydown",save,true);
     document.addEventListener("visibilitychange",flush);
-    return ()=>{ clearInterval(tick); removeEventListener("beforeunload",warn); removeEventListener("keydown",save,true); document.removeEventListener("visibilitychange",flush); };
+    return ()=>{ clearInterval(tick); forgetConnection(); removeEventListener("beforeunload",warn); removeEventListener("keydown",save,true); document.removeEventListener("visibilitychange",flush); };
   },[]);
   function changeDoc(value) { current.current=value; setDoc(value); }
   function storageError(){report("Not saved — download a copy");}
+  // Linked to a Google Doc, or waiting for the internet to create one.
+  const waiting = () => linkedSync() || Boolean(current.current.queued);
   const linkedSync = () => Boolean(current.current.drive && current.current.autoSync === true);
   async function run(fn){
     fail(""); wait(true);
@@ -146,12 +159,13 @@ function App(){
   // Store link or sync details for a draft without re-reading the editor.
   async function storeRecord(value){
     const saved = await get(value.key, drafts);
-    if(saved) await set(value.key, {...saved, title:value.title, drive:value.drive, autoSync:value.autoSync, unsynced:value.unsynced}, drafts);
+    if(saved) await set(value.key, {...saved, title:value.title, drive:value.drive, autoSync:value.autoSync, unsynced:value.unsynced, queued:value.queued}, drafts);
   }
 
   // ---- Google Drive sync ----
   function scheduleSync(){
     clearTimeout(syncTimer.current);
+    if(offline()){ setSync("offline"); return; }
     if(!drive.connected()){ setSync("reconnect"); return; }
     setSync(s => s==="conflict" ? s : "pending");
     syncTimer.current=setTimeout(()=>{ syncTimer.current=null; syncNow().catch(()=>{}); }, syncDelay);
@@ -162,6 +176,7 @@ function App(){
     const job = async ()=>{
       const snapshot=current.current;
       if(!snapshot.drive) return;
+      if(offline()) return setSync("offline");
       if(!drive.connected()){ setSync("reconnect"); throw new drive.NeedsConnection("Reconnect Google Drive to keep syncing."); }
       const revision=edits.current;
       setSync("syncing");
@@ -181,7 +196,7 @@ function App(){
         if(current.current.key!==snapshot.key) return;
         if(e instanceof drive.Conflict){ setConflict(e.latest); setSync("conflict"); show("conflict"); }
         else if(e instanceof drive.NeedsConnection) setSync("reconnect");
-        else setSync("error");
+        else setSync(offline() ? "offline" : "error");
         throw e;
       }
     };
@@ -191,14 +206,45 @@ function App(){
   async function reconnect(){
     await drive.connect();
     refresh(n=>n+1);
-    if(current.current.drive){
+    if(current.current.queued) await createDoc();
+    else if(current.current.drive){
       if(current.current.unsynced) await syncNow();
       else await checkDrive(current.current);
     }
   }
+  // Sends what was edited without internet: this draft first, then the closed ones.
+  async function catchUpDrive(){
+    try{
+      const connected=await drive.resume();
+      refresh(n=>n+1);
+      const item=current.current;
+      if(waiting() && !connected) return setSync("reconnect");
+      if(!connected) return;
+      if(item.queued) await createDoc();
+      else if(linkedSync()) await checkDrive(item);
+    }catch(e){ if(waiting()) setSync(offline() ? "offline" : "error"); }
+    await catchUp(await keys(drafts), sendDraft).catch(()=>{});
+  }
+  // Sends a closed draft from its saved copy, which always replaces the Google Doc.
+  async function sendDraft(key){
+    const item=await get(key,drafts);
+    const ready=item && key!==current.current.key && (item.queued || item.drive && item.autoSync===true && item.unsynced);
+    if(!ready) return null;
+    const linked=await drive.save(item.bytes, item.title.trim() || "Untitled document", item.drive || null, {force:true});
+    await update(key, latest => latest && {...latest, drive:linked, autoSync:true, queued:undefined, unsynced:latest.stamp!==item.stamp}, drafts);
+    return item.title.trim() || "Untitled document";
+  }
+  async function saveWhenOnline(on){
+    const value={...current.current, queued:on || undefined};
+    changeDoc(value); dirty.current++;
+    await persist(true);
+    setSync(on ? "offline" : "");
+    close();
+  }
   // When a linked draft opens, pull newer content from Google Docs.
   async function checkDrive(item){
     if(!item.drive) return;
+    if(offline()) { setSync("offline"); return; }
     if(!await drive.resume().catch(()=>false)) { setSync("reconnect"); return; }
     const latest=await drive.changedSince(item.drive);
     if(current.current.key!==item.key) return;
@@ -233,17 +279,22 @@ function App(){
     setConflict(null); setSync("synced"); close();
   }
 
-  async function switchTo(item){
-    // Drafts linked by the older version stored Drive's capabilities object.
-    if(item.drive && item.drive.canEdit===undefined) item={...item, drive:{...item.drive, canEdit:item.drive.capabilities?.canEdit!==false}};
+  // saved: the item was just read from this device.
+  async function switchTo(item, {saved=false}={}){
     await persist();
     clearTimeout(syncTimer.current); syncTimer.current=null;
+    // Another tab may be sending this draft to Google Drive. Wait, then use its result.
+    const held=holdDraft(item.key);
+    if(saved){ await held; item=await get(item.key,drafts) || item; }
+    // Drafts linked by the older version stored Drive's capabilities object.
+    if(item.drive && item.drive.canEdit===undefined) item={...item, drive:{...item.drive, canEdit:item.drive.capabilities?.canEdit!==false}};
     dirty.current=0; edits.current=synced.current=0;
     changeDoc(item);
     setConflict(null);
-    setSync(item.drive ? (item.unsynced ? "pending" : "synced") : "");
+    setSync(item.queued ? "offline" : item.drive ? (item.unsynced ? "pending" : "synced") : "");
     report(item.stamp ? "Saved on this device" : item.drive ? "Opened from Google Drive" : "On this device");
     close();
+    if(item.queued && !offline()) catchUpDrive();
     if(item.drive && item.stamp && item.autoSync===true) checkDrive(item).catch(e=>{ if(!(e instanceof drive.NeedsConnection)) fail(e.message); });
   }
   async function library(){
@@ -276,6 +327,7 @@ function App(){
   }
   function driveMenu(){
     show("drive");fail("");search("");setFiles([]);next("");
+    if(offline()) return;
     run(async()=>{ if(await drive.resume()) await list("",""); });
   }
   async function connect(){
@@ -294,7 +346,7 @@ function App(){
     // Reuse the draft already linked to this Doc instead of making duplicates.
     const reuse=existing.sort((a,b)=>b.stamp-a.stamp)[0];
     // Unsynced edits in that draft win; opening it checks Drive for conflicts.
-    if(reuse?.unsynced) return switchTo(reuse);
+    if(reuse?.unsynced) return switchTo(reuse,{saved:true});
     const item={...(reuse||empty()), ...opened, autoSync: reuse ? reuse.autoSync : false, unsynced:false, rev:(reuse?.rev||0)+1};
     await switchTo(item);
     await set(item.key,{...item,stamp:Date.now()},drafts);
@@ -306,15 +358,19 @@ function App(){
     refresh(n=>n+1);
     if(id) await openFromDrive(id);
   }
-  async function createInDrive(){
+  async function createInDrive(){ await createDoc(); close(); }
+  async function createDoc(){
+    const {key,title}=current.current, revision=edits.current;
     const bytes=await serialize();
-    const linked=await drive.save(bytes, name, null);
-    const value={...current.current, drive:linked, autoSync:true, unsynced:false};
-    changeDoc(value); dirty.current++;
-    synced.current=edits.current;
+    const linked=await drive.save(bytes, title.trim() || "Untitled document", null);
+    const link={drive:linked, autoSync:true, queued:undefined};
+    // Another draft was opened during the upload.
+    if(current.current.key!==key) return update(key, saved => saved && {...saved, ...link, unsynced:false}, drafts);
+    const clean=edits.current===revision;
+    changeDoc({...current.current, ...link, unsynced:!clean}); dirty.current++;
+    synced.current=revision;
     await persist(true);
-    setSync("synced");
-    close();
+    if(clean) setSync("synced"); else scheduleSync();
   }
   async function setAutoSync(on){
     const value={...current.current, autoSync:on};
@@ -331,7 +387,7 @@ function App(){
   }
 
   const syncOn = Boolean(doc.drive && doc.autoSync === true);
-  const label = doc.drive && !syncOn ? status + " · Drive sync off" : (sync && syncLabels[sync]) || status;
+  const label = away && sync!=="offline" ? "Offline — " + status.charAt(0).toLowerCase() + status.slice(1) : doc.drive && !syncOn ? status + " · Drive sync off" : (sync && syncLabels[sync]) || status;
   const titles={library:"Documents",drive:"Google Drive",conflict:"Sync conflict",opened:"Opened from Google Drive",menu:"Menu"};
   return <>
     <nav className="cmNav" aria-label="Document controls">
@@ -340,7 +396,7 @@ function App(){
       <button className="wide" onClick={()=>run(()=>switchTo(empty()))} disabled={busy} title="New document"><FilePlus2/><span>New</span></button>
       <button onClick={()=>run(library)} disabled={busy} title="Open a document"><FolderOpen/><span>Open</span></button>
       <div className={"saveState"+(["reconnect","conflict","error"].includes(sync)?" warn":"")} role="status">{label}</div>
-      {sync==="reconnect" && syncOn && <button className="syncFix" disabled={busy} onClick={()=>run(reconnect)} title="Reconnect Google Drive"><RefreshCw/><span>Reconnect Drive</span></button>}
+      {sync==="reconnect" && (syncOn || doc.queued) && <button className="syncFix" disabled={busy} onClick={()=>run(reconnect)} title="Reconnect Google Drive"><RefreshCw/><span>Reconnect Drive</span></button>}
       {sync==="conflict" && <button className="syncFix" disabled={busy} onClick={()=>show("conflict")} title="Resolve sync conflict"><TriangleAlert/><span>Resolve</span></button>}
       {sync==="error" && syncOn && <button className="syncFix" disabled={busy} onClick={()=>run(()=>syncNow())} title="Retry Drive sync"><RefreshCw/><span>Retry sync</span></button>}
       <button className="wide" onClick={()=>run(download)} disabled={busy} title="Download Word file"><Download/><span>Word</span></button>
@@ -378,7 +434,7 @@ function App(){
           <div key={item.key}><button onClick={()=>run(async()=>{
             const record=await get(item.key, item.store);
             if(!record)throw Error("This draft is no longer available.");
-            if(doc.key===record.key)close();else await switchTo(record)
+            if(doc.key===record.key)close();else await switchTo(record,{saved:true})
           })}>{item.linked?<Cloud/>:<FileText/>}<b>{item.title || "Untitled document"}</b><small>{date(item.stamp)}</small></button>
           <button title="Delete local draft" onClick={()=>run(async()=>{
             if(!confirm("Delete this browser copy? Google Drive files stay unchanged."))return;
@@ -396,15 +452,17 @@ function App(){
             Sync my changes to this Google Doc automatically</label>
           {!doc.drive.canEdit && <p>You can only view this Google Doc, so changes can't sync back. Save a copy to your Drive instead.</p>}
           <div className="actions">
-            {active && doc.drive.canEdit && <button className="primary" onClick={()=>run(()=>syncNow())}><RefreshCw/>Sync now</button>}
-            {active && !doc.drive.canEdit && <button className="primary" onClick={()=>run(saveMineAsCopy)}><Copy/>Save a copy to Drive</button>}
+            {active && !away && doc.drive.canEdit && <button className="primary" onClick={()=>run(()=>syncNow())}><RefreshCw/>Sync now</button>}
+            {active && !away && !doc.drive.canEdit && <button className="primary" onClick={()=>run(saveMineAsCopy)}><Copy/>Save a copy to Drive</button>}
             <button onClick={()=>run(unlink)} title="Stop syncing this draft with Google Drive"><Unlink/>Unlink</button>
           </div>
+        </div> : away ? <div className="actions">
+          <button className={doc.queued ? "" : "primary"} onClick={()=>run(()=>saveWhenOnline(!doc.queued))}><Cloud/>{doc.queued ? "Don’t save to Google Drive" : "Save to Google Drive when online"}</button>
         </div> : active && <div className="actions">
           <button className="primary" onClick={()=>run(createInDrive)}><Cloud/>Save to Google Drive</button>
           <span className="hint">Creates a Google Doc and keeps it in sync as you type.</span>
         </div>}
-        {!active ? <>
+        {away ? <p>You’re offline. {syncOn ? "Your changes go to this Google Doc once you’re back online." : doc.queued ? "This document will be saved to Google Drive once you’re back online." : "Google Docs can be opened once you’re back online."}</p> : !active ? <>
           <p>Connect once to save documents to Google Drive and keep them in sync. CM Document can only see Google Docs you create or choose with it.</p>
           <div className="actions">
             <button className="primary" onClick={()=>run(connect)}><Cloud/>Connect Google Drive</button>
@@ -420,7 +478,7 @@ function App(){
           {nextPage && <button onClick={()=>run(()=>list(nextPage))}>Load more</button>}</div>
           {!busy && !files.length && <p>No Google Docs here yet. Use Choose from Google Drive to open one.</p>}
         </>}
-        {active && <button onClick={()=>{drive.disconnect();setFiles([]);setSync(s=>doc.drive?"reconnect":s);close()}}><CloudOff/>Disconnect Drive</button>}
+        {active && !away && <button onClick={()=>{drive.disconnect();setFiles([]);setSync(s=>doc.drive?"reconnect":s);close()}}><CloudOff/>Disconnect Drive</button>}
       </>}
       {modal==="opened" && doc.drive && <>
         <h3><Check/>{doc.drive.name}</h3>
@@ -442,12 +500,13 @@ function App(){
     </Modal>}
   </>
 }
-let drafts, root;
+let drafts, root, keepDraft;
 export function mount(email) {
   drafts = createStore("cm-document-" + email, "drafts");
   root = createRoot(document.getElementById("root"));
   root.render(<App/>);
 }
+export const keep = () => keepDraft();
 export function lock() {
   drive.disconnect();
   root.unmount();

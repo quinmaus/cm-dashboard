@@ -64,6 +64,11 @@ function cookie(request, name) {
 const setCookie = (name, value, age) =>
   name + "=" + value + "; Path=/; Max-Age=" + age + "; HttpOnly; Secure; SameSite=Lax";
 
+// Lets the editors open without internet while this browser is signed in. Every
+// CM Apps site can read it, so it holds a code for the account, not the address,
+// and it never signs anyone in.
+const deviceCookie = (value, age) => "cm-device=" + value + "; Domain=charlesmaus.com; Path=/; Max-Age=" + age + "; Secure; SameSite=Lax";
+
 const vault = (env, email) => env.VAULTS.get(env.VAULTS.idFromName(email));
 
 async function signedIn(request, env) {
@@ -241,7 +246,11 @@ async function api(path, request, env, ctx) {
 }
 
 async function apiReply(path, app, request, env, ctx, headers) {
-  const reply = (body, more = {}) => Response.json(body, {headers: {...headers, ...more}});
+  const reply = (body, cookies = []) => {
+    const all = new Headers(headers);
+    for (const value of cookies) all.append("Set-Cookie", value);
+    return Response.json(body, {headers: all});
+  };
   const session = await signedIn(request, env);
   const body = await request.json().catch(() => ({}));
   if (path === "/signout") {
@@ -249,13 +258,14 @@ async function apiReply(path, app, request, env, ctx, headers) {
       await vault(env, session.email).close(session.sid);
       ctx.waitUntil(appsScript(env, "auth-signout", {email: session.email, parent: session.sid}).catch(console.error));
     }
-    return reply({}, {"Set-Cookie": setCookie(COOKIE, "", 0)});
+    return reply({}, [setCookie(COOKIE, "", 0), deviceCookie("", 0)]);
   }
-  if (!session) return reply({signedIn: false});
+  if (!session) return reply({signedIn: false}, [deviceCookie("", 0)]);
   if (path === "/status") return reply({signedIn: true});
   if (path === "/session") {
+    const device = deviceCookie(await mac(env, "device", session.email), Math.floor((session.expires - Date.now()) / 1000));
     return reply({signedIn: true, ...await appsScript(env, "auth-session",
-      {email: session.email, app, parent: session.sid, until: session.expires, invite: invitation(app, body?.invite), phone: body?.phone === true})});
+      {email: session.email, app, parent: session.sid, until: session.expires, invite: invitation(app, body?.invite), phone: body?.phone === true})}, [device]);
   }
   if (path === "/access") return reply({signedIn: true, ...await appsScript(env, "auth-access", {email: session.email, phone: body?.phone === true})});
   if (path === "/google") {
