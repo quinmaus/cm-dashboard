@@ -140,7 +140,7 @@ function projectRequest_(claims, action, value) {
         throw new Error("The projects " + (owner === email ? "you" : "this project's creator") + " made are full. Delete finished cards or old projects first.");
       }
       if (owner && json.length > (records[key] || "").length &&
-          Object.entries(records).reduce((total, [name, saved]) => total + name.length + saved.length, 0) > PROJECT_LIMITS.store) {
+          Utilities.newBlob(Object.entries(records).flat().join("")).getBytes().length > PROJECT_LIMITS.store) {
         throw new Error("CM Apps is almost out of storage, so projects can't grow right now. Tell the site's owner.");
       }
       store.setProperty(key, json);
