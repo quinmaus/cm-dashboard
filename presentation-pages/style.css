@@ -49,6 +49,8 @@
 .deck #show canvas{width:min(100vw,177.777dvh);aspect-ratio:16/9}
 .deck #show .line{position:absolute;bottom:12px;right:12px;padding:5px;background:#0009;color:white;border-radius:9px}
 .deck #show button{color:var(--ink)}
+.deck #show.black #screen{visibility:hidden}
+.deck .remote-code{display:block;width:min(240px,100%);margin:14px auto;border-radius:10px}
 .deck #alert{padding:6px 15px;background:var(--soft);cursor:pointer}
 @media(max-width:800px){.deck .top{padding:5px;gap:4px}.deck .top strong{display:none}.deck{font-size:12px}.deck .body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.deck .rail{flex-direction:row}.deck #slides{display:flex;gap:3px;padding:0}.deck .thumb{width:106px;flex:none}.deck #notes{height:42px}.deck .below{gap:0}.deck .rail>.line{padding:4px}.deck .below button{padding:4px}}
 .deck .thumb.hidden-slide canvas{opacity:.45}
