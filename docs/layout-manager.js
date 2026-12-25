@@ -189,22 +189,76 @@ window.cmDesigner = (() => {
     return el("label", { className: "layout-show" }, input, "Show");
   }
 
-  function placeChoice(item) {
+  // Saves the main menu and its sections. The order lists each section followed by the apps in it.
+  function saveMenu(entries) {
+    const menu = { ...get(["menu"]) };
+    const plain = value => value.map(({ id, title, items }) => items ? [id, title, items.map(item => item.id)] : id);
+    const original = same(plain(entries), plain(cmLayout.menuFor({}).entries));
+    menu.order = original ? undefined : entries.flatMap(({ id, items = [] }) => [id, ...items.map(item => item.id)]);
+    menu.sections = original ? undefined : entries.filter(({ items }) => items)
+      .map(({ id, title, items }) => ({ id, name: title, items: items.map(item => item.id) }));
+    // How Suite and More were saved before sections could be added.
+    menu.suite = menu.more = undefined;
+    menu.names = { ...menu.names, suite: undefined, more: undefined };
+    set(["menu"], menu);
+  }
+
+  // New arrivals go after the last app in the main menu, so sections at the end stay there.
+  const addToMain = (entries, item) => entries.splice(entries.findLastIndex(entry => !entry.items) + 1, 0, item);
+
+  function placeChoice(item, entries, current) {
     const group = el("span", { className: "layout-place" });
     group.setAttribute("role", "radiogroup");
     group.setAttribute("aria-label", "Where " + cmLayout.links[item.id] + " goes");
-    for (const [title, place] of [["Main menu", "main"], ["Suite", "suite"], ["More", "more"]]) {
-      const input = el("input", { type: "radio", name: "layout-place-" + item.id, checked: item.place === place });
+    for (const target of [null, ...entries.filter(({ items }) => items)]) {
+      const input = el("input", { type: "radio", name: "layout-place-" + item.id, checked: target === current });
       input.onchange = () => {
-        const suite = (get(["menu", "suite"]) || cmLayout.suiteApps).filter(id => id !== item.id);
-        if (place === "suite") suite.push(item.id);
-        // An empty list is saved too, because without one the apps use the original Suite.
-        set(["menu", "suite"], same([...suite].sort(), [...cmLayout.suiteApps].sort()) ? undefined : suite.sort());
-        setListed(["menu", "more"], item.id, place === "more");
+        const from = current ? current.items : entries;
+        from.splice(from.indexOf(item), 1);
+        if (target) target.items.push(item);
+        else addToMain(entries, item);
+        saveMenu(entries);
+        draw();
+        // The item is in another list now, so follow it there.
+        controls.querySelector('[name="layout-place-' + item.id + '"]:checked').focus();
       };
+      const title = el("span", { textContent: target ? target.title : "Main menu" });
+      if (target) title.dataset.sectionName = target.id;
       group.append(el("label", { className: "layout-show" }, input, title));
     }
     return group;
+  }
+
+  function sectionFields(section, entries) {
+    const input = el("input", { type: "text", maxLength: 30, value: section.title });
+    input.setAttribute("aria-label", "Name for the section " + section.title);
+    input.oninput = () => {
+      const name = input.value.trim();
+      if (!name) return;
+      section.title = name;
+      saveMenu(entries);
+      for (const node of controls.querySelectorAll('[data-section-name="' + section.id + '"]')) node.textContent = name;
+    };
+    input.onchange = () => { input.value = section.title; };
+    const remove = button("Remove section", () => {
+      // Its apps take its place in the main menu.
+      entries.splice(entries.indexOf(section), 1, ...section.items);
+      saveMenu(entries);
+      draw();
+      byId("layout-add-section").focus();
+    }, { className: "layout-column" });
+    remove.setAttribute("aria-label", "Remove the section " + section.title);
+    return [input, remove, el("small", { textContent: section.items.length ? "Section" : "Section. It’s empty, so the menu doesn’t show it." })];
+  }
+
+  function addSection(entries) {
+    const used = entries.map(({ id }) => id);
+    let number = 1;
+    while (used.includes("s" + number)) number++;
+    entries.push({ id: "s" + number, title: "New section", items: [] });
+    saveMenu(entries);
+    draw();
+    controls.querySelector('[data-row="menu-s' + number + '"] input').select();
   }
 
   function nameField(label, path, original, limit) {
@@ -226,19 +280,26 @@ window.cmDesigner = (() => {
   }
 
   function menuControls() {
-    const { items, add } = cmLayout.menuFor(design());
-    const defaults = Object.keys(cmLayout.links);
-    const list = sortable(items, {
-      name: "menu",
-      content: (item, row) => [
-        nameField("Name for " + cmLayout.links[item.id], ["menu", "names", item.id], cmLayout.links[item.id], 30),
-        item.id === "today" ? el("small", { textContent: "Always shown" }) : showSwitch(item, ["menu", "hidden"], row),
-        placeChoice(item)],
+    const { entries, add } = cmLayout.menuFor(design());
+    const sections = entries.filter(({ items }) => items);
+    const appFields = (item, row, section) => [
+      nameField("Name for " + cmLayout.links[item.id], ["menu", "names", item.id], cmLayout.links[item.id], 30),
+      item.id === "today" ? el("small", { textContent: "Always shown" }) : showSwitch(item, ["menu", "hidden"], row),
+      placeChoice(item, entries, section)];
+    const list = (items, name, section) => sortable(items, {
+      name,
+      content: (item, row) => item.items ? sectionFields(item, entries) : appFields(item, row, section),
       move: (from, to) => {
-        const order = moved(items.map(item => item.id), from, to);
-        set(["menu", "order"], same(order, defaults) ? undefined : order);
+        items.splice(to, 0, ...items.splice(from, 1));
+        saveMenu(entries);
         draw();
       }
+    });
+    const sectionLists = sections.flatMap(section => {
+      const heading = el("h3", { textContent: section.title });
+      heading.dataset.sectionName = section.id;
+      return [heading, section.items.length ? list(section.items, "in-" + section.id, section)
+        : el("p", { textContent: "Nothing is in this section yet. Choose it under any app to move the app here." })];
     });
     const quickAdd = el("div", { className: "layout-row layout-single" },
       nameField("Name for Quick Add", ["menu", "names", "add"], "Quick Add", 30), showSwitch({ id: "add", hidden: add.hidden }, ["menu", "hidden"]));
@@ -249,13 +310,12 @@ window.cmDesigner = (() => {
       el("div", { className: "layout-pair" },
         el("label", { className: "layout-field" }, "Site name", nameField("Site name", ["menu", "brand"], "CM Apps", 30)),
         el("label", { className: "layout-field" }, "Badge", nameField("Badge", ["menu", "mark"], "CM", 3))),
-      el("h3", { textContent: "Menu items" }),
+      el("h3", { textContent: "Main menu" }),
       el("p", { textContent: "People only see apps they have access to. Hiding an app here doesn’t remove anyone’s access." }),
-      el("p", { textContent: "Items set to Suite or More open from a button. Suite sits where its first item would be, and More is at the end. Each button shows once something is in it." }),
-      list,
-      el("div", { className: "layout-pair" },
-        el("label", { className: "layout-field" }, "Name of the Suite button", nameField("Name of the Suite button", ["menu", "names", "suite"], "Suite", 30)),
-        el("label", { className: "layout-field" }, "Name of the More button", nameField("Name of the More button", ["menu", "names", "more"], "More", 30))),
+      el("p", { textContent: "A section is a button that opens a list of apps. Under each app, choose where it goes." }),
+      button("Add a section", () => addSection(entries), { id: "layout-add-section", disabled: sections.length >= 12 }),
+      list(entries, "menu", null),
+      ...sectionLists,
       el("h3", { textContent: "Quick Add button" }), quickAdd];
   }
 
@@ -520,7 +580,7 @@ window.cmDesigner = (() => {
       if (attempt !== opening) return;
       receive(result);
       byId("layout-workspace").hidden = false;
-      if (!frame.src) frame.src = "layout-preview.html?v=diagrams";
+      if (!frame.src) frame.src = "layout-preview.html?v=games";
       fitPreview();
       status.textContent = "";
     } catch (error) {
