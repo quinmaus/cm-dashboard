@@ -20,7 +20,7 @@ const context = vm.createContext({
   isChecklistApi_: () => true,
   Session: { getEffectiveUser: () => ({ getEmail: () => "owner@example.com" }) },
   PropertiesService: { getScriptProperties: () => properties(records), getUserProperties: () => properties(legacy) },
-  CacheService: { getScriptCache: () => ({ get: key => cache.get(key), put: (key, value) => cache.set(key, value) }) },
+  CacheService: { getScriptCache: () => ({ get: key => cache.get(key), put: (key, value) => cache.set(key, value), remove: key => cache.delete(key) }) },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   Utilities: {
     formatDate: (date, timeZone, pattern) => {
@@ -42,9 +42,23 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Flashcards.js", "Sessions.js"]) {
+for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Flashcards.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
+// Stands in for the storage service (storage/worker.js). storage/test.mjs repeats these calls on the real one.
+const cloud = new Map(), storageCalls = [];
+let storageDown = false, webFetch;
+Object.defineProperty(context, "UrlFetchApp", { configurable: true, set: value => { webFetch = value; }, get: () => ({ fetch(url, options) {
+  if (url !== "https://storage.charlesmaus.com/") return webFetch.fetch(url, options);
+  if (storageDown) throw new Error("Address unavailable");
+  assert.match(options.headers.Authorization, /^Bearer [a-f0-9]{64}$/);
+  const { get = [], list = [], set = {}, remove = [], removePrefix = [] } = JSON.parse(options.payload);
+  for (const key of [...cloud.keys()]) if (remove.includes(key) || removePrefix.some(prefix => key.startsWith(prefix))) cloud.delete(key);
+  for (const [key, value] of Object.entries(set)) cloud.set(key, value);
+  const values = Object.fromEntries([...cloud].filter(([key]) => get.includes(key) || list.some(prefix => key.startsWith(prefix))));
+  storageCalls.push({ payload: options.payload, values });
+  return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ values }) };
+} }) });
 const verifier = crypto.randomBytes(32).toString("hex");
 const state = crypto.createHash("sha256").update(verifier).digest("hex");
 const fixtureApps = ["cal", "checklist", "messaging", "schedule", "files", "planning", "money", "spaces", "home"];
@@ -826,7 +840,7 @@ assert.match(signIn(cardsEmail,"flashcards",false).error,/invite-only/);
 admin("invites",{email:cardsEmail,flashcardsInvited:true});
 const cardsToken = signIn(cardsEmail,"flashcards",false).token;
 const cards = (action,value) => call({app:"flashcards",token:cardsToken,action:"flashcards-"+action,value});
-const cardKeys = () => [...records.keys()].filter(key=>key.startsWith("flashcards."));
+const cardKeys = () => [...cloud.keys()].filter(key=>key.startsWith("flashcards."));
 const makeCard = (id,text) => ({id:"card"+String(id).padStart(4,"0"),front:"Front "+id,back:text || "Back "+id});
 assert.deepEqual(cards("list").decks,[]);
 assert.equal(cards("list").notes,false);
@@ -850,19 +864,20 @@ const longCards = [{...makeCard(1),back:"New back"},...Array.from({length:149},(
 const longDeck = cards("save",{...smallDeck,revision:savedDeck.revision,cards:longCards}).deck;
 assert.equal(longDeck.cards[0].step,1);
 assert.equal(longDeck.cards.length,150);
-assert.ok(cardKeys().length > 4);
-for (const key of cardKeys()) assert.ok(Buffer.byteLength(records.get(key)) <= 8500);
 assert.deepEqual(cards("list").decks[0],longDeck);
-assert.match(cards("save",{...smallDeck,id:crypto.randomUUID(),cards:longCards}).error,/decks are full/);
 assert.equal(cards("progress",{id:deckId,results:longCards.map(card=>[card.id,true])}).deck.cards[149].step,1);
-const shorter = cards("save",{...smallDeck,revision:longDeck.revision}).deck;
-assert.equal(shorter.cards.length,2);
-assert.equal(cardKeys().length,2);
-// Flashcards stops growing before it could fill the storage that every app shares.
-records.set("filler","x".repeat(400000));
-assert.match(cards("save",{...smallDeck,id:crypto.randomUUID()}).error,/low on space/);
-assert.equal(cards("progress",{id:deckId,results:[["card0002",true]]}).error,undefined);
-records.delete("filler");
+assert.equal(cards("save",{...smallDeck,revision:longDeck.revision}).deck.cards.length,2);
+assert.equal(cardKeys().length,1);
+assert.ok(![...records.keys()].some(key=>key.startsWith("flashcards.")));
+storageDown = true;
+assert.match(cards("list").error,/can’t be reached/);
+
+storageDown = false;
+// The service only accepts the key that this backend made.
+const confirmKey = key => call({app:"login",action:"storage-confirm",value:{hash:crypto.createHash("sha256").update(key).digest("hex")}});
+assert.deepEqual(confirmKey(records.get("storage.key")),{confirmed:true});
+assert.deepEqual(confirmKey("0".repeat(64)),{confirmed:false});
+assert.deepEqual(call({app:"login",action:"storage-confirm"}),{confirmed:false});
 const otherCards = signIn("owner@example.com","flashcards").token;
 assert.deepEqual(call({app:"flashcards",token:otherCards,action:"flashcards-list"}).decks,[]);
 assert.match(call({app:"flashcards",token:otherCards,action:"flashcards-progress",value:{id:deckId,results:[["card0001",true]]}}).error,/deleted/);
@@ -872,7 +887,7 @@ context.platformDeletePrivateData_(properties(records),cardsEmail);
 assert.equal(cardKeys().length,0);
 admin("invites",{email:cardsEmail,flashcardsInvited:false});
 assert.match(cards("list").error,/invite-only/);
-console.log("Passed: private flashcard decks, spaced review, storage limits and account deletion.");
+console.log("Passed: private flashcard decks, spaced review, the storage service and account deletion.");
 const inventoryEmail = "inventory-user@example.com";
 assert.match(signIn(inventoryEmail,"inventory",false).error,/invite-only/);
 admin("invites",{email:inventoryEmail,inventoryInvited:true,filesInvited:true,homeInvited:true});
@@ -1403,6 +1418,30 @@ assert.deepEqual([false, true].map(phone => device(phone, "spaces-list").prefere
 device(false, "everyday-preferences", { showBillTitles: true });
 assert.deepEqual([false, true].map(phone => device(phone, "everyday-list").preferences.showBillTitles), [true, false]);
 console.log("Passed: separate phone and computer settings for apps, restrictions, availability and preferences.");
+// When the store that every app shares is full, people can still sign in, use what they have and sign out,
+// and the owner can still open Administration to make room.
+const fullEmail = "full-store@example.com";
+const beforeFull = signIn(fullEmail, "checklist").token;
+const realSet = Map.prototype.set.bind(records);
+const size = () => [...records].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
+const limit = size();
+records.set = (key, value) => {
+  if (value.length > (records.get(key)?.length ?? -key.length) && size() + value.length - (records.get(key)?.length ?? -key.length) > limit) throw new Error("You have exceeded the property storage quota.");
+  return realSet(key, value);
+};
+const fullTicket = context.issueTicket_(fullEmail, "checklist", state);
+const duringFull = call({ token: fullTicket, action: "exchange", verifier }).token;
+assert.ok(duringFull);
+for (const token of [beforeFull, duringFull, duringFull]) assert.ok(Array.isArray(call({ token, action: "list" }).tasks));
+assert.match(call({ token: duringFull, action: "add", value: "x".repeat(150) }).error, /quota/);
+assert.equal(call({ token: duringFull, action: "signout" }).error, undefined);
+assert.match(call({ token: duringFull, action: "list" }).error, /Sign in/);
+assert.ok(call({ token: beforeFull, action: "list" }).tasks);
+const fullOwner = signIn("owner@example.com", "login").token;
+const fullList = call({ app: "login", token: fullOwner, action: "platform-admin-list" });
+assert.ok(fullList.storage.used > 1000 && fullList.storage.limit === 500000);
+delete records.set;
+console.log("Passed: signing in, signing out and Administration still work when the shared store is full.");
 // Shared sign-in service (auth/worker.js): signed requests only, no wider access than a normal sign-in.
 const authKey = crypto.randomBytes(32).toString("hex");
 const assertion = (claims, key = authKey) => {
@@ -1462,4 +1501,4 @@ sharedPolicy({ banned: false });
 console.log("Passed: shared sign-in service requests, Google permissions per app, sign-out everywhere, and blocked accounts.");
 
 // auth/test.mjs drives this backend from a browser.
-module.exports = { context, records, authKey };
+module.exports = { context, records, authKey, cloud, storageCalls };

@@ -119,17 +119,37 @@ an app, until they acknowledge it; that is saved per account, so it covers every
 `apps-script/Announcements.js` stores them, and `docs/appearance.js` shows them, so copy that file and
 `docs/appearance.css` as above. Release the session API first, then the frontends.
 
+## Shared storage
+
+Script Properties hold about 500 KB for every app together, 9 KB per value. Apps with bulkier records
+use the storage service in `storage/` instead, a Cloudflare Worker at storage.charlesmaus.com.
+Only the session API calls it, through `cloudStore_()` in `apps-script/Storage.js`, after its own
+access checks. It works like `getScriptProperties()`, except that `getProperties` needs prefixes, and
+`update` changes several records together or not at all. A value can be up to 1 MB. Start keys with the
+app's name and a dot, and add the app's prefix to the `cloudStore_` line in
+`platformDeletePrivateData_`. Pages that only include another app's records, such as Today, should
+catch errors from it and leave those records out.
+
+The session API makes its own key (`storage.key` in Script Properties). The service asks the session
+API to confirm a key it hasn't seen, so there is nothing to copy by hand.
+
+If Script Properties are ever full, sign-ins are kept in the cache for up to six hours, and the owner
+can still open Administration and export the activity log to make room. The owner sees how full they
+are under CM Apps availability.
+
+Run `node verify-sessions.cjs` and, after `npm ci` in `auth`, `node storage/test.mjs`. Release with
+`npx wrangler deploy --config storage/wrangler.jsonc` before the session API.
+
 ## Flashcards
 
-`apps-script/Flashcards.js` keeps each account's decks in Script Properties, split over pages of
-up to 8 KB. That store is shared by every app and holds about 500 KB, so decks are limited to 60 KB
-per account and stop growing once the whole store passes 400 KB. Study results wait in the browser
+`apps-script/Flashcards.js` keeps each account's decks in the storage service (see Shared storage),
+up to 40 decks of 200 cards. Study results wait in the browser
 until they are saved. `flashcards-pages/make-cards.js` turns text, notes, Word files and Google Docs
 into cards in the browser; Google Docs use `docs/picker.html` and the drive.file permission, which
 is only asked for when someone picks a Doc.
 
-Run `node verify-sessions.cjs` and `node auth/flashcards-test.mjs`. Release the sign-in service
-(`auth/`), then the session API, then the frontends, including the Calendar, Checklist and Messaging
+Run `node verify-sessions.cjs` and `node auth/flashcards-test.mjs`. Release the sign-in and
+storage services (`auth/` and `storage/`), then the session API, then the frontends, including the Calendar, Checklist and Messaging
 repositories.
 
 ## Phone and computer settings
