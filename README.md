@@ -97,7 +97,8 @@ manager (-2) and App administrator (-4, with the chosen apps in `adminApps` in t
 Mix (-3) gives one person two or more of them. To add another, use -5 or lower, then update both lists: `PLATFORM_SPECIALTIES` and the checks at the top of
 `platformAdmin_` in `apps-script/PlatformAdmin.js` (including the lowest level that the
 `platform-admin-role` action accepts), and `specialties`, `mySpecialties`, `roleName` and
-`levelPermissions` in `docs/admin.js`. Mix then offers it without further changes.
+`levelPermissions` in `docs/admin.js`, and add its name to `PLATFORM_LEVEL_NAMES` in
+`apps-script/PlatformAdmin.js`, which Sites uses for sharing. Mix then offers it without further changes.
 
 ## Sites
 

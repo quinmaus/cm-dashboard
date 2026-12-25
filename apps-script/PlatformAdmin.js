@@ -13,6 +13,9 @@ const PLATFORM_MIX = -3;
 // An app administrator uses App manager, for the apps in account.adminApps only.
 const PLATFORM_APP_ADMINISTRATOR = -4;
 const PLATFORM_SPECIALTIES = [PLATFORM_INVITATION_REVIEWER, PLATFORM_LAYOUT_MANAGER, PLATFORM_APP_ADMINISTRATOR];
+// The levels a page in Sites can be shared with.
+const PLATFORM_LEVEL_NAMES = { 1: "Level 1", 2: "Level 2", 3: "Level 3", 4: "Level 4", [PLATFORM_INVITATION_REVIEWER]: "Invitation reviewer",
+  [PLATFORM_LAYOUT_MANAGER]: "Layout manager", [PLATFORM_APP_ADMINISTRATOR]: "App administrator" };
 const PLATFORM_INVITABLE = Object.fromEntries(PLATFORM_APPS.filter(app => app !== "search").map(app => [app, app + "Invited"]));
 
 // Phones and computers keep separate settings. doPost sets this from what the browser reports, so it
@@ -90,6 +93,19 @@ function platformSpecialties_(store, email, level) {
   if (level !== PLATFORM_MIX) return PLATFORM_SPECIALTIES.filter(specialty => specialty === level);
   const { mix } = JSON.parse(store.getProperty(platformUserKey_(email)) || "{}");
   return PLATFORM_SPECIALTIES.filter(specialty => mix?.includes(specialty));
+}
+
+function platformLevelList_() {
+  return [1, 2, 3, 4, ...PLATFORM_SPECIALTIES].map(level => ({ level, name: PLATFORM_LEVEL_NAMES[level] }));
+}
+
+// What Sites may know about someone opening a page that is shared with certain people. They may
+// have no CM Apps account. A mix counts as each of its levels.
+function platformVisitor_(store, email) {
+  const account = JSON.parse(store.getProperty(platformUserKey_(email)) || "{}");
+  if (account.banned) return { blocked: true, levels: [] };
+  const level = platformAdminLevel_(email);
+  return { blocked: false, levels: level > 0 && level < 5 ? [level] : platformSpecialties_(store, email, level) };
 }
 
 function platformAdminApps_(store, email, specialties) {

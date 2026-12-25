@@ -11,6 +11,7 @@ same time, so Drive, Calendar and Gmail need no separate connection.
 - Google refresh tokens are encrypted (AES-GCM) in one Durable Object per
   account, and erased after 180 days without use. Sites receive access tokens
   for their own permission only, for about an hour.
+- `/visit` tells Sites who is opening a page that is shared with certain people (see `sites/README.md`).
 - Declining a permission still signs the person in. The app that needs it
   shows one button to allow it.
 

@@ -1738,7 +1738,22 @@ const partyGuest = "party-guest@example.com";
 assert.equal(auth("auth-needs", { email: partyGuest }).needs.length, 0);
 assert.equal(auth("auth-needs", { email: partyGuest, invite: partyInvites[0].id }).needs.join(), "calendar");
 assert.equal(auth("auth-session", { email: partyGuest, app: "cal", parent: "browser", until }).email, partyGuest);
+// Sites asks which levels a visitor holds. It works for people without an account, and doesn't make one.
+const visitorLevels = email => auth("auth-visitor", { email });
+assert.deepEqual(visitorLevels("no-account@example.com"), { blocked: false, levels: [] });
+assert.equal(records.has(context.platformUserKey_("no-account@example.com")), false);
+for (const [change, levels] of [[{ adminLevel: 0 }, []], [{ adminLevel: 3 }, [3]], [{ adminLevel: -2 }, [-2]], [{ adminLevel: -3, mix: [-4, -1] }, [-1, -4]]]) {
+  sharedPolicy(change);
+  assert.deepEqual(visitorLevels(sharedUser.toLowerCase()), { blocked: false, levels });
+}
+sharedPolicy({ deleted: true });
+assert.deepEqual(visitorLevels(sharedUser).levels, []);
+sharedPolicy({ deleted: undefined, adminLevel: 0, mix: undefined });
+assert.match(call({ app: "login", action: "auth-visitor", value: {} }).error, /Sign in/);
+// Every level has a name, including any specialty added later.
+assert.ok(context.platformLevelList_().every(({ name }) => name));
 sharedPolicy({ banned: true });
+assert.deepEqual(visitorLevels(sharedUser), { blocked: true, levels: [] });
 assert.match(sharedSession("checklist").error, /blocked/);
 assert.match(auth("auth-needs", { email: sharedUser }).error, /blocked/);
 sharedPolicy({ banned: false });

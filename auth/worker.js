@@ -1,7 +1,7 @@
 // One Google sign-in for every CM Apps site. A host-only cookie identifies the
 // browser. Google refresh tokens are encrypted in one Durable Object per
 // account and never leave this Worker; sites get short-lived access tokens.
-import {DurableObject} from "cloudflare:workers";
+import {DurableObject, WorkerEntrypoint} from "cloudflare:workers";
 
 const DAY = 86400000;
 const SESSION = 30 * DAY;
@@ -133,6 +133,28 @@ async function start(request, env) {
   return toGoogle(env, {...flow, need: need || undefined});
 }
 
+// Someone opening a Sites page that is shared with certain people. They may have no CM Apps account,
+// so this only says who they are. A CM Apps sign-in in this browser is used when there is one.
+const PAGES = "https://pages.charlesmaus.com/signin/done";
+async function visit(request, env) {
+  const params = new URL(request.url).searchParams, state = params.get("state") || "";
+  if (!/^[\w-]{32}$/.test(state)) return page("Sign-in could not start", "Open the page’s link again and retry.", 400);
+  const session = params.get("other") !== "1" && await signedIn(request, env);
+  return session ? admit(env, {state, email: session.email, sid: session.sid}) : toGoogle(env, {visit: state, back: PAGES});
+}
+async function admit(env, visitor, cookies) {
+  return redirect(PAGES + "?ticket=" + await sign(env, "visit", {...visitor, expires: Date.now() + 120000}), cookies);
+}
+
+// Only the Worker in sites/ can call this, through its service binding. It has no web address.
+export class Visitors extends WorkerEntrypoint {
+  redeem(ticket) { return unsign(this.env, "visit", ticket); }
+  async check(email, sid) {
+    if (sid && !await vault(this.env, email).has(sid)) return {signedOut: true};
+    return appsScript(this.env, "auth-visitor", {email});
+  }
+}
+
 // Permissions to ask for together: the one requested plus any already granted.
 async function wanted(env, email, need) {
   const {scopes} = await vault(env, email).status();
@@ -169,6 +191,7 @@ async function callback(request, env) {
     return page("Sign-in did not finish", "Google did not share a verified email address.", 403, done);
   }
   const email = identity.email.toLowerCase();
+  if (flow.visit) return admit(env, {state: flow.visit, email}, done);
   if (flow.email && (flow.email !== email || flow.sub !== identity.sub)) {
     return page("Different Google account", "Choose the same Google account you use for CM Apps, then try again.", 403, done);
   }
@@ -248,6 +271,7 @@ export default {
     const {pathname} = new URL(request.url);
     try {
       if (request.method === "GET" && pathname === "/start") return await start(request, env);
+      if (request.method === "GET" && pathname === "/visit") return await visit(request, env);
       if (request.method === "GET" && pathname === "/callback") return await callback(request, env);
       if (["/session", "/access", "/google", "/signout", "/status"].includes(pathname)) return await api(pathname, request, env, ctx);
       if (request.method === "POST" && pathname === "/verify") {

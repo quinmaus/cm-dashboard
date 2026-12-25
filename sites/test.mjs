@@ -10,7 +10,7 @@ import {cleanPage, drawBody, safeLink} from "../sites-pages/page.js";
 const require = createRequire(import.meta.url);
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 const {chromium} = require("playwright");
-const {context, records} = require("../verify-sessions.cjs");
+const {context, records, authKey} = require("../verify-sessions.cjs");
 
 // ---- What a page may hold ----
 for (const [typed, link] of Object.entries({"example.com/a": "https://example.com/a", "a@example.com": "mailto:a@example.com", "(303) 555-0100": "tel:3035550100",
@@ -29,10 +29,24 @@ for (const bad of [null, {}, {sections: [{kind: "html"}]}, {sections: [{kind: "_
   {sections: Array(41).fill({kind: "text"})}]) assert.throws(() => cleanPage(bad));
 
 // ---- The Worker ----
-const mf = new Miniflare({modulesRoot: ".", modules: ["sites/worker.js", "sites-pages/page.js"].map(path => ({type: "ESModule", path})),
-  compatibilityDate: "2026-01-01", bindings: {SESSION_API: "https://script.google.com/macros/s/test/exec"},
-  durableObjects: {LIBRARY: {className: "Library", useSQLite: true}},
-  outboundService: async request => MfResponse.json(context.doPost({postData: {contents: await request.text()}}))});
+const SESSION_API = "https://script.google.com/macros/s/test/exec";
+let backendDown = false;
+// Apps Script, and Google's answer for a code that is simply the email address.
+const outboundService = async request => {
+  if (new URL(request.url).hostname === "script.google.com") return backendDown ? new MfResponse("", {status: 500}) : MfResponse.json(context.doPost({postData: {contents: await request.text()}}));
+  const email = new URLSearchParams(await request.text()).get("code");
+  return MfResponse.json({access_token: "unused", id_token: "x." + Buffer.from(JSON.stringify({aud: "test-client", iss: "https://accounts.google.com", sub: "sub-" + email, email,
+    email_verified: true, exp: Date.now() / 1000 + 3600})).toString("base64url") + ".x"});
+};
+const mf = new Miniflare({workers: [
+  {name: "cm-sites-pages", modulesRoot: ".", modules: ["sites/worker.js", "sites-pages/page.js"].map(path => ({type: "ESModule", path})),
+    compatibilityDate: "2026-01-01", bindings: {SESSION_API}, serviceBindings: {SIGNIN: {name: "cm-auth", entrypoint: "Visitors"}},
+    durableObjects: {LIBRARY: {className: "Library", useSQLite: true}}, outboundService},
+  {name: "cm-auth", modulesRoot: ".", modules: [{type: "ESModule", path: "auth/worker.js"}], compatibilityDate: "2026-01-01",
+    bindings: {SESSION_API, CLIENT_ID: "test-client", CLIENT_SECRET: "test-secret", SIGNING_KEY: authKey, TOKEN_KEY: "ab".repeat(32)},
+    durableObjects: {VAULTS: {className: "Vault", useSQLite: true}}, outboundService}
+]});
+const signinWorker = await mf.getWorker("cm-auth");
 const session = email => {
   const key = context.platformUserKey_(email);
   records.set(key, JSON.stringify({email, ...JSON.parse(records.get(key) || "{}"), sitesInvited: true}));
@@ -125,6 +139,137 @@ assert.equal((await enter("another one", "3.3.3.3")).status, 303);
 assert.equal((await locks(null)).locked, false);
 assert.equal((await visit("/ben-page")).status, 200);
 assert.equal((await mf.dispatchFetch(origin + "/no-such-page", {method: "POST", body: "password=x"})).status, 404);
+// Certain people and administrator levels
+// Follows links the way a browser does, choosing `account` whenever Google asks.
+const browse = async (path, account, jar = new Map()) => {
+  let url = new URL(path, origin), asked = 0;
+  for (let step = 0; step < 12; step++) {
+    if (url.hostname === "accounts.google.com") {
+      asked++;
+      const back = new URL(url.searchParams.get("redirect_uri"));
+      back.search = new URLSearchParams({state: url.searchParams.get("state"), ...(account ? {code: account} : {error: "access_denied"})});
+      url = back;
+    }
+    const mine = jar.get(url.hostname) || jar.set(url.hostname, new Map()).get(url.hostname);
+    const options = {redirect: "manual", headers: {Cookie: [...mine].map(pair => pair.join("=")).join("; ")}};
+    if (url.hostname === "sites.charlesmaus.com") return {jar};
+    const reply = await (url.hostname === "signin.charlesmaus.com" ? signinWorker.fetch(url.href, options) : mf.dispatchFetch(url, options));
+    for (const cookie of reply.headers.getSetCookie()) {
+      const [, name, value, age] = /^([^=]+)=([^;]*).*Max-Age=(\d+)/.exec(cookie);
+      if (age === "0") mine.delete(name); else mine.set(name, value);
+    }
+    if (![302, 303].includes(reply.status)) return {status: reply.status, body: await reply.text(), headers: reply.headers, jar, url, asked};
+    url = new URL(reply.headers.get("Location"), url);
+  }
+  throw Error("Too many redirects");
+};
+const share = async (token, values) => {
+  const own = (await api(token, "list")).pages.find(page => page.slug === values.slug) || site;
+  return api(token, "publish", {id: own.id, revision: own.revision, access: "people", people: [], levels: [], ...values});
+};
+const at = {slug: "ben-page"}, signInLink = "/signin?page=ben-page";
+assert.match((await share(ben, at)).error, /at least one person/);
+assert.match((await share(ben, {...at, people: ["not an address"]})).error, /Check this email/);
+assert.match((await share(ben, {...at, people: Array.from({length: 101}, (_, n) => n + "@example.com")})).error, /up to 100/);
+assert.match((await share(ben, {...at, people: ["a@example.com"], levels: [1]})).error, /Only the owner/);
+assert.match((await share(ben, {...at, access: "everyone"})).error, /Choose who/);
+assert.match((await share(ben, {...at, access: "password"})).error, /Choose a password/);
+site = await share(ben, {...at, people: [" Friend@Example.com", "friend@example.com"]});
+assert.deepEqual([site.access, site.people, site.levels, site.locked], ["people", ["friend@example.com"], [], false]);
+const closed = await visit("/ben-page"), closedWords = await closed.text();
+assert.equal(closed.status, 401);
+assert.doesNotMatch(closedWords, /Ben|og:|<img|<script|<form|friend@/);
+assert.match(closed.headers.get("Content-Security-Policy"), /form-action 'none'/);
+assert.equal((await visit("/image/" + image)).status, 404);
+assert.equal((await enter("anything")).status, 303);
+assert.equal((await visit("/ben-page")).status, 401);
+// Someone without a CM Apps account, someone who isn't invited, and someone who closes Google's page.
+const friend = await browse(signInLink, "Friend@example.com");
+assert.equal(friend.status, 200);
+assert.equal(friend.url.href, origin + "/ben-page");
+assert.equal(friend.headers.get("Cache-Control"), "private, no-store");
+assert.equal((await browse("/image/" + image, "", friend.jar)).status, 200);
+assert.equal(records.has(context.platformUserKey_("friend@example.com")), false);
+assert.equal(friend.jar.get("signin.charlesmaus.com").size, 0);
+const stranger = await browse(signInLink, "stranger@example.com");
+assert.equal(stranger.status, 403);
+assert.match(stranger.body, /isn’t shared with stranger@example.com/);
+assert.doesNotMatch(stranger.body, /Ben|friend/);
+assert.equal((await browse("/image/" + image, "", stranger.jar)).status, 404);
+assert.equal((await browse(signInLink + "&other=1", "friend@example.com", stranger.jar)).status, 200);
+assert.equal((await browse(signInLink, "")).status, 401);
+assert.equal((await browse(signInLink, "ben@example.com")).status, 200, "the person who made it");
+// Made-up cookies and tickets
+const good = friend.jar.get("pages.charlesmaus.com").get("__Host-visitor"), [claims] = good.split(".");
+const other = Buffer.from(JSON.stringify({email: "friend@example.com", expires: Date.now() + 1e9})).toString("hex");
+for (const bad of [claims, other + "." + good.split(".")[1], claims + "." + "0".repeat(64), "x.y"]) assert.equal((await withCookie("/ben-page", "__Host-visitor=" + bad)).status, 401, bad);
+const state = "a".repeat(32);
+const began = await signinWorker.fetch("https://signin.charlesmaus.com/visit?state=" + state, {redirect: "manual"});
+const stolen = await browse("https://signin.charlesmaus.com/callback?" + new URLSearchParams({code: "friend@example.com", state: new URL(began.headers.get("Location")).searchParams.get("state")}), "",
+  new Map([["signin.charlesmaus.com", new Map([began.headers.getSetCookie()[0].split(";")[0].split(/=(.*)/s).slice(0, 2)])]]));
+assert.equal(stolen.status, 404, "a ticket another browser asked for");
+assert.equal(stolen.jar.get("pages.charlesmaus.com").has("__Host-visitor"), false);
+assert.equal((await signinWorker.fetch("https://signin.charlesmaus.com/visit?state=x", {redirect: "manual"})).status, 400);
+assert.equal((await signinWorker.fetch("https://signin.charlesmaus.com/redeem")).status, 404);
+// Older Sites tabs can't open the page to everyone by mistake, and publishing again keeps the list.
+assert.match((await locks(null)).error, /Reload Sites/);
+site = (await api(ben, "list")).pages.find(page => page.id === second);
+assert.deepEqual((await locks(undefined)).people, ["friend@example.com"]);
+// Taking someone off the list works at once.
+await share(ben, {...at, people: ["someone@example.com"]});
+assert.equal((await browse("/ben-page", "", friend.jar)).status, 403);
+// The owner shares with levels. Each level counts alone, and a mix counts as each of its levels.
+const guide = crypto.randomUUID();
+let made = await api(quin, "save", {id: guide, page: {title: "Guide", sections: [{kind: "text", heading: "Level guide"}]}});
+const levelNames = (await api(quin, "list")).levels;
+assert.deepEqual(levelNames.map(({name}) => name), ["Level 1", "Level 2", "Level 3", "Level 4", "Invitation reviewer", "Layout manager", "App administrator"]);
+assert.deepEqual((await api(ben, "list")).levels, []);
+assert.match((await api(quin, "publish", {id: guide, slug: "guide", revision: made.revision, access: "people", people: [], levels: [5]})).error, /levels again/);
+const setAccount = (email, change) => {
+  const key = context.platformUserKey_(email);
+  records.set(key, JSON.stringify({email, ...JSON.parse(records.get(key) || "{}"), ...change}));
+};
+setAccount("one@example.com", {adminLevel: 1});
+setAccount("three@example.com", {adminLevel: 3});
+setAccount("mix@example.com", {adminLevel: -3, mix: [-1, -2]});
+setAccount("banned@example.com", {adminLevel: 1, banned: true});
+const opens = async levels => {
+  const own = (await api(quin, "list")).pages.find(page => page.id === guide);
+  assert.equal((await api(quin, "publish", {id: guide, slug: "guide", revision: own.revision, access: "people", people: ["banned@example.com"], levels})).error, undefined);
+  const results = await Promise.all(["one", "three", "mix", "banned", "nobody"].map(async name => (await browse("/signin?page=guide", name + "@example.com")).status === 200 && name));
+  return results.filter(Boolean).join();
+};
+assert.equal(await opens([1]), "one");
+assert.equal(await opens([3, -2]), "three,mix");
+assert.equal(await opens([-4]), "");
+assert.equal(await opens([-1]), "mix");
+// A CM Apps sign-in is used without asking Google again, and ends with it. A lost level closes the page.
+await opens([1]);
+const hub = await browse("https://signin.charlesmaus.com/start?app=sites", "one@example.com");
+assert.ok(hub.jar.get("signin.charlesmaus.com").has("__Host-cm-session"));
+const quiet = await browse("/signin?page=guide", "", hub.jar);
+assert.deepEqual([quiet.status, quiet.asked], [200, 0]);
+// The visit to a missing page signs the visitor in without checking them yet.
+const later = await browse("/signin?page=no-such-page", "", hub.jar);
+// What signing out does in the sign-in service.
+const {sid} = JSON.parse(Buffer.from(hub.jar.get("signin.charlesmaus.com").get("__Host-cm-session").split(".")[0], "base64url"));
+const vaults = await mf.getDurableObjectNamespace("VAULTS", "cm-auth");
+await vaults.get(vaults.idFromName("one@example.com")).close(sid);
+later.jar.get("signin.charlesmaus.com").clear();
+assert.equal((await browse("/guide", "", later.jar)).status, 401, "signed out of CM Apps");
+setAccount("one@example.com", {adminLevel: 0});
+await opens([1, 2]);
+const again = await browse("/signin?page=guide&other=1", "one@example.com");
+assert.equal(again.status, 403);
+backendDown = true;
+const unknown = await browse("/signin?page=guide", "two@example.com");
+assert.equal(unknown.status, 500);
+assert.doesNotMatch(unknown.body, /Level guide/);
+backendDown = false;
+await api(quin, "delete", {id: guide});
+site = (await api(ben, "list")).pages.find(page => page.id === second);
+site = await api(ben, "publish", {id: second, slug: "ben-page", revision: site.revision, access: "link"});
+assert.equal((await visit("/ben-page")).status, 200);
 // Only the owner sees every page and can take one down.
 assert.match((await api(ben, "all-list")).error, /Only the owner/);
 assert.match((await api(ben, "all-block", {id, blocked: true})).error, /Only the owner/);
@@ -154,12 +299,17 @@ async function open(token, options = {}) {
   await made.route("**/*", async route => {
     const request = route.request(), url = new URL(request.url());
     if (["blob:", "data:"].includes(url.protocol)) return route.fallback();
-    if (url.origin === origin) {
-      const reply = await mf.dispatchFetch(url, {method: request.method(), redirect: "manual", headers: await request.allHeaders().then(({host, "content-length": length, ...rest}) =>
+    if (url.hostname === "accounts.google.com") {
+      const back = new URL(url.searchParams.get("redirect_uri"));
+      back.search = new URLSearchParams({state: url.searchParams.get("state"), code: made.account});
+      return route.fulfill({status: 200, contentType: "text/html", headers: {refresh: "0;url=" + back}, body: ""});
+    }
+    if (url.origin === origin || url.hostname === "signin.charlesmaus.com" && request.method() === "GET") {
+      const reply = await (url.origin === origin ? (...values) => mf.dispatchFetch(...values) : (...values) => signinWorker.fetch(...values))(url.href, {method: request.method(), redirect: "manual", headers: await request.allHeaders().then(({host, "content-length": length, ...rest}) =>
         Object.fromEntries(Object.entries(rest).filter(([name]) => !name.startsWith(":")))), body: request.postDataBuffer() || undefined});
       const {"content-encoding": encoding, ...headers} = Object.fromEntries(reply.headers);
       // A redirect that is filled in here would leave for the real network, so the browser gets a refresh instead.
-      if (reply.status === 303) return route.fulfill({status: 200, headers: {"set-cookie": headers["set-cookie"], refresh: "0;url=" + new URL(headers.location, origin)}, contentType: "text/html", body: ""});
+      if ([302, 303].includes(reply.status)) return route.fulfill({status: 200, headers: {"set-cookie": reply.headers.getSetCookie().join("\n"), refresh: "0;url=" + new URL(headers.location, origin)}, contentType: "text/html", body: ""});
       return route.fulfill({status: reply.status, headers, body: Buffer.from(await reply.arrayBuffer())});
     }
     if (url.hostname === "script.google.com") return route.fulfill({json: context.doPost({postData: {contents: request.postData()}}), headers: {"Access-Control-Allow-Origin": "*"}});
@@ -169,7 +319,7 @@ async function open(token, options = {}) {
   });
   const page = await made.newPage();
   page.on("pageerror", error => errors.push(error.message));
-  page.on("console", message => { if (message.type() === "error" && !/40[14]/.test(message.text())) errors.push(message.text()); });
+  page.on("console", message => { if (message.type() === "error" && !/40[134]/.test(message.text())) errors.push(message.text()); });
   await page.goto("https://sites.charlesmaus.com/");
   return page;
 }
@@ -260,7 +410,7 @@ try {
   await page.getByText("Send people the link and the password").waitFor();
   await page.locator("#sharing [data-close]").click();
   await visitor.reload();
-  assert.equal(await visitor.title(), "Password needed");
+  assert.equal(await visitor.title(), "This page needs a password");
   await visitor.getByLabel("Password").fill("nope");
   await visitor.getByRole("button", {name: "Open page"}).click();
   await visitor.getByText("That password isn’t right").waitFor();
@@ -275,12 +425,49 @@ try {
   assert.equal(await visitor.locator(".hero img").evaluate(async img => { await img.decode(); return img.naturalWidth; }), 1600);
   await page.getByRole("button", {name: "Sharing"}).click();
   assert.equal(await page.getByLabel("Who can see it").inputValue(), "password");
+  await page.getByLabel("Who can see it").selectOption("people");
+  await page.locator("#sharing-publish").click();
+  await page.getByText("Add at least one person.").waitFor();
+  await page.getByLabel("People", {exact: true}).fill("grandma@example.com, uncle@example.com");
+  assert.equal(await page.locator("#page-levels").isVisible(), false);
+  await page.locator("#sharing-publish").click();
+  await page.getByText("Published. Send people the link.").waitFor();
+  assert.equal(await page.getByLabel("People", {exact: true}).inputValue(), "grandma@example.com\nuncle@example.com");
+  await small.goto(origin + "/maya-birthday");
+  assert.ok(await wide(small) <= 0);
+  await shot(small, "people-phone");
+  small.context().account = "stranger@example.com";
+  await small.getByRole("link", {name: "Sign in with Google"}).click();
+  await small.getByText("isn’t shared with stranger@example.com").waitFor();
+  assert.ok(await wide(small) <= 0);
+  await shot(small, "people-refused");
+  small.context().account = "uncle@example.com";
+  await small.getByRole("link", {name: "Use another account"}).click();
+  await small.getByRole("heading", {name: "Maya is ten"}).waitFor();
+  assert.equal(await small.locator(".hero img").evaluate(async img => { await img.decode(); return img.naturalWidth; }), 1600);
   await page.getByLabel("Who can see it").selectOption("link");
   await page.locator("#sharing-publish").click();
   await page.locator("#sharing-status", {hasText: "Published."}).waitFor();
   await page.locator("#sharing [data-close]").click();
+  await small.context().clearCookies();
   await small.reload();
   await small.getByRole("heading", {name: "Maya is ten"}).waitFor();
+
+  // The owner of CM Apps also gets administrator levels
+  const chief = await open(quin);
+  await chief.getByRole("button", {name: "New page"}).click();
+  await chief.getByRole("button", {name: /^Event/}).click();
+  await chief.locator("#editor").waitFor();
+  await chief.locator("#publish").click();
+  await chief.getByLabel("Who can see it").selectOption("people");
+  await chief.getByLabel("Level 1").check();
+  await chief.getByLabel("Layout manager").check();
+  await shot(chief, "people-owner");
+  await chief.locator("#sharing-publish").click();
+  await chief.getByText("Published. Send people the link.").waitFor();
+  await chief.reload();
+  await chief.getByRole("button", {name: "Sharing"}).click();
+  assert.deepEqual(await chief.locator("#page-levels input:checked").evaluateAll(boxes => boxes.map(box => box.value)), ["1", "-2"]);
 
   // Phones
   const phone = await open(ana, {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});
@@ -300,7 +487,7 @@ try {
 
   // The owner takes the page down.
   const boss = await open(quin);
-  const take = boss.getByRole("button", {name: /Take down/});
+  const take = boss.getByRole("button", {name: /Take down: Maya/});
   await take.waitFor();
   await shot(boss, "owner");
   await take.click();

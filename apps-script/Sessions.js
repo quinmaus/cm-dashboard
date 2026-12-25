@@ -100,6 +100,7 @@ function sharedSignIn_(action, value) {
       uses("messaging") ? "send" : null
     ].filter(Boolean) };
   }
+  if (action === "auth-visitor") return platformVisitor_(store, email);
   if (action === "auth-access") return platformAppAccess_(email);
   if (action === "auth-session") {
     if (!["login", "checklist", "messaging", "schedule", "forms", "cal", "email", "motivation", "sites", "inventory", "focus", "money", "home", "planning", "flashcards", "games", "document", "spreadsheet", "presentation", "pdf", "diagrams", "citations"].includes(claims.app) || !claims.parent) throw new Error("Invalid application.");
@@ -228,7 +229,8 @@ function doPost(event) {
         // Pages are stored by the Worker in sites/, which asks here who is signed in.
         if (!["account", "signout"].includes(action)) throw new Error("Invalid Sites action.");
         checklistSession_(claims, action);
-        response = action === "account" ? { email: claims.email, owner: checklistIsAdmin_(claims.email) } : {};
+        const pagesOwner = checklistIsAdmin_(claims.email);
+        response = action === "account" ? { email: claims.email, owner: pagesOwner, ...(pagesOwner && { levels: platformLevelList_() }) } : {};
       } else if (app === "inventory") {
         checklistSession_(claims, action);
         response = action === "account" ? { email: claims.email } :
