@@ -4,7 +4,7 @@
 window.showPreview = (() => {
   const titles = { login: "Today", cal: "My calendar", checklist: "My checklist", messaging: "Messaging",
     schedule: "Find a time together", forms: "Forms", email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", focus: "Focus", countdowns: "Countdowns",
-    home: "Home & Errands", money: "Money", planning: "Notes & Routines", flashcards: "Flashcards", pdf: "PDF tools", diagrams: "Diagrams", citations: "Citations", games: "Games" };
+    home: "Home & Errands", money: "Money", planning: "Notes & Routines", school: "School", flashcards: "Flashcards", pdf: "PDF tools", diagrams: "Diagrams", citations: "Citations", games: "Games" };
   const page = document.getElementById("page");
   const navigation = document.querySelector(".site-links");
   document.addEventListener("submit", event => event.preventDefault());

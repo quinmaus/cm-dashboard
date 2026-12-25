@@ -1,7 +1,7 @@
 function doGet(event) {
   const params = event && event.parameter || {};
   const page = HtmlService.createTemplateFromFile("Account");
-  const app = ["checklist", "messaging", "schedule", "forms", "cal", "email", "motivation", "sites", "inventory", "focus", "countdowns", "money", "home", "planning", "flashcards", "games"].includes(params.app) ? params.app : "login";
+  const app = ["checklist", "messaging", "schedule", "forms", "cal", "email", "motivation", "sites", "inventory", "focus", "countdowns", "money", "home", "planning", "school", "flashcards", "games"].includes(params.app) ? params.app : "login";
   // Some apps keep their platform app id on a differently named subdomain.
   const hosts = { planning: "notes", home: "errands" };
   page.destination = "https://" + (hosts[app] || app) + ".charlesmaus.com/";

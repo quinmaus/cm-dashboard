@@ -43,7 +43,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Flashcards.js", "Forms.js", "Focus.js", "Countdowns.js", "Sessions.js"]) {
+for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "School.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Flashcards.js", "Forms.js", "Focus.js", "Countdowns.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 // Stands in for the storage service (storage/worker.js). storage/test.mjs repeats these calls on the real one.
@@ -472,6 +472,125 @@ assert.match(call({ app: "home", token: ownerLogin, action: "everyday-list" }).e
 console.log("Passed: Home & Errands app sessions see and change only home records.");
 console.log("Passed: Phase 4 bill rollover, private money and preferences, savings, shared ingredients, and maintenance history.");
 
+// School: private classes, work and grades, and tasks moved out of Checklist.
+assert.match(call({ app: "login", token: ownerLogin, action: "app-session", value: { target: "school" } }).error, /invite-only/);
+for (const email of ["space-owner@example.com", "school-other@example.com"]) {
+  if (!records.has(context.platformUserKey_(email))) inviteFixture(email);
+  const key = context.platformUserKey_(email);
+  records.set(key, JSON.stringify({ ...JSON.parse(records.get(key)), schoolInvited: true }));
+}
+const schoolSession = call({ app: "login", token: ownerLogin, action: "app-session", value: { target: "school" } }).token;
+const schoolOther = signIn("school-other@example.com", "school", false).token;
+const school = (action, value, token = schoolSession) => call({ app: "school", token, action: "school-" + action, value });
+const biology = { classId: crypto.randomUUID(), name: "Biology", teacher: "Dr. Lee", color: "green", days: [3, 1], start: "09:00", end: "09:50", weights: { homework: 30, test: 70 } };
+const savedClass = school("class-save", biology).classes[0];
+assert.deepEqual(savedClass.days, [1, 3]);
+assert.equal(school("class-save", biology).classes[0].revision, savedClass.revision);
+assert.match(school("class-save", { ...biology, revision: "old" }).error, /changed/);
+for (const bad of [{ color: "url(x)" }, { days: [7] }, { end: "08:00" }, { weights: { test: 101 } }, { name: "" }]) {
+  assert.ok(school("class-save", { ...biology, classId: crypto.randomUUID(), ...bad }).error, JSON.stringify(bad));
+}
+const homework = { id: "aaaaaaaaaa", kind: "homework", title: "Lab report", due: today, done: false, score: null, points: 20, notes: "Bring gloves" };
+const work = (list, extra) => school("work-save", { classId: biology.classId, work: list, ...extra });
+assert.deepEqual(work([homework]).classes[0].work, [homework]);
+assert.equal(work([homework]).classes[0].work.length, 1);
+for (const bad of [{ id: "A" }, { kind: "x" }, { due: "2027-02-30" }, { score: 5, points: null }, { score: -1 }, { title: "" }]) {
+  assert.ok(work([{ ...homework, id: "bbbbbbbbbb", ...bad }]).error, JSON.stringify(bad));
+}
+assert.deepEqual(school("list", undefined, schoolOther).classes, []);
+assert.match(school("work-done", { classId: biology.classId, id: homework.id, done: true }, schoolOther).error, /unavailable/);
+const schoolHub = (action, value) => call({ app: "login", token: ownerLogin, action, value });
+assert.deepEqual(schoolHub("school-due", { to: today }).work.map(item => item.title), ["Lab report"]);
+assert.deepEqual(schoolHub("calendar-list", { from: today, to: today }).school.map(item => item.className), ["Biology"]);
+assert.equal(schoolHub("spaces-search", { query: "gloves" }).items[0].classId, biology.classId);
+assert.equal(schoolHub("school-work-done", { classId: biology.classId, id: homework.id, done: true }).classes[0].work[0].done, true);
+assert.deepEqual(schoolHub("school-due", { to: today }).work, []);
+assert.ok(schoolHub("school-class-delete", { classId: biology.classId, revision: savedClass.revision }).error);
+const history = { ...biology, classId: crypto.randomUUID(), name: "History", weights: {} };
+school("class-save", history);
+const movedWork = school("work-save", { classId: history.classId, fromClass: biology.classId, work: [homework] }).classes;
+assert.deepEqual(movedWork.map(item => item.work.length), [1, 0]);
+const readTask = { id: crypto.randomUUID(), title: "Read chapter 4", due: today };
+const keepTask = { id: crypto.randomUUID(), title: "Buy milk" };
+for (const task of [readTask, keepTask]) assert.equal(schoolHub("add", task).error, undefined);
+assert.ok(school("tasks").tasks.some(task => task.id === readTask.id && task.due === today));
+const imported = school("import", { classId: history.classId, kind: "reading", tasks: [readTask.id] }).classes[0].work;
+assert.deepEqual(imported.map(item => [item.kind, item.title, item.due]).at(-1), ["reading", "Read chapter 4", today]);
+const left = schoolHub("list").tasks.map(task => task.id);
+assert.ok(left.includes(keepTask.id) && !left.includes(readTask.id));
+assert.match(school("import", { classId: history.classId, kind: "reading", tasks: [readTask.id] }).error, /no longer/);
+assert.equal(school("work-delete", { classId: history.classId, id: homework.id }).classes[0].work.length, 1);
+const code = number => String(number).padStart(10, "0");
+const reading = (start, title = "Chapter") => Array.from({ length: 60 }, (item, index) => ({ id: code(start + index), kind: "reading", title: title + " " + index, due: today }));
+let filled;
+const big = crypto.randomUUID();
+school("class-save", { ...history, classId: big, name: "Big" });
+for (filled = 0; !filled || filled < 60; filled += 1) {
+  const reply = school("work-save", { classId: big, work: reading(filled * 60, "x".repeat(150)) });
+  if (reply.error) { assert.match(reply.error, /class is full/); break; }
+}
+assert.ok(filled > 4 && filled < 10);
+assert.equal(school("list").classes.find(item => item.id === big).work.length, filled * 60);
+const bigKey = context.schoolPrefix_("space-owner@example.com") + big;
+const copies = Array.from({ length: 6 }, () => crypto.randomUUID());
+context.cloudStore_().setProperties(Object.fromEntries(copies.map(id => [bigKey.replace(big, id), JSON.stringify({ ...JSON.parse(cloud.get(bigKey)), id })])));
+assert.match(school("class-save", { ...history, classId: crypto.randomUUID() }).error, /School is full/);
+for (const id of [big, ...copies]) assert.equal(school("class-delete", { classId: id, revision: school("list").classes.find(item => item.id === id).revision }).deleted, id);
+// School's records are only in the storage service, under keys it accepts even with Google's = padding.
+assert.ok(![...records.keys()].some(key => key.startsWith("school.")));
+assert.ok([...cloud.keys()].every(key => /^[\w.@-]{1,300}$/.test(key)));
+// Other apps keep working when the storage service is down, and use their copy while they have one.
+const forget = () => context.schoolForget_("space-owner@example.com");
+assert.equal(schoolHub("calendar-list", { from: today, to: today }).school.length, 1);
+storageDown = true;
+assert.equal(schoolHub("calendar-list", { from: today, to: today }).school.length, 1);
+forget();
+assert.equal(schoolHub("calendar-list", { from: today, to: today }).school, null);
+assert.equal(context.schoolClasses_(null, "space-owner@example.com").length, 0);
+assert.ok(schoolHub("spaces-search", { query: "Buy milk" }).items.length);
+assert.match(schoolHub("school-due", { to: today }).error, /can’t be reached/);
+const retryTask = { id: crypto.randomUUID(), title: "Read chapter 5", due: today };
+schoolHub("add", retryTask);
+assert.match(school("import", { classId: history.classId, kind: "reading", tasks: [retryTask.id] }).error, /can’t be reached/);
+assert.ok(schoolHub("list").tasks.some(task => task.id === retryTask.id));
+storageDown = false;
+// Moving the same task again after an interruption doesn't add it twice.
+const checklistKey = context.checklistKey_("space-owner@example.com"), checklistBefore = records.get(checklistKey);
+for (let count = 0; count < 2; count++) {
+  records.set(checklistKey, checklistBefore);
+  assert.equal(school("import", { classId: history.classId, kind: "reading", tasks: [retryTask.id] }).classes[0].work.length, 2);
+}
+// Finished classes stay in School but leave every other app.
+const historyNow = school("list").classes.find(item => item.id === history.classId);
+assert.deepEqual(school("class-save", { ...history, revision: historyNow.revision, archived: true }).error, undefined);
+assert.ok(!schoolHub("school-due", { to: today }).work.some(item => item.classId === history.classId));
+assert.ok(!context.schoolClasses_(null, "space-owner@example.com").some(item => item.id === history.classId));
+assert.ok(context.schoolClasses_(null, "space-owner@example.com").some(item => item.title === "Biology"));
+school("class-save", { ...biology, classId: crypto.randomUUID() }, schoolOther);
+assert.ok([...cloud.keys()].some(key => key.startsWith("school.") && !key.startsWith(context.schoolPrefix_("space-owner@example.com"))));
+assert.equal(school("list").classes.length, 2);
+context.platformDeletePrivateData_(properties(records), "school-other@example.com");
+assert.deepEqual([...cloud.keys()].filter(key => !key.startsWith(context.schoolPrefix_("space-owner@example.com"))), []);
+for (const item of school("list").classes) assert.equal(school("class-delete", { classId: item.id, revision: item.revision }).deleted, item.id);
+assert.match(school("everyday-list").error, /Unknown School|Choose a class|Invalid School/);
+assert.match(call({ app: "school", token: schoolSession, action: "everyday-list" }).error, /Invalid School/);
+vm.runInThisContext(fs.readFileSync("school-pages/school-logic.js", "utf8"));
+const same = (actual, expected) => assert.deepEqual(JSON.parse(JSON.stringify(actual)), expected);
+same(cmSchool.parse("Jan 12  Chapter 1\n1/19 - Chapters 2–3\nChapter 4 (pp. 3–9), due Friday, January 22nd\n2027-02-01: Essay\n\nFeb 30 Oops\nNo date\n• Mon 12/28 Review", "2026-12-25"), [
+  { title: "Chapter 1", due: "2027-01-12" }, { title: "Chapters 2–3", due: "2027-01-19" }, { title: "Chapter 4 (pp. 3–9)", due: "2027-01-22" },
+  { title: "Essay", due: "2027-02-01" }, { title: "Feb 30 Oops", due: "" }, { title: "No date", due: "" }, { title: "Review", due: "2026-12-28" }]);
+same(cmSchool.parse("January 5\nChapter 1\nChapter 2\nJan 7\nChapter 3", "2027-01-20").map(item => item.due), ["2027-01-05", "2027-01-05", "2027-01-07"]);
+same(cmSchool.parse("Dec 20 Late work\nMarch 3 Next", "2027-01-05").map(item => item.due), ["2026-12-20", "2027-03-03"]);
+same(cmSchool.spread({ label: "Chapter", from: 1, to: 5, size: 2, start: "2027-01-05", days: [1, 3] }),
+  [{ title: "Chapters 1–2", due: "2027-01-06" }, { title: "Chapters 3–4", due: "2027-01-11" }, { title: "Chapter 5", due: "2027-01-13" }]);
+const graded = [{ kind: "homework", score: 9, points: 10 }, { kind: "homework", score: 8, points: 10 }, { kind: "test", score: 35, points: 50 }, { kind: "test", score: null, points: 50 }];
+assert.equal(Math.round(cmSchool.grade({ work: graded, weights: {} }).percent * 100), 7429);
+assert.equal(Math.round(cmSchool.grade({ work: graded, weights: { homework: 50, test: 50 } }).percent * 100), 7750);
+assert.equal(cmSchool.grade({ work: [], weights: {} }).percent, null);
+assert.equal(cmSchool.letter(92.96), "A");
+assert.equal(cmSchool.letter(59.9), "F");
+console.log("Passed: School classes, work, limits, grades, pasted reading schedules, and tasks moved from Checklist.");
+
 const fileGrant = token => call({ app: "login", token, action: "files-grant" });
 assert.match(fileGrant(ownerLogin).error, /configured/);
 const signingKey = crypto.randomBytes(32).toString("hex");
@@ -813,7 +932,7 @@ for (const app of ["cal","checklist","messaging","schedule","email","motivation"
 for (const action of ["planning-list","everyday-list","spaces-list","files-grant","list"]) {
   assert.match(uninvitedAction(action).error, /invite-only/);
 }
-assert.equal(uninvitedAction("invite-request-list").requests.length, 24);
+assert.equal(uninvitedAction("invite-request-list").requests.length, 25);
 assert.deepEqual(uninvitedAction("invite-request-create", {app:"cal"}), {status:"pending"});
 assert.deepEqual(admin("invite-request", {email:uninvitedEmail,app:"cal",decision:"approve"}), {});
 assert.equal(uninvitedAction("theme-get").appAccess.cal,true);
@@ -848,6 +967,20 @@ assert.equal(capacity("list").tasks.length,50);
 assert.equal(capacity("list").goals.daily,15);
 assert.match(capacity("create",{id:crypto.randomUUID(),title:"One too many",points:2}).error,/50 tasks/);
 assert.equal(capacity("remove",{id:legacyTask.id}).tasks.length,49);
+// The storage service holds bulkier records. Only this backend's own key is confirmed.
+const cloudStore = context.cloudStore_();
+cloudStore.setProperties({ "test.one.a": "1", "test.one.b": "2", "test.two.a": "3" });
+assert.equal(cloudStore.getProperty("test.one.a"), "1");
+assert.equal(cloudStore.getProperty("test.none"), null);
+assert.deepEqual({ ...cloudStore.getProperties("test.one.", "test.two.") }, { "test.one.a": "1", "test.one.b": "2", "test.two.a": "3" });
+cloudStore.update({ removePrefix: ["test.one."], remove: ["test.two.a"], set: { "test.one.c": "4" } });
+assert.deepEqual({ ...cloudStore.getProperties("test.") }, { "test.one.c": "4" });
+cloudStore.deleteProperty("test.one.c");
+assert.equal(cloud.size, 0);
+storageDown = true;
+assert.throws(() => cloudStore.getProperties("test."), /can’t be reached/);
+storageDown = false;
+console.log("Passed: the storage service calls and outages.");
 const cardsEmail = "flashcards-user@example.com";
 assert.match(signIn(cardsEmail,"flashcards",false).error,/invite-only/);
 admin("invites",{email:cardsEmail,flashcardsInvited:true});
@@ -1174,8 +1307,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","countdowns","home","money","planning","flashcards","games","document","spreadsheet","presentation","pdf","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","countdowns","home","money","planning","flashcards","games","document","spreadsheet","presentation","pdf","diagrams","citations"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","countdowns","home","money","planning","school","flashcards","games","document","spreadsheet","presentation","pdf","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","countdowns","home","money","planning","school","flashcards","games","document","spreadsheet","presentation","pdf","diagrams","citations"].map(id=>[id,everyApp]))};
 assert.equal(admin("layout-save",{layout:fullDesign}).error,undefined);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
 // Phones have their own design, and each one can be as long as a single design used to be.

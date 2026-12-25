@@ -16,10 +16,11 @@
   <script src="calendar-dates.js" defer></script>
   <script src="calendar-preview.js?v=upcoming" defer></script>
   <script src="phone-home.js" defer></script>
-  <script src="card-pages.js?v=app-manager" defer></script>
+  <script src="card-pages.js?v=school" defer></script>
   <script src="today.js?v=phone-home" defer></script>
-  <script src="spaces.js?v=games" defer></script>
+  <script src="spaces.js?v=school" defer></script>
   <script src="planning.js?v=phone-home" defer></script>
+  <script src="school.js" defer></script>
   <script src="everyday.js?v=phone-home" defer></script>
   <script src="countdown-dates.js" defer></script>
   <script src="countdowns.js" defer></script>
@@ -68,6 +69,11 @@
       <div id="countdowns-today" data-requires-app="countdowns" hidden>
         <h2><a href="https://countdowns.charlesmaus.com/">Countdowns</a></h2>
         <ul id="countdowns-soon"></ul>
+      </div>
+      <div id="school-today" data-requires-app="school" hidden>
+        <h2>School work</h2>
+        <p><a href="https://school.charlesmaus.com/">Open School</a></p>
+        <ul id="school-due"></ul>
       </div>
       <div id="planning-today" data-requires-app="planning" hidden>
         <h2>Reminders and routines</h2>
@@ -200,7 +206,7 @@
           <form id="search-form" class="workspace-form">
             <label>Search <input name="query" type="search" maxlength="100" required></label>
             <label>Scope <select name="scope"><option value="all">All accessible</option><option value="personal">Personal</option></select></label>
-            <label>App <select name="type"><option value="all">All apps</option><option>Task</option><option>Event</option><option>Message</option><option>Poll</option><option>Space</option><option>Note</option></select></label>
+            <label>App <select name="type"><option value="all">All apps</option><option>Task</option><option>Event</option><option>Message</option><option>Poll</option><option>Space</option><option>Note</option><option>School</option></select></label>
             <label>Day <input name="day" type="date"></label>
             <label>Task status <select name="status"><option value="all">Any status</option><option value="open">Open</option><option value="completed">Completed</option></select></label>
             <button>Search</button>
