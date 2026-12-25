@@ -5,7 +5,6 @@
   gap: .85rem;
 }
 
-body:not(.is-signed-in) :is(.dashboard-inbox, .dashboard-schedule) { display: none; }
 
 .today {
   grid-column: 1 / -1;
@@ -25,10 +24,7 @@ body:not(.is-signed-in) :is(.dashboard-inbox, .dashboard-schedule) { display: no
 [data-theme="dark"] .today details { border-color: var(--line); }
 [data-theme="dark"] :is(#quick-add, #capture button:not([type])) { color: var(--page); }
 .today-grid { display: grid; gap: .85rem; margin-block: 1rem; }
-.dashboard-columns, .dashboard-work { display: grid; gap: .85rem; min-width: 0; align-self: start; }
-.dashboard-columns { grid-column: 1 / -1; }
 .dashboard-footer { grid-column: 1 / -1; font-size: .85rem; }
-.dashboard-columns .card { padding: clamp(.85rem, 1.4vw, 1.2rem); }
 .today-grid section {
   min-width: 0;
   background: var(--surface);
@@ -144,7 +140,6 @@ body:not(.is-signed-in) :is(.dashboard-inbox, .dashboard-schedule) { display: no
 #invite-request-notice { margin: 0; font-weight: 650; }
 #invite-request-card p:empty { display: none; }
 
-.card-toggle { display: none; }
 
 /* Phones. The size matches "phone" in appearance.js. */
 @media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
@@ -203,35 +198,6 @@ body:not(.is-signed-in) :is(.dashboard-inbox, .dashboard-schedule) { display: no
   .item-later { text-transform: capitalize; }
   .today .card-pager button { min-width: 2.75rem; }
 
-  /* The other cards fold down to their titles. */
-  .dashboard-columns, .dashboard-work { gap: .5rem; }
-  .is-signed-in .dashboard-columns .card { position: relative; padding: 0 1rem; border-radius: 1rem; box-shadow: none; }
-  .is-signed-in .dashboard-columns .card > :is(h1, h2):first-child {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    min-height: 3.25rem;
-    margin: 0;
-    font-family: inherit;
-    font-size: 1.05rem;
-    font-weight: 650;
-    line-height: 1.3;
-    letter-spacing: normal;
-  }
-  .is-signed-in .dashboard-columns .card > :is(h1, h2):first-child::after {
-    content: "";
-    flex: none;
-    width: .55rem;
-    height: .55rem;
-    margin-inline: .75rem .2rem;
-    border: solid var(--accent);
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg) translate(-.1rem, -.1rem);
-  }
-  .is-signed-in .dashboard-columns .card[data-open] > :is(h1, h2):first-child::after { transform: rotate(-135deg) translate(-.1rem, -.1rem); }
-  .is-signed-in .dashboard-columns .card[data-open] { padding-block-end: 1rem; }
-  .is-signed-in .dashboard-columns .card:not([data-open]) > :not(:first-child, .card-toggle, .status) { display: none !important; }
-  .is-signed-in .dashboard-columns .card-toggle { display: block; position: absolute; inset: 0 0 auto; width: 100%; height: 3.25rem; border: 0; background: none !important; }
 
   .login .card :is(input:not([type="checkbox"], [type="radio"]), textarea), .workspace-form label { width: 100%; }
   #files .files-location input { width: 0; }

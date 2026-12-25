@@ -55,7 +55,7 @@ window.cmWindows = (() => {
     window.addEventListener("hashchange", follow);
     if (windowFor(location.hash).dialog) follow();
     else if (params.has("space")) open("spaces");
-    else if (params.has("message") || params.has("sharePoll")) open("today");
+    else if (params.has("message") || params.has("sharePoll")) location.replace("https://messaging.charlesmaus.com/" + location.search);
   }
 
   return { first, open, start };

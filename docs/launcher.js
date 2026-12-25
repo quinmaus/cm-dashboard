@@ -212,15 +212,12 @@ window.cmLauncher = (() => {
 
 window.openHome = session => {
   window.openToday();
-  cmWindows.first(["today"], window.openChecklist);
   cmWindows.first(["today", "spaces", "search"], window.openSpaces);
   cmWindows.first(["today"], () => {
     window.openPlanning();
     window.openSchool();
     window.openEveryday();
     window.openCountdowns();
-    window.openCalendarPreview();
-    window.openMessaging();
   });
   cmWindows.first(["files"], window.openFiles);
   cmWindows.start();

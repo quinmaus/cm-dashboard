@@ -86,7 +86,6 @@ window.openToday = () => {
             complete.disabled = tomorrow.disabled = true;
             try {
               await cmSession.request(action, value);
-              window.reloadChecklist?.();
               await refresh();
               if (!row.isConnected) byId("quick-add").focus();
             } catch (error) {
@@ -176,7 +175,6 @@ window.openToday = () => {
       draftId = crypto.randomUUID();
       byId("capture-status").textContent = "";
       dialog.close();
-      window.reloadChecklist?.();
       if (planning) window.refreshPlanning?.();
       refresh();
     } catch (error) {

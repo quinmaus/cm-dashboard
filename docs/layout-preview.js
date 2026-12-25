@@ -31,7 +31,7 @@ window.showPreview = (() => {
 
   // The homepage's apps, with Today below them. On the real page Today opens over the apps.
   function home(layout, groups) {
-    const [tools, cards, extras, right] = groups;
+    const [tools, cards, extras] = groups;
     const tile = ({ title }) => el("a", "launcher-tile", el("span", "launcher-icon", title[0]), el("span", "launcher-name", title));
     const { entries } = cmLayout.menuFor(layout);
     const list = [{ items: entries.filter(entry => !entry.items && entry.id !== "today") }, ...entries.filter(entry => entry.items?.length),
@@ -49,7 +49,7 @@ window.showPreview = (() => {
       panel.append(grid);
     }
     panel.append(...visible(extras).map(block => el("div", "preview-extra", el("h2", "", block.title), el("p", "", "Example item"))));
-    page.replaceChildren(apps, panel, el("div", "dashboard-columns", el("div", "dashboard-work", ...visible(right).map(block => card(block)))));
+    page.replaceChildren(apps, panel);
   }
 
   function ordinary(app, groups) {

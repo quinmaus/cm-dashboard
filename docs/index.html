@@ -10,11 +10,7 @@
   <script src="config.js?v=gmail-send" defer></script>
   <script src="session.js?v=devices" defer></script>
   <script src="appearance.js?v=launcher" defer></script>
-  <script src="checklist.js?v=launcher" defer></script>
-  <script src="gmail.js?v=one-sign-in" defer></script>
-  <script src="messaging.js?v=app-manager" defer></script>
   <script src="calendar-dates.js" defer></script>
-  <script src="calendar-preview.js?v=upcoming" defer></script>
   <script src="home-windows.js?v=launcher" defer></script>
   <script src="phone-home.js?v=launcher" defer></script>
   <script src="card-pages.js?v=school" defer></script>
@@ -124,47 +120,6 @@
         <ul id="everyday-today" aria-label="Bills, maintenance and errands"></ul>
         <details><summary>Coming soon</summary><ul id="today-soon"></ul></details>
       </section>
-      <div class="dashboard-columns">
-        <div class="dashboard-work">
-          <section class="card workspace-panel" id="motivation-card" hidden>
-            <h2>Motivation</h2>
-            <ul id="motivation-claimed"></ul>
-            <p id="motivation-preview-status" role="status"></p>
-            <a href="https://motivation.charlesmaus.com/">Open Motivation</a>
-          </section>
-          <section class="card dashboard-week" id="calendar-preview" data-requires-app="cal" aria-labelledby="calendar-preview-heading" hidden>
-            <h2 id="calendar-preview-heading">Personal calendar · This week</h2>
-            <p id="calendar-preview-range"></p>
-            <p id="calendar-preview-status" role="status"></p>
-            <ul id="calendar-preview-events"></ul>
-            <button id="calendar-preview-reload" type="button" hidden>Reload events</button>
-            <p><a href="https://cal.charlesmaus.com/">Open my calendar</a></p>
-          </section>
-          <section class="card dashboard-inbox" aria-labelledby="messaging-heading" data-requires-app="messaging">
-            <h2 id="messaging-heading">Personal messages</h2>
-            <p><a href="https://messaging.charlesmaus.com/">Open Messaging</a></p>
-            <div id="messaging" hidden></div>
-          </section>
-          <section class="card dashboard-schedule" aria-labelledby="schedule-heading" data-requires-app="schedule">
-            <h2 id="schedule-heading">Group scheduling</h2>
-            <p><a href="https://schedule.charlesmaus.com/">Open CM Schedule</a></p>
-          </section>
-          <section class="card" id="checklist" data-requires-app="checklist" aria-labelledby="checklist-heading" hidden>
-            <h2 id="checklist-heading">Personal checklist</h2>
-            <form id="add-task">
-              <input id="task-title" type="text" aria-label="New task" placeholder="What needs doing?" maxlength="160" required disabled>
-              <button id="add-button" disabled>Add task</button>
-            </form>
-            <p id="checklist-status" role="status">Loading your checklist…</p>
-            <button id="reload" type="button" hidden>Reload checklist</button>
-            <ul id="tasks"></ul>
-            <div id="removal-panel" hidden>
-              <h3>Removed tasks</h3>
-              <ul id="removals"></ul>
-            </div>
-          </section>
-        </div>
-      </div>
     </dialog>
     <dialog class="home-window" id="files-window" aria-label="Files">
       <button type="button" class="home-window-close">Close</button>

@@ -65,7 +65,6 @@
 }
 :is(#files-window, #spaces-window, #search-window) { width: min(48rem, calc(100% - 2rem)); }
 .home-window-close { position: sticky; top: .75rem; z-index: 2; display: block; margin: .75rem 0 .75rem auto; box-shadow: var(--shadow); }
-.home-window .dashboard-columns { margin-top: .85rem; }
 .home-window-lost { display: none; }
 .home-window > .card[style*="none"] ~ .home-window-lost { display: block; }
 html:has(.home-window[open]) { overflow: hidden; }
@@ -80,10 +79,6 @@ html:has(.home-window[open]) { overflow: hidden; }
 .sidebar-actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: .5rem; padding-block: 1rem 1.25rem; background: var(--surface); border-block-start: 1px solid var(--line); }
 #sidebar-status { flex: 1 0 100%; margin: 0; }
 #sidebar-status:empty { display: none; }
-
-@media (min-width: 52rem) {
-  .dashboard-work { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-}
 
 /* Phones. The size matches "phone" in appearance.js. */
 @media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {

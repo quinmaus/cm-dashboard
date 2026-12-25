@@ -49,13 +49,7 @@ window.cmLayout = (() => {
         { id: "school", title: "School work", find: "#school-today" },
         { id: "reminders", title: "Reminders and routines", find: "#planning-today" },
         { id: "everyday", title: "Bills, maintenance and errands", find: "#everyday-today" },
-        { id: "soon", title: "Coming soon", find: "#today > details" }] },
-      { id: "right", title: "Lower cards in Today", within: ".dashboard-work", blocks: [
-        { id: "motivation", title: "Motivation", find: "#motivation-card" },
-        { id: "week", title: "Personal calendar", find: "#calendar-preview" },
-        { id: "messages", title: "Personal messages", find: ".dashboard-inbox" },
-        { id: "schedule", title: "Group scheduling", find: ".dashboard-schedule" },
-        { id: "checklist", title: "Personal checklist", find: "#checklist" }] }],
+        { id: "soon", title: "Coming soon", find: "#today > details" }] }],
     cal: [
       { id: "page", title: "Page", within: "main", blocks: [
         { id: "invitations", title: "Event invitations", find: "#calendar-invitations" },
@@ -1119,41 +1113,6 @@ window.cmConfetti = (() => {
       requestCard.hidden = false;
       if (!gate.open) gate.showModal();
     }
-    let previewTimer;
-    let previewRequest = 0;
-    async function refreshClaims(available, visible = available) {
-      const card = document.getElementById("motivation-card");
-      if (!card) return;
-      const request = ++previewRequest;
-      clearTimeout(previewTimer);
-      const list = document.getElementById("motivation-claimed");
-      const status = document.getElementById("motivation-preview-status");
-      card.hidden = !visible;
-      if (!available) {
-        list.replaceChildren();
-        status.textContent = visible ? "Temporarily restricted." : "";
-        return;
-      }
-      try {
-        const { tasks, now } = await cmSession.request("motivation-list");
-        if (request !== previewRequest) return;
-        const claimed = tasks.filter(task => task.claim).sort((a, b) => a.claim.until - b.claim.until);
-        list.replaceChildren(...claimed.map(task => {
-          const row = document.createElement("li");
-          row.textContent = task.title + " · " + task.points + " points · Due " +
-            new Date(task.claim.until).toLocaleString(undefined, {
-              timeZone: "America/Denver", dateStyle: "medium", timeStyle: "short"
-            }) + " MT";
-          return row;
-        }));
-        status.textContent = claimed.length ? "" : "No tasks currently claimed.";
-        if (claimed.length) previewTimer = setTimeout(() => refreshClaims(true), Math.max(500, claimed[0].claim.until - now));
-      } catch {
-        if (request !== previewRequest) return;
-        list.replaceChildren();
-        status.textContent = "Could not load claimed tasks.";
-      }
-    }
     const apply = result => {
       theme = result.theme;
       document.documentElement.dataset.theme = theme;
@@ -1209,7 +1168,6 @@ window.cmConfetti = (() => {
           window.refreshToday?.();
         }
       }
-      refreshClaims(result.motivationAvailable, visibility?.motivation ?? result.motivationAvailable);
       renderNavigation(result);
       updatePopups(result.popups, result.appAccess);
     };

@@ -105,8 +105,8 @@ try {
   const window = page.locator("#today-window");
   await window.locator("#today-tasks").getByText("Return library books").waitFor();
   await window.locator("#school-today").waitFor();
-  await window.getByText("Personal checklist").waitFor();
   assert.equal(await window.getByText("Search CM Apps").count(), 0);
+  assert.equal(await window.locator(".card").count(), 1, "Today only has the Today section");
   await shot(page, "today");
   await page.goBack();
   await window.waitFor({state: "hidden"});
@@ -163,7 +163,7 @@ try {
   records.delete("platform.layout");
 
   // Links from other apps open the right window.
-  for (const [address, name] of [["#spaces", "spaces"], ["?space=" + crypto.randomUUID() + "#spaces", "spaces"], ["#files", "files"], ["#today", "today"], ["#checklist", "today"], ["?message=" + crypto.randomUUID(), "today"]]) {
+  for (const [address, name] of [["#spaces", "spaces"], ["?space=" + crypto.randomUUID() + "#spaces", "spaces"], ["#files", "files"], ["#today", "today"], ["#today-tasks", "today"]]) {
     const linked = await user.open(hub + address);
     await linked.locator("#" + name + "-window[open]").waitFor();
     await linked.close();

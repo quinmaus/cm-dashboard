@@ -6,7 +6,7 @@ html { overflow-y: auto; }
 .preview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: .85rem; margin-block: .85rem; }
 .preview-grid.single { grid-template-columns: minmax(0, 1fr); }
 .preview-grid .card { padding: 1.1rem; }
-.preview-grid h2, .dashboard-columns h2, .today-grid h2, .preview-extra h2 { margin-top: 0; }
+.preview-grid h2, .today-grid h2, .preview-extra h2 { margin-top: 0; }
 .preview-extra { margin-block: .75rem; }
 .preview-extra p { margin: 0; }
 .preview-intro { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-block: 1rem; }
