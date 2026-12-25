@@ -1,0 +1,41 @@
+.checkout { max-width: 78rem; width: 100%; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+.checkout-heading, .checkout-actions, .checkout-tools { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; justify-content: space-between; }
+.checkout-actions { justify-content: flex-start; }
+.checkout-tools { margin-block: .65rem 1rem; }
+.checkout h1 { margin: .35em 0; }
+#editor label, #search-field { display: grid; gap: .3rem; min-width: 0; }
+.checkout .card { min-width: 0; padding: 1rem; }
+.checkout .card h2 { margin: 0; font-size: 1.15rem; }
+#search-field { flex: 0 1 20rem; }
+#search { width: 100%; max-width: none; box-sizing: border-box; }
+.checkout-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.checkout-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: .85rem; align-items: start; }
+.checkout-grid [data-block="out"] { grid-column: 1 / -1; }
+.checkout-top { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; margin-bottom: .5rem; }
+.checkout-grid ul { list-style: none; margin: 0; padding: 0; }
+.checkout-grid li { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; justify-content: space-between; padding-block: .65rem; }
+.checkout-grid li + li { border-top: 1px solid var(--line); }
+.checkout-grid li > div:first-child { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.checkout-grid li p { margin: .15rem 0 0; }
+.checkout-grid li .checkout-notes { color: var(--muted); white-space: pre-wrap; }
+.checkout-grid li.highlight { outline: 2px solid currentColor; outline-offset: .2rem; border-radius: .25rem; }
+.checkout-grid li.soon .checkout-due { color: var(--accent); font-weight: 650; }
+.checkout-grid li.overdue .checkout-due { color: #b3261e; font-weight: 650; }
+[data-theme="dark"] .checkout-grid li.overdue .checkout-due { color: #ffaaaa; }
+.checkout-more { margin-top: .65rem; }
+#editor { width: min(38rem, calc(100% - 2rem)); }
+#editor-form { display: grid; gap: .75rem; }
+#editor-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; align-items: end; }
+#editor-fields > .wide { grid-column: 1 / -1; }
+#editor-fields p { margin: 0; }
+#editor-status:empty, #status:empty, #feedback:empty { display: none; }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .checkout { padding-block: .5rem 2rem; }
+  .checkout h1 { margin: .4rem 0; }
+  .checkout-tools > * { flex: 1 1 100%; }
+  .checkout-grid li .checkout-actions { width: 100%; }
+  .checkout-grid li .checkout-actions > button { flex: 1; }
+  #editor .checkout-actions > button { flex: 1; }
+}
