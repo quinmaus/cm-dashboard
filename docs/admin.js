@@ -6,9 +6,9 @@ const userForm = byId("user-policy");
 const roleForm = byId("administrator-form");
 const email = userForm.elements.email;
 const status = byId("admin-status");
-const apps = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", files: "Files",
-  email: "Email", motivation: "Motivation", planning: "Notes & Routines", money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands",
-  inventory: "Home Inventory", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", citations: "Citations", search: "Search" };
+const apps = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms", files: "Files",
+  email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", flashcards: "Flashcards", money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands",
+  inventory: "Home Inventory", focus: "Focus", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", diagrams: "Diagrams", citations: "Citations", search: "Search" };
 let accounts = [];
 let owner = false;
 let reviewer = false;
@@ -60,6 +60,7 @@ const levelPermissions = [
     "Ban or unban accounts",
     "Clear invitation rejections for every account at once",
     "Send and edit announcements to everyone, as a banner or a popup",
+    "Read, sort and delete the suggestions people send",
     "Design the menu, look and page sections of every app with Layout manager, or go back to the previous design",
     "Change the settings, look and page sections of any app with App manager",
     "See all administrators and their levels",
@@ -120,6 +121,7 @@ const actions = [
   { id: "app-availability", title: "Turn apps on or off", allowed: () => level >= 2 },
   { id: "system-availability", title: "Turn all of CM Apps on or off", allowed: () => level >= 4 },
   { id: "announcements", title: "Announcements", allowed: () => level >= 3 },
+  { id: "suggestions", title: "Suggestions", allowed: () => level >= 4 },
   { id: "layout-manager", title: "Design the apps with Layout manager", allowed: () => level >= 4 || layoutManager },
   { id: "app-manager", section: "layout-manager", title: "App manager: settings for one app", allowed: () => level >= 4 || adminApps.length > 0 },
   { id: "admin-roles", title: "Manage administrators", allowed: () => level >= 4 },
@@ -144,14 +146,14 @@ function showAction() {
   if (shownAction === "app-manager") cmDesigner.openApps(level >= 4 ? Object.keys(cmDesigner.pageNames) : adminApps);
 }
 
-function showActions(pendingRequests) {
+function showActions(waiting) {
   const available = actions.filter(action => action.allowed());
   // Before anything is loaded, a #section link opens that section.
   const wanted = actionSelect.value || location.hash.slice(1);
   const prompt = new Option("What would you like to do?", "");
   prompt.hidden = prompt.disabled = true;
   actionSelect.replaceChildren(prompt, ...available.map(({ id, title }) =>
-    new Option(title + (id === "invitation-requests" && pendingRequests ? " (" + pendingRequests + ")" : ""), id)));
+    new Option(title + (waiting[id] ? " (" + waiting[id] + ")" : ""), id)));
   actionSelect.value = available.length === 1 ? available[0].id : available.some(({ id }) => id === wanted) ? wanted : "";
   showAction();
 }
@@ -290,6 +292,59 @@ function showAnnouncements(announcements) {
   cmLayout.showBanners(announcements.filter(({ kind }) => kind === "banner"));
 }
 
+const suggestionStatuses = { new: "New", planned: "Planned", done: "Done", declined: "Not planned" };
+const suggestionApp = app => app === "other" ? "Something else" : apps[app] || cmDesigner.pageNames[app] || app;
+let suggestions = [];
+
+function showSuggestions() {
+  const statusFilter = byId("suggestion-status"), appFilter = byId("suggestion-app");
+  const chosen = { status: statusFilter.value || "new", app: appFilter.value };
+  const count = status => suggestions.filter(item => status === "all" || item.status === status).length;
+  statusFilter.replaceChildren(...Object.entries({ ...suggestionStatuses, all: "All" })
+    .map(([value, title]) => new Option(title + " (" + count(value) + ")", value)));
+  statusFilter.value = chosen.status;
+  // Keeps the chosen app when its last suggestion is deleted, so the list doesn't change to every app.
+  const used = [...new Set([...suggestions.map(({ app }) => app), ...(chosen.app ? [chosen.app] : [])])];
+  appFilter.replaceChildren(new Option("Every app", ""), ...used.map(app => new Option(suggestionApp(app), app))
+    .sort((a, b) => a.text.localeCompare(b.text)));
+  appFilter.value = chosen.app;
+  const rows = suggestions.filter(({ status, app }) => (chosen.status === "all" || status === chosen.status) &&
+    (!chosen.app || app === chosen.app)).map(({ id, email, app, kind, text, at, status, phone }) => {
+    const row = document.createElement("li");
+    const heading = document.createElement("strong");
+    heading.textContent = (kind === "idea" ? "Idea" : "Problem") + " · " + suggestionApp(app);
+    const message = document.createElement("p");
+    message.textContent = text;
+    const details = document.createElement("small");
+    details.textContent = email + " · " + new Date(at).toLocaleString() + (phone ? " · Sent from a phone" : "");
+    const choice = document.createElement("select");
+    choice.append(...Object.entries(suggestionStatuses).map(([value, title]) => new Option(title, value)));
+    choice.value = status;
+    choice.setAttribute("aria-label", "Status");
+    choice.onchange = async () => {
+      if (!await save("suggestion-status", { id, status: choice.value })) choice.value = status;
+    };
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Delete";
+    remove.onclick = () => {
+      if (window.confirm("Delete this suggestion? This can’t be undone.")) save("suggestion-delete", { id });
+    };
+    const controls = document.createElement("div");
+    controls.className = "admin-actions";
+    controls.append(choice, remove);
+    row.append(heading, message, details, controls);
+    return row;
+  });
+  if (!rows.length) {
+    const empty = document.createElement("li");
+    empty.textContent = suggestions.length ? "No suggestions match." : "No suggestions yet.";
+    rows.push(empty);
+  }
+  byId("suggestion-list").replaceChildren(...rows);
+}
+byId("suggestion-status").onchange = byId("suggestion-app").onchange = showSuggestions;
+
 async function refresh() {
   const data = await cmSession.request("platform-admin-list");
   owner = Boolean(data.owner);
@@ -304,6 +359,13 @@ async function refresh() {
   showPermissions(role);
   maintenance = { computer: data.maintenance, phone: data.maintenancePhone ?? data.maintenance };
   accounts = data.accounts || [];
+  const storageUsed = byId("storage-used");
+  storageUsed.hidden = !data.storage;
+  if (data.storage) {
+    const percent = Math.round(data.storage.used / data.storage.limit * 100);
+    storageUsed.textContent = "Shared storage: " + Math.round(data.storage.used / 1000) + " of " + data.storage.limit / 1000 + " KB used (" + percent + "%)." +
+      (percent >= 80 ? " It’s nearly full, and apps can’t save once it is. Export the activity log to make room." : "");
+  }
   // Only Level 3 and higher get these, and only Level 4 and higher can write them.
   byId("announcement-form").hidden = level < 4;
   if (data.announcements) showAnnouncements(data.announcements);
@@ -357,7 +419,11 @@ async function refresh() {
   }
   showAccount();
   showRoleRestriction();
-  showActions(requests.length);
+  if (data.suggestions) {
+    suggestions = data.suggestions;
+    showSuggestions();
+  }
+  showActions({ "invitation-requests": requests.length, suggestions: suggestions.filter(({ status }) => status === "new").length });
   for (const [device, { status, toggle }] of Object.entries(systemControls)) {
     const title = devices[device];
     toggle.textContent = (maintenance[device] ? "Re-enable" : "Temporarily disable") + " CM Apps on " + title;
@@ -408,10 +474,10 @@ async function refreshAudit(older = false) {
           pausedComputer: "Paused on computers", pausedPhone: "Paused on phones",
           restrictedComputer: "Restricted on computers", restrictedPhone: "Restricted on phones",
           banned: "Banned", emailInvited: "Email invite", motivationInvited: "Motivation invite",
-          previousLevel: "Previous level", level: "Level", mix: "Levels in the mix", adminApps: "Apps they manage", app: "App", kind: "Type", message: "Message", apps: "Apps", link: "Opened a share link", cleared: "Rejections cleared" };
+          previousLevel: "Previous level", level: "Level", mix: "Levels in the mix", adminApps: "Apps they manage", app: "App", kind: "Type", message: "Message", apps: "Apps", link: "Opened a share link", cleared: "Rejections cleared", status: "Status" };
         detail.textContent = (labels[key] || key) + " · " + (Array.isArray(value)
           ? value.map(item => key === "mix" ? roleName(item) : apps[item] || cmDesigner.pageNames[item] || item).join(", ") || "None"
-          : typeof value === "boolean" ? value ? "Yes" : "No" : key === "app" ? apps[value] || cmDesigner.pageNames[value] || value
+          : typeof value === "boolean" ? value ? "Yes" : "No" : key === "status" ? suggestionStatuses[value] || value : key === "app" ? apps[value] || cmDesigner.pageNames[value] || value
             : (key === "level" || key === "previousLevel") && value < 0 ? roleName(value) : String(value));
         row.append(detail);
       }

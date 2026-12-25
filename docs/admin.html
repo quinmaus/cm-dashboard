@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Administration | CM Apps</title>
   <link rel="stylesheet" href="theme.css?v=workspace">
-  <link rel="stylesheet" href="admin.css?v=announcements">
+  <link rel="stylesheet" href="admin.css?v=suggestions">
   <script src="config.js" defer></script>
   <script src="session.js?v=devices" defer></script>
-  <script src="appearance.js?v=announcements" defer></script>
-  <script src="layout-manager.js?v=more" defer></script>
-  <script src="admin.js?v=levels" defer></script>
+  <script src="appearance.js?v=citations" defer></script>
+  <script src="layout-manager.js?v=citations" defer></script>
+  <script src="admin.js?v=citations" defer></script>
   <link rel="stylesheet" href="layout-manager.css?v=more">
-  <link rel="stylesheet" href="appearance.css?v=announcements">
+  <link rel="stylesheet" href="appearance.css?v=suggestions">
 </head>
 <body class="admin-page">
   <main>
@@ -72,11 +72,20 @@
           <h2>On now</h2>
           <ul id="announcement-list"></ul>
         </section>
+        <section id="suggestions" aria-label="Suggestions" hidden>
+          <div class="suggestion-filters">
+            <label>Show <select id="suggestion-status"></select></label>
+            <label>App <select id="suggestion-app"></select></label>
+          </div>
+          <ul id="suggestion-list"></ul>
+          <p><small>The box holds 100 suggestions. When it’s full, the oldest one marked Done or Not planned is removed to make room.</small></p>
+        </section>
         <section id="system-availability" aria-label="CM Apps availability" hidden>
           <p id="system-status"></p>
           <button type="button" id="system-toggle"></button>
           <p id="system-status-phone"></p>
           <button type="button" id="system-toggle-phone"></button>
+          <p id="storage-used" hidden></p>
         </section>
         <section id="app-availability" aria-label="App availability" hidden>
           <form id="app-policy">

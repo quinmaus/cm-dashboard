@@ -20,7 +20,7 @@ const context = vm.createContext({
   isChecklistApi_: () => true,
   Session: { getEffectiveUser: () => ({ getEmail: () => "owner@example.com" }) },
   PropertiesService: { getScriptProperties: () => properties(records), getUserProperties: () => properties(legacy) },
-  CacheService: { getScriptCache: () => ({ get: key => cache.get(key), put: (key, value) => cache.set(key, value) }) },
+  CacheService: { getScriptCache: () => ({ get: key => cache.get(key), put: (key, value) => cache.set(key, value), remove: key => cache.delete(key) }) },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   Utilities: {
     formatDate: (date, timeZone, pattern) => {
@@ -33,7 +33,8 @@ const context = vm.createContext({
       return new Date(wallClock - offset);
     },
     getUuid: () => crypto.randomUUID(),
-    base64EncodeWebSafe: value => Buffer.from(value).toString("base64url"),
+    // Google's version keeps the "=" padding.
+    base64EncodeWebSafe: value => Buffer.from(value).toString("base64").replace(/\+/g, "-").replace(/\//g, "_"),
     base64DecodeWebSafe: value => Buffer.from(value, "base64url"),
     computeHmacSha256Signature: (value, key) => crypto.createHmac("sha256", key).update(value).digest(),
     DigestAlgorithm: { SHA_256: "sha256" },
@@ -42,9 +43,27 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Sessions.js"]) {
+for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Flashcards.js", "Forms.js", "Focus.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
+// Stands in for the storage service (storage/worker.js). storage/test.mjs repeats these calls on the real one.
+const cloud = new Map(), storageCalls = [];
+// The same rules as isKey and isPrefix there.
+const storageKeyRule = /^[\w.@=-]{1,300}$/, storagePrefixRule = /^[a-z]+\./;
+let storageDown = false, webFetch;
+Object.defineProperty(context, "UrlFetchApp", { configurable: true, set: value => { webFetch = value; }, get: () => ({ fetch(url, options) {
+  if (url !== "https://storage.charlesmaus.com/") return webFetch.fetch(url, options);
+  if (storageDown) throw new Error("Address unavailable");
+  assert.match(options.headers.Authorization, /^Bearer [a-f0-9]{64}$/);
+  const { get = [], list = [], set = {}, remove = [], removePrefix = [] } = JSON.parse(options.payload);
+  if (![...get, ...remove, ...list, ...removePrefix, ...Object.keys(set)].every(key => storageKeyRule.test(key)) ||
+      ![...list, ...removePrefix].every(prefix => storagePrefixRule.test(prefix))) return { getResponseCode: () => 400, getContentText: () => "" };
+  for (const key of [...cloud.keys()]) if (remove.includes(key) || removePrefix.some(prefix => key.startsWith(prefix))) cloud.delete(key);
+  for (const [key, value] of Object.entries(set)) cloud.set(key, value);
+  const values = Object.fromEntries([...cloud].filter(([key]) => get.includes(key) || list.some(prefix => key.startsWith(prefix))));
+  storageCalls.push({ payload: options.payload, values });
+  return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ values }) };
+} }) });
 const verifier = crypto.randomBytes(32).toString("hex");
 const state = crypto.createHash("sha256").update(verifier).digest("hex");
 const fixtureApps = ["cal", "checklist", "messaging", "schedule", "files", "planning", "money", "spaces", "home"];
@@ -587,6 +606,14 @@ assert.equal(call({ app: "email", token: mailSession, action: "account" }).email
 assert.match(call({ app: "email", token: mailSession, action: "list" }).error, /Invalid Email/);
 assert.deepEqual(admin("access", { email: mailUser, banned: false, apps: [], emailInvited: false }), {});
 assert.match(call({ app: "email", token: mailSession, action: "account" }).error, /invite-only/);
+const sitesUser = "sites-user@example.com";
+assert.match(signIn(sitesUser, "sites").error, /invite-only/);
+assert.deepEqual(admin("access", { email: sitesUser, banned: false, apps: [], sitesInvited: true }), {});
+const sitesToken = signIn(sitesUser, "sites").token;
+assert.deepEqual(call({ app: "sites", token: sitesToken, action: "account" }), { email: sitesUser, owner: false });
+assert.equal(call({ app: "sites", token: signIn("owner@example.com", "sites").token, action: "account" }).owner, true);
+assert.match(call({ app: "sites", token: sitesToken, action: "list" }).error, /Invalid Sites/);
+assert.match(call({ app: "money", token: sitesToken, action: "account" }).error, /Sign in/);
 const motivationEmail = "motivation-user@example.com";
 assert.match(signIn(motivationEmail, "motivation").error, /invite-only/);
 assert.deepEqual(admin("access", { email: motivationEmail, banned: false, apps: [], motivationInvited: true }), {});
@@ -786,7 +813,7 @@ for (const app of ["cal","checklist","messaging","schedule","email","motivation"
 for (const action of ["planning-list","everyday-list","spaces-list","files-grant","list"]) {
   assert.match(uninvitedAction(action).error, /invite-only/);
 }
-assert.equal(uninvitedAction("invite-request-list").requests.length, 16);
+assert.equal(uninvitedAction("invite-request-list").requests.length, 21);
 assert.deepEqual(uninvitedAction("invite-request-create", {app:"cal"}), {status:"pending"});
 assert.deepEqual(admin("invite-request", {email:uninvitedEmail,app:"cal",decision:"approve"}), {});
 assert.equal(uninvitedAction("theme-get").appAccess.cal,true);
@@ -821,6 +848,59 @@ assert.equal(capacity("list").tasks.length,50);
 assert.equal(capacity("list").goals.daily,15);
 assert.match(capacity("create",{id:crypto.randomUUID(),title:"One too many",points:2}).error,/50 tasks/);
 assert.equal(capacity("remove",{id:legacyTask.id}).tasks.length,49);
+const cardsEmail = "flashcards-user@example.com";
+assert.match(signIn(cardsEmail,"flashcards",false).error,/invite-only/);
+admin("invites",{email:cardsEmail,flashcardsInvited:true});
+const cardsToken = signIn(cardsEmail,"flashcards",false).token;
+const cards = (action,value) => call({app:"flashcards",token:cardsToken,action:"flashcards-"+action,value});
+const cardKeys = () => [...cloud.keys()].filter(key=>key.startsWith("flashcards."));
+const makeCard = (id,text) => ({id:"card"+String(id).padStart(4,"0"),front:"Front "+id,back:text || "Back "+id});
+assert.deepEqual(cards("list").decks,[]);
+assert.equal(cards("list").notes,false);
+assert.match(cards("notes").error,/invite-only/);
+const deckId = crypto.randomUUID();
+const smallDeck = {id:deckId,revision:null,title:" Spanish ",cards:[makeCard(1),makeCard(2)]};
+const savedDeck = cards("save",smallDeck).deck;
+assert.equal(savedDeck.title,"Spanish");
+assert.deepEqual(savedDeck.cards[0],{...makeCard(1),step:0,due:""});
+assert.match(cards("save",smallDeck).error,/changed somewhere else/);
+for (const bad of [{title:""},{cards:[]},{cards:[makeCard(1),makeCard(1)]},{cards:[{...makeCard(1),front:" "}]},{cards:[makeCard(1,"x".repeat(601))]},{cards:[null]},{cards:Array.from({length:201},(_,id)=>makeCard(id))}]) {
+  assert.ok(cards("save",{...smallDeck,id:crypto.randomUUID(),...bad}).error,JSON.stringify(bad).slice(0,80));
+}
+// A known card comes back tomorrow, and knowing it again today doesn't push it further away.
+const studied = cards("progress",{id:deckId,results:[["card0001",true],["card0001",true],["card0002",true],["card0002",false],["gone",true]]});
+assert.deepEqual(studied.deck.cards.map(card=>[card.step,card.due]),[[1,context.planningShift_(studied.today,1)],[0,studied.today]]);
+assert.equal(studied.deck.revision,savedDeck.revision);
+assert.match(cards("progress",{id:deckId,results:[["card0001","yes"]]}).error,/Invalid/);
+// Editing keeps what was learned. Long decks use several pages, and shrinking one clears the pages it left.
+const longCards = [{...makeCard(1),back:"New back"},...Array.from({length:149},(_,id)=>makeCard(id+10,"é".repeat(90)))];
+const longDeck = cards("save",{...smallDeck,revision:savedDeck.revision,cards:longCards}).deck;
+assert.equal(longDeck.cards[0].step,1);
+assert.equal(longDeck.cards.length,150);
+assert.deepEqual(cards("list").decks[0],longDeck);
+assert.equal(cards("progress",{id:deckId,results:longCards.map(card=>[card.id,true])}).deck.cards[149].step,1);
+assert.equal(cards("save",{...smallDeck,revision:longDeck.revision}).deck.cards.length,2);
+assert.equal(cardKeys().length,1);
+assert.ok(![...records.keys()].some(key=>key.startsWith("flashcards.")));
+storageDown = true;
+assert.match(cards("list").error,/can’t be reached/);
+
+storageDown = false;
+// The service only accepts the key that this backend made.
+const confirmKey = key => call({app:"login",action:"storage-confirm",value:{hash:crypto.createHash("sha256").update(key).digest("hex")}});
+assert.deepEqual(confirmKey(records.get("storage.key")),{confirmed:true});
+assert.deepEqual(confirmKey("0".repeat(64)),{confirmed:false});
+assert.deepEqual(call({app:"login",action:"storage-confirm"}),{confirmed:false});
+const otherCards = signIn("owner@example.com","flashcards").token;
+assert.deepEqual(call({app:"flashcards",token:otherCards,action:"flashcards-list"}).decks,[]);
+assert.match(call({app:"flashcards",token:otherCards,action:"flashcards-progress",value:{id:deckId,results:[["card0001",true]]}}).error,/deleted/);
+assert.equal(call({app:"flashcards",token:cardsToken,action:"account"}).email,cardsEmail);
+assert.match(call({app:"flashcards",token:cardsToken,action:"planning-list"}).error,/Choose a deck/);
+context.platformDeletePrivateData_(properties(records),cardsEmail);
+assert.equal(cardKeys().length,0);
+admin("invites",{email:cardsEmail,flashcardsInvited:false});
+assert.match(cards("list").error,/invite-only/);
+console.log("Passed: private flashcard decks, spaced review, the storage service and account deletion.");
 const inventoryEmail = "inventory-user@example.com";
 assert.match(signIn(inventoryEmail,"inventory",false).error,/invite-only/);
 admin("invites",{email:inventoryEmail,inventoryInvited:true,filesInvited:true,homeInvited:true});
@@ -1066,8 +1146,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation","citations"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation","citations"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","home","money","planning","flashcards","document","spreadsheet","presentation","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","home","money","planning","flashcards","document","spreadsheet","presentation","diagrams","citations"].map(id=>[id,everyApp]))};
 assert.equal(admin("layout-save",{layout:fullDesign}).error,undefined);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
 // Phones have their own design, and each one can be as long as a single design used to be.
@@ -1214,6 +1294,45 @@ admin("delete",{email:announcedEmail,confirm:announcedEmail});
 assert.equal(seenKeys().length,0);
 assert.ok(admin("audit").entries.some(entry=>entry.action==="Turned off an announcement"));
 console.log("Passed: announcements, banners until turned off, and popups until acknowledged on any app.");
+// Suggestions: sent from any app by anyone signed in, and sorted in Administration.
+{
+  const before = new Map(records);
+  const sender = "suggester@example.com";
+  const token = signIn(sender, "cal").token;
+  const homeToken = signIn("uninvited@example.com", "login", false).token;
+  const send = (value, app = "cal", as = token, phone) => call({ app, token: as, action: "suggestion-send", value, phone });
+  const idea = { kind: "idea", app: "cal", text: " Show moons\r\non dates " };
+  assert.match(send(idea, "cal", null).error, /Sign in/);
+  for (const bad of [undefined, {}, { ...idea, kind: "x" }, { ...idea, app: "x" }, { ...idea, text: " " }, { ...idea, text: "x".repeat(501) }]) {
+    assert.ok(send(bad).error, JSON.stringify(bad));
+  }
+  assert.deepEqual(send(idea), {});
+  assert.deepEqual(send({ kind: "problem", app: "other", text: "It broke" }, "login", homeToken, true), {});
+  const listed = () => admin("list").suggestions;
+  const first = listed().find(item => item.email === sender), second = listed().find(item => item !== first && item.email !== sender);
+  assert.equal(listed().length, 2);
+  assert.deepEqual([first.text, first.status, first.phone, second.kind, second.app, second.phone], ["Show moons\non dates", "new", undefined, "problem", "other", true]);
+  assert.deepEqual(admin("suggestion-status", { id: first.id, status: "planned" }), {});
+  assert.equal(listed().find(({ id }) => id === first.id).status, "planned");
+  assert.ok(admin("suggestion-status", { id: first.id, status: "x" }).error);
+  for (const id of [undefined, "x"]) assert.match(admin("suggestion-status", { id, status: "done" }).error, /already been deleted/);
+  assert.deepEqual(admin("suggestion-delete", { id: second.id }), {});
+  assert.deepEqual(listed().map(({ id }) => id), [first.id]);
+  for (let count = 0; count < 10; count++) assert.deepEqual(send(idea), {});
+  assert.match(send(idea).error, /waiting to be read/);
+  // A full box makes room by dropping the oldest finished one, and never one that's still open.
+  for (let count = listed().length; count < 100; count++) context.suggestionSend_("person" + count + "@example.com", idea);
+  assert.match(send(idea, "login", homeToken).error, /full/);
+  admin("suggestion-status", { id: first.id, status: "done" });
+  assert.deepEqual(send(idea, "login", homeToken), {});
+  assert.equal(listed().length, 100);
+  assert.ok(!listed().some(({ id }) => id === first.id));
+  admin("delete", { email: sender, confirm: sender });
+  assert.ok(!listed().some(({ email }) => email === sender));
+  records.clear();
+  for (const [key, value] of before) records.set(key, value);
+}
+console.log("Passed: suggestions from any app, sorting, limits and deletion.");
 // What each level can do, as Quin set it on 2026-12-24. Columns: Levels 1 to 4, Invitation reviewer,
 // Layout manager, App administrator (for Money only).
 {
@@ -1225,6 +1344,7 @@ console.log("Passed: announcements, banners until turned off, and popups until a
   const live = kind => admin("list").announcements.find(item => item.kind === kind).id;
   const request = status => records.set(context.platformRequestKey_(target, "money"), JSON.stringify({ email: target, app: "money", note: "", at: new Date().toISOString(), status, previouslyRejected: status === "declined" }));
   const role = (email, value) => assert.deepEqual(admin("role", { email, ...value }), {});
+  const suggest = () => { if (!admin("list").suggestions.length) context.suggestionSend_(target, { kind: "idea", app: "cal", text: "Hi" }); };
   const permissions = [
     ["see accounts", "YYYYNNN", as => Boolean(as("list").accounts)],
     ["restrict apps", "YYYYNNN", as => ok(as("access", access({ apps: ["cal"] })))],
@@ -1263,6 +1383,9 @@ console.log("Passed: announcements, banners until turned off, and popups until a
     ["change Level 1 to 2", "NNNYNNN", as => ok(as("role", { email: target, level: 2 })), () => role(target, { level: 1 })],
     ...[3, 4].map(level => ["give " + level, "NNNNNNN", as => ok(as("role", { email: target, level }))]),
     ...[3, 4].map(level => ["remove " + level, "NNNNNNN", as => ok(as("role", { email: senior, level: 0 })), () => role(senior, { level })]),
+    ["see suggestions", "NNNYNNN", as => Boolean(as("list").suggestions)],
+    ["sort a suggestion", "NNNYNNN", as => ok(as("suggestion-status", { id: admin("list").suggestions[0].id, status: "done" })), suggest],
+    ["delete a suggestion", "NNNYNNN", as => ok(as("suggestion-delete", { id: admin("list").suggestions[0].id })), suggest],
     ["see the log", "NNNYNNN", as => ok(as("audit"))],
     ["see exported logs", "NNNYNNN", as => ok(as("audit-exports"))]
   ];
@@ -1295,6 +1418,111 @@ for (const folder of fs.readdirSync(".").filter(name => fs.existsSync(name + "/a
     assert.equal(fs.readFileSync(folder + "/" + file, "utf8"), fs.readFileSync("docs/" + file, "utf8"), "Copy docs/" + file + " to " + folder);
   }
 }
+assert.equal(fs.readFileSync("diagrams-pages/google-drive.js", "utf8"), fs.readFileSync("auth/google-drive.js", "utf8"), "Copy auth/google-drive.js to diagrams-pages");
+// Focus: the timer is kept on the server, and finished time counts toward a class, a task or a name.
+const focusEmail = "focus-user@example.com";
+assert.match(signIn(focusEmail, "focus", false).error, /invite-only/);
+admin("invites", { email: focusEmail, focusInvited: true, checklistInvited: true });
+const focusToken = signIn(focusEmail, "focus", false).token;
+const focus = (action, value) => call({ app: "focus", token: focusToken, action: "focus-" + action, value });
+const focusRecord = "focus." + context.emailDigest_(focusEmail);
+const readFocus = () => JSON.parse(records.get(focusRecord));
+const rewindFocus = minutes => {
+  const saved = readFocus();
+  saved.timer.start -= minutes * 60000;
+  if (saved.timer.pausedAt) saved.timer.pausedAt -= minutes * 60000;
+  records.set(focusRecord, JSON.stringify(saved));
+};
+assert.equal(call({ app: "focus", token: focusToken, action: "account" }).email, focusEmail);
+assert.deepEqual(focus("list").sources, []);
+assert.equal(records.has(focusRecord), false);
+const focusTask = { id: crypto.randomUUID(), title: "Essay outline", done: false };
+records.set(context.checklistKey_(focusEmail), JSON.stringify([focusTask, { id: crypto.randomUUID(), title: "Done", done: true }]));
+assert.deepEqual(focus("list").sources, [{ kind: "task", id: focusTask.id, title: "Essay outline" }]);
+for (const minutes of [0, 1.5, 241, "25", undefined]) assert.match(focus("start", { id: crypto.randomUUID(), minutes }).error, /minutes/);
+assert.match(focus("start", { id: "x", minutes: 25 }).error, /again/);
+assert.match(focus("start", { id: crypto.randomUUID(), minutes: 25, target: { kind: "task", id: "gone" } }).error, /no longer available/);
+assert.match(focus("start", { id: crypto.randomUUID(), minutes: 25, target: { kind: "class", id: "gone" } }).error, /no longer available/);
+const firstFocus = { id: crypto.randomUUID(), minutes: 25, target: { kind: "task", id: focusTask.id } };
+assert.equal(focus("start", firstFocus).timer.minutes, 25);
+assert.equal(focus("start", firstFocus).error, undefined);
+assert.match(focus("start", { id: crypto.randomUUID(), minutes: 25 }).error, /already running/);
+// Paused time doesn't count.
+focus("pause", { id: firstFocus.id });
+rewindFocus(10);
+const pausedFocus = readFocus();
+pausedFocus.timer.start -= 7 * 60000;
+records.set(focusRecord, JSON.stringify(pausedFocus));
+assert.equal(focus("list").timer.id, firstFocus.id);
+focus("resume", { id: firstFocus.id });
+const finishedFocus = focus("finish", { id: firstFocus.id });
+assert.deepEqual(finishedFocus.ended, { minutes: 7, title: "Essay outline" });
+assert.equal(finishedFocus.timer, null);
+assert.equal(finishedFocus.days[finishedFocus.today], 7);
+assert.equal(focus("finish", { id: firstFocus.id }).ended, undefined);
+// A timer that ran out while nothing was open is logged once, at its full length.
+const lateFocus = { id: crypto.randomUUID(), minutes: 30, target: { kind: "other", title: " Reading " } };
+focus("start", lateFocus);
+rewindFocus(45);
+const lateResult = focus("list");
+assert.deepEqual(lateResult.ended, { minutes: 30, title: "Reading", complete: true });
+assert.equal(focus("list").ended, undefined);
+assert.equal(focus("list").sessions.length, 2);
+// Breaks and discarded sessions aren't logged.
+const restFocus = crypto.randomUUID();
+focus("start", { id: restFocus, minutes: 5, rest: true });
+rewindFocus(6);
+assert.deepEqual(focus("list").ended, { rest: true, minutes: 5, complete: true });
+const discardedFocus = crypto.randomUUID();
+focus("start", { id: discardedFocus, minutes: 25 });
+rewindFocus(9);
+assert.equal(focus("cancel", { id: discardedFocus }).sessions.length, 2);
+// Time added by hand, then corrected and deleted. A finished task keeps its name.
+const focusToday = focus("list").today;
+for (const day of ["2020-01-01", context.planningShift_(focusToday, 1), "nope"]) assert.match(focus("add", { id: crypto.randomUUID(), day, minutes: 10 }).error, /last 60 days/);
+const addedFocus = { id: crypto.randomUUID(), day: context.planningShift_(focusToday, -1), minutes: 40, target: { kind: "task", id: focusTask.id } };
+assert.equal(focus("add", addedFocus).days[addedFocus.day], 40);
+assert.equal(focus("add", addedFocus).days[addedFocus.day], 40);
+records.set(context.checklistKey_(focusEmail), JSON.stringify([]));
+const editedFocus = focus("edit", { id: addedFocus.id, minutes: 20, target: addedFocus.target });
+assert.equal(editedFocus.days[addedFocus.day], 20);
+assert.equal(editedFocus.targets.find(target => target.kind === "task").minutes, 27);
+assert.equal(focus("edit", { id: addedFocus.id, minutes: 20, target: { kind: "other", title: "READING" } }).targets.find(target => target.id === "reading").minutes, 50);
+assert.equal(focus("delete", { id: addedFocus.id }).days[addedFocus.day], undefined);
+assert.match(focus("delete", { id: addedFocus.id }).error, /no longer listed/);
+assert.match(focus("goal", { goal: 0 }).error, /goal/);
+assert.equal(focus("goal", { goal: 90 }).goal, 90);
+// Classes come from School, for people who can use it.
+const schoolListed = vm.runInContext('Object.hasOwn(PLATFORM_INVITABLE, "school")', context);
+if (!schoolListed) vm.runInContext('PLATFORM_INVITABLE.school = "schoolInvited"', context);
+const realClasses = context.schoolClasses_;
+context.schoolClasses_ = () => [{ id: "bio", title: "Biology" }];
+assert.deepEqual(focus("list").sources, []);
+const schoolAccount = JSON.parse(records.get(context.platformUserKey_(focusEmail)));
+records.set(context.platformUserKey_(focusEmail), JSON.stringify({ ...schoolAccount, schoolInvited: true }));
+assert.deepEqual(focus("list").sources, [{ kind: "class", id: "bio", title: "Biology" }]);
+assert.equal(focus("add", { id: crypto.randomUUID(), day: focusToday, minutes: 10, target: { kind: "class", id: "bio" } }).targets.at(-1).title, "Biology");
+records.set(context.platformUserKey_(focusEmail), JSON.stringify(schoolAccount));
+context.schoolClasses_ = realClasses;
+if (!schoolListed) vm.runInContext('delete PLATFORM_INVITABLE.school', context);
+// A heavy user stays small, and totals keep counting sessions that are no longer listed.
+const beforeMany = Object.values(focus("list").days).reduce((sum, minutes) => sum + minutes, 0);
+for (let index = 0; index < 90; index++) {
+  const result = focus("add", { id: crypto.randomUUID(), day: context.planningShift_(focusToday, -(index % 50)), minutes: 10,
+    target: { kind: "other", title: "学".repeat(70) + index % 30 } });
+  assert.equal(result.error, undefined);
+}
+const manyFocus = focus("list");
+assert.ok(Buffer.byteLength(records.get(focusRecord)) <= 6000);
+assert.ok(manyFocus.sessions.length <= 60 && manyFocus.targets.length <= 20);
+assert.ok(manyFocus.sessions.every(session => manyFocus.targets.some(target => target.key === session.target)));
+assert.equal(Object.values(manyFocus.days).reduce((sum, minutes) => sum + minutes, 0), beforeMany + 900);
+assert.match(focus("nope").error, /Invalid Focus action/);
+admin("invites", { email: focusEmail, focusInvited: false });
+assert.match(focus("list").error, /invite-only/);
+admin("delete", { email: focusEmail, confirm: focusEmail });
+assert.equal(records.has(focusRecord), false);
+console.log("Passed: Focus timer, breaks, sessions, totals, School classes, access and size limits.");
 const phoneSize = file => fs.readFileSync(file, "utf8").match(/const phone = matchMedia\((".*?")\);/)[1];
 assert.equal(phoneSize("docs/session.js"), phoneSize("docs/appearance.js"));
 // Phones and computers keep separate settings.
@@ -1363,6 +1591,52 @@ assert.deepEqual([false, true].map(phone => device(phone, "spaces-list").prefere
 device(false, "everyday-preferences", { showBillTitles: true });
 assert.deepEqual([false, true].map(phone => device(phone, "everyday-list").preferences.showBillTitles), [true, false]);
 console.log("Passed: separate phone and computer settings for apps, restrictions, availability and preferences.");
+// Forms keeps forms and answers in its own service (forms/worker.js) and asks here who may use it.
+const formOwner = "form-owner@example.com";
+assert.match(signIn(formOwner, "forms").error, /invite-only/);
+assert.equal(admin("invites", { email: formOwner, formsInvited: true }).error, undefined);
+const formToken = signIn(formOwner, "forms").token;
+const { grant: formGrant } = call({ app: "forms", token: formToken, action: "account" });
+const formOpen = (token = formGrant, value, phone) => call({ app: "forms", token, action: "form-open", value, phone });
+assert.deepEqual(formOpen(), {});
+assert.match(formOpen(formToken).error, /Sign in/);
+for (const app of ["forms", "login", "checklist"]) assert.match(call({ app, token: formGrant, action: "account" }).error, /Sign in/);
+assert.match(call({ app: "forms", token: formToken, action: "list" }).error, /Invalid Forms/);
+assert.equal(admin("pause", { apps: ["forms"], phoneApps: [] }).error, undefined);
+assert.match(formOpen().error, /turned off on computers/);
+assert.deepEqual(formOpen(formGrant, undefined, true), {});
+admin("pause", { apps: [], phoneApps: [] });
+assert.equal(admin("invites", { email: formOwner, formsInvited: false }).error, undefined);
+assert.match(formOpen().error, /available/);
+assert.deepEqual(formOpen(formGrant, { check: true }), {});
+assert.deepEqual(admin("delete", { email: formOwner, confirm: formOwner }), {});
+assert.deepEqual(formOpen(formGrant, { check: true }), { gone: true, email: formOwner });
+console.log("Passed: Forms access for its owner, and forms that stay open while the owner is signed out.");
+
+// When the store that every app shares is full, people can still sign in, use what they have and sign out,
+// and the owner can still open Administration to make room.
+const fullEmail = "full-store@example.com";
+const beforeFull = signIn(fullEmail, "checklist").token;
+const realSet = Map.prototype.set.bind(records);
+const size = () => [...records].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
+const limit = size();
+records.set = (key, value) => {
+  if (value.length > (records.get(key)?.length ?? -key.length) && size() + value.length - (records.get(key)?.length ?? -key.length) > limit) throw new Error("You have exceeded the property storage quota.");
+  return realSet(key, value);
+};
+const fullTicket = context.issueTicket_(fullEmail, "checklist", state);
+const duringFull = call({ token: fullTicket, action: "exchange", verifier }).token;
+assert.ok(duringFull);
+for (const token of [beforeFull, duringFull, duringFull]) assert.ok(Array.isArray(call({ token, action: "list" }).tasks));
+assert.match(call({ token: duringFull, action: "add", value: "x".repeat(150) }).error, /quota/);
+assert.equal(call({ token: duringFull, action: "signout" }).error, undefined);
+assert.match(call({ token: duringFull, action: "list" }).error, /Sign in/);
+assert.ok(call({ token: beforeFull, action: "list" }).tasks);
+const fullOwner = signIn("owner@example.com", "login").token;
+const fullList = call({ app: "login", token: fullOwner, action: "platform-admin-list" });
+assert.ok(fullList.storage.used > 1000 && fullList.storage.limit === 500000);
+delete records.set;
+console.log("Passed: signing in, signing out and Administration still work when the shared store is full.");
 // Shared sign-in service (auth/worker.js): signed requests only, no wider access than a normal sign-in.
 const authKey = crypto.randomBytes(32).toString("hex");
 const assertion = (claims, key = authKey) => {
@@ -1392,6 +1666,15 @@ sharedPolicy({ calInvited: true, messagingInvited: true, checklistInvited: true 
 assert.equal(auth("auth-needs", { email: sharedUser.toLowerCase() }).needs.join(), "calendar,send");
 sharedPolicy({ documentInvited: true, emailInvited: true });
 assert.equal(auth("auth-needs", { email: sharedUser }).needs.join(), "drive,calendar,mail,send");
+// Diagrams saves to Google Drive too.
+sharedPolicy({ documentInvited: false, diagramsInvited: true });
+assert.equal(auth("auth-needs", { email: sharedUser }).needs.join(), "drive,calendar,mail,send");
+const diagramsSession = auth("auth-session", { email: sharedUser.toLowerCase(), app: "diagrams", parent: "diagrams-browser", until: Date.now() + 86400000 });
+const diagramsApp = action => call({ app: "diagrams", token: diagramsSession.token, action, value: {} });
+assert.equal(diagramsApp("account").email.toLowerCase(), sharedUser.toLowerCase());
+for (const action of ["list", "share-invite", "planning-list"]) assert.match(diagramsApp(action).error, /Invalid Diagrams action/);
+sharedPolicy({ documentInvited: true, diagramsInvited: false });
+assert.match(diagramsApp("account").error, /invite-only/);
 const until = Date.now() + 86400000;
 const sharedSession = (app, parent = "browser-one") => auth("auth-session", { email: sharedUser.toLowerCase(), app, parent, until });
 assert.equal(sharedSession("checklist").email, sharedUser);
@@ -1422,4 +1705,4 @@ sharedPolicy({ banned: false });
 console.log("Passed: shared sign-in service requests, Google permissions per app, sign-out everywhere, and blocked accounts.");
 
 // auth/test.mjs drives this backend from a browser.
-module.exports = { context, records, authKey };
+module.exports = { context, records, authKey, cloud, storageCalls };

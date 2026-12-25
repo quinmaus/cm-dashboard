@@ -1,5 +1,5 @@
-const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "files", "email", "motivation",
-  "planning", "money", "spaces", "home", "inventory", "document", "spreadsheet", "presentation", "citations", "search"];
+const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "forms", "files", "email", "motivation", "sites",
+  "planning", "flashcards", "money", "spaces", "home", "inventory", "focus", "document", "spreadsheet", "presentation", "diagrams", "citations", "search"];
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
 const PLATFORM_AUDIT_PREFIX = "platform.audit.";
@@ -200,7 +200,14 @@ function platformExportAudit_(actor, value, store) {
   lock.waitLock(10000);
   try {
     // Save the archive link before clearing only the entries included in this sheet.
-    store.setProperty(PLATFORM_EXPORT_PREFIX + id, JSON.stringify(exported));
+    const link = () => store.setProperty(PLATFORM_EXPORT_PREFIX + id, JSON.stringify(exported));
+    try { link(); }
+    catch (error) {
+      // With the shared store full, make room with an entry that is already in the sheet.
+      if (failed.length || !keys.length) throw error;
+      for (const key of keys.splice(0, 3)) store.deleteProperty(key);
+      link();
+    }
     if (!failed.length) {
       for (const key of keys) store.deleteProperty(key);
     }
@@ -342,6 +349,10 @@ function platformAdmin_(actor, action, value = {}) {
       if (level < needed) throw new Error("Level " + needed + " administrator access is required.");
       return announcementAdmin_(store, actor, action, value);
     }
+    if (action.startsWith("platform-admin-suggestion")) {
+      if (level < 4) throw new Error("Level 4 administrator access is required.");
+      return suggestionAdmin_(store, actor, action, value);
+    }
     if (action === "platform-admin-audit-exports") {
       if (level < 4) throw new Error("Level 4 administrator access is required.");
       return { exports: Object.entries(store.getProperties()).filter(([key]) => key.startsWith(PLATFORM_EXPORT_PREFIX))
@@ -353,7 +364,7 @@ function platformAdmin_(actor, action, value = {}) {
       const keys = Object.keys(records).filter(key => key.startsWith(PLATFORM_AUDIT_PREFIX) &&
         (!value.before || key < PLATFORM_AUDIT_PREFIX + value.before)).sort().reverse();
       const entries = keys.slice(0, 30).map(key => JSON.parse(records[key]));
-      store.setProperties(platformAuditEntry_(actor, "Viewed audit log"));
+      platformLogView_(store, actor, "Viewed audit log");
       return { entries, next: keys.length > 30 ? entries[entries.length - 1].id : null };
     }
     if (action === "platform-admin-list") {
@@ -382,9 +393,10 @@ function platformAdmin_(actor, action, value = {}) {
           accounts.set(id, { ...accounts.get(id), ...policy });
         }
       }
-      store.setProperties(platformAuditEntry_(actor, "Opened user management"));
-      return { owner, level, maintenance: maintenance(false), maintenancePhone: maintenance(true),
+      platformLogView_(store, actor, "Opened user management");
+      return { owner, level, ...(owner && { storage: platformStorage_(records) }), maintenance: maintenance(false), maintenancePhone: maintenance(true),
         ...(level >= 2 && { invitationRequests }), ...(level >= 3 && { announcements: announcementsRead_(store) }),
+        ...(level >= 4 && { suggestions: suggestionsRead_(records) }),
         accounts: [...accounts.values()].filter(account => !checklistIsAdmin_(account.email))
         .map(({ generation, ...account }) => ({ ...account, adminLevel: platformAccountLevel_(account),
           searchEligible: platformSearchEligible_(account.email), rejectedApps: platformRejectedApps_(records, account.email) }))
@@ -638,19 +650,34 @@ function platformValidateApps_(apps) {
   return [...new Set(apps)];
 }
 
+// The owner can still open Administration when the shared store is full, because exporting the activity
+// log there is how to make room. Nobody else gets in without being logged.
+function platformLogView_(store, actor, action) {
+  try { store.setProperties(platformAuditEntry_(actor, action)); }
+  catch (error) { if (!checklistIsAdmin_(actor)) throw error; }
+}
+
+// How much of the store that every app shares is in use. Google allows 500 KB.
+function platformStorage_(records) {
+  const used = Utilities.newBlob(Object.entries(records).flat().join("")).getBytes().length;
+  return { used, limit: 500000 };
+}
+
 function platformDeletePrivateData_(store, email) {
   const normalized = email.toLowerCase();
+  // Records in the storage service go first, so if it can't be reached, nothing is half deleted.
+  cloudStore_().update({ removePrefix: [flashcardsPrefix_(normalized)] });
   const addresses = [...new Set([email, normalized])];
   const exact = addresses.flatMap(address => [checklistKey_(address), checklistActivityKey_(address), inboxKey_(address),
     "messaging.session." + emailDigest_(address), "preferences." + emailDigest_(address), "preferences." + emailDigest_(address) + ".phone"]);
   const prefixes = addresses.flatMap(address => [calendarPrefix_(address), "messaging.poll." + emailDigest_(address) + "."]);
   exact.push(...["theme.", "money-preferences."].flatMap(name =>
     [name + emailDigest_(normalized), name + emailDigest_(normalized) + ".phone"]), "motivation." + emailDigest_(normalized),
-    announcementsSeenKey_(normalized));
+    announcementsSeenKey_(normalized), focusKey_(normalized));
   prefixes.push("motivation." + emailDigest_(normalized) + ".tasks.");
   exact.push(...Object.keys(PLATFORM_INVITABLE).map(app => platformRequestKey_(email, app)));
   prefixes.push(inventoryPrefix_(email));
-  prefixes.push(planningPrefix_(normalized), everydayPrefix_(normalized));
+  prefixes.push(planningPrefix_(normalized), everydayPrefix_(normalized), suggestionPrefix_(normalized));
   const records = store.getProperties();
   for (const [key, json] of Object.entries(records)) {
     if (exact.includes(key) || prefixes.some(prefix => key.startsWith(prefix))) store.deleteProperty(key);
