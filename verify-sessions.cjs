@@ -1060,6 +1060,9 @@ assert.deepEqual(admin("layout-save",{layout:{menu:{mark:"A"},phone:{}}}).layout
 assert.deepEqual(call({app:"cal",action:"layout-get"}).layout,{menu:{mark:"A"},phone:{}});
 assert.deepEqual(admin("layout-save",{layout:{menu:{mark:"A"},phone:{menu:{mark:"B"}}}}).layout.phone,{menu:{mark:"B"}});
 assert.deepEqual(admin("layout-undo").layout,{menu:{mark:"A"},phone:{}});
+const more = {menu:{more:["money","today"],names:{more:"Other apps"}}};
+assert.deepEqual(admin("layout-save",{layout:more}).layout,more);
+for (const bad of [["add"],["files"],["money","money"],"money"]) assert.ok(admin("layout-save",{layout:{menu:{more:bad}}}).error,JSON.stringify(bad));
 for (const phone of [null,[],{css:"x"},{phone:{}}]) assert.ok(admin("layout-save",{layout:{phone}}).error,JSON.stringify(phone));
 assert.deepEqual(admin("layout-save",{layout:{}}),{layout:{},canUndo:true});
 assert.ok(admin("audit").entries.some(entry=>entry.action==="Published a new design"));

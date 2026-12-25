@@ -31,6 +31,7 @@
 .layout-row :is(.layout-name, input[type="text"]) { flex: 1 1 8rem; width: 8rem; min-width: 0; }
 .layout-name { font-weight: 650; }
 .layout-show { display: inline-flex; align-items: center; white-space: nowrap; }
+.layout-place { display: flex; flex-basis: 100%; gap: .35rem 1rem; }
 .layout-column { font-size: .85rem; }
 .layout-arrow { padding-inline: .7rem; }
 .layout-single { max-width: 24rem; }
