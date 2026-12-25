@@ -37,7 +37,11 @@ function calendarRequest_(claims, action, value = {}) {
       .map(item => ({ id: item.id, kind: item.kind, title: item.title, day: item.snoozed || item.day }))
       .filter(item => item.day && item.day >= from && item.day <= to)
       .sort((a, b) => a.day.localeCompare(b.day) || a.title.localeCompare(b.title));
-    return { events, tasks,
+    const school = platformCanUse_(claims.email, "school", claims)
+      ? schoolWork_(records, claims.email).filter(item => item.due && item.due >= from && item.due <= to)
+        .map(({ id, classId, className, kind, title, due, done }) => ({ id, classId, className, kind, title, day: due, done }))
+        .sort((a, b) => a.day.localeCompare(b.day) || a.title.localeCompare(b.title)) : [];
+    return { events, tasks, school,
       money: platformCanUse_(claims.email, "money", claims) ? money : [],
       planning: platformCanUse_(claims.email, "planning", claims) ? planning : [] };
   }

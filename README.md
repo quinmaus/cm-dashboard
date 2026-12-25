@@ -36,6 +36,7 @@ its existing subdomain under `charlesmaus.com`.
 | errands | quinmaus/cm-dashboard | errands-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
+| school | quinmaus/cm-dashboard | school-pages/ |
 
 Login, Calendar, Checklist and Messaging use GitHub Pages.
 Document, Spreadsheet and Presentation each have a Git-connected Cloudflare Pages
@@ -46,12 +47,12 @@ Only changes to the routing code or domain configuration require running
 pnpm dlx wrangler@4.173.1 deploy --config deployment/wrangler-APP.jsonc
 with APP replaced by the editor name.
 
-For Email, Inventory, Money, Notes, Home & Errands, Motivation and Schedule, Cloudflare Pages
+For Email, Inventory, Money, Notes, Home & Errands, Motivation, Schedule and School, Cloudflare Pages
 project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
 `dist` using the following build command.
 
 ```sh
-mkdir -p dist && cp -R email-pages inventory-pages money-pages notes-pages errands-pages motivation-pages schedule-pages dist/
+mkdir -p dist && cp -R email-pages inventory-pages money-pages notes-pages errands-pages motivation-pages schedule-pages school-pages dist/
 ```
 
 Each existing Cloudflare domain serves its folder through the Pages worker in
@@ -131,6 +132,17 @@ Add and a Menu button. The app links, Appearance and Sign out open below it. The
 set tap sizes for every app, and each app's own stylesheet ends with its phone layout. Keep
 the phone size in those stylesheets the same as `phone` in `docs/appearance.js`. Document
 has its own phone menu in `document-pages/phone.jsx`, which borrows the same links.
+
+## School
+
+`school-pages/` holds classes, dated work, reading schedules and grades, all private to each person.
+`apps-script/School.js` keeps each class and its work in one Script Properties record (8.5 KB, about 100
+items) and limits each person to 30 KB, because every app shares about 500 KB there. Today, Calendar and
+Search read work from School, and Move from Checklist takes a task out of Checklist as it adds it, so
+nothing is kept twice. `school-logic.js` reads pasted schedules and works out grades.
+
+Release: the sign-in service (`auth/`), then the session API, then the frontends, including the Calendar
+repository.
 
 ## Phase 2 release
 

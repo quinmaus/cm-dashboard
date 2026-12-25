@@ -18,7 +18,7 @@ const NEEDS = {
 };
 const hosts = {login: "login", cal: "cal", checklist: "checklist", messaging: "messaging", schedule: "schedule",
   email: "email", motivation: "motivation", inventory: "inventory", money: "money", home: "errands",
-  planning: "notes", document: "document", spreadsheet: "spreadsheet", presentation: "presentation"};
+  planning: "notes", school: "school", document: "document", spreadsheet: "spreadsheet", presentation: "presentation"};
 const origins = Object.fromEntries(Object.entries(hosts).map(([app, host]) => [app, "https://" + host + ".charlesmaus.com"]));
 
 const text = new TextEncoder();

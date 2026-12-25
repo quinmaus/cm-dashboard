@@ -6,7 +6,7 @@ window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
   const links = { today: "Today", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
     email: "Email", motivation: "Motivation", inventory: "Home Inventory", home: "Home & Errands", money: "Money",
-    planning: "Notes", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
+    planning: "Notes", school: "School", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
   const addLink = "Quick Add";
   const moreLink = "More";
   const fonts = {
@@ -37,6 +37,7 @@ window.cmLayout = (() => {
         { id: "tasks", title: "Tasks", find: '[aria-labelledby="today-tasks-title"]' },
         { id: "waiting", title: "Waiting on me", find: '[aria-labelledby="today-waiting-title"]' }] },
       { id: "extras", title: "Below the Today cards", within: "#today", blocks: [
+        { id: "school", title: "School work", find: "#school-today" },
         { id: "reminders", title: "Reminders and routines", find: "#planning-today" },
         { id: "everyday", title: "Bills, maintenance and errands", find: "#everyday-today" },
         { id: "soon", title: "Coming soon", find: "#today > details" }] },
@@ -92,6 +93,10 @@ window.cmLayout = (() => {
     planning: [{ id: "page", title: "Page", within: "#workspace", blocks: [
       { id: "due", title: "Needs attention", find: ".notes-due" },
       { id: "lists", title: "Notes, reminders, routines and checklists", find: ".notes-tabs, .notes-panel", fixed: true }] }],
+    school: [{ id: "page", title: "Page", within: "#blocks", blocks: [
+      { id: "work", title: "Work", find: '[data-block="work"]', fixed: true },
+      { id: "today", title: "Today’s classes", find: '[data-block="today"]' },
+      { id: "classes", title: "Classes and grades", find: '[data-block="classes"]', fixed: true }] }],
     document: [], spreadsheet: [], presentation: []
   };
   const editors = ["document", "spreadsheet", "presentation"];
@@ -128,6 +133,10 @@ window.cmLayout = (() => {
     planning: [
       { id: "tab", title: "Opens on", normal: "note", choices: { note: "Notes", reminder: "Reminders", routine: "Routines", checklist: "Checklists" } },
       { id: "every", title: "New routines repeat every", normal: "7", choices: { 1: "Day", 7: "7 days", 14: "14 days", 30: "30 days" } }],
+    school: [
+      { id: "kind", title: "New work is", normal: "homework", choices: { homework: "Homework", reading: "Reading", quiz: "A quiz", test: "A test", project: "A project" } },
+      { id: "grades", title: "Grades show", normal: "percent", choices: { percent: "Percent", letter: "Percent and letter", hidden: "Nothing" } },
+      { id: "done", title: "Finished work starts", normal: "hidden", choices: { hidden: "Hidden", shown: "Shown" } }],
     document: [], spreadsheet: [], presentation: []
   };
   const known = (table, value) => Object.hasOwn(table, value) ? table[value] : undefined;
@@ -702,7 +711,7 @@ window.cmLayout = (() => {
     const requestFeedback = document.getElementById("invite-request-feedback");
     const requestNotice = document.getElementById("invite-request-notice");
     const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
-      files: "Files", email: "Email", motivation: "Motivation", planning: "Notes & Routines",
+      files: "Files", email: "Email", motivation: "Motivation", planning: "Notes & Routines", school: "School",
       money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
     let appRequests = [];
     let openedFromLink = false;

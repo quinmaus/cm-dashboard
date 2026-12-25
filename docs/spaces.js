@@ -355,6 +355,8 @@ window.openSpaces = () => {
         result = item.spaceId ? link("/", { space: item.spaceId, note: item.id }, item.title)
           : link("https://notes.charlesmaus.com/", { item: item.id }, item.title);
         if (item.spaceId) result.hash = "spaces";
+      } else if (item.type === "School") {
+        result = link("https://school.charlesmaus.com/", { class: item.classId, work: item.id }, item.title);
       } else if (item.type === "Message" && item.spaceId) {
         result = link("/", { space: item.spaceId, message: item.id }, item.title);
         result.hash = "spaces";
