@@ -35,6 +35,7 @@ its existing subdomain under `charlesmaus.com`.
 | notes | quinmaus/cm-dashboard | notes-pages/ |
 | flashcards | quinmaus/cm-dashboard | flashcards-pages/ |
 | errands | quinmaus/cm-dashboard | errands-pages/ |
+| focus | quinmaus/cm-dashboard | focus-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
 
@@ -47,12 +48,12 @@ Only changes to the routing code or domain configuration require running
 pnpm dlx wrangler@4.173.1 deploy --config deployment/wrangler-APP.jsonc
 with APP replaced by the editor name.
 
-For Email, Inventory, Money, Notes, Flashcards, Home & Errands, Motivation and Schedule, Cloudflare Pages
+For Email, Inventory, Focus, Money, Notes, Flashcards, Home & Errands, Motivation and Schedule, Cloudflare Pages
 project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
 `dist` using the following build command.
 
 ```sh
-mkdir -p dist && cp -R email-pages inventory-pages money-pages notes-pages flashcards-pages errands-pages motivation-pages schedule-pages dist/
+mkdir -p dist && cp -R email-pages inventory-pages focus-pages money-pages notes-pages flashcards-pages errands-pages motivation-pages schedule-pages dist/
 ```
 
 Each existing Cloudflare domain serves its folder through the Pages worker in
