@@ -100,7 +100,7 @@ function focusSave_(store, key, state) {
 }
 
 function focusRequest_(claims, action, value) {
-  value ||= {};
+  value = value || {};
   const store = PropertiesService.getScriptProperties();
   const key = focusKey_(claims.email);
   const lock = LockService.getScriptLock();
@@ -135,7 +135,7 @@ function focusRequest_(claims, action, value) {
     } else if (["focus-pause", "focus-resume", "focus-finish", "focus-cancel"].includes(action)) {
       // The timer may already have run out or been changed on another device. The reply shows how it is now.
       const timer = state.timer?.id === value.id ? state.timer : null;
-      if (timer && action === "focus-pause") timer.pausedAt ||= now;
+      if (timer && action === "focus-pause") timer.pausedAt = timer.pausedAt || now;
       if (timer && action === "focus-resume" && timer.pausedAt) {
         timer.paused += now - timer.pausedAt;
         delete timer.pausedAt;
