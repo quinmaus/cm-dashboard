@@ -84,6 +84,47 @@ assert.equal(site.changed, true);
 assert.equal((await visit("/image/" + image)).status, 404);
 await api(ben, "publish", {id: second, slug: "ben-page", revision: site.revision});
 assert.equal((await visit("/image/" + image)).headers.get("Content-Type"), "image/png");
+// Passwords
+const locks = async password => { site = await api(ben, "publish", {id: second, slug: "ben-page", revision: site.revision, password}); return site; };
+const enter = (password, ip = "1.1.1.1") => mf.dispatchFetch(origin + "/ben-page", {method: "POST", redirect: "manual", body: new URLSearchParams({password}), headers: {"CF-Connecting-IP": ip}});
+const withCookie = (path, cookie) => mf.dispatchFetch(origin + path, {headers: {Cookie: cookie}});
+for (const bad of ["abc", 5, "x".repeat(101), {}]) assert.match((await locks(bad)).error, /4 to 100/);
+site = (await api(ben, "list")).pages.find(page => page.id === second);
+assert.equal((await locks("open sesame")).locked, true);
+const door = await visit("/ben-page"), words = await door.text();
+assert.equal(door.status, 401);
+assert.doesNotMatch(words, /Ben|og:|<img|<script/);
+assert.match(door.headers.get("Content-Security-Policy"), /form-action 'self'/);
+assert.equal(door.headers.get("Cache-Control"), "private, no-store");
+assert.equal((await visit("/image/" + image)).status, 404);
+assert.equal((await enter("wrong")).status, 401);
+const opened = await enter("open sesame");
+assert.equal(opened.status, 303);
+assert.match(opened.headers.get("Set-Cookie"), /^__Host-page-.*; Path=\/; Max-Age=604800; HttpOnly; Secure; SameSite=Lax$/);
+const pass = opened.headers.get("Set-Cookie").split(";")[0];
+const inside = await withCookie("/ben-page", pass);
+assert.equal(inside.status, 200);
+assert.equal(inside.headers.get("X-Robots-Tag"), "noindex");
+assert.equal(inside.headers.get("Cache-Control"), "private, no-store");
+assert.equal((await withCookie("/image/" + image, pass)).headers.get("Cache-Control"), "private, no-store");
+const [name, given] = pass.split("="), [expires, seal] = given.split(".");
+for (const forged of [`${Number(expires) + 1}.${seal}`, `${expires}.`, "x", `1.${seal}`, "é"]) assert.equal((await withCookie("/ben-page", encodeURI(name + "=" + forged))).status, 401, forged);
+// Publishing again keeps the password, a new one shuts out old visitors, and lock data can't come from the browser.
+assert.equal((await locks(undefined)).locked, true);
+assert.equal((await withCookie("/ben-page", pass)).status, 200);
+assert.equal((await locks("another one")).locked, true);
+assert.equal((await withCookie("/ben-page", pass)).status, 401);
+await api(ben, "publish", {id: second, slug: "ben-page", revision: site.revision, lock: null});
+assert.equal((await visit("/ben-page")).status, 401);
+assert.doesNotMatch(JSON.stringify([await api(ben, "get", {id: second}), await api(quin, "all-list")]), /salt|hash/);
+assert.match((await api(ana, "publish", {id: second, slug: "ben-page", revision: site.revision, password: null})).error, /no longer/);
+const guesses = await Promise.all(Array.from({length: 14}, (_, count) => enter("guess " + count, "2.2.2.2")));
+assert.equal(guesses.filter(reply => reply.status === 429).length, 4);
+assert.equal((await enter("another one", "2.2.2.2")).status, 429);
+assert.equal((await enter("another one", "3.3.3.3")).status, 303);
+assert.equal((await locks(null)).locked, false);
+assert.equal((await visit("/ben-page")).status, 200);
+assert.equal((await mf.dispatchFetch(origin + "/no-such-page", {method: "POST", body: "password=x"})).status, 404);
 // Only the owner sees every page and can take one down.
 assert.match((await api(ben, "all-list")).error, /Only the owner/);
 assert.match((await api(ben, "all-block", {id, blocked: true})).error, /Only the owner/);
@@ -114,9 +155,11 @@ async function open(token, options = {}) {
     const request = route.request(), url = new URL(request.url());
     if (["blob:", "data:"].includes(url.protocol)) return route.fallback();
     if (url.origin === origin) {
-      const reply = await mf.dispatchFetch(url, {method: request.method(), headers: await request.allHeaders().then(({host, "content-length": length, ...rest}) =>
+      const reply = await mf.dispatchFetch(url, {method: request.method(), redirect: "manual", headers: await request.allHeaders().then(({host, "content-length": length, ...rest}) =>
         Object.fromEntries(Object.entries(rest).filter(([name]) => !name.startsWith(":")))), body: request.postDataBuffer() || undefined});
       const {"content-encoding": encoding, ...headers} = Object.fromEntries(reply.headers);
+      // A redirect that is filled in here would leave for the real network, so the browser gets a refresh instead.
+      if (reply.status === 303) return route.fulfill({status: 200, headers: {"set-cookie": headers["set-cookie"], refresh: "0;url=" + new URL(headers.location, origin)}, contentType: "text/html", body: ""});
       return route.fulfill({status: reply.status, headers, body: Buffer.from(await reply.arrayBuffer())});
     }
     if (url.hostname === "script.google.com") return route.fulfill({json: context.doPost({postData: {contents: request.postData()}}), headers: {"Access-Control-Allow-Origin": "*"}});
@@ -126,7 +169,7 @@ async function open(token, options = {}) {
   });
   const page = await made.newPage();
   page.on("pageerror", error => errors.push(error.message));
-  page.on("console", message => { if (message.type() === "error" && !/404/.test(message.text())) errors.push(message.text()); });
+  page.on("console", message => { if (message.type() === "error" && !/40[14]/.test(message.text())) errors.push(message.text()); });
   await page.goto("https://sites.charlesmaus.com/");
   return page;
 }
@@ -204,6 +247,40 @@ try {
   assert.equal(await frame.locator(".hero img").evaluate(async img => { await img.decode(); return img.naturalWidth; }), 1600);
   await page.reload();
   await frame.getByRole("heading", {name: "Maya is ten"}).waitFor();
+
+  // A password, in a browser
+  await page.getByRole("button", {name: "Sharing"}).click();
+  await page.getByLabel("Who can see it").selectOption("password");
+  assert.equal(await page.locator("[name=search]").isDisabled(), true);
+  await page.locator("#sharing-publish").click();
+  assert.equal(await page.locator("#page-password").evaluate(field => field.validity.valueMissing), true);
+  await page.locator("#page-password").fill("cake at four");
+  await shot(page, "password-owner");
+  await page.locator("#sharing-publish").click();
+  await page.getByText("Send people the link and the password").waitFor();
+  await page.locator("#sharing [data-close]").click();
+  await visitor.reload();
+  assert.equal(await visitor.title(), "Password needed");
+  await visitor.getByLabel("Password").fill("nope");
+  await visitor.getByRole("button", {name: "Open page"}).click();
+  await visitor.getByText("That password isn’t right").waitFor();
+  await shot(visitor, "password-visitor");
+  const small = await open(null, {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});
+  await small.goto(origin + "/maya-birthday");
+  assert.ok(await wide(small) <= 0);
+  await shot(small, "password-phone");
+  await visitor.getByLabel("Password").fill("cake at four");
+  await visitor.getByRole("button", {name: "Open page"}).click();
+  await visitor.getByRole("heading", {name: "Maya is ten"}).waitFor();
+  assert.equal(await visitor.locator(".hero img").evaluate(async img => { await img.decode(); return img.naturalWidth; }), 1600);
+  await page.getByRole("button", {name: "Sharing"}).click();
+  assert.equal(await page.getByLabel("Who can see it").inputValue(), "password");
+  await page.getByLabel("Who can see it").selectOption("link");
+  await page.locator("#sharing-publish").click();
+  await page.locator("#sharing-status", {hasText: "Published."}).waitFor();
+  await page.locator("#sharing [data-close]").click();
+  await small.reload();
+  await small.getByRole("heading", {name: "Maya is ten"}).waitFor();
 
   // Phones
   const phone = await open(ana, {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});

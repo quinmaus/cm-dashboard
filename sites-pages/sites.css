@@ -69,6 +69,8 @@
 .sites-template span { color: var(--muted); font-weight: 400; font-size: .92rem; }
 #sharing-form { display: grid; gap: .9rem; }
 #sharing-form p { margin: 0; overflow-wrap: anywhere; }
+#password-field { display: grid; gap: .3rem; }
+#password-field label { font-weight: 600; }
 #sharing-form > label:not(.sites-check) { display: grid; gap: .3rem; font-weight: 600; }
 .sites-address { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; font-weight: 400; }
 .sites-address input { flex: 1 1 10rem; }
