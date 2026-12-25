@@ -1,30 +1,10 @@
 // The solo games. Each mount(root, game) draws one game and returns a function that stops it.
 // game: { level, best, report(score), load(), store(state) }. Unfinished games are kept on this device.
-import { el, button, clock, plural, drawWords, wordKeyboard, gridKeys } from "./ui.js";
+import { el, button, clock, plural, random, shuffle, stopwatch, drawWords, wordKeyboard, gridKeys, PICTURES } from "./ui.js";
+import { snake, blocks, bricks, echo } from "./arcade.js";
+import { hangman, search, picture, fifteen, lights } from "./puzzles.js";
+import { solitaire } from "./cards.js";
 import { answers, isWord, markGuess } from "./words.js";
-
-const random = max => Math.floor(Math.random() * max);
-function shuffle(list) {
-  for (let i = list.length - 1; i > 0; i--) {
-    const j = random(i + 1);
-    [list[i], list[j]] = [list[j], list[i]];
-  }
-  return list;
-}
-
-// Counts seconds while the page is showing.
-function stopwatch(node, seconds, tick = () => {}) {
-  let running = false;
-  const show = () => { node.textContent = clock(seconds); };
-  show();
-  const timer = setInterval(() => {
-    if (!running || document.hidden) return;
-    seconds++;
-    show();
-    tick();
-  }, 1000);
-  return { get seconds() { return seconds; }, start() { running = true; }, pause() { running = false; }, stop() { clearInterval(timer); } };
-}
 
 const localDay = () => {
   const now = new Date();
@@ -488,8 +468,6 @@ function sudoku(root, game) {
   return () => { watch.stop(); document.removeEventListener("keydown", keys); };
 }
 
-const PICTURES = { "🐶": "dog", "🐱": "cat", "🦊": "fox", "🐸": "frog", "🐼": "panda", "🐧": "penguin", "🦋": "butterfly", "🐢": "turtle",
-  "🌻": "sunflower", "🌈": "rainbow", "🍎": "apple", "🍋": "lemon", "🍉": "watermelon", "🍕": "pizza", "🚀": "rocket", "🎈": "balloon", "🎸": "guitar", "⚽": "ball" };
 const CARDS = { easy: [4, 6], medium: [4, 10], hard: [5, 15] };
 function memory(root, game) {
   const [columns, pairs] = CARDS[game.level];
@@ -548,15 +526,28 @@ function memory(root, game) {
 
 const levels = { easy: "Easy", medium: "Medium", hard: "Hard" };
 const bestTimes = game => best => Object.entries(levels).filter(([level]) => best[game + "-" + level]).map(([level, title]) => title + " " + clock(best[game + "-" + level])).join(" · ");
+const bestMoves = game => best => Object.entries(levels).filter(([level]) => best[game + "-" + level]).map(([level, title]) => title + " " + plural(best[game + "-" + level], "move")).join(" · ");
+const most = game => best => best[game] ? "Best " + best[game].toLocaleString() : "";
+// score: more is better, and the game shows its own best.
 export const SOLO = {
-  word: { title: "Word Guess", about: "Find the five-letter word in six guesses.", mount: word,
+  word: { title: "Word Guess", type: "words", about: "Find the five-letter word in six guesses.", mount: word,
     best: (best, { won, played }) => played ? "Solved " + won + " of " + played : "" },
-  sudoku: { title: "Sudoku", about: "Fill every row, column and box with 1 to 9.", mount: sudoku, levels, best: bestTimes("sudoku") },
-  mines: { title: "Mines", about: "Clear the field without setting one off.", mount: mines, levels, best: bestTimes("mines") },
-  2048: { title: "2048", about: "Slide matching tiles together to make 2048.", mount: twenty48,
-    best: best => best[2048] ? "Best " + best[2048].toLocaleString() : "" },
-  memory: { title: "Memory Match", about: "Find all the matching pairs.", mount: memory, levels,
-    best: best => Object.entries(levels).filter(([level]) => best["memory-" + level]).map(([level, title]) => title + " " + best["memory-" + level] + " turns").join(" · ") }
+  sudoku: { title: "Sudoku", type: "puzzles", about: "Fill every row, column and box with 1 to 9.", mount: sudoku, levels, best: bestTimes("sudoku") },
+  mines: { title: "Mines", type: "puzzles", about: "Clear the field without setting one off.", mount: mines, levels, best: bestTimes("mines") },
+  2048: { title: "2048", type: "puzzles", about: "Slide matching tiles together to make 2048.", mount: twenty48, score: true, best: most("2048") },
+  memory: { title: "Memory Match", type: "cards", about: "Find all the matching pairs.", mount: memory, levels,
+    best: best => Object.entries(levels).filter(([level]) => best["memory-" + level]).map(([level, title]) => title + " " + best["memory-" + level] + " turns").join(" · ") },
+  solitaire: { title: "Solitaire", type: "cards", about: "Sort the whole deck by suit, ace to king.", mount: solitaire, best: best => best.solitaire ? "Best " + clock(best.solitaire) : "" },
+  blocks: { title: "Falling Blocks", type: "arcade", about: "Turn and drop blocks to fill whole rows.", mount: blocks, score: true, best: most("blocks") },
+  snake: { title: "Snake", type: "arcade", about: "Eat, grow, and don’t bump into yourself.", mount: snake, score: true, best: most("snake") },
+  bricks: { title: "Brick Breaker", type: "arcade", about: "Bounce the ball to break every brick.", mount: bricks, score: true, best: most("bricks") },
+  echo: { title: "Echo", type: "arcade", about: "Repeat a pattern of colors that keeps growing.", mount: echo, score: true, best: most("echo") },
+  hangman: { title: "Hangman", type: "words", about: "Guess the word one letter at a time.", mount: hangman, score: true,
+    best: best => best.hangman ? "Best " + plural(best.hangman, "word") + " in a row" : "" },
+  search: { title: "Word Search", type: "words", about: "Find the words hidden in the letters.", mount: search, levels, best: bestTimes("search") },
+  picture: { title: "Picture Cross", type: "puzzles", about: "Use the numbers to fill in a hidden picture.", mount: picture, levels, best: bestTimes("picture") },
+  fifteen: { title: "Fifteen", type: "puzzles", about: "Slide the tiles back into order.", mount: fifteen, levels, best: bestMoves("fifteen") },
+  lights: { title: "Lights Out", type: "puzzles", about: "Turn off every light. Each press flips its neighbors.", mount: lights, levels, best: bestTimes("lights") }
 };
 // The order on the page. A plain object would list 2048 first.
-export const SOLO_ORDER = ["word", "sudoku", "mines", "2048", "memory"];
+export const SOLO_ORDER = ["word", "solitaire", "sudoku", "blocks", "2048", "snake", "hangman", "mines", "search", "bricks", "picture", "memory", "fifteen", "lights", "echo"];

@@ -11,15 +11,28 @@ const KEEP = 14 * DAY;
 // Apps check in every four minutes, so losing access to Games ends a connection within six.
 const CHECKED = 6 * 60000;
 
-// CM Apps decides who someone is, and whether they can use Games.
+// CM Apps decides who someone is, and whether they can use Games. An error with busy set means it didn't
+// answer, which says nothing about the person.
 async function verify(token) {
   if (typeof token !== "string" || !token || token.length > 4096) throw Error("Sign in again.");
-  const response = await fetch(api, { method: "POST", headers: { "Content-Type": "text/plain" },
-    body: JSON.stringify({ app: "games", action: "account", token }) });
-  const account = await response.json();
+  let account;
+  for (let tries = 0; !account && tries < 3; tries++) {
+    if (tries) await new Promise(resolve => setTimeout(resolve, 600 * tries));
+    try {
+      const response = await fetch(api, { method: "POST", headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ app: "games", action: "account", token }) });
+      account = await response.json();
+    } catch { /* Google sometimes answers with an error page. */ }
+  }
+  if (!account) throw Object.assign(Error("CM Apps didn’t answer. Try again in a moment."), { busy: true });
   if (account.error || !account.email) throw Error(account.error || "Sign in again.");
   return account.email.toLowerCase();
 }
+
+// People who follow a game's link without an account are known by an id that their browser makes up. It takes
+// the place of an email in a room, stays on the server like one, and has no player record.
+const guestId = id => typeof id === "string" && /^[a-f0-9-]{36}$/.test(id) ? "guest:" + id : null;
+const isGuest = email => email.startsWith("guest:");
 
 export default {
   async fetch(request, env) {
@@ -44,7 +57,7 @@ export default {
       const email = await verify(token);
       return Response.json(await env.PLAYERS.get(env.PLAYERS.idFromName(email)).act(email, action, value), { headers });
     } catch (error) {
-      return Response.json({ error: error.message || "Something went wrong." }, { headers });
+      return Response.json({ error: error.message || "Something went wrong.", busy: error.busy }, { headers });
     }
   }
 };
@@ -55,8 +68,8 @@ const whole = (value, max) => Number.isInteger(value) && value >= 0 && value <= 
 const dayBefore = day => new Date(Date.parse(day + "T00:00:00Z") - DAY).toISOString().slice(0, 10);
 
 // The solo games with a best score. Points count up; times and turns count down.
-const BESTS = { "2048": "most" };
-for (const level of ["easy", "medium", "hard"]) for (const game of ["sudoku", "mines", "memory"]) BESTS[game + "-" + level] = "least";
+const BESTS = { "2048": "most", snake: "most", blocks: "most", bricks: "most", echo: "most", hangman: "most", solitaire: "least" };
+for (const level of ["easy", "medium", "hard"]) for (const game of ["sudoku", "mines", "memory", "search", "picture", "fifteen", "lights"]) BESTS[game + "-" + level] = "least";
 
 // One person's name, scores and open group games.
 export class Player extends DurableObject {
@@ -176,9 +189,10 @@ export class Room extends DurableObject {
     const sockets = this.sockets();
     const online = new Set(sockets.map(socket => socket.deserializeAttachment().email));
     for (const player of room.players) player.online = online.has(player.email);
-    // Without its host, the next person who is here runs the room.
+    // Without its host, the next person with an account runs the room.
     if (!room.players.some(player => player.email === room.host && !player.out)) {
-      const next = room.players.find(player => !player.out && player.online) || room.players.find(player => !player.out);
+      const able = room.players.filter(player => !player.out && !isGuest(player.email));
+      const next = able.find(player => player.online) || able[0];
       if (next) room.host = next.email;
     }
     const clear = room.clearDrawing;
@@ -201,7 +215,9 @@ export class Room extends DurableObject {
     send(socket, { room: { kind: room.kind, phase: room.phase, you, host: room.host === email, winners: room.winners,
       left: room.until ? Math.max(0, room.until - Date.now()) : 0, game: view(room, you),
       // Emails stay on the server. People see only names.
-      players: room.players.map(({ name, score, online, out, email }) => ({ name, score, online, out: Boolean(out), host: email === room.host })) } });
+      guests: !room.noGuests,
+      players: room.players.map(({ name, score, online, out, email }) =>
+        ({ name, score, online, out: Boolean(out), host: email === room.host, guest: isGuest(email) })) } });
   }
 
   // Keeps each player's list of open games up to date, and counts a finished game once.
@@ -212,6 +228,7 @@ export class Room extends DurableObject {
     const before = JSON.parse(this.told || "{}");
     this.told = JSON.stringify(Object.fromEntries(room.players.map((player, index) => [player.email, summary[index]])));
     await Promise.allSettled(room.players.map(async (player, index) => {
+      if (isGuest(player.email)) return;
       const record = this.env.PLAYERS.get(this.env.PLAYERS.idFromName(player.email));
       if (count) await record.played(room.kind, room.winners.includes(index));
       if (before[player.email] === summary[index]) return;
@@ -226,10 +243,10 @@ export class Room extends DurableObject {
       if (seat.until < Date.now()) return socket.close(4001, "Check in again");
       if (typeof raw !== "string" || raw.length > 16384) throw Error();
       const message = JSON.parse(raw);
-      if (message.token) return await this.join(socket, seat, message);
+      if (message.token || message.guest) return await this.join(socket, seat, message);
       if (!seat.email) throw Error();
       // Nothing may wait between reading the room and saving it, or two moves at once could undo each other.
-      const name = message.type === "join" && await this.name(seat.email);
+      const name = message.type === "join" && (seat.name || await this.name(seat.email));
       const room = this.read();
       if (!room) return socket.close(4004, "This game is no longer available");
       const player = room.players.findIndex(({ email }) => email === seat.email);
@@ -247,7 +264,9 @@ export class Room extends DurableObject {
       } else if (message.type === "leave" && player >= 0) {
         gone = seat.email;
         leave(room, player, now);
-        if (!room.players.some(({ out }) => !out)) return await this.close();
+        // Guests can't start a game, so a room with only guests waiting in it has nothing left to do.
+        const here = room.players.filter(({ out }) => !out);
+        if (!here.length || (room.phase === "lobby" && here.every(({ email }) => isGuest(email)))) return await this.close();
       } else if (message.type === "remove" && room.host === seat.email && room.players[message.player] && message.player !== player) {
         gone = room.players[message.player].email;
         room.removed.push(gone);
@@ -255,10 +274,13 @@ export class Room extends DurableObject {
         for (const other of this.sockets()) {
           if (other.deserializeAttachment().email === gone) other.close(4003, "The host removed you from this game");
         }
+      } else if (message.type === "guests" && room.host === seat.email) {
+        // Guests who are already here stay.
+        room.noGuests = message.allow !== true;
       } else return;
       if (error) return send(socket, { error });
       await this.save(room);
-      if (gone) await this.env.PLAYERS.get(this.env.PLAYERS.idFromName(gone)).room(room.id, null);
+      if (gone && !isGuest(gone)) await this.env.PLAYERS.get(this.env.PLAYERS.idFromName(gone)).room(room.id, null);
     } catch {
       socket.close(4002, "Could not check this move. Reload to try again.");
     }
@@ -278,21 +300,30 @@ export class Room extends DurableObject {
     else room.players.push({ email, name, score: 0 });
   }
 
-  async join(socket, seat, { token, create }) {
-    let email;
-    try { email = await verify(token); }
-    catch (error) { return socket.close(4003, error.message.slice(0, 100)); }
+  async join(socket, seat, { token, create, guest, name }) {
+    let email = guestId(guest);
+    if (!email) {
+      try { email = await verify(token); }
+      catch (error) {
+        if (!error.busy) return socket.close(4003, error.message.slice(0, 100));
+        // Someone who is playing keeps their time until the next check. Anyone else tries again.
+        return seat.email ? undefined : socket.close(4001, "Check in again");
+      }
+    }
     if (seat.email && seat.email !== email) return socket.close(4003, "Sign in again.");
     if (socket.readyState !== 1) return;
     if (seat.email) return socket.serializeAttachment({ ...seat, until: Date.now() + CHECKED });
-    const name = await this.name(email);
+    name = isGuest(email) ? cleanName(name) || "Guest" : await this.name(email);
     let room = this.read();
     if (!room) {
-      if (!Object.hasOwn(GAMES, create)) return socket.close(4004, "This game is no longer available");
+      if (isGuest(email) || !Object.hasOwn(GAMES, create)) return socket.close(4004, "This game is no longer available");
       room = { id: seat.id, kind: create, host: email, phase: "lobby", players: [], removed: [], winners: [], until: 0, first: 0, game: null };
     }
     if (room.removed.includes(email)) return socket.close(4003, "The host removed you from this game");
-    socket.serializeAttachment({ ...seat, email, until: Date.now() + CHECKED });
+    if (isGuest(email) && room.noGuests && !room.players.some(player => player.email === email)) {
+      return socket.close(4005, "The host only lets people with an account join this game");
+    }
+    socket.serializeAttachment({ ...seat, email, ...(isGuest(email) && { name }), until: Date.now() + CHECKED });
     const player = room.players.find(player => player.email === email);
     if (player) player.name = name;
     // A link takes a place while there is one. Otherwise the person watches, and can join the next game.
@@ -342,7 +373,7 @@ export class Room extends DurableObject {
     this.sql.exec("DELETE FROM strokes");
     for (const socket of this.ctx.getWebSockets()) socket.close(4004, "This game has ended");
     await this.ctx.storage.deleteAlarm();
-    await Promise.allSettled((room?.players || []).map(({ email }) =>
+    await Promise.allSettled((room?.players || []).filter(({ email }) => !isGuest(email)).map(({ email }) =>
       this.env.PLAYERS.get(this.env.PLAYERS.idFromName(email)).room(room.id, null)));
   }
 

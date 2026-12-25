@@ -1,14 +1,25 @@
 // Group games. The server in play/ keeps the game; this shows it and sends moves.
-import { el, button, plural, drawWords, wordKeyboard, gridKeys } from "./ui.js";
+import { el, button, plural, drawWords, wordKeyboard, gridKeys, colors } from "./ui.js";
+import { boards, boardNote } from "./boards.js";
 
 const server = "wss://play.charlesmaus.com/room/";
+// Games with turns show whose turn it is, and points show beside people's names.
 export const GROUP = {
-  four: { title: "Four in a Row", people: "2 players", about: "Drop discs and line up four before they do." },
-  dots: { title: "Dots and Boxes", people: "2 to 4 players", about: "Draw lines, close boxes and take another turn." },
-  race: { title: "Word Race", people: "2 to 8 players", about: "Everyone hunts for the same word at once." },
-  draw: { title: "Draw and Guess", people: "2 to 8 players", about: "One person draws while the rest guess." }
+  chess: { title: "Chess", people: "2 players", about: "Trap the king. Your moves light up as you go.", type: "boards", turns: true },
+  checkers: { title: "Checkers", people: "2 players", about: "Jump pieces, reach the far side and make kings.", type: "boards", turns: true },
+  four: { title: "Four in a Row", people: "2 players", about: "Drop discs and line up four before they do.", type: "boards", turns: true },
+  reversi: { title: "Reversi", people: "2 players", about: "Trap discs between yours to change their color.", type: "boards", turns: true, points: true },
+  sea: { title: "Sea Battle", people: "2 players", about: "Find and sink five hidden ships.", type: "boards", turns: true, points: true },
+  five: { title: "Five in a Row", people: "2 players", about: "Take turns on a big board until someone lines up five.", type: "boards", turns: true },
+  mancala: { title: "Mancala", people: "2 players", about: "Move stones around the board and collect the most.", type: "boards", turns: true, points: true },
+  tictactoe: { title: "Tic-Tac-Toe", people: "2 players", about: "Three in a line wins. Good for a quick game.", type: "boards", turns: true },
+  dots: { title: "Dots and Boxes", people: "2 to 4 players", about: "Draw lines, close boxes and take another turn.", type: "boards", turns: true, points: true },
+  eights: { title: "Crazy Eights", people: "2 to 6 players", about: "Match the suit or number and empty your hand first.", type: "cards", turns: true },
+  dice: { title: "Five Dice", people: "2 to 6 players", about: "Roll three times, then choose what to score.", type: "cards", turns: true, points: true },
+  pairs: { title: "Memory Race", people: "2 to 4 players", about: "Take turns finding pairs. A pair gives another turn.", type: "cards", turns: true, points: true },
+  race: { title: "Word Race", people: "2 to 8 players", about: "Everyone hunts for the same word at once.", type: "words", points: true },
+  draw: { title: "Draw and Guess", people: "2 to 8 players", about: "One person draws while the rest guess.", type: "words", points: true }
 };
-const colors = ["#2f74c0", "#d9731a", "#a8438c", "#3f8a4a"];
 const listNames = names => names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names.at(-1);
 
 // Each view returns { update(room), stop() }.
@@ -231,10 +242,11 @@ function draw(root, send) {
     stop: () => clearInterval(timer)
   };
 }
-const views = { four, dots, race, draw };
+const views = { four, dots, race, draw, ...boards };
 
-// Opens a room. create is the kind of game when this person is starting it.
-export function openRoom(root, { id, create, leave }) {
+// Opens a room. create is the kind of game when this person is starting it. guest is { id, name } for
+// someone who is playing without an account.
+export function openRoom(root, { id, create, guest, leave }) {
   const session = window.cmSession;
   const heading = el("h2");
   const turn = el("p", { className: "turn", role: "status" });
@@ -243,10 +255,10 @@ export function openRoom(root, { id, create, leave }) {
   const people = el("ul", { className: "players", "aria-label": "Players" });
   const actions = el("div", { className: "game-actions" });
   const board = el("div", { className: "board-area" });
-  const invite = invitePanel(id, () => GROUP[room?.kind]?.title || "a game");
+  const invite = invitePanel(id, () => GROUP[room?.kind]?.title || "a game", guest, allow => send({ type: "guests", allow }));
   root.append(el("div", { className: "room-head" }, heading, time), turn, people, actions, message, board, invite);
   turn.textContent = "Connecting…";
-  let room, view, viewKind, socket, checkIn, retry, stopped = false, renewed = false, until = 0, messageTimer, started = false, strokes = [];
+  let room, view, viewKind, socket, checkIn, retry, stopped = false, renewed = false, until = 0, messageTimer, started = false, strokes = [], misses = 0;
 
   function say(text) {
     clearTimeout(messageTimer);
@@ -260,20 +272,19 @@ export function openRoom(root, { id, create, leave }) {
 
   function show() {
     const { kind, phase, players, you, host, winners, game } = room;
-    const { title } = GROUP[kind];
+    const { title, turns, points } = GROUP[kind];
     const me = players[you];
     const playing = me && !me.out;
     heading.textContent = title;
     document.title = title + " | CM Apps";
     const here = players.filter(player => !player.out);
-    const scored = kind !== "four";
     root.classList.toggle("running", phase === "play");
     people.replaceChildren(...players.map((player, index) => {
       const row = el("li", { className: [player.out ? "out" : player.online ? "online" : "", phase === "play" && (game.turn === index && kind !== "draw" || game.drawer === index) ? "now" : ""].join(" ") },
-        el("span", { className: "seat", style: "--seat:" + (["four", "dots"].includes(kind) ? colors[index] || "var(--line)" : "var(--accent)") }),
+        el("span", { className: "seat", style: "--seat:" + (turns ? colors[index] || "var(--line)" : "var(--accent)") }),
         el("span", { className: "name", textContent: player.name + (index === you ? " (you)" : "") }));
-      if (scored && phase !== "lobby") row.append(el("strong", { textContent: player.score, "aria-label": plural(player.score, "point") }));
-      const note = player.out ? "left" : !player.online ? "away" : player.host && phase === "lobby" ? "host" : "";
+      if (points && phase !== "lobby") row.append(el("strong", { textContent: player.score, "aria-label": plural(player.score, "point") }));
+      const note = player.out ? "left" : !player.online ? "away" : player.host && phase === "lobby" ? "host" : player.guest ? "guest" : "";
       if (note) row.append(el("small", { textContent: note }));
       if (host && index !== you && !player.out) row.append(button("Remove", () => {
         if (confirm("Remove " + player.name + " from this game?")) send({ type: "remove", player: index });
@@ -301,13 +312,14 @@ export function openRoom(root, { id, create, leave }) {
     } else if (phase === "done") {
       const names = winners.map(index => index === you ? "You" : players[index].name);
       turn.textContent = !names.length ? "It’s a draw." : names.length > 1 ? listNames(names) + " tied!" : names[0] === "You" ? "You won!" : names[0] + " won!";
-      if (!host && playing) turn.textContent += " Waiting for the host to play again.";
-    } else if (!me) turn.textContent = "You’re watching. You can join the next game.";
+      turn.textContent = boardNote(room) + turn.textContent;
+      if (!host && playing) turn.textContent += here.some(player => player.host) ? " Waiting for the host to play again." : " The host left, so this game is over.";
+    } else if (!me) turn.textContent = (turns ? boardNote(room) + " · " : "") + "You’re watching. You can join the next game.";
     else if (me.out) turn.textContent = "You left this game. You can join the next one.";
-    else if (["four", "dots"].includes(kind)) turn.textContent = game.turn === you ? "Your turn" : players[game.turn].name + "’s turn";
+    else if (turns) turn.textContent = boardNote(room);
     else if (kind === "draw") turn.textContent = "Drawing " + game.turn + " of " + game.turns;
     else turn.textContent = game.show ? "Next word soon…" : game.boards[you]?.done ? "Waiting for the others…" : "Find the word";
-    turn.classList.toggle("yours", phase === "play" && ["four", "dots"].includes(kind) && game.turn === you);
+    turn.classList.toggle("yours", phase === "play" && turns && game.turn === you);
 
     if (!game) {
       view?.stop?.();
@@ -326,6 +338,7 @@ export function openRoom(root, { id, create, leave }) {
     // The link is what a waiting room is for. Later it folds away.
     if (phase === "lobby") invite.open = true;
     else if (!started) invite.open = false;
+    invite.allow(host, room.guests);
     started = phase !== "lobby";
   }
 
@@ -340,8 +353,8 @@ export function openRoom(root, { id, create, leave }) {
 
   function connect() {
     socket = new WebSocket(server + id);
-    const checkin = () => socket.send(JSON.stringify({ token: sessionStorage.getItem("cm-apps.session"), create }));
     const current = socket;
+    const checkin = () => current.send(JSON.stringify(guest ? { guest: guest.id, name: guest.name } : { token: sessionStorage.getItem("cm-apps.session"), create }));
     socket.onopen = () => {
       checkin();
       checkIn = setInterval(() => { if (current.readyState === 1) checkin(); }, 240000);
@@ -351,6 +364,7 @@ export function openRoom(root, { id, create, leave }) {
       if (data.room) {
         room = data.room;
         renewed = false;
+        misses = 0;
         until = room.left ? Date.now() + room.left : 0;
         create = undefined;
         show();
@@ -366,20 +380,23 @@ export function openRoom(root, { id, create, leave }) {
       if (event.code === 4003 && event.reason === "Sign in again." && !renewed) {
         // Asking for the account also renews a session that has run out.
         renewed = true;
-        if (await session.request("account").catch(() => null)) return connect();
+        if (await session.request("account").catch(() => null)) return stopped || connect();
       }
-      if (event.code === 4003 || event.code === 4004) {
+      if ([4003, 4004, 4005].includes(event.code)) {
         until = 0;
         view?.stop?.();
         view = null;
         root.replaceChildren(el("h2", { textContent: "Game closed" }), el("p", { textContent: event.reason, role: "status" }),
-          button("Back to all games", leave, { className: "primary" }));
+          button(guest ? "Done" : "Back to all games", leave, { className: "primary" }));
         return;
       }
-      if (room) turn.textContent = "Reconnecting…";
+      misses++;
+      turn.textContent = misses > 2 ? "Still trying to reach the game server. " + (navigator.onLine === false ? "This device is offline."
+        : event.code === 1006 ? "Something on this network may be blocking play.charlesmaus.com." : event.reason || "Error " + event.code + ".")
+        : room ? "Reconnecting…" : "Connecting…";
       // A saved drawing is sent again in full.
       view?.clear?.();
-      retry = setTimeout(connect, 2500);
+      retry = setTimeout(connect, Math.min(2500 * misses, 15000));
     };
   }
   connect();
@@ -394,7 +411,7 @@ export function openRoom(root, { id, create, leave }) {
   };
 }
 
-function invitePanel(id, title) {
+function invitePanel(id, title, guest, allowGuests) {
   const link = el("input", { readOnly: true, value: location.origin + "/?live=" + id, "aria-label": "Link to this game", onfocus: () => link.select() });
   const copy = button("Copy link", async () => {
     try {
@@ -403,10 +420,21 @@ function invitePanel(id, title) {
       setTimeout(() => { copy.textContent = "Copy link"; }, 2000);
     } catch { link.select(); }
   }, { className: "primary" });
+  const about = el("p");
   const panel = el("details", { className: "invite card" }, el("summary", { textContent: "Invite people" }),
-    el("p", { textContent: "Anyone who opens this link and signs in can play, even if they don’t have Games yet." }),
+    about,
     el("div", { className: "invite-row" }, link, copy));
   if (navigator.share) panel.lastChild.append(button("Share…", () => navigator.share({ title: "Play " + title(), url: link.value }).catch(() => {})));
+  const guests = el("input", { type: "checkbox", onchange: () => allowGuests(guests.checked) });
+  const choice = el("label", { className: "check", hidden: true }, guests, " Let people without an account join");
+  panel.append(choice);
+  panel.allow = (host, allowed) => {
+    choice.hidden = !host;
+    guests.checked = allowed;
+    about.textContent = "Anyone who opens this link " + (allowed ? "can play. They don’t need an account." : "and signs in can play.");
+  };
+  panel.allow(false, true);
+  if (guest) return panel;
   window.cmSession.request("spaces-list").then(({ spaces }) => {
     if (!spaces.length) return;
     const choice = el("select", { "aria-label": "Group Space" }, new Option("Choose a Group Space", ""), ...spaces.map(space => new Option(space.title, space.id)));

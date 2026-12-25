@@ -15,6 +15,29 @@ export const button = (text, onclick, options = {}) => el("button", { type: "but
 export const clock = seconds => Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 export const plural = (count, word) => count + " " + word + (count === 1 ? "" : "s");
 
+export const random = max => Math.floor(Math.random() * max);
+export function shuffle(list) {
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = random(i + 1);
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
+
+// Counts seconds while the page is showing.
+export function stopwatch(node, seconds, tick = () => {}) {
+  let running = false;
+  const show = () => { node.textContent = clock(seconds); };
+  show();
+  const timer = setInterval(() => {
+    if (!running || document.hidden) return;
+    seconds++;
+    show();
+    tick();
+  }, 1000);
+  return { get seconds() { return seconds; }, start() { running = true; }, pause() { running = false; }, stop() { clearInterval(timer); } };
+}
+
 const meanings = ["not in the word", "in the word, wrong place", "right place"];
 
 // Six rows of five letters. Guesses are { word, marks }, and word is missing when the letters are hidden.
@@ -92,4 +115,24 @@ export function gridKeys(grid, columns) {
     if (next < 0 || next >= list.length || (Math.abs(step) === 1 && Math.floor(next / columns) !== Math.floor(index / columns))) return;
     focus(list[next]);
   });
+}
+
+// Players' colors, by seat.
+export const colors = ["#2f74c0", "#d9731a", "#a8438c", "#3f8a4a", "#b8860b", "#0f8a8a"];
+
+// The pictures on cards that come in pairs. The server's Memory Race refers to them by position.
+export const PICTURES = { "🐶": "dog", "🐱": "cat", "🦊": "fox", "🐸": "frog", "🐼": "panda", "🐧": "penguin", "🦋": "butterfly", "🐢": "turtle",
+  "🌻": "sunflower", "🌈": "rainbow", "🍎": "apple", "🍋": "lemon", "🍉": "watermelon", "🍕": "pizza", "🚀": "rocket", "🎈": "balloon", "🎸": "guitar", "⚽": "ball",
+  "🌙": "moon", "🐝": "bee", "🍩": "doughnut", "🚲": "bicycle", "☂️": "umbrella", "🔑": "key" };
+
+// Playing cards are numbered 0 to 51, by suit and then rank from ace to king.
+export const SUITS = ["♠\uFE0E", "♥\uFE0E", "♦\uFE0E", "♣\uFE0E"];
+const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+export const isRed = card => card > 12 && card < 39;
+export const cardName = card => RANKS[card % 13] + SUITS[Math.floor(card / 13)];
+const fullName = card => (["ace", ...RANKS.slice(1, 10), "jack", "queen", "king"][card % 13]) + " of " + ["spades", "hearts", "diamonds", "clubs"][Math.floor(card / 13)];
+export function playingCard(card, press) {
+  const node = el(press ? "button" : "span", { className: "playing-card" + (isRed(card) ? " red" : ""), "aria-label": fullName(card), ...(press ? { type: "button", onclick: press } : { role: "img" }) });
+  node.append(el("b", { textContent: RANKS[card % 13] }), el("i", { textContent: SUITS[Math.floor(card / 13)] }));
+  return node;
 }
