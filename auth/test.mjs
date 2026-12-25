@@ -289,6 +289,7 @@ try {
   await phoneHome.reload();
   await phoneHome.locator('html[data-theme="dark"]').waitFor();
   const computerHome = await open(computer, site("login"));
+  await computerHome.locator(".site-links summary", {hasText: "Suite"}).click();
   await computerHome.locator('[data-app-link="document"]').waitFor();
   assert.equal(await computerHome.locator("html").getAttribute("data-theme"), "light");
   await computerHome.locator("#notification-preferences [name=polls]:checked").waitFor({state: "attached"});

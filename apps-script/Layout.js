@@ -72,9 +72,10 @@ function layoutValidate_(value) {
     menu: menu => layoutObject_(menu, {
       order: item => layoutList_(item, id => LAYOUT_LINKS.includes(id)),
       hidden: item => layoutList_(item, id => id !== "today" && (id === "add" || LAYOUT_LINKS.includes(id))),
-      // The items under More instead of in the main menu.
+      // The items under Suite or More instead of in the main menu. Without a Suite list, the apps use their own.
+      suite: item => layoutList_(item, id => LAYOUT_LINKS.includes(id)),
       more: item => layoutList_(item, id => LAYOUT_LINKS.includes(id)),
-      names: item => layoutObject_(item, layoutReaders_([...LAYOUT_LINKS, "add", "more"], layoutText_(30))),
+      names: item => layoutObject_(item, layoutReaders_([...LAYOUT_LINKS, "add", "suite", "more"], layoutText_(30))),
       position: layoutChoice_(["left", "right", "top"]),
       brand: layoutText_(30),
       mark: layoutText_(3)

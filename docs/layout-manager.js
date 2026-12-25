@@ -193,9 +193,15 @@ window.cmDesigner = (() => {
     const group = el("span", { className: "layout-place" });
     group.setAttribute("role", "radiogroup");
     group.setAttribute("aria-label", "Where " + cmLayout.links[item.id] + " goes");
-    for (const [title, more] of [["Main menu", false], ["More", true]]) {
-      const input = el("input", { type: "radio", name: "layout-place-" + item.id, checked: item.more === more });
-      input.onchange = () => setListed(["menu", "more"], item.id, more);
+    for (const [title, place] of [["Main menu", "main"], ["Suite", "suite"], ["More", "more"]]) {
+      const input = el("input", { type: "radio", name: "layout-place-" + item.id, checked: item.place === place });
+      input.onchange = () => {
+        const suite = (get(["menu", "suite"]) || cmLayout.suiteApps).filter(id => id !== item.id);
+        if (place === "suite") suite.push(item.id);
+        // An empty list is saved too, because without one the apps use the original Suite.
+        set(["menu", "suite"], same([...suite].sort(), [...cmLayout.suiteApps].sort()) ? undefined : suite.sort());
+        setListed(["menu", "more"], item.id, place === "more");
+      };
       group.append(el("label", { className: "layout-show" }, input, title));
     }
     return group;
@@ -245,9 +251,11 @@ window.cmDesigner = (() => {
         el("label", { className: "layout-field" }, "Badge", nameField("Badge", ["menu", "mark"], "CM", 3))),
       el("h3", { textContent: "Menu items" }),
       el("p", { textContent: "People only see apps they have access to. Hiding an app here doesn’t remove anyone’s access." }),
-      el("p", { textContent: "Items set to More open from a button at the end of the menu. The button shows once something is in it." }),
+      el("p", { textContent: "Items set to Suite or More open from a button. Suite sits where its first item would be, and More is at the end. Each button shows once something is in it." }),
       list,
-      el("label", { className: "layout-field" }, "Name of the More button", nameField("Name of the More button", ["menu", "names", "more"], "More", 30)),
+      el("div", { className: "layout-pair" },
+        el("label", { className: "layout-field" }, "Name of the Suite button", nameField("Name of the Suite button", ["menu", "names", "suite"], "Suite", 30)),
+        el("label", { className: "layout-field" }, "Name of the More button", nameField("Name of the More button", ["menu", "names", "more"], "More", 30))),
       el("h3", { textContent: "Quick Add button" }), quickAdd];
   }
 

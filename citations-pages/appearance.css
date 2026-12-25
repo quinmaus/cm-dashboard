@@ -65,7 +65,7 @@
   [data-layout-swapped] > .checklist-entry { border-inline: 1px solid var(--line); border-inline-end: 0; padding-inline: 1.5rem 0; }
 }
 
-/* The apps under More in the menu. Next to a menu at the side it opens in place, otherwise over the page. */
+/* The apps under Suite and More in the menu. Next to a menu at the side it opens in place, otherwise over the page. */
 .site-links .site-more { position: relative; min-width: 0; margin: 0; padding: 0; border: 0; }
 .site-links .site-more[hidden] { display: none; }
 .site-more summary {
@@ -175,6 +175,7 @@
     inset: var(--bar) 0 auto;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: dense;
     gap: .5rem;
     max-height: calc(100vh - var(--bar));
     max-height: calc(100dvh - var(--bar));
