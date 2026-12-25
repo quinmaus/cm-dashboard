@@ -116,6 +116,9 @@ body.admin-page { display: block; }
 
 #announcement-form textarea { display: block; width: 100%; box-sizing: border-box; margin-top: .35rem; }
 #announcements h2 { margin: 1.5rem 0 .5rem; font-size: 1.2rem; }
-#announcement-list { margin: 0; padding: 0; list-style: none; }
-#announcement-list li { padding-block: .75rem; border-top: 1px solid var(--line); }
-#announcement-list p { margin: 0 0 .35rem; white-space: pre-line; }
+:is(#announcement-list, #suggestion-list) { margin: 0; padding: 0; list-style: none; }
+:is(#announcement-list, #suggestion-list) li { padding-block: .75rem; border-top: 1px solid var(--line); }
+:is(#announcement-list, #suggestion-list) p { margin: 0 0 .35rem; white-space: pre-line; }
+#suggestion-list p { margin-top: .35rem; overflow-wrap: anywhere; }
+#suggestion-list .admin-actions { margin-top: .5rem; }
+.suggestion-filters { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-bottom: 1rem; }

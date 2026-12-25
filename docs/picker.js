@@ -11,10 +11,10 @@
   document.getElementById("cancel").onclick = () => window.close();
   if (!window.opener || window.top !== window) return;
   const params = new URLSearchParams(location.hash.slice(1));
-  const nonce = params.get("nonce"), name = params.get("kind");
-  if (!/^[a-f0-9-]{36}$/.test(nonce) || !Object.hasOwn(kinds, name)) return;
+  const nonce = params.get("nonce"), name = params.get("kind"), app = params.get("app") || name;
+  if (!/^[a-f0-9-]{36}$/.test(nonce) || !Object.hasOwn(kinds, name) || ![name, "flashcards"].includes(app)) return;
   const kind = kinds[name];
-  const target = "https://" + name + ".charlesmaus.com";
+  const target = "https://" + app + ".charlesmaus.com";
   status.textContent = "Opening Google Drive…";
   try {
     const token = await cmSession.google("drive");

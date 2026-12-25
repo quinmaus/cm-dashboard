@@ -4,9 +4,9 @@
 // Every app shares this file, so copy it unchanged to each *-pages folder.
 window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
-  const links = { today: "Today", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
+  const links = { today: "Today", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
     email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", focus: "Focus", home: "Home & Errands", money: "Money",
-    planning: "Notes", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
+    planning: "Notes", flashcards: "Flashcards", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", diagrams: "Diagrams", citations: "Citations" };
   const addLink = "Quick Add";
   const moreLink = "More";
   const fonts = {
@@ -69,6 +69,9 @@ window.cmLayout = (() => {
       { id: "vote", title: "Your availability", find: "#vote", fixed: true },
       { id: "results", title: "Group availability", find: '[aria-labelledby="results-heading"]' },
       { id: "confirm", title: "Choose a time to confirm", find: "#confirm-slot", fixed: true }] }],
+    forms: [{ id: "page", title: "Page", within: "#library", blocks: [
+      { id: "start", title: "Start a form", find: "#start", fixed: true },
+      { id: "forms", title: "Your forms", find: "#forms", fixed: true }] }],
     email: [{ id: "page", title: "Page", within: ".mail-columns", blocks: [
       { id: "list", title: "Message list", find: '[aria-label="Messages"]', fixed: true },
       { id: "reader", title: "Open message", find: "#message", fixed: true }] }],
@@ -108,7 +111,16 @@ window.cmLayout = (() => {
       { id: "solo", title: "Play solo", find: "#solo-games" },
       { id: "group", title: "Play with others", find: "#group-games" },
       { id: "name", title: "Your name in games", find: "#you" }] }],
-    document: [], spreadsheet: [], presentation: []
+    flashcards: [{ id: "page", title: "Page", within: "#library", blocks: [
+      { id: "due", title: "Ready to study", find: ".cards-due" },
+      { id: "decks", title: "Your decks", find: ".cards-decks", fixed: true }] }],
+    document: [], spreadsheet: [], presentation: [],
+    diagrams: [{ id: "page", title: "Page", within: "#gallery", blocks: [
+      { id: "start", title: "Start a diagram", find: "#new-diagram", fixed: true },
+      { id: "saved", title: "Your diagrams", find: "#saved-diagrams", fixed: true }] }],
+    citations: [{ id: "page", title: "Page", within: "#workspace", blocks: [
+      { id: "add", title: "Add a source", find: ".cite-add", fixed: true },
+      { id: "sources", title: "Sources", find: ".cite-sources", fixed: true }] }]
   };
   const editors = ["document", "spreadsheet", "presentation"];
   // The choices each app offers in App manager. The app reads its own with setting() or follow().
@@ -129,6 +141,9 @@ window.cmLayout = (() => {
     schedule: [
       { id: "start", title: "New polls start at", normal: "18", choices: { 14: "7 AM", 16: "8 AM", 18: "9 AM", 20: "10 AM", 24: "Noon" } },
       { id: "end", title: "New polls end at", normal: "34", choices: { 30: "3 PM", 34: "5 PM", 36: "6 PM", 40: "8 PM", 44: "10 PM" } }],
+    forms: [
+      { id: "order", title: "Form order", normal: "changed", choices: { changed: "Last changed first", name: "Name" } },
+      { id: "answers", title: "Answers show", normal: "summary", choices: { summary: "Summary first", people: "Each person first" } }],
     email: [
       { id: "count", title: "Messages loaded at a time", normal: "15", choices: { 10: "10", 15: "15", 25: "25" } }],
     motivation: [
@@ -151,7 +166,16 @@ window.cmLayout = (() => {
       { id: "every", title: "New routines repeat every", normal: "7", choices: { 1: "Day", 7: "7 days", 14: "14 days", 30: "30 days" } }],
     games: [
       { id: "level", title: "Solo games start at", normal: "easy", choices: { easy: "Easy", medium: "Medium", hard: "Hard" } }],
-    document: [], spreadsheet: [], presentation: []
+    flashcards: [
+      { id: "round", title: "Cards in a round", normal: "20", choices: { 10: "10", 20: "20", 50: "50", all: "All" } },
+      { id: "side", title: "Studying shows first", normal: "front", choices: { front: "The front", back: "The back" } },
+      { id: "quiz", title: "Quizzes start as", normal: "choice", choices: { choice: "Multiple choice", typed: "Typed answers" } }],
+    document: [], spreadsheet: [], presentation: [],
+    diagrams: [
+      { id: "line", title: "New arrows are", normal: "elbow", choices: { elbow: "Square corners", curve: "Curved", straight: "Straight" } },
+      { id: "snap", title: "Line shapes up while moving them", normal: "on", choices: { on: "On", off: "Off" } }],
+    citations: [
+      { id: "style", title: "Citation style to start with", normal: "apa", choices: { apa: "APA", mla: "MLA", chicago: "Chicago" } }]
   };
   const known = (table, value) => Object.hasOwn(table, value) ? table[value] : undefined;
 
@@ -615,6 +639,65 @@ window.cmLayout = (() => {
     popup.showModal();
   }
 
+  // Ideas and problems for the people who run CM Apps, who sort them in Administration. The form stays
+  // on the page once it's opened, so closing it keeps what was typed.
+  let suggestion;
+  function openSuggestion() {
+    if (!suggestion) {
+      suggestion = document.createElement("dialog");
+      suggestion.className = "site-popup site-suggestion";
+      suggestion.setAttribute("aria-labelledby", "site-suggestion-title");
+      suggestion.innerHTML = `<form>
+        <h2 id="site-suggestion-title">Send a suggestion</h2>
+        <fieldset><legend>What is it?</legend>
+          <label><input type="radio" name="kind" value="idea" required checked> An idea</label>
+          <label><input type="radio" name="kind" value="problem"> Something isn’t working</label></fieldset>
+        <label>Which app? <select name="app" required></select></label>
+        <label>Tell us about it <textarea name="text" rows="5" maxlength="500" required></textarea></label>
+        <small>Your email address is sent with it.</small>
+        <p role="status"></p>
+        <div class="site-popup-actions"><button class="primary">Send</button> <button type="button">Close</button></div>
+      </form>`;
+      const form = suggestion.firstElementChild;
+      const feedback = form.querySelector("[role=status]");
+      const [send, close] = form.querySelectorAll("button");
+      close.onclick = () => suggestion.close();
+      form.oninput = () => { feedback.textContent = ""; };
+      form.onsubmit = async event => {
+        event.preventDefault();
+        const { kind, app, text } = form.elements;
+        send.disabled = true;
+        feedback.textContent = "Sending…";
+        try {
+          await cmSession.request("suggestion-send", { kind: kind.value, app: app.value, text: text.value });
+          text.value = "";
+          feedback.textContent = "Thank you! Your suggestion was sent.";
+        } catch (error) {
+          feedback.textContent = error.message;
+        } finally {
+          send.disabled = false;
+        }
+      };
+      document.body.append(suggestion);
+    }
+    const { app } = suggestion.firstElementChild.elements;
+    const here = document.documentElement.dataset.app || "login";
+    const chosen = app.value || here;
+    // The apps in this person's menu, by the names it shows, then the parts of the homepage.
+    const names = new Map([...document.querySelectorAll("[data-app-link]:not([data-layout-hidden])")]
+      .map(link => [link.dataset.appLink === "today" ? "login" : link.dataset.appLink, link.textContent]));
+    if (!names.has(here)) names.set(here, cmLayout.links[here === "login" ? "today" : here]);
+    for (const [part, title] of Object.entries({ files: "Files", spaces: "Group Spaces", search: "Search" })) {
+      if (window.cmAppAccess?.[part]) names.set(part, title);
+    }
+    names.set("other", "Something else");
+    app.replaceChildren(...[...names].map(([value, title]) => new Option(title, value)));
+    app.value = names.has(chosen) ? chosen : here;
+    suggestion.querySelector("[role=status]").textContent = "";
+    cmLayout.openMenu(false);
+    suggestion.showModal();
+  }
+
   function renderNavigation(result) {
     if (result?.layout) cmLayout.update(result.layout);
     updateBanners(result?.banners);
@@ -654,6 +737,16 @@ window.cmLayout = (() => {
       account.textContent = accountEmail;
       // On phones the Appearance choice is in the menu too, above these.
       (navigation.querySelector(".cm-appearance") || quickAdd).after(account, signOut);
+    }
+    // Sending one needs this app's session, which someone who is only signed in elsewhere doesn't have.
+    const signOut = navigation.querySelector(".site-sign-out");
+    if (signOut && accountEmail && !navigation.querySelector(".site-suggest")) {
+      const suggest = document.createElement("button");
+      suggest.type = "button";
+      suggest.className = "site-suggest";
+      suggest.textContent = "Send a suggestion";
+      suggest.onclick = openSuggestion;
+      signOut.before(suggest);
     }
     cmLayout.arrangeMenu();
   }
@@ -724,9 +817,9 @@ window.cmLayout = (() => {
     const requestForm = document.getElementById("invite-request-form");
     const requestFeedback = document.getElementById("invite-request-feedback");
     const requestNotice = document.getElementById("invite-request-notice");
-    const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
-      files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines",
-      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", focus: "Focus", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
+    const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
+      files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", flashcards: "Flashcards",
+      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", focus: "Focus", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", diagrams: "Diagrams", citations: "Citations" };
     let appRequests = [];
     let openedFromLink = false;
     function showRejectionNotice() {
