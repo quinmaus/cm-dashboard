@@ -36,6 +36,7 @@ its existing subdomain under `charlesmaus.com`.
 | flashcards | quinmaus/cm-dashboard | flashcards-pages/ |
 | errands | quinmaus/cm-dashboard | errands-pages/ |
 | focus | quinmaus/cm-dashboard | focus-pages/ |
+| countdowns | quinmaus/cm-dashboard | countdowns-pages/ |
 | citations | quinmaus/cm-dashboard | citations-pages/ |
 | games | quinmaus/cm-dashboard | games-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
@@ -54,12 +55,12 @@ Only changes to the routing code or domain configuration require running
 pnpm dlx wrangler@4.173.1 deploy --config deployment/wrangler-APP.jsonc
 with APP replaced by the editor name.
 
-For Email, Inventory, Focus, Money, Notes, Flashcards, Home & Errands, Motivation, Schedule, Forms, Sites, Diagrams and Citations, Cloudflare Pages
+For Email, Inventory, Focus, Countdowns, Money, Notes, Flashcards, Home & Errands, Motivation, Schedule, Forms, Sites, Diagrams and Citations, Cloudflare Pages
 project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
 `dist` using the following build command.
 
 ```sh
-mkdir -p dist && cp -R email-pages inventory-pages focus-pages money-pages notes-pages flashcards-pages errands-pages motivation-pages schedule-pages forms-pages sites-pages diagrams-pages citations-pages dist/
+mkdir -p dist && cp -R email-pages inventory-pages focus-pages countdowns-pages money-pages notes-pages flashcards-pages errands-pages motivation-pages schedule-pages forms-pages sites-pages diagrams-pages citations-pages dist/
 ```
 
 Each existing Cloudflare domain serves its folder through the Pages worker in
@@ -241,6 +242,17 @@ later doesn't change pictures already inserted.
 
 Run `node verify-diagrams.mjs`, and again with `--insert` after building Document and Presentation.
 Release the sign-in service (`auth/`), then the session API, then the frontends.
+
+## Countdowns
+
+`apps-script/Countdowns.js` keeps each account's countdowns in one Script Property of up to 7 KB. It stores
+dates only for what people add. Holidays are stored by id, and due dates by the id of their Checklist task or
+School assignment, so a changed due date moves its countdown. `countdown-dates.js` works out the days left and
+the holiday dates, and is the same file in `docs/` (for the card on Today) and `countdowns-pages/`. To add a
+holiday, add it there and to `COUNTDOWN_HOLIDAYS`.
+
+Run `node verify-sessions.cjs`, and `node auth/countdowns-test.mjs` after installing `document-pages`. Release the
+sign-in service (`auth/`), then the session API, then the frontends.
 
 ## Phones
 

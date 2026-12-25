@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="styles.css?v=sidebar-alignment">
   <script src="config.js?v=gmail-send" defer></script>
   <script src="session.js?v=devices" defer></script>
-  <script src="appearance.js?v=scroll" defer></script>
+  <script src="appearance.js?v=countdowns" defer></script>
   <script src="checklist.js?v=admin1" defer></script>
   <script src="gmail.js?v=one-sign-in" defer></script>
   <script src="messaging.js?v=app-manager" defer></script>
@@ -21,10 +21,12 @@
   <script src="spaces.js?v=games" defer></script>
   <script src="planning.js?v=phone-home" defer></script>
   <script src="everyday.js?v=phone-home" defer></script>
+  <script src="countdown-dates.js" defer></script>
+  <script src="countdowns.js" defer></script>
   <script src="files.js?v=move-path" defer></script>
-  <script src="login.js?v=games" defer></script>
+  <script src="login.js?v=countdowns" defer></script>
   <link rel="stylesheet" href="theme.css?v=workspace">
-  <link rel="stylesheet" href="dashboard-layout.css?v=devices">
+  <link rel="stylesheet" href="dashboard-layout.css?v=countdowns">
   <link rel="stylesheet" href="appearance.css?v=scroll">
 </head>
 <body>
@@ -62,6 +64,10 @@
         <section aria-labelledby="today-agenda-title" data-requires-app="cal"><h2 id="today-agenda-title">Up next</h2><ul id="today-events"></ul></section>
         <section aria-labelledby="today-tasks-title" data-requires-app="checklist"><h2 id="today-tasks-title">Tasks</h2><ul id="today-tasks"></ul></section>
         <section aria-labelledby="today-waiting-title" data-requires-app="spaces"><h2 id="today-waiting-title">Waiting on me</h2><ul id="waiting"></ul></section>
+      </div>
+      <div id="countdowns-today" data-requires-app="countdowns" hidden>
+        <h2><a href="https://countdowns.charlesmaus.com/">Countdowns</a></h2>
+        <ul id="countdowns-soon"></ul>
       </div>
       <div id="planning-today" data-requires-app="planning" hidden>
         <h2>Reminders and routines</h2>

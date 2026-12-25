@@ -5,7 +5,7 @@
 window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
   const links = { today: "Today", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
-    email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", focus: "Focus", home: "Home & Errands", money: "Money",
+    email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", focus: "Focus", countdowns: "Countdowns", home: "Home & Errands", money: "Money",
     planning: "Notes", flashcards: "Flashcards", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", diagrams: "Diagrams", citations: "Citations" };
   const addLink = "Quick Add";
   const moreLink = "More";
@@ -40,6 +40,7 @@ window.cmLayout = (() => {
         { id: "tasks", title: "Tasks", find: '[aria-labelledby="today-tasks-title"]' },
         { id: "waiting", title: "Waiting on me", find: '[aria-labelledby="today-waiting-title"]' }] },
       { id: "extras", title: "Below the Today cards", within: "#today", blocks: [
+        { id: "countdowns", title: "Countdowns", find: "#countdowns-today" },
         { id: "reminders", title: "Reminders and routines", find: "#planning-today" },
         { id: "everyday", title: "Bills, maintenance and errands", find: "#everyday-today" },
         { id: "soon", title: "Coming soon", find: "#today > details" }] },
@@ -97,6 +98,10 @@ window.cmLayout = (() => {
       { id: "progress", title: "Goal and time spent", within: ".focus-progress", blocks: [
         { id: "week", title: "Today and the last 7 days", find: ".focus-week" },
         { id: "totals", title: "Time by class or task", find: ".focus-totals" }] }],
+    countdowns: [{ id: "page", title: "Page", within: "#workspace", blocks: [
+      { id: "coming", title: "Coming up", find: ".countdowns-coming", fixed: true },
+      { id: "due", title: "Due dates", find: ".countdowns-due" },
+      { id: "past", title: "Past", find: ".countdowns-past" }] }],
     home: [{ id: "page", title: "Page", within: "#items", blocks: [
       { id: "meal", title: "Meal plan", find: '[data-block="meal"]' },
       { id: "maintenance", title: "Maintenance", find: '[data-block="maintenance"]' },
@@ -161,6 +166,8 @@ window.cmLayout = (() => {
     focus: [
       { id: "minutes", title: "Timer starts at", normal: "25", choices: { 15: "15 minutes", 25: "25 minutes", 45: "45 minutes", 60: "1 hour" } },
       { id: "rest", title: "Breaks last", normal: "5", choices: { 5: "5 minutes", 10: "10 minutes", 15: "15 minutes" } }],
+    countdowns: [
+      { id: "lead", title: "New countdowns show on Today", normal: "30", choices: { 7: "7 days before", 30: "30 days before", 90: "90 days before", 366: "Always" } }],
     home: [
       { id: "priority", title: "New errands are", normal: "normal", choices: { high: "High priority", normal: "Normal priority", low: "Low priority" } },
       { id: "every", title: "New maintenance repeats every", normal: "90", choices: { 30: "30 days", 90: "90 days", 180: "180 days", 365: "365 days" } }],
@@ -859,7 +866,7 @@ window.cmLayout = (() => {
     const requestNotice = document.getElementById("invite-request-notice");
     const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
       files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", flashcards: "Flashcards",
-      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", focus: "Focus", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", diagrams: "Diagrams", citations: "Citations" };
+      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", focus: "Focus", countdowns: "Countdowns", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", diagrams: "Diagrams", citations: "Citations" };
     let appRequests = [];
     let openedFromLink = false;
     function showRejectionNotice() {
