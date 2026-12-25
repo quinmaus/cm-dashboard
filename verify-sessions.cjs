@@ -624,7 +624,7 @@ assert.deepEqual(admin("role", {email: delegate, level: 1}), {});
 const delegateToken = signIn(delegate, "login").token;
 const delegated = (action, value) => call({ app: "login", token: delegateToken, action: "platform-admin-" + action, value });
 assert.equal(delegated("list").owner, false);
-assert.match(delegated("role", {email:"peer@example.com",level:1}).error, /Only the owner/);
+assert.match(delegated("role", {email:"peer@example.com",level:1}).error, /Level 4/);
 for (const action of ["audit", "audit-exports", "audit-export"]) {
   assert.match(delegated(action).error, /Level 4/);
 }
@@ -638,7 +638,7 @@ assert.match(delegated("list").error, /Administrator access/);
 assert.match(delegated("list").error, /Administrator access/);
 admin("role", { email: delegate, level: 1 });
 assert.match(delegated("pause", {apps:["cal"]}).error, /Level 2/);
-assert.match(delegated("access",{email:"peer@example.com", banned:true, apps:[]}).error, /Only the owner/);
+assert.match(delegated("access",{email:"peer@example.com", banned:true, apps:[]}).error, /Level 4/);
 assert.match(delegated("access",{email:"peer@example.com", banned:false, emailInvited:true, apps:[]}).error, /cannot change/);
 assert.deepEqual(delegated("revoke", {email:"peer@example.com"}), {});
 for (const level of [2, 3, 4]) {
@@ -654,16 +654,18 @@ assert.deepEqual(delegated("access",{email:"peer@example.com", banned:false, ema
 assert.match(delegated("access",{email:"peer@example.com", banned:false, emailInvited:false, apps:[]}).error, /cannot change/);
 assert.match(delegated("pause", {apps:["cal","checklist","files"]}).error, /up to two/);
 assert.deepEqual(delegated("pause", {apps:["cal","files"]}), {});
-assert.match(delegated("maintenance", {disabled:true}).error, /Level 3/);
+assert.match(delegated("maintenance", {disabled:true}).error, /Level 4/);
 admin("role", { email: delegate, level: 3 });
 assert.deepEqual(delegated("access",{email:"peer@example.com", banned:false, emailInvited:false, apps:[]}), {});
-assert.deepEqual(delegated("maintenance", {disabled:true}), {});
+assert.match(delegated("maintenance", {disabled:true}).error, /Level 4/);
+assert.deepEqual(admin("maintenance", {disabled:true}), {});
 assert.match(call({app:"schedule", action:"poll-read"}).error, /temporarily disabled/);
 assert.match(call({app:"login", token:delegateToken, action:"list"}).error, /temporarily disabled/);
 assert.match(signIn("new@example.com", "login").error, /temporarily disabled/);
 assert.ok(signIn(delegate,"login").token);
 assert.equal(delegated("list").maintenance, true);
-assert.deepEqual(delegated("maintenance", {disabled:false}), {});
+assert.match(delegated("maintenance", {disabled:false}).error, /Level 4/);
+assert.deepEqual(admin("maintenance", {disabled:false}), {});
 assert.deepEqual(delegated("list").paused.sort(), ["cal","files"]);
 admin("pause", {apps:[]});
 admin("role", { email: delegate, level: 4 });
@@ -707,7 +709,7 @@ assert.deepEqual(admin("audit").entries.map(entry => entry.action), ["Action dur
 assert.match(context.platformAuditCsv_([{ target: "=1+1" }]), /"'=1\+1"/);
 assert.match(delegated("role", {email:"junior@example.com",level:3}).error, /Only the owner/);
 assert.deepEqual(delegated("role", {email:"junior@example.com",level:2}), {});
-assert.match(delegated("role", {email:"junior@example.com",level:0}).error, /Only the owner/);
+assert.deepEqual(delegated("role", {email:"junior@example.com",level:0}), {});
 for (const [operation, fields] of [["access", { banned: false, apps: ["cal"] }], ["revoke", {}], ["delete", { confirm: delegate }], ["role", { level: 2 }]]) {
   assert.match(delegated(operation, { email: delegate.toUpperCase(), ...fields }).error, /your own account/);
   assert.match(admin(operation, { email: "OWNER@example.com", ...fields }).error, /other than the owner/);
@@ -761,7 +763,7 @@ assert.deepEqual(requestInvite("create",{app:"email"}),{status:"pending"});
 assert.deepEqual(requestInvite("create",{app:"email"}),{status:"pending"});
 assert.equal(admin("list").invitationRequests.filter(request=>request.email===requesterEmail).length,1);
 admin("role",{email:delegate,level:1});
-assert.ok(delegated("list").invitationRequests.some(request=>request.email===requesterEmail));
+assert.equal(delegated("list").invitationRequests,undefined);
 assert.match(delegated("invite-request",{email:requesterEmail,app:"email",decision:"approve"}).error,/Level 2/);
 admin("role",{email:delegate,level:2});
 assert.deepEqual(delegated("invite-request",{email:requesterEmail,app:"email",decision:"approve"}),{});
@@ -1002,7 +1004,7 @@ assert.equal(visibility().appVisibility.cal,false);
 admin("pause",{apps:[]});
 const reviewerEmail = "invitation-reviewer@example.com";
 const noteSender = "invitation-note-sender@example.com";
-assert.deepEqual(admin("role", { email: noteSender, level: 4 }), {});
+assert.deepEqual(admin("role", { email: noteSender, level: 2 }), {});
 const noteToken = signIn(noteSender,"login",false).token;
 const noteRequest = (app,note) => call({app:"login",token:noteToken,action:"invite-request-create",value:{app,note}});
 assert.match(noteRequest("inventory","x".repeat(501)).error,/too long/);
@@ -1032,8 +1034,8 @@ assert.equal(retryRequest.note,"New reason");
 
 // Layout manager
 assert.deepEqual(call({app:"cal",action:"layout-get"}).layout,{});
-assert.match(call({app:"login",token:noteToken,action:"platform-admin-layout"}).error,/Only the owner and layout/);
-assert.match(call({app:"login",token:noteToken,action:"platform-admin-layout-save",value:{layout:{}}}).error,/Only the owner/);
+assert.match(call({app:"login",token:noteToken,action:"platform-admin-layout"}).error,/Only Level 4 and layout/);
+assert.match(call({app:"login",token:noteToken,action:"platform-admin-layout-save",value:{layout:{}}}).error,/Only Level 4/);
 assert.match(review("layout-save",{layout:{}}).error,/only review/);
 const design = { menu: { order: ["money","today"], hidden: ["cal","add"], names: { money: " Budget " }, position: "top", mark: "Q" },
   look: { light: { accent: "#335577" }, dark: {}, corners: "round" },
@@ -1070,7 +1072,7 @@ assert.deepEqual(admin("layout-save",{layout:{}}),{layout:{},canUndo:true});
 assert.ok(admin("audit").entries.some(entry=>entry.action==="Published a new design"));
 const designerEmail = "designer@example.com";
 const designerCall = (token,action,value) => call({app:"login",token,action:"platform-admin-"+action,value});
-assert.match(call({app:"login",token:noteToken,action:"platform-admin-role",value:{email:designerEmail,level:-2}}).error,/Only the owner/);
+assert.match(call({app:"login",token:noteToken,action:"platform-admin-role",value:{email:designerEmail,level:-2}}).error,/Level 4/);
 assert.match(admin("role",{email:designerEmail,level:-5}).error,/valid administrator role/);
 assert.deepEqual(admin("role",{email:designerEmail,level:-2}),{});
 const designer = signIn(designerEmail,"login",false);
@@ -1087,7 +1089,7 @@ assert.deepEqual(admin("role",{email:designerEmail,level:0}),{});
 assert.match(designerCall(designer.token,"layout-save",{layout:{}}).error,/Administrator access/);
 const mixEmail = "mix@example.com";
 for (const mix of [undefined,[],[-1],[-1,-1],[-1,2],[-1,-2,-3]]) assert.match(admin("role",{email:mixEmail,level:-3,mix}).error,/two or more/);
-assert.match(call({app:"login",token:noteToken,action:"platform-admin-role",value:{email:mixEmail,level:-3,mix:[-1,-2]}}).error,/Only the owner/);
+assert.match(call({app:"login",token:noteToken,action:"platform-admin-role",value:{email:mixEmail,level:-3,mix:[-1,-2]}}).error,/Level 4/);
 assert.deepEqual(admin("role",{email:mixEmail,level:-3,mix:[-2,-1]}),{});
 assert.deepEqual(admin("list").accounts.find(account=>account.email===mixEmail).mix,[-1,-2]);
 const mixed = signIn(mixEmail,"login",false).token;
@@ -1107,7 +1109,7 @@ console.log("Passed: layout publishing by the owner and layout managers only, va
 // App administrators change only the apps picked for them.
 const appAdminEmail = "app-admin@example.com";
 for (const adminApps of [undefined,[],["nope"],["money","files"]]) assert.match(admin("role",{email:appAdminEmail,level:-4,adminApps}).error,/at least one app/);
-assert.match(call({app:"login",token:noteToken,action:"platform-admin-role",value:{email:appAdminEmail,level:-4,adminApps:["money"]}}).error,/Only the owner/);
+assert.match(call({app:"login",token:noteToken,action:"platform-admin-role",value:{email:appAdminEmail,level:-4,adminApps:["money"]}}).error,/Level 4/);
 assert.deepEqual(admin("role",{email:appAdminEmail,level:-4,adminApps:["money","cal"]}),{});
 assert.deepEqual(admin("list").accounts.find(account=>account.email===appAdminEmail).adminApps,["cal","money"]);
 const appAdmin = signIn(appAdminEmail,"login",false).token;
@@ -1123,7 +1125,7 @@ assert.equal(phoneOnly.apps.money,undefined);
 assert.deepEqual(phoneOnly.phone.apps,{...appSaved.apps,money:{notice:"Phone"}});
 assert.deepEqual(designerCall(appAdmin,"app-settings",{app:"money"}).layout,phoneOnly);
 for (const app of ["checklist","login",undefined]) for (const action of ["app-settings","app-settings-save"]) {
-  assert.match(designerCall(appAdmin,action,{app,computer:{},phone:{}}).error,/this app’s administrators/);
+  assert.match(designerCall(appAdmin,action,{app,computer:{},phone:{}}).error,/Only Level 4 and this app’s administrators/);
 }
 for (const page of [{css:"x"},{heading:"x".repeat(61)},{notice:""},{options:{view:"<b>"}},{options:{"a b":"x"}},{options:[1]}]) {
   assert.ok(designerCall(appAdmin,"app-settings-save",{app:"cal",computer:{page},phone:{}}).error,JSON.stringify(page));
@@ -1131,7 +1133,7 @@ for (const page of [{css:"x"},{heading:"x".repeat(61)},{notice:""},{options:{vie
 for (const action of ["layout","layout-save","layout-undo","audit","pause","access","invites","invite-request","role","revoke","delete","maintenance","clear-rejections"]) {
   assert.match(designerCall(appAdmin,action,{app:"cal",email:noteSender,layout:{}}).error,/only use App manager/);
 }
-assert.match(call({app:"login",token:noteToken,action:"platform-admin-app-settings",value:{app:"cal"}}).error,/this app’s administrators/);
+assert.match(call({app:"login",token:noteToken,action:"platform-admin-app-settings",value:{app:"cal"}}).error,/Only Level 4 and this app’s administrators/);
 assert.match(review("app-settings",{app:"cal"}).error,/only review/);
 assert.match(admin("app-settings",{app:"files"}).error,/valid app/);
 assert.ok(admin("audit").entries.some(entry=>entry.actor===appAdminEmail && entry.action==="Changed app settings" && entry.details.app==="money"));
@@ -1139,7 +1141,7 @@ assert.deepEqual(admin("layout-undo").layout,appSaved);
 assert.match(admin("role",{email:appAdminEmail,level:-3,mix:[-1,-4]}).error,/at least one app/);
 assert.deepEqual(admin("role",{email:appAdminEmail,level:-3,mix:[-1,-4],adminApps:["money"]}),{});
 assert.deepEqual(Object.keys(designerCall(appAdmin,"list")).sort(),["adminApps","invitationRequests","reviewer"]);
-assert.match(designerCall(appAdmin,"app-settings",{app:"cal"}).error,/this app’s administrators/);
+assert.match(designerCall(appAdmin,"app-settings",{app:"cal"}).error,/Only Level 4 and this app’s administrators/);
 assert.equal(designerCall(appAdmin,"app-settings",{app:"money"}).error,undefined);
 assert.deepEqual(admin("role",{email:appAdminEmail,level:1}),{});
 assert.equal(admin("list").accounts.find(account=>account.email===appAdminEmail).adminApps,undefined);
@@ -1181,7 +1183,7 @@ assert.deepEqual(popupsFor(announcedCal,"cal"),["Second"]);
 for (const token of [announcedLogin,noteToken]) for (const action of ["announcement-send","announcement-edit","announcement-off"]) {
   assert.ok(call({app:"login",token,action:"platform-admin-"+action,value:{kind:"banner",text:"Hi",id:bannerSent.id}}).error);
 }
-assert.match(call({app:"login",token:noteToken,action:"platform-admin-announcement-send",value:{kind:"banner",text:"Hi"}}).error,/Only the owner can send/);
+assert.match(call({app:"login",token:noteToken,action:"platform-admin-announcement-send",value:{kind:"banner",text:"Hi"}}).error,/Level 4/);
 assert.match(review("announcement-send",{kind:"banner",text:"Hi"}).error,/only review/);
 assert.equal(call({app:"login",token:noteToken,action:"platform-admin-list"}).announcements,undefined);
 announcement("banner","4"); announcement("banner","5");
@@ -1199,7 +1201,83 @@ assert.equal(seenKeys().length,1);
 admin("delete",{email:announcedEmail,confirm:announcedEmail});
 assert.equal(seenKeys().length,0);
 assert.ok(admin("audit").entries.some(entry=>entry.action==="Turned off an announcement"));
-console.log("Passed: owner-only announcements, banners until turned off, and popups until acknowledged on any app.");
+console.log("Passed: announcements, banners until turned off, and popups until acknowledged on any app.");
+// What each level can do, as Quin set it on 2026-12-24. Columns: Levels 1 to 4, Invitation reviewer,
+// Layout manager, App administrator (for Money only).
+{
+  const before = new Map(records);
+  const target = "matrix-user@example.com", helper = "matrix-helper@example.com", senior = "matrix-senior@example.com";
+  const roles = [{ level: 1 }, { level: 2 }, { level: 3 }, { level: 4 }, { level: -1 }, { level: -2 }, { level: -4, adminApps: ["money"] }];
+  const ok = result => !result.error;
+  const access = value => ({ email: target, banned: false, apps: [], ...value });
+  const live = kind => admin("list").announcements.find(item => item.kind === kind).id;
+  const request = status => records.set(context.platformRequestKey_(target, "money"), JSON.stringify({ email: target, app: "money", note: "", at: new Date().toISOString(), status, previouslyRejected: status === "declined" }));
+  const role = (email, value) => assert.deepEqual(admin("role", { email, ...value }), {});
+  const permissions = [
+    ["see accounts", "YYYYNNN", as => Boolean(as("list").accounts)],
+    ["restrict apps", "YYYYNNN", as => ok(as("access", access({ apps: ["cal"] })))],
+    ["revoke sessions", "YYYYNNN", as => ok(as("revoke", { email: target }))],
+    ["sign out a layout manager", "NYYYNNN", as => ok(as("revoke", { email: helper }))],
+    ["restrict a layout manager", "NYYYNNN", as => ok(as("access", { email: helper, banned: false, apps: [] }))],
+    ["ban", "NNNYNNN", as => ok(as("access", access({ banned: true })))],
+    ["unban", "NNNYNNN", as => ok(as("access", access())), () => admin("access", access({ banned: true }))],
+    ["delete", "NNNNNNN", as => ok(as("delete", { email: target, confirm: target }))],
+    ["allow recreation", "NNNNNNN", as => ok(as("allow-recreation", { email: target })), () => admin("delete", { email: target, confirm: target })],
+    ["see requests", "NYYYYNN", as => Boolean(as("list").invitationRequests)],
+    ["approve requests", "NYYYYNN", as => ok(as("invite-request", { email: target, app: "money", decision: "approve" })), () => request("pending")],
+    ["invite", "NYYYNNN", as => ok(as("access", access({ emailInvited: true })))],
+    ["remove invitation", "NNYYNNN", as => ok(as("access", access({ emailInvited: false }))), () => admin("access", access({ emailInvited: true }))],
+    ["clear rejections", "NNYYNNN", as => ok(as("clear-rejections", { email: target })), () => request("declined")],
+    ["clear all rejections", "NNNYNNN", as => ok(as("clear-all-rejections"))],
+    ["turn off two apps", "NYYYNNN", as => ok(as("pause", { apps: ["files", "money"], phoneApps: [] }))],
+    ["turn off many apps", "NNYYNNN", as => ok(as("pause", { apps: ["files", "money", "email"], phoneApps: ["files", "money", "email"] }))],
+    ["turn off CM Apps", "NNNYNNN", as => ok(as("maintenance", { disabled: true }))],
+    ["work while CM Apps is off", "NNYYNNN", as => ok(as("list")), () => admin("maintenance", { disabled: true })],
+    ["see announcements", "NNYYNNN", as => Boolean(as("list").announcements)],
+    ["turn off a banner", "NNYYNNN", as => ok(as("announcement-off", { id: live("banner") }))],
+    ["turn off a popup", "NNYYNNN", as => ok(as("announcement-off", { id: live("popup") }))],
+    ["send a banner", "NNNYNNN", as => ok(as("announcement-send", { kind: "banner", text: "Hi" }))],
+    ["send a popup", "NNNYNNN", as => ok(as("announcement-send", { kind: "popup", text: "Hi" }))],
+    ["edit an announcement", "NNNYNNN", as => ok(as("announcement-edit", { id: live("popup"), kind: "popup", text: "Hey" }))],
+    ["open the design", "NNNYNYN", as => ok(as("layout"))],
+    ["publish a design", "NNNYNYN", as => ok(as("layout-save", { layout: { menu: { mark: "Z" } } }))],
+    ["undo a design", "NNNYNYN", as => ok(as("layout-undo"))],
+    ["change a chosen app", "NNNYNNY", as => ok(as("app-settings-save", { app: "money", computer: {}, phone: {} }))],
+    ["change another app", "NNNYNNN", as => ok(as("app-settings-save", { app: "cal", computer: {}, phone: {} }))],
+    ...[1, 2, -1, -2].map(level => ["give " + level, "NNNYNNN", as => ok(as("role", { email: target, level }))]),
+    ["give App administrator", "NNNYNNN", as => ok(as("role", { email: target, level: -4, adminApps: ["cal"] }))],
+    ["give Mix", "NNNYNNN", as => ok(as("role", { email: target, level: -3, mix: [-1, -2] }))],
+    ...[1, 2, -1, -2].map(level => ["remove " + level, "NNNYNNN", as => ok(as("role", { email: target, level: 0 })), () => role(target, { level })]),
+    ["change Level 1 to 2", "NNNYNNN", as => ok(as("role", { email: target, level: 2 })), () => role(target, { level: 1 })],
+    ...[3, 4].map(level => ["give " + level, "NNNNNNN", as => ok(as("role", { email: target, level }))]),
+    ...[3, 4].map(level => ["remove " + level, "NNNNNNN", as => ok(as("role", { email: senior, level: 0 })), () => role(senior, { level })]),
+    ["see the log", "NNNYNNN", as => ok(as("audit"))],
+    ["see exported logs", "NNNYNNN", as => ok(as("audit-exports"))]
+  ];
+  for (const [index, value] of roles.entries()) {
+    const actor = "matrix-actor" + index + "@example.com";
+    role(actor, value);
+    const token = signIn(actor, "login").token;
+    const as = (action, details) => call({ app: "login", token, action: "platform-admin-" + action, value: details });
+    for (const [name, expected, attempt, prepare] of permissions) {
+      admin("maintenance", { disabled: false });
+      admin("pause", { apps: [], phoneApps: [] });
+      admin("allow-recreation", { email: target });
+      role(target, { level: 0 });
+      role(helper, { level: -2 });
+      role(senior, { level: 3 });
+      admin("access", access({ emailInvited: false, moneyInvited: false }));
+      for (const { id } of admin("list").announcements) admin("announcement-off", { id });
+      for (const kind of ["banner", "popup"]) admin("announcement-send", { kind, text: "On" });
+      admin("layout-save", { layout: { menu: { mark: "Y" } } });
+      prepare?.();
+      assert.equal(attempt(as), expected[index] === "Y", JSON.stringify(value) + " " + name);
+    }
+  }
+  records.clear();
+  for (const [key, value] of before) records.set(key, value);
+}
+console.log("Passed: every level can do exactly what the permissions list says.");
 for (const folder of fs.readdirSync(".").filter(name => fs.existsSync(name + "/appearance.js") && name !== "docs")) {
   for (const file of ["appearance.js", "appearance.css", "session.js"]) {
     assert.equal(fs.readFileSync(folder + "/" + file, "utf8"), fs.readFileSync("docs/" + file, "utf8"), "Copy docs/" + file + " to " + folder);

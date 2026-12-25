@@ -67,6 +67,12 @@ and an authenticated Wrangler session to run
 Verify the preview, then repeat with `-Branch main`. The Files gateway
 and Apps Script backend have separate release processes.
 
+## Administrator permissions
+
+`platformAdmin_` in `apps-script/PlatformAdmin.js` decides what each level can do, `docs/admin.js`
+shows only what the level allows, and `levelPermissions` there describes it. The permissions table
+in `verify-sessions.cjs` checks every level against every action, so change all three together.
+
 ## Administrator specialty levels
 
 Specialty levels are the ones outside Levels 1 to 4: Invitation reviewer (-1), Layout
@@ -78,7 +84,7 @@ Mix (-3) gives one person two or more of them. To add another, use -5 or lower, 
 
 ## Layout manager
 
-The owner, or anyone with the Layout manager level or a mix that includes it, designs the apps in Administration: menu, look and page sections. Publishing
+The owner, Level 4, or anyone with the Layout manager level or a mix that includes it, designs the apps in Administration: menu, look and page sections. Publishing
 stores the design in the Apps Script property `platform.layout` (`apps-script/Layout.js`),
 with the phone design in `platform.layout.phone` (phones use the computer design until one is
 published), and every app applies it through `cmLayout` in `docs/appearance.js`. Copy
@@ -93,7 +99,7 @@ Publish the session API first, then the frontends. Older frontends ignore the de
 
 ## App manager
 
-The owner changes one app at a time in Administration, and App administrators do the same for
+The owner and Level 4 change one app at a time in Administration, and App administrators do the same for
 their apps only. App manager shares its editor (`docs/layout-manager.js`) and storage with Layout
 manager: an app's page title (`heading`), message (`notice`) and choices (`options`) sit beside its
 look and sections, and its name is in `menu.names`. Saving merges that one app into the published
@@ -106,7 +112,7 @@ choice arrives. Release in the same order as Layout manager.
 
 ## Announcements
 
-The owner sends announcements in Administration, up to five at once. A banner shows at the top of
+The owner and Level 4 send and edit announcements in Administration, up to five at once, and Level 3 can turn them off. A banner shows at the top of
 every app, signed in or not, until it's turned off. Editing one keeps its id, so a popup doesn't return for people who acknowledged it. A popup shows when a signed-in person next opens
 an app, until they acknowledge it; that is saved per account, so it covers every app and device.
 `apps-script/Announcements.js` stores them, and `docs/appearance.js` shows them, so copy that file and
