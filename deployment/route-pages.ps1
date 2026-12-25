@@ -1,5 +1,5 @@
 param(
-  [Parameter(Mandatory)][ValidateSet('schedule','motivation','inventory','email','money','errands','notes','focus','flashcards')][string]$Site,
+  [Parameter(Mandatory)][ValidateSet('schedule','motivation','sites','inventory','email','money','errands','notes','focus','flashcards')][string]$Site,
   [ValidateSet('github-preview','main')][string]$Branch = 'github-preview'
 )
 $ErrorActionPreference = 'Stop'
