@@ -3,7 +3,8 @@
 // The personal shopping list, shared by Recipes & Meals and Home & Errands.
 // Copy this file and shopping.css unchanged between recipes-pages and errands-pages.
 window.cmShopping = (() => {
-  // Puts the list in a section and returns show(items), which draws it.
+  // Puts the list in a section and returns show(items), which draws it. Without items, it says that
+  // the list can't be reached and allows no changes.
   function mount(section, report) {
     const form = document.createElement("form");
     form.className = "shopping-add";
@@ -39,7 +40,8 @@ window.cmShopping = (() => {
     }
 
     function show(next) {
-      items = next;
+      form.hidden = !next;
+      items = next || [];
       // The same item from two meals is one row, such as "2 eggs × 2".
       const groups = new Map();
       for (const item of items) {
@@ -70,7 +72,7 @@ window.cmShopping = (() => {
       });
       if (!rows.length) {
         const empty = document.createElement("li");
-        empty.textContent = "Nothing on the list.";
+        empty.textContent = next ? "Nothing on the list." : "Your shopping list can’t be reached right now.";
         rows.push(empty);
       }
       list.replaceChildren(...rows);
@@ -87,10 +89,7 @@ window.cmShopping = (() => {
       input.focus();
       change("add", { items: [item] }, [...items, { ...item, done: false }]);
     };
-    clear.onclick = () => {
-      const ids = items.filter(item => item.done).map(item => item.id);
-      change("remove", { ids }, items.filter(item => !item.done));
-    };
+    clear.onclick = () => change("clear", {}, items.filter(item => !item.done));
     show([]);
     return { show };
   }

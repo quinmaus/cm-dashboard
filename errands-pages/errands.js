@@ -230,7 +230,7 @@ async function refresh() {
   // The list is extra here, so a problem with it doesn't stop the page.
   const [records, list] = await Promise.all([cmSession.request("everyday-list"), cmSession.request("shopping-list").catch(() => null)]);
   model = records;
-  if (list) shopping.show(list.shopping);
+  shopping.show(list?.shopping);
   if (!week) {
     const meal = requested && model.items.find(item => item.id === requested && item.type === "meal");
     week = cmCalendar.week(meal ? meal.day : model.today);

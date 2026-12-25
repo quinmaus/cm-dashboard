@@ -183,8 +183,10 @@ function editMeal(meal, day, recipe, servings) {
       fill();
     }
   }, async value => {
+    // Without the recipes, the form can't show the one this meal uses, so keep it.
+    const kept = model.unavailable && meal?.recipeId;
     await cmSession.request("everyday-save", { id, type: "meal", title: value.title, day: value.day, slot: value.slot,
-      recipeId: value.recipeId, servings: value.recipeId ? Number(value.servings) : 0,
+      recipeId: kept || value.recipeId, servings: kept ? meal.servings : value.recipeId ? Number(value.servings) : 0,
       ingredients: readIngredients(value.ingredients), revision: meal?.revision });
     week = cmCalendar.week(value.day);
     return () => say("Planned " + value.title + " for " + cmCalendar.format(value.day, { weekday: "long", month: "short", day: "numeric" }) + ".");
@@ -222,7 +224,7 @@ function shop(groups) {
     const picks = new FormData(form).getAll("pick").map(pick => pick.split(".").map(Number));
     if (!picks.length) throw new Error("Select at least one ingredient.");
     if (!value.place) {
-      if (picks.length > 100) throw new Error("The shopping list holds up to 100 items. Clear some ingredients first.");
+      if (picks.length > 100) throw new Error("Add up to 100 ingredients at a time. Clear some first.");
       await cmSession.request("shopping-add", { items: picks.map(([index, at]) => ({ id: all[index].ids[at], title: all[index].ingredients[at] })) });
       return () => say("Added " + plural(picks.length, "item") + " to your shopping list.");
     }
@@ -381,7 +383,8 @@ function renderRecipes() {
     row.append(open, star);
     return row;
   }));
-  if (!found.length) byId("recipe-list").append(el("li", model.recipes.length ? "No recipes match." : "No recipes yet. Add your first one."));
+  if (!found.length) byId("recipe-list").append(el("li", model.unavailable || (model.recipes.length ? "No recipes match." : "No recipes yet. Add your first one.")));
+  byId("add-recipe").disabled = Boolean(model.unavailable);
 }
 
 async function refresh() {

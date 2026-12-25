@@ -168,11 +168,10 @@ and their shopping list. Planned meals are the `meal` records in `apps-script/Ev
 so Home & Errands shows the same meals and shopping list. A planned meal keeps its own copy of the
 ingredients, so changing or deleting a recipe doesn't change meals already planned.
 
-Script Properties hold about 500 KB for all of CM Apps. Each person's recipes can
-use 80 KB, which is roughly 60 typical recipes, and recipes stop growing once the whole store
-passes 400 KB.
+Recipes (up to 300 each person) and shopping lists are in the shared storage service, and planned
+meals are in Script Properties, so the meal plan still opens while the service is unavailable.
 
-Release: the session API, then the sign-in service (`auth/`), then the frontends.
+Release: the storage service, the session API, then the sign-in service (`auth/`), then the frontends.
 
 ## Phase 2 release
 

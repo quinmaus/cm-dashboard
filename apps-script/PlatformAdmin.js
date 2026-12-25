@@ -660,6 +660,7 @@ function platformStorage_(records) {
 
 function platformDeletePrivateData_(store, email) {
   const normalized = email.toLowerCase();
+  cloudStore_().update({ removePrefix: [recipePrefix_(normalized), shoppingKey_(normalized)] });
   const addresses = [...new Set([email, normalized])];
   const exact = addresses.flatMap(address => [checklistKey_(address), checklistActivityKey_(address), inboxKey_(address),
     "messaging.session." + emailDigest_(address), "preferences." + emailDigest_(address), "preferences." + emailDigest_(address) + ".phone"]);
@@ -670,8 +671,7 @@ function platformDeletePrivateData_(store, email) {
   prefixes.push("motivation." + emailDigest_(normalized) + ".tasks.");
   exact.push(...Object.keys(PLATFORM_INVITABLE).map(app => platformRequestKey_(email, app)));
   prefixes.push(inventoryPrefix_(email));
-  prefixes.push(planningPrefix_(normalized), everydayPrefix_(normalized), recipePrefix_(normalized));
-  exact.push(shoppingKey_(normalized));
+  prefixes.push(planningPrefix_(normalized), everydayPrefix_(normalized));
   const records = store.getProperties();
   for (const [key, json] of Object.entries(records)) {
     if (exact.includes(key) || prefixes.some(prefix => key.startsWith(prefix))) store.deleteProperty(key);
