@@ -3,7 +3,7 @@
 // Draws a sample page for the Layout manager, using the same styles and code as the real apps.
 window.showPreview = (() => {
   const titles = { login: "Today", cal: "My calendar", checklist: "My checklist", messaging: "Messaging",
-    schedule: "Find a time together", email: "Email", motivation: "Motivation", inventory: "Home Inventory",
+    schedule: "Find a time together", email: "Email", motivation: "Motivation", inventory: "Home Inventory", focus: "Focus",
     home: "Home & Errands", money: "Money", planning: "Notes & Routines", projects: "Projects" };
   const page = document.getElementById("page");
   const navigation = document.querySelector(".site-links");
