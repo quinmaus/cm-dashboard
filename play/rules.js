@@ -2,35 +2,26 @@
 // Every function takes the room's state and changes it. A returned string is shown to the player as an error.
 import { answers, isWord, markGuess } from "../games-pages/words.js";
 import drawWords from "./draw-words.js";
+import chess from "./chess.js";
+import boards from "./boards.js";
+import { pick, active, finish, finishByScore, nextTurn } from "./turns.js";
 
 export const GAMES = {
   four: { title: "Four in a Row", min: 2, max: 2, turns: true },
   dots: { title: "Dots and Boxes", min: 2, max: 4, turns: true },
   race: { title: "Word Race", min: 2, max: 8 },
-  draw: { title: "Draw and Guess", min: 2, max: 8 }
+  draw: { title: "Draw and Guess", min: 2, max: 8 },
+  chess: { title: "Chess", min: 2, max: 2, turns: true },
+  checkers: { title: "Checkers", min: 2, max: 2, turns: true },
+  reversi: { title: "Reversi", min: 2, max: 2, turns: true },
+  tictactoe: { title: "Tic-Tac-Toe", min: 2, max: 2, turns: true },
+  five: { title: "Five in a Row", min: 2, max: 2, turns: true },
+  sea: { title: "Sea Battle", min: 2, max: 2, turns: true },
+  mancala: { title: "Mancala", min: 2, max: 2, turns: true },
+  dice: { title: "Five Dice", min: 2, max: 6, turns: true },
+  eights: { title: "Crazy Eights", min: 2, max: 6, turns: true },
+  pairs: { title: "Memory Race", min: 2, max: 4, turns: true }
 };
-
-const pick = list => list[crypto.getRandomValues(new Uint32Array(1))[0] % list.length];
-const active = room => room.players.map((player, index) => index).filter(index => !room.players[index].out);
-
-function finish(room, winners) {
-  room.phase = "done";
-  room.until = 0;
-  room.winners = winners;
-  room.counted = false;
-}
-
-// The winners of games with points: whoever still playing has the most, and nobody if that's nothing.
-function finishByScore(room) {
-  const left = active(room);
-  const best = Math.max(0, ...left.map(index => room.players[index].score));
-  finish(room, best ? left.filter(index => room.players[index].score === best) : []);
-}
-
-function nextTurn(room) {
-  const { players, game } = room;
-  do game.turn = (game.turn + 1) % players.length; while (players[game.turn].out);
-}
 
 // Four in a Row: 7 columns by 6 rows, with cell 0 at the top left.
 const four = {
@@ -231,7 +222,9 @@ const draw = {
   }
 };
 
-const rules = { four, dots, race, draw };
+// Each game has start, move and view. Timed games add timer and left. Games with turns can add
+// gone, for what someone leaving had, and turned, for a turn that starts because of it.
+const rules = { four, dots, race, draw, chess, ...boards };
 
 export function start(room, now) {
   const { min } = GAMES[room.kind];
@@ -266,7 +259,11 @@ export function leave(room, player, now) {
   const left = active(room);
   if (left.length < GAMES[room.kind].min) return GAMES[room.kind].turns || left.length === 1 ? finish(room, left) : finishByScore(room);
   if (GAMES[room.kind].turns) {
-    if (room.game.turn === player) nextTurn(room);
+    rules[room.kind].gone?.(room, player);
+    if (room.game.turn === player) {
+      nextTurn(room);
+      rules[room.kind].turned?.(room);
+    }
   } else rules[room.kind].left(room, player, now);
 }
 
