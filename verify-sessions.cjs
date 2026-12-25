@@ -43,7 +43,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Cars.js", "Flashcards.js", "Forms.js", "Focus.js", "Sessions.js"]) {
+for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Projects.js", "Planning.js", "School.js", "Everyday.js", "Recipes.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Cars.js", "Flashcards.js", "Forms.js", "Focus.js", "Countdowns.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 // Stands in for the storage service (storage/worker.js). storage/test.mjs repeats these calls on the real one.
@@ -66,7 +66,7 @@ Object.defineProperty(context, "UrlFetchApp", { configurable: true, set: value =
 } }) });
 const verifier = crypto.randomBytes(32).toString("hex");
 const state = crypto.createHash("sha256").update(verifier).digest("hex");
-const fixtureApps = ["cal", "checklist", "messaging", "schedule", "files", "planning", "money", "spaces", "home", "cars"];
+const fixtureApps = ["cal", "checklist", "messaging", "schedule", "files", "planning", "money", "spaces", "home", "recipes", "cars"];
 function inviteFixture(email) {
   const key = context.platformUserKey_(email);
   const account = JSON.parse(records.get(key) || JSON.stringify({email}));
@@ -555,7 +555,191 @@ assert.equal(cloud.has(context.carPrefix_("gone@example.com") + carId), false);
 assert.ok(![...cloud.keys(), ...records.keys()].some(key => key.includes(carId)));
 assert.ok(ownerSpending().some(item => item.id === fuel.id));
 console.log("Passed: Car care reminders, log, Money link, limits and account isolation.");
+const cookSession = call({ app: "login", token: ownerLogin, action: "app-session", value: { target: "recipes" } });
+const cook = (action, value) => call({ app: "recipes", token: cookSession.token, action, value });
+assert.equal(cook("account").email, "space-owner@example.com");
+const recipe = { id: crypto.randomUUID(), title: "Tomato soup", servings: 4, minutes: 35, tags: ["Soup", "Soup"],
+  ingredients: ["2 cups stock", "6 tomatoes"], steps: "Simmer.", source: "https://example.com/soup", favorite: true };
+const savedRecipe = cook("recipes-save", recipe).recipe;
+assert.deepEqual(savedRecipe.tags, ["Soup"]);
+assert.match(cook("recipes-save", recipe).error, /changed/);
+assert.match(cook("recipes-save", { ...savedRecipe, source: "javascript:alert(1)" }).error, /web address/);
+assert.match(cook("recipes-save", { ...savedRecipe, ingredients: Array(41).fill("Salt") }).error, /40/);
+assert.match(cook("recipes-save", { ...savedRecipe, steps: "x".repeat(4001) }).error, /4000/);
+assert.equal(cook("recipes-save", { ...savedRecipe, steps: "x".repeat(4000) }).recipe.steps.length, 4000);
+const soupMeal = { id: crypto.randomUUID(), type: "meal", title: "Tomato soup", day: today, ingredients: ["2 cups stock"], slot: "lunch", recipeId: recipe.id, servings: 2 };
+assert.equal(cook("everyday-save", soupMeal).item.slot, "lunch");
+assert.ok(cook("recipes-list").meals.every(item => item.type === "meal"));
+// An edit in Home & Errands doesn't know about the slot or the recipe, and keeps both.
+const plannedSoup = home("list").items.find(item => item.id === soupMeal.id);
+const editedSoup = home("save", { id: plannedSoup.id, type: "meal", title: "Soup night", day: today, ingredients: ["Stock"], revision: plannedSoup.revision }).item;
+assert.deepEqual([editedSoup.title, editedSoup.slot, editedSoup.recipeId, editedSoup.servings], ["Soup night", "lunch", recipe.id, 2]);
+assert.deepEqual(cook("everyday-save", { ...soupMeal, id: crypto.randomUUID(), ingredients: [] }).item.ingredients, []);
+assert.match(cook("everyday-save", { ...soupMeal, id: crypto.randomUUID(), slot: "brunch" }).error, /meal of the day/);
+assert.match(cook("everyday-save", { ...errand, id: crypto.randomUUID() }).error, /unavailable/);
+assert.match(cook("everyday-delete", { id: errand.id }).error, /unavailable/);
+assert.match(cook("everyday-list").error, /Invalid Recipes/);
+assert.equal(cook("everyday-groceries", { id: soupMeal.id, entryId: crypto.randomUUID(), spaceId, ingredients: ["Stock"] }).space.id, spaceId);
+const shop = { items: [{ id: crypto.randomUUID(), title: "2 eggs" }, { id: crypto.randomUUID(), title: "Milk" }] };
+assert.equal(cook("shopping-add", shop).shopping.length, 2);
+assert.equal(cook("shopping-add", shop).shopping.length, 2);
+const homeShopping = (action, value) => call({ app: "home", token: homeSession.token, action: "shopping-" + action, value });
+assert.equal(homeShopping("check", { ids: [shop.items[0].id], done: true }).shopping[0].done, true);
+assert.deepEqual(cook("shopping-remove", { ids: [shop.items[0].id] }).shopping.map(item => item.title), ["Milk"]);
+assert.equal(cook("shopping-add", { items: Array.from({ length: 100 }, () => ({ id: crypto.randomUUID(), title: "Salt" })) }).shopping.length, 101);
+assert.match(cook("shopping-add", { items: Array.from({ length: 100 }, () => ({ id: crypto.randomUUID(), title: "Salt" })) }).error, /200 items/);
+cook("shopping-remove", { ids: cook("shopping-list").shopping.slice(1).map(item => item.id) });
+assert.deepEqual(cook("everyday-delete", { id: soupMeal.id }), {});
+assert.ok(!home("list").items.some(item => item.id === soupMeal.id));
+// Recipes and the list are only in the storage service, and the meal plan opens without it.
+assert.ok(![...records.keys()].some(key => /^(recipes|shopping)\./.test(key)));
+storageDown = true;
+const cookOffline = cook("recipes-list");
+assert.match(cookOffline.unavailable, /can’t be reached/);
+assert.deepEqual([cookOffline.recipes, cookOffline.shopping], [[], null]);
+assert.ok(cookOffline.meals.length);
+assert.match(cook("recipes-save", { ...recipe, id: crypto.randomUUID() }).error, /can’t be reached/);
+assert.ok(home("list").items.length);
+storageDown = false;
+assert.equal(cook("recipes-list").recipes.length, 1);
+context.cloudStore_().setProperties({ [context.recipePrefix_("gone@example.com") + "a"]: "{}", [context.shoppingKey_("gone@example.com")]: "[]" });
+const storedBefore = cloud.size;
+context.platformDeletePrivateData_(context.PropertiesService.getScriptProperties(), "Gone@example.com");
+assert.equal(cloud.size, storedBefore - 2);
+const ownRecipes = context.recipePrefix_("space-owner@example.com");
+const manyRecipes = Object.fromEntries(Array.from({ length: 299 }, (_, index) => [ownRecipes + index, "{}"]));
+context.cloudStore_().setProperties(manyRecipes);
+assert.match(cook("recipes-save", { ...recipe, id: crypto.randomUUID() }).error, /300 recipes/);
+context.cloudStore_().update({ remove: Object.keys(manyRecipes) });
+cook("shopping-add", { items: [{ id: crypto.randomUUID(), title: "Bread" }] });
+cook("shopping-check", { ids: cook("shopping-list").shopping.slice(0, 1).map(item => item.id), done: true });
+assert.deepEqual(homeShopping("clear", {}).shopping.map(item => item.title), ["Bread"]);
+const otherCook = call({ app: "recipes", token: call({ app: "login", token: memberLogin, action: "app-session", value: { target: "recipes" } }).token, action: "recipes-list" });
+assert.deepEqual([otherCook.recipes, otherCook.meals, otherCook.shopping], [[], [], []]);
+assert.match(call({ app: "recipes", token: ownerLogin, action: "recipes-list" }).error, /Sign in/);
+context.cloudStore_().update({ removePrefix: [ownRecipes, context.shoppingKey_("space-owner@example.com")] });
+assert.equal(cloud.size, 0);
+console.log("Passed: Recipes & Meals recipes, meals shared with Home & Errands, shopping list and storage limits.");
 console.log("Passed: Phase 4 bill rollover, private money and preferences, savings, shared ingredients, and maintenance history.");
+
+// School: private classes, work and grades, and tasks moved out of Checklist.
+assert.match(call({ app: "login", token: ownerLogin, action: "app-session", value: { target: "school" } }).error, /invite-only/);
+for (const email of ["space-owner@example.com", "school-other@example.com"]) {
+  if (!records.has(context.platformUserKey_(email))) inviteFixture(email);
+  const key = context.platformUserKey_(email);
+  records.set(key, JSON.stringify({ ...JSON.parse(records.get(key)), schoolInvited: true }));
+}
+const schoolSession = call({ app: "login", token: ownerLogin, action: "app-session", value: { target: "school" } }).token;
+const schoolOther = signIn("school-other@example.com", "school", false).token;
+const school = (action, value, token = schoolSession) => call({ app: "school", token, action: "school-" + action, value });
+const biology = { classId: crypto.randomUUID(), name: "Biology", teacher: "Dr. Lee", color: "green", days: [3, 1], start: "09:00", end: "09:50", weights: { homework: 30, test: 70 } };
+const savedClass = school("class-save", biology).classes[0];
+assert.deepEqual(savedClass.days, [1, 3]);
+assert.equal(school("class-save", biology).classes[0].revision, savedClass.revision);
+assert.match(school("class-save", { ...biology, revision: "old" }).error, /changed/);
+for (const bad of [{ color: "url(x)" }, { days: [7] }, { end: "08:00" }, { weights: { test: 101 } }, { name: "" }]) {
+  assert.ok(school("class-save", { ...biology, classId: crypto.randomUUID(), ...bad }).error, JSON.stringify(bad));
+}
+const homework = { id: "aaaaaaaaaa", kind: "homework", title: "Lab report", due: today, done: false, score: null, points: 20, notes: "Bring gloves" };
+const work = (list, extra) => school("work-save", { classId: biology.classId, work: list, ...extra });
+assert.deepEqual(work([homework]).classes[0].work, [homework]);
+assert.equal(work([homework]).classes[0].work.length, 1);
+for (const bad of [{ id: "A" }, { kind: "x" }, { due: "2027-02-30" }, { score: 5, points: null }, { score: -1 }, { title: "" }]) {
+  assert.ok(work([{ ...homework, id: "bbbbbbbbbb", ...bad }]).error, JSON.stringify(bad));
+}
+assert.deepEqual(school("list", undefined, schoolOther).classes, []);
+assert.match(school("work-done", { classId: biology.classId, id: homework.id, done: true }, schoolOther).error, /unavailable/);
+const schoolHub = (action, value) => call({ app: "login", token: ownerLogin, action, value });
+assert.deepEqual(schoolHub("school-due", { to: today }).work.map(item => item.title), ["Lab report"]);
+assert.deepEqual(schoolHub("calendar-list", { from: today, to: today }).school.map(item => item.className), ["Biology"]);
+assert.equal(schoolHub("spaces-search", { query: "gloves" }).items[0].classId, biology.classId);
+assert.equal(schoolHub("school-work-done", { classId: biology.classId, id: homework.id, done: true }).classes[0].work[0].done, true);
+assert.deepEqual(schoolHub("school-due", { to: today }).work, []);
+assert.ok(schoolHub("school-class-delete", { classId: biology.classId, revision: savedClass.revision }).error);
+const history = { ...biology, classId: crypto.randomUUID(), name: "History", weights: {} };
+school("class-save", history);
+const movedWork = school("work-save", { classId: history.classId, fromClass: biology.classId, work: [homework] }).classes;
+assert.deepEqual(movedWork.map(item => item.work.length), [1, 0]);
+const readTask = { id: crypto.randomUUID(), title: "Read chapter 4", due: today };
+const keepTask = { id: crypto.randomUUID(), title: "Buy milk" };
+for (const task of [readTask, keepTask]) assert.equal(schoolHub("add", task).error, undefined);
+assert.ok(school("tasks").tasks.some(task => task.id === readTask.id && task.due === today));
+const imported = school("import", { classId: history.classId, kind: "reading", tasks: [readTask.id] }).classes[0].work;
+assert.deepEqual(imported.map(item => [item.kind, item.title, item.due]).at(-1), ["reading", "Read chapter 4", today]);
+const left = schoolHub("list").tasks.map(task => task.id);
+assert.ok(left.includes(keepTask.id) && !left.includes(readTask.id));
+assert.match(school("import", { classId: history.classId, kind: "reading", tasks: [readTask.id] }).error, /no longer/);
+assert.equal(school("work-delete", { classId: history.classId, id: homework.id }).classes[0].work.length, 1);
+const code = number => String(number).padStart(10, "0");
+const reading = (start, title = "Chapter") => Array.from({ length: 60 }, (item, index) => ({ id: code(start + index), kind: "reading", title: title + " " + index, due: today }));
+let filled;
+const big = crypto.randomUUID();
+school("class-save", { ...history, classId: big, name: "Big" });
+for (filled = 0; !filled || filled < 60; filled += 1) {
+  const reply = school("work-save", { classId: big, work: reading(filled * 60, "x".repeat(150)) });
+  if (reply.error) { assert.match(reply.error, /class is full/); break; }
+}
+assert.ok(filled > 4 && filled < 10);
+assert.equal(school("list").classes.find(item => item.id === big).work.length, filled * 60);
+const bigKey = context.schoolPrefix_("space-owner@example.com") + big;
+const copies = Array.from({ length: 6 }, () => crypto.randomUUID());
+context.cloudStore_().setProperties(Object.fromEntries(copies.map(id => [bigKey.replace(big, id), JSON.stringify({ ...JSON.parse(cloud.get(bigKey)), id })])));
+assert.match(school("class-save", { ...history, classId: crypto.randomUUID() }).error, /School is full/);
+for (const id of [big, ...copies]) assert.equal(school("class-delete", { classId: id, revision: school("list").classes.find(item => item.id === id).revision }).deleted, id);
+// School's records are only in the storage service, under keys it accepts even with Google's = padding.
+assert.ok(![...records.keys()].some(key => key.startsWith("school.")));
+assert.ok([...cloud.keys()].every(key => /^[\w.@-]{1,300}$/.test(key)));
+// Other apps keep working when the storage service is down, and use their copy while they have one.
+const forget = () => context.schoolForget_("space-owner@example.com");
+assert.equal(schoolHub("calendar-list", { from: today, to: today }).school.length, 1);
+storageDown = true;
+assert.equal(schoolHub("calendar-list", { from: today, to: today }).school.length, 1);
+forget();
+assert.equal(schoolHub("calendar-list", { from: today, to: today }).school, null);
+assert.equal(context.schoolClasses_(null, "space-owner@example.com").length, 0);
+assert.ok(schoolHub("spaces-search", { query: "Buy milk" }).items.length);
+assert.match(schoolHub("school-due", { to: today }).error, /can’t be reached/);
+const retryTask = { id: crypto.randomUUID(), title: "Read chapter 5", due: today };
+schoolHub("add", retryTask);
+assert.match(school("import", { classId: history.classId, kind: "reading", tasks: [retryTask.id] }).error, /can’t be reached/);
+assert.ok(schoolHub("list").tasks.some(task => task.id === retryTask.id));
+storageDown = false;
+// Moving the same task again after an interruption doesn't add it twice.
+const checklistKey = context.checklistKey_("space-owner@example.com"), checklistBefore = records.get(checklistKey);
+for (let count = 0; count < 2; count++) {
+  records.set(checklistKey, checklistBefore);
+  assert.equal(school("import", { classId: history.classId, kind: "reading", tasks: [retryTask.id] }).classes[0].work.length, 2);
+}
+// Finished classes stay in School but leave every other app.
+const historyNow = school("list").classes.find(item => item.id === history.classId);
+assert.deepEqual(school("class-save", { ...history, revision: historyNow.revision, archived: true }).error, undefined);
+assert.ok(!schoolHub("school-due", { to: today }).work.some(item => item.classId === history.classId));
+assert.ok(!context.schoolClasses_(null, "space-owner@example.com").some(item => item.id === history.classId));
+assert.ok(context.schoolClasses_(null, "space-owner@example.com").some(item => item.title === "Biology"));
+school("class-save", { ...biology, classId: crypto.randomUUID() }, schoolOther);
+assert.ok([...cloud.keys()].some(key => key.startsWith("school.") && !key.startsWith(context.schoolPrefix_("space-owner@example.com"))));
+assert.equal(school("list").classes.length, 2);
+context.platformDeletePrivateData_(properties(records), "school-other@example.com");
+assert.deepEqual([...cloud.keys()].filter(key => !key.startsWith(context.schoolPrefix_("space-owner@example.com"))), []);
+for (const item of school("list").classes) assert.equal(school("class-delete", { classId: item.id, revision: item.revision }).deleted, item.id);
+assert.match(school("everyday-list").error, /Unknown School|Choose a class|Invalid School/);
+assert.match(call({ app: "school", token: schoolSession, action: "everyday-list" }).error, /Invalid School/);
+vm.runInThisContext(fs.readFileSync("school-pages/school-logic.js", "utf8"));
+const same = (actual, expected) => assert.deepEqual(JSON.parse(JSON.stringify(actual)), expected);
+same(cmSchool.parse("Jan 12  Chapter 1\n1/19 - Chapters 2–3\nChapter 4 (pp. 3–9), due Friday, January 22nd\n2027-02-01: Essay\n\nFeb 30 Oops\nNo date\n• Mon 12/28 Review", "2026-12-25"), [
+  { title: "Chapter 1", due: "2027-01-12" }, { title: "Chapters 2–3", due: "2027-01-19" }, { title: "Chapter 4 (pp. 3–9)", due: "2027-01-22" },
+  { title: "Essay", due: "2027-02-01" }, { title: "Feb 30 Oops", due: "" }, { title: "No date", due: "" }, { title: "Review", due: "2026-12-28" }]);
+same(cmSchool.parse("January 5\nChapter 1\nChapter 2\nJan 7\nChapter 3", "2027-01-20").map(item => item.due), ["2027-01-05", "2027-01-05", "2027-01-07"]);
+same(cmSchool.parse("Dec 20 Late work\nMarch 3 Next", "2027-01-05").map(item => item.due), ["2026-12-20", "2027-03-03"]);
+same(cmSchool.spread({ label: "Chapter", from: 1, to: 5, size: 2, start: "2027-01-05", days: [1, 3] }),
+  [{ title: "Chapters 1–2", due: "2027-01-06" }, { title: "Chapters 3–4", due: "2027-01-11" }, { title: "Chapter 5", due: "2027-01-13" }]);
+const graded = [{ kind: "homework", score: 9, points: 10 }, { kind: "homework", score: 8, points: 10 }, { kind: "test", score: 35, points: 50 }, { kind: "test", score: null, points: 50 }];
+assert.equal(Math.round(cmSchool.grade({ work: graded, weights: {} }).percent * 100), 7429);
+assert.equal(Math.round(cmSchool.grade({ work: graded, weights: { homework: 50, test: 50 } }).percent * 100), 7750);
+assert.equal(cmSchool.grade({ work: [], weights: {} }).percent, null);
+assert.equal(cmSchool.letter(92.96), "A");
+assert.equal(cmSchool.letter(59.9), "F");
+console.log("Passed: School classes, work, limits, grades, pasted reading schedules, and tasks moved from Checklist.");
 
 const fileGrant = token => call({ app: "login", token, action: "files-grant" });
 assert.match(fileGrant(ownerLogin).error, /configured/);
@@ -898,7 +1082,7 @@ for (const app of ["cal","checklist","messaging","schedule","email","motivation"
 for (const action of ["planning-list","everyday-list","spaces-list","files-grant","list"]) {
   assert.match(uninvitedAction(action).error, /invite-only/);
 }
-assert.equal(uninvitedAction("invite-request-list").requests.length, 20);
+assert.equal(uninvitedAction("invite-request-list").requests.length, vm.runInContext("Object.keys(PLATFORM_INVITABLE).length", context));
 assert.deepEqual(uninvitedAction("invite-request-create", {app:"cal"}), {status:"pending"});
 assert.deepEqual(admin("invite-request", {email:uninvitedEmail,app:"cal",decision:"approve"}), {});
 assert.equal(uninvitedAction("theme-get").appAccess.cal,true);
@@ -933,6 +1117,20 @@ assert.equal(capacity("list").tasks.length,50);
 assert.equal(capacity("list").goals.daily,15);
 assert.match(capacity("create",{id:crypto.randomUUID(),title:"One too many",points:2}).error,/50 tasks/);
 assert.equal(capacity("remove",{id:legacyTask.id}).tasks.length,49);
+// The storage service holds bulkier records. Only this backend's own key is confirmed.
+const cloudStore = context.cloudStore_();
+cloudStore.setProperties({ "test.one.a": "1", "test.one.b": "2", "test.two.a": "3" });
+assert.equal(cloudStore.getProperty("test.one.a"), "1");
+assert.equal(cloudStore.getProperty("test.none"), null);
+assert.deepEqual({ ...cloudStore.getProperties("test.one.", "test.two.") }, { "test.one.a": "1", "test.one.b": "2", "test.two.a": "3" });
+cloudStore.update({ removePrefix: ["test.one."], remove: ["test.two.a"], set: { "test.one.c": "4" } });
+assert.deepEqual({ ...cloudStore.getProperties("test.") }, { "test.one.c": "4" });
+cloudStore.deleteProperty("test.one.c");
+assert.equal(cloud.size, 0);
+storageDown = true;
+assert.throws(() => cloudStore.getProperties("test."), /can’t be reached/);
+storageDown = false;
+console.log("Passed: the storage service calls and outages.");
 const cardsEmail = "flashcards-user@example.com";
 assert.match(signIn(cardsEmail,"flashcards",false).error,/invite-only/);
 admin("invites",{email:cardsEmail,flashcardsInvited:true});
@@ -1059,6 +1257,40 @@ for (const app of ["document", "spreadsheet", "presentation"]) {
   admin("invites", {email:shareUser, [app + "Invited"]:false});
   assert.match(share("late@example.com").error, /invite-only/);
 }
+// Citations is invite-only, uses Drive, and never shares files.
+const citer = "citations-user@example.com";
+const citerHub = signIn(citer,"login",false).token;
+const citations = () => call({app:"login",token:citerHub,action:"app-session",value:{target:"citations"}});
+assert.match(citations().error,/invite-only/);
+assert.deepEqual(admin("invites",{email:citer,citationsInvited:true}),{});
+const citerToken = citations().token;
+assert.equal(call({app:"citations",token:citerToken,action:"account"}).email,citer);
+assert.match(call({app:"citations",token:citerToken,action:"share-invite",value:{emails:["x@example.com"]}}).error,/Invalid Citations/);
+assert.match(call({app:"document",token:citerToken,action:"account"}).error,/Sign in/);
+admin("invites",{email:citer,citationsInvited:false});
+assert.match(call({app:"citations",token:citerToken,action:"account"}).error,/invite-only/);
+// PDF tools is invite-only too, uses Drive, and never shares files.
+const pdfUser = "pdf-user@example.com";
+const pdfHub = signIn(pdfUser,"login",false).token;
+const pdfTools = () => call({app:"login",token:pdfHub,action:"app-session",value:{target:"pdf"}});
+assert.match(pdfTools().error,/invite-only/);
+assert.deepEqual(admin("invites",{email:pdfUser,pdfInvited:true}),{});
+const pdfToken = pdfTools().token;
+assert.equal(call({app:"pdf",token:pdfToken,action:"account"}).email,pdfUser);
+assert.match(call({app:"pdf",token:pdfToken,action:"share-invite",value:{emails:["x@example.com"]}}).error,/Invalid Pdf/);
+admin("invites",{email:pdfUser,pdfInvited:false});
+assert.match(call({app:"pdf",token:pdfToken,action:"account"}).error,/invite-only/);
+// Video works the same way.
+const videoUser = "video-user@example.com";
+const videoHub = signIn(videoUser,"login",false).token;
+const videoApp = () => call({app:"login",token:videoHub,action:"app-session",value:{target:"video"}});
+assert.match(videoApp().error,/invite-only/);
+assert.deepEqual(admin("invites",{email:videoUser,videoInvited:true}),{});
+const videoToken = videoApp().token;
+assert.equal(call({app:"video",token:videoToken,action:"account"}).email,videoUser);
+assert.match(call({app:"video",token:videoToken,action:"share-invite",value:{emails:["x@example.com"]}}).error,/Invalid Video/);
+admin("invites",{email:videoUser,videoInvited:false});
+assert.match(call({app:"video",token:videoToken,action:"account"}).error,/invite-only/);
 const asker = "asked-first@example.com";
 const askerToken = signIn(asker,"login",false).token;
 const ask = app => call({app:"login",token:askerToken,action:"invite-request-create",value:{app}});
@@ -1087,12 +1319,12 @@ assert.match(signIn(decliner,"cal",false).error,/invite-only/);
 // Links work for people whose email was never added.
 let liveStatus = 204, liveChecks = 0;
 context.UrlFetchApp = { fetch(url) {
-  assert.match(url, /^https:\/\/live\.charlesmaus\.com\/(document|spreadsheet|presentation)\/[a-f0-9-]{36}$/);
+  assert.match(url, /^https:\/\/(live\.charlesmaus\.com\/(document|spreadsheet|presentation)|play\.charlesmaus\.com\/room)\/[a-f0-9-]{36}$/);
   liveChecks++;
   return { getResponseCode: () => liveStatus };
 } };
 const live = crypto.randomUUID();
-for (const target of ["document", "spreadsheet", "presentation"]) {
+for (const target of ["document", "spreadsheet", "presentation", "games"]) {
   const visitor = "link-" + target + "@example.com";
   const token = signIn(visitor,"login",false).token;
   const open = value => call({app:"login",token,action:"share-link",value:{target,live,...value}});
@@ -1112,6 +1344,23 @@ for (const target of ["document", "spreadsheet", "presentation"]) {
   admin("invites", {email:visitor,[target + "Invited"]:false});
   assert.match(open().error, /invite-only/);
 }
+// Games can post an invitation to the person's own Group Spaces, and nothing else.
+const gamer = "games-user@example.com";
+admin("invites", {email:gamer,gamesInvited:true,spacesInvited:true});
+const gamerToken = signIn(gamer,"games",false).token;
+const games = (action, value) => call({app:"games",token:gamerToken,action,value});
+assert.equal(games("account").email, gamer);
+const gameSpace = crypto.randomUUID();
+assert.equal(call({app:"login",token:signIn(gamer,"login",false).token,action:"spaces-create",value:{id:gameSpace,title:"Game night"}}).title, "Game night");
+assert.deepEqual(games("spaces-list").spaces, [{id:gameSpace,title:"Game night"}]);
+const gameLink = "Come play with me: https://games.charlesmaus.com/?live=" + live;
+assert.equal(games("spaces-message",{id:gameSpace,messageId:crypto.randomUUID(),body:gameLink}).messages[0].body, gameLink);
+assert.match(games("spaces-remove-member",{id:gameSpace,email:"x@example.com"}).error, /Invalid Games/);
+assert.match(games("list").error, /Invalid Games/);
+admin("invites", {email:gamer,spacesInvited:false});
+assert.match(games("spaces-list").error, /invite-only/);
+admin("invites", {email:gamer,gamesInvited:false});
+assert.match(games("account").error, /invite-only/);
 const linkInvite = cal("calendar-invite-add",{eventId:hostEvent.id,email:"link-owner@example.com"},calHost).invites.find(invite=>invite.email==="link-owner@example.com");
 const openCalendarLink = (email, invite) => call({app:"cal",token:context.issueTicket_(email,"cal",state),action:"exchange",verifier,value:{invite}});
 assert.match(openCalendarLink("link-guest@example.com", crypto.randomUUID()).error, /invite-only/);
@@ -1197,6 +1446,110 @@ const retryRequest = review("list").invitationRequests.find(request=>request.ema
 assert.equal(retryRequest.previouslyRejected,true);
 assert.equal(retryRequest.note,"New reason");
 
+// Projects
+{
+  inviteFixture("board-owner@example.com");
+  inviteFixture("board-member@example.com");
+  const boardUser = email => {
+    const token = signIn(email, "login", false).token;
+    const session = call({ app: "login", token, action: "app-session", value: { target: "projects" } });
+    return { token, session, error: session.error, spaces: (action, value) => call({ app: "login", token, action: "spaces-" + action, value }),
+      projects: (action, value) => call({ app: "projects", token: session.token, action: "projects-" + action, value }) };
+  };
+  assert.match(boardUser("board-owner@example.com").error, /invite-only/);
+  admin("invites", { email: "board-owner@example.com", projectsInvited: true });
+  const boardOwner = boardUser("board-owner@example.com");
+  const columns = ["To do", "Doing", "Done"].map(title => ({ id: crypto.randomUUID(), title }));
+  const boardId = crypto.randomUUID();
+  const newBoard = { id: boardId, title: "Garden", columns };
+  let board = boardOwner.projects("board-save", newBoard);
+  assert.equal(board.space, null);
+  assert.equal(boardOwner.projects("board-save", newBoard).revision, board.revision);
+  const cardAction = (action, value, user = boardOwner) => user.projects("card-" + action, { id: boardId, ...value });
+  const newCard = title => ({ cardId: crypto.randomUUID(), title, details: "", column: columns[0].id });
+  const [seeds, soil, water] = ["Buy seeds", "Order soil", "Water beds"].map(newCard);
+  for (const card of [seeds, soil, water]) board = cardAction("save", card);
+  const order = column => board.cards.filter(card => card.column === columns[column].id).map(card => card.title);
+  assert.deepEqual(order(0), ["Buy seeds", "Order soil", "Water beds"]);
+  board = cardAction("move", { cardId: water.cardId, column: columns[0].id, before: soil.cardId });
+  assert.deepEqual(order(0), ["Buy seeds", "Water beds", "Order soil"]);
+  board = cardAction("move", { cardId: soil.cardId, column: columns[0].id, before: seeds.cardId });
+  assert.deepEqual(order(0), ["Order soil", "Buy seeds", "Water beds"]);
+  board = cardAction("move", { cardId: seeds.cardId, column: columns[2].id });
+  assert.deepEqual(order(2), ["Buy seeds"]);
+  const savedSoil = board.cards.find(card => card.id === soil.cardId);
+  const checked = { ...soil, revision: savedSoil.revision, details: "x".repeat(1000), due: "2020-01-01", checks: [{ title: "Measure", done: true }] };
+  assert.equal(cardAction("save", checked).error, undefined);
+  assert.match(cardAction("save", checked).error, /changed this card/);
+  for (const bad of [{ title: "" }, { due: "soon" }, { assignee: "board-member@example.com" }, { column: crypto.randomUUID() }, { details: "x".repeat(2001) },
+    { checks: Array(16).fill({ title: "a" }) }]) assert.ok(cardAction("save", { ...newCard("Bad"), ...bad }).error, JSON.stringify(bad));
+  assert.deepEqual(boardOwner.projects("list").boards, [{ id: boardId, title: "Garden", space: null, total: 3, open: 2, late: 1 }]);
+  assert.match(boardOwner.projects("board-save", { ...newBoard, revision: board.revision, columns: columns.slice(1) }).error, /cards in To do/);
+  assert.match(boardUser("board-member@example.com").error, /invite-only/);
+  const boardSpace = crypto.randomUUID();
+  boardOwner.spaces("create", { id: boardSpace, title: "Gardeners" });
+  boardOwner.spaces("invite", { id: boardSpace, email: "board-member@example.com" });
+  const joining = boardUser("board-member@example.com");
+  board = boardOwner.projects("board-save", { ...newBoard, revision: board.revision, space: boardSpace });
+  assert.equal(board.space.title, "Gardeners");
+  assert.match(boardUser("board-member@example.com").error, /invite-only/);
+  joining.spaces("respond", { id: boardSpace, accept: true });
+  const boardMember = boardUser("board-member@example.com");
+  assert.equal(boardMember.error, undefined);
+  assert.equal(boardMember.projects("get", { id: boardId }).manage, false);
+  assert.match(boardMember.projects("board-delete", { id: boardId }).error, /creator/);
+  assert.match(boardMember.projects("board-save", { ...newBoard, revision: board.revision, space: boardSpace }).error, /creator/);
+  const shared = { ...newCard("Build trellis"), assignee: "board-member@example.com" };
+  assert.equal(cardAction("save", shared, boardMember).cards.length, 4);
+  assert.equal(boardMember.spaces("list").cards[0].title, "Build trellis");
+  assert.deepEqual(boardMember.spaces("get", { id: boardSpace }).projects, [{ id: boardId, title: "Garden" }]);
+  assert.deepEqual(boardMember.spaces("search", { query: "trellis" }).items.map(item => [item.type, item.projectId]), [["Card", boardId]]);
+  assert.equal(boardMember.spaces("search", { query: "trellis", scope: "personal" }).items.length, 0);
+  assert.equal(boardMember.spaces("search", { query: "buy seeds", status: "completed" }).items.length, 1);
+  boardOwner.spaces("remove-member", { id: boardSpace, email: "board-member@example.com" });
+  assert.match(boardMember.projects("get", { id: boardId }).error, /unavailable/);
+  assert.match(cardAction("delete", { cardId: shared.cardId }, boardMember).error, /unavailable/);
+  assert.deepEqual(boardMember.projects("list").boards, []);
+  assert.deepEqual(boardMember.spaces("search", { query: "trellis" }).items, []);
+  assert.equal(boardOwner.projects("get", { id: boardId }).cards.find(card => card.id === shared.cardId).assignee, "");
+  // Reading again uses the cached cards, and a change made by anyone is seen at once.
+  const calls = storageCalls.length;
+  assert.equal(boardOwner.projects("get", { id: boardId }).cards.length, 4);
+  assert.equal(storageCalls.length, calls);
+  // Without the storage service, Projects explains itself, and Today, Search and Group Spaces still work.
+  cache.clear();
+  storageDown = true;
+  assert.match(boardOwner.projects("get", { id: boardId }).error, /can’t be reached/);
+  assert.match(cardAction("save", newCard("Lost")).error, /can’t be reached/);
+  assert.match(boardOwner.projects("board-delete", { id: boardId }).error, /can’t be reached/);
+  assert.deepEqual(boardOwner.spaces("list").cards, []);
+  assert.deepEqual(boardOwner.spaces("search", { query: "trellis" }).items, []);
+  assert.equal(boardOwner.spaces("get", { id: boardSpace }).projects.length, 1);
+  storageDown = false;
+  assert.equal(boardOwner.projects("get", { id: boardId }).cards.length, 4);
+  let full;
+  for (let count = 0; count < 60 && !full; count++) full = cardAction("save", { ...newCard("Long"), details: "x".repeat(2000) }).error;
+  assert.match(full, /is full/);
+  assert.equal(cardAction("move", { cardId: water.cardId, column: columns[1].id }).error, undefined);
+  const trimmed = boardOwner.projects("get", { id: boardId }).cards.find(card => card.details?.length === 2000);
+  assert.equal(cardAction("save", { ...trimmed, id: boardId, cardId: trimmed.id, details: "Short" }).error, undefined);
+  assert.equal(cardAction("delete", { cardId: trimmed.id }).cards.some(card => card.id === trimmed.id), false);
+  // Accented letters take two bytes each.
+  records.set("test.filler", "é".repeat(200000));
+  assert.match(boardOwner.projects("board-save", { id: crypto.randomUUID(), title: "Too much", columns }).error, /almost out of space/);
+  records.delete("test.filler");
+  assert.match(call({ app: "projects", token: boardOwner.session.token, action: "planning-list" }).error, /Invalid Projects/);
+  const privateBoard = { id: crypto.randomUUID(), title: "Private", columns: columns.slice(0, 2) };
+  assert.deepEqual(boardOwner.projects("board-delete", { id: boardId }), {});
+  assert.equal(records.has("project." + boardId), false);
+  assert.equal([...cloud.keys()].some(key => key.startsWith("projects.")), false);
+  assert.equal(boardOwner.projects("board-save", privateBoard).error, undefined);
+  assert.equal(cardAction("save", { ...newCard("Private card"), id: privateBoard.id }).cards.length, 1);
+  admin("delete", { email: "board-owner@example.com", confirm: "board-owner@example.com" });
+  assert.equal([...records.keys(), ...cloud.keys()].some(key => /^projects?\./.test(key)), false);
+  console.log("Passed: private and shared projects, card order, automatic access, search, limits and removal.");
+}
+
 // Layout manager
 assert.deepEqual(call({app:"cal",action:"layout-get"}).layout,{});
 assert.match(call({app:"login",token:noteToken,action:"platform-admin-layout"}).error,/Only Level 4 and layout/);
@@ -1219,9 +1572,14 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","cars","focus","home","money","planning","flashcards","document","spreadsheet","presentation"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","cars","focus","home","money","planning","flashcards","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
-assert.equal(admin("layout-save",{layout:fullDesign}).error,undefined);
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","video","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","video","diagrams","citations"].map(id=>[id,everyApp]))};
+fullDesign.menu.brand = '"A": "light":';
+assert.deepEqual(admin("layout-save",{layout:fullDesign}).layout,fullDesign);
+// Only a design too long for one property is stored with short setting names.
+assert.ok(records.get("platform.layout").length<=8800&&!records.get("platform.layout").includes('"accent":'));
+const roomy = {...fullDesign,menu:{...fullDesign.menu,names:{...fullDesign.menu.names}},apps:Object.fromEntries(Object.entries(fullDesign.apps).map(([id,app])=>[id,{...app,notice:"x".repeat(200)}]))};
+assert.match(admin("layout-save",{layout:roomy}).error,/too many separate settings/);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
 // Phones have their own design, and each one can be as long as a single design used to be.
 assert.deepEqual(admin("layout-save",{layout:{...fullDesign,phone:fullDesign}}).layout.phone,admin("layout").layout.phone);
@@ -1232,6 +1590,17 @@ assert.deepEqual(admin("layout-undo").layout,{menu:{mark:"A"},phone:{}});
 const more = {menu:{more:["money","today"],names:{more:"Other apps"}}};
 assert.deepEqual(admin("layout-save",{layout:more}).layout,more);
 for (const bad of [["add"],["files"],["money","money"],"money"]) assert.ok(admin("layout-save",{layout:{menu:{more:bad}}}).error,JSON.stringify(bad));
+// An empty Suite list is kept, because without one the apps use the original Suite.
+for (const suite of [["document","money"],[]]) assert.deepEqual(admin("layout-save",{layout:{menu:{suite,names:{suite:"Office"}}}}).layout,{menu:{suite,names:{suite:"Office"}}});
+for (const bad of [["add"],["files"],["money","money"],"money"]) assert.ok(admin("layout-save",{layout:{menu:{suite:bad}}}).error,JSON.stringify(bad));
+const ownSections = {menu:{order:["s1","money","today","more","cal"],sections:[{id:"s1",name:"School",items:["money"]},{id:"more",name:"More",items:[]}]}};
+assert.deepEqual(admin("layout-save",{layout:ownSections}).layout,ownSections);
+assert.deepEqual(admin("layout-save",{layout:{menu:{sections:[]}}}).layout,{menu:{sections:[]}});
+const section = {id:"s1",name:"School",items:["money"]};
+for (const bad of [{},[null],[{...section,id:"cal"}],[{...section,name:" "}],[{...section,name:"x".repeat(31)}],[{...section,items:["add"]}],[{id:"s1",name:"A"}],
+  [section,{...section,items:[]}],[section,{...section,id:"s2"}],Array.from({length:13},(_,index)=>({id:"s"+index,name:"A",items:[]}))]) {
+  assert.ok(admin("layout-save",{layout:{menu:{sections:bad}}}).error,JSON.stringify(bad));
+}
 for (const phone of [null,[],{css:"x"},{phone:{}}]) assert.ok(admin("layout-save",{layout:{phone}}).error,JSON.stringify(phone));
 assert.deepEqual(admin("layout-save",{layout:{}}),{layout:{},canUndo:true});
 assert.ok(admin("audit").entries.some(entry=>entry.action==="Published a new design"));
@@ -1367,6 +1736,45 @@ admin("delete",{email:announcedEmail,confirm:announcedEmail});
 assert.equal(seenKeys().length,0);
 assert.ok(admin("audit").entries.some(entry=>entry.action==="Turned off an announcement"));
 console.log("Passed: announcements, banners until turned off, and popups until acknowledged on any app.");
+// Suggestions: sent from any app by anyone signed in, and sorted in Administration.
+{
+  const before = new Map(records);
+  const sender = "suggester@example.com";
+  const token = signIn(sender, "cal").token;
+  const homeToken = signIn("uninvited@example.com", "login", false).token;
+  const send = (value, app = "cal", as = token, phone) => call({ app, token: as, action: "suggestion-send", value, phone });
+  const idea = { kind: "idea", app: "cal", text: " Show moons\r\non dates " };
+  assert.match(send(idea, "cal", null).error, /Sign in/);
+  for (const bad of [undefined, {}, { ...idea, kind: "x" }, { ...idea, app: "x" }, { ...idea, text: " " }, { ...idea, text: "x".repeat(501) }]) {
+    assert.ok(send(bad).error, JSON.stringify(bad));
+  }
+  assert.deepEqual(send(idea), {});
+  assert.deepEqual(send({ kind: "problem", app: "other", text: "It broke" }, "login", homeToken, true), {});
+  const listed = () => admin("list").suggestions;
+  const first = listed().find(item => item.email === sender), second = listed().find(item => item !== first && item.email !== sender);
+  assert.equal(listed().length, 2);
+  assert.deepEqual([first.text, first.status, first.phone, second.kind, second.app, second.phone], ["Show moons\non dates", "new", undefined, "problem", "other", true]);
+  assert.deepEqual(admin("suggestion-status", { id: first.id, status: "planned" }), {});
+  assert.equal(listed().find(({ id }) => id === first.id).status, "planned");
+  assert.ok(admin("suggestion-status", { id: first.id, status: "x" }).error);
+  for (const id of [undefined, "x"]) assert.match(admin("suggestion-status", { id, status: "done" }).error, /already been deleted/);
+  assert.deepEqual(admin("suggestion-delete", { id: second.id }), {});
+  assert.deepEqual(listed().map(({ id }) => id), [first.id]);
+  for (let count = 0; count < 10; count++) assert.deepEqual(send(idea), {});
+  assert.match(send(idea).error, /waiting to be read/);
+  // A full box makes room by dropping the oldest finished one, and never one that's still open.
+  for (let count = listed().length; count < 100; count++) context.suggestionSend_("person" + count + "@example.com", idea);
+  assert.match(send(idea, "login", homeToken).error, /full/);
+  admin("suggestion-status", { id: first.id, status: "done" });
+  assert.deepEqual(send(idea, "login", homeToken), {});
+  assert.equal(listed().length, 100);
+  assert.ok(!listed().some(({ id }) => id === first.id));
+  admin("delete", { email: sender, confirm: sender });
+  assert.ok(!listed().some(({ email }) => email === sender));
+  records.clear();
+  for (const [key, value] of before) records.set(key, value);
+}
+console.log("Passed: suggestions from any app, sorting, limits and deletion.");
 // What each level can do, as Quin set it on 2026-12-24. Columns: Levels 1 to 4, Invitation reviewer,
 // Layout manager, App administrator (for Money only).
 {
@@ -1378,6 +1786,7 @@ console.log("Passed: announcements, banners until turned off, and popups until a
   const live = kind => admin("list").announcements.find(item => item.kind === kind).id;
   const request = status => records.set(context.platformRequestKey_(target, "money"), JSON.stringify({ email: target, app: "money", note: "", at: new Date().toISOString(), status, previouslyRejected: status === "declined" }));
   const role = (email, value) => assert.deepEqual(admin("role", { email, ...value }), {});
+  const suggest = () => { if (!admin("list").suggestions.length) context.suggestionSend_(target, { kind: "idea", app: "cal", text: "Hi" }); };
   const permissions = [
     ["see accounts", "YYYYNNN", as => Boolean(as("list").accounts)],
     ["restrict apps", "YYYYNNN", as => ok(as("access", access({ apps: ["cal"] })))],
@@ -1416,6 +1825,9 @@ console.log("Passed: announcements, banners until turned off, and popups until a
     ["change Level 1 to 2", "NNNYNNN", as => ok(as("role", { email: target, level: 2 })), () => role(target, { level: 1 })],
     ...[3, 4].map(level => ["give " + level, "NNNNNNN", as => ok(as("role", { email: target, level }))]),
     ...[3, 4].map(level => ["remove " + level, "NNNNNNN", as => ok(as("role", { email: senior, level: 0 })), () => role(senior, { level })]),
+    ["see suggestions", "NNNYNNN", as => Boolean(as("list").suggestions)],
+    ["sort a suggestion", "NNNYNNN", as => ok(as("suggestion-status", { id: admin("list").suggestions[0].id, status: "done" })), suggest],
+    ["delete a suggestion", "NNNYNNN", as => ok(as("suggestion-delete", { id: admin("list").suggestions[0].id })), suggest],
     ["see the log", "NNNYNNN", as => ok(as("audit"))],
     ["see exported logs", "NNNYNNN", as => ok(as("audit-exports"))]
   ];
@@ -1448,6 +1860,113 @@ for (const folder of fs.readdirSync(".").filter(name => fs.existsSync(name + "/a
     assert.equal(fs.readFileSync(folder + "/" + file, "utf8"), fs.readFileSync("docs/" + file, "utf8"), "Copy docs/" + file + " to " + folder);
   }
 }
+assert.equal(fs.readFileSync("diagrams-pages/google-drive.js", "utf8"), fs.readFileSync("auth/google-drive.js", "utf8"), "Copy auth/google-drive.js to diagrams-pages");
+assert.equal(fs.readFileSync("pdf-pages/google-drive.js", "utf8"), fs.readFileSync("auth/google-drive.js", "utf8"), "Copy auth/google-drive.js to pdf-pages");
+assert.equal(fs.readFileSync("countdowns-pages/countdown-dates.js", "utf8"), fs.readFileSync("docs/countdown-dates.js", "utf8"), "Copy docs/countdown-dates.js to countdowns-pages");
+// Countdowns: what each person counts down to, and the dates worked out in the browser.
+const datesPage = vm.createContext({ window: {}, Intl, Date });
+vm.runInContext(fs.readFileSync("docs/countdown-dates.js", "utf8"), datesPage);
+const dates = datesPage.window.cmCountdowns;
+assert.deepEqual(vm.runInContext("[...COUNTDOWN_HOLIDAYS].sort()", context).join(), Object.keys(dates.holidays).sort().join());
+for (const [id, from, day] of [["easter", "2026-12-25", "2027-03-28"], ["easter", "2027-03-28", "2027-03-28"], ["easter", "2027-03-29", "2028-04-16"],
+  ["thanksgiving", "2026-12-25", "2027-11-25"], ["memorial", "2027-01-01", "2027-05-31"], ["memorial", "2028-01-01", "2028-05-29"],
+  ["mother", "2027-01-01", "2027-05-09"], ["labor", "2027-01-01", "2027-09-06"], ["mlk", "2027-01-01", "2027-01-18"], ["newyear", "2026-12-25", "2027-01-01"],
+  ["passover", "2027-01-01", "2027-04-22"], ["rosh", "2027-01-01", "2027-10-02"], ["hanukkah", "2027-01-01", "2027-12-25"],
+  ["ramadan", "2027-01-01", "2027-02-08"], ["lunar", "2026-12-25", "2027-02-06"], ["diwali", "2027-01-01", "2027-10-29"], ["diwali", "2036-01-01", ""]]) {
+  assert.equal(dates.holidayDay(id, from), day, id + " after " + from);
+}
+const entryOf = (item, today) => dates.entries({ items: [{ id: "a", title: "A", kind: "birthday", yearly: true, lead: 30, ...item }], holidays: {}, due: [], today })[0];
+for (const [item, today, day, left, note] of [
+  [{ day: "2010-12-25" }, "2026-12-25", "2026-12-25", 0, "Turning 16"], [{ day: "2010-12-24" }, "2026-12-25", "2027-12-24", 364, "Turning 17"],
+  [{ day: "2012-02-29" }, "2027-02-01", "2027-02-28", 27, "Turning 15"], [{ day: "2012-02-29" }, "2028-02-01", "2028-02-29", 28, "Turning 16"],
+  [{ day: "2000-01-02", noYear: true }, "2026-12-31", "2027-01-02", 2, ""], [{ day: "2026-12-25" }, "2026-12-25", "2026-12-25", 0, ""],
+  [{ day: "2028-05-01", kind: "anniversary" }, "2026-12-25", "2028-05-01", 493, ""], [{ day: "2026-01-01", kind: "anniversary" }, "2026-12-25", "2027-01-01", 7, "1 year"],
+  [{ day: "2026-12-20", kind: "trip", yearly: false }, "2026-12-25", "2026-12-20", -5, ""], [{ day: "2027-03-15", kind: "trip", yearly: false }, "2027-03-13", "2027-03-15", 2, ""]]) {
+  const entry = entryOf(item, today);
+  assert.deepEqual([entry.day, entry.left, entry.note], [day, left, note]);
+}
+assert.deepEqual([[30, 30], [31, 30], [0, 0], [0, -1], [365, 366], [-1, 366]].map(([left, lead]) => dates.onToday({ left, lead })), [true, false, true, false, true, false]);
+const countdownsEmail = "countdowns-user@example.com";
+assert.match(signIn(countdownsEmail, "countdowns", false).error, /invite-only/);
+admin("invites", { email: countdownsEmail, countdownsInvited: true, checklistInvited: true });
+const countdownsToken = signIn(countdownsEmail, "countdowns", false).token;
+const countdowns = (action, value) => call({ app: "countdowns", token: countdownsToken, action: "countdowns-" + action, value });
+const countdownsRecord = context.countdownsKey_(countdownsEmail);
+assert.equal(call({ app: "countdowns", token: countdownsToken, action: "account" }).email, countdownsEmail);
+assert.deepEqual(countdowns("list"), { items: [], holidays: {}, due: [], today: context.planningDay_() });
+assert.equal(records.has(countdownsRecord), false);
+const birthday = { id: crypto.randomUUID(), kind: "birthday", title: " Mom’s birthday ", day: "2000-04-05", yearly: true, noYear: true, lead: 30 };
+assert.deepEqual(countdowns("save", birthday).items, [{ ...birthday, title: "Mom’s birthday" }]);
+assert.equal(countdowns("save", birthday).items.length, 1);
+assert.deepEqual(countdowns("save", { ...birthday, day: "1970-04-05", noYear: false, lead: 366 }).items[0].noYear, false);
+for (const bad of [{ id: "x" }, { kind: "party" }, { title: " " }, { title: "x".repeat(81) }, { day: "2027-02-30" }, { day: "1899-01-01" }, { lead: 5 }, { lead: "30" }]) {
+  assert.ok(countdowns("save", { ...birthday, ...bad }).error, JSON.stringify(bad));
+}
+// Holidays keep their own setting when the list is saved again.
+assert.deepEqual(countdowns("holidays", { chosen: ["christmas", "easter"], lead: 30 }).holidays, { christmas: 30, easter: 30 });
+assert.equal(countdowns("holiday", { id: "christmas", lead: 90 }).holidays.christmas, 90);
+assert.deepEqual(countdowns("holidays", { chosen: ["christmas", "nye"], lead: 7 }).holidays, { christmas: 90, nye: 7 });
+assert.deepEqual(countdowns("holiday", { id: "nye", lead: null }).holidays, { christmas: 90 });
+for (const chosen of [["toString"], ["__proto__"], "christmas", null]) assert.match(countdowns("holidays", { chosen, lead: 30 }).error, /from the list/);
+assert.match(countdowns("holiday", { id: "easter", lead: 7 }).error, /no longer/);
+// Due dates follow the task: a new date moves the countdown, and finishing or deleting the task ends it.
+const dueTask = { id: crypto.randomUUID(), title: "Essay", due: "2027-01-10", done: false };
+const setTasks = tasks => records.set(context.checklistKey_(countdownsEmail), JSON.stringify(tasks));
+setTasks([dueTask, { id: crypto.randomUUID(), title: "No date", done: false }, { id: crypto.randomUUID(), title: "Done", due: "2027-01-01", done: true }]);
+assert.deepEqual(countdowns("list").due, [{ source: "task", id: dueTask.id, title: "Essay", day: "2027-01-10" }]);
+assert.match(countdowns("follow", { source: "task", id: "gone", lead: 30 }).error, /no longer open/);
+assert.equal(countdowns("follow", { source: "task", id: dueTask.id, lead: 30 }).due[0].lead, 30);
+setTasks([{ ...dueTask, due: "2027-02-01" }]);
+assert.deepEqual(countdowns("list").due, [{ source: "task", id: dueTask.id, title: "Essay", day: "2027-02-01", lead: 30 }]);
+setTasks([{ ...dueTask, done: true }]);
+assert.deepEqual(countdowns("list").due, []);
+const follows = () => JSON.parse(records.get(countdownsRecord)).follows;
+countdowns("follow", { source: "task", id: "other", lead: null });
+assert.equal(follows().length, 1);
+setTasks([]);
+countdowns("follow", { source: "task", id: "other", lead: null });
+assert.equal(follows().length, 0);
+// Assignments come from School, for people who can use it. A failed read there forgets nothing.
+{
+  const listed = vm.runInContext('Object.hasOwn(PLATFORM_INVITABLE, "school")', context);
+  if (!listed) vm.runInContext('PLATFORM_INVITABLE.school = "schoolInvited"', context);
+  const realWork = context.schoolWork_;
+  const account = records.get(context.platformUserKey_(countdownsEmail));
+  context.schoolWork_ = () => [{ id: "abcdefghij", className: "Biology", title: "Lab", due: "2027-01-12", done: false }];
+  assert.deepEqual(countdowns("list").due, []);
+  records.set(context.platformUserKey_(countdownsEmail), JSON.stringify({ ...JSON.parse(account), schoolInvited: true }));
+  assert.deepEqual(countdowns("follow", { source: "work", id: "abcdefghij", lead: 7 }).due,
+    [{ source: "work", id: "abcdefghij", title: "Lab", day: "2027-01-12", note: "Biology", lead: 7 }]);
+  context.schoolWork_ = () => { throw new Error("Unavailable"); };
+  assert.deepEqual(countdowns("follow", { source: "task", id: "other", lead: null }).due, []);
+  assert.equal(follows().length, 1);
+  records.set(context.platformUserKey_(countdownsEmail), account);
+  context.schoolWork_ = realWork;
+  if (!listed) vm.runInContext("delete PLATFORM_INVITABLE.school", context);
+}
+// Today reads the same list, and only for people with Countdowns.
+const countdownsHub = signIn(countdownsEmail, "login").token;
+assert.equal(call({ app: "login", token: countdownsHub, action: "countdowns-list" }).items.length, 1);
+assert.ok(call({ app: "login", token: countdownsHub, action: "countdowns-delete", value: { id: birthday.id } }).error);
+assert.match(countdowns("nope").error, /Invalid Countdowns action/);
+assert.match(call({ app: "countdowns", token: countdownsToken, action: "planning-list" }).error, /Invalid Countdowns action/);
+// It stays small, and someone with a full list can still delete.
+let fullAt = 0;
+while (!fullAt) {
+  const added = countdowns("save", { ...birthday, id: crypto.randomUUID(), title: "学".repeat(80) });
+  if (added.error) { assert.match(added.error, /Delete one/); fullAt = countdowns("list").items.length; }
+}
+assert.ok(Buffer.byteLength(records.get(countdownsRecord)) <= 7000);
+for (const { id } of countdowns("list").items) countdowns("delete", { id });
+for (let index = 0; index < 60; index++) assert.equal(countdowns("save", { ...birthday, id: crypto.randomUUID(), title: "Birthday number " + index }).error, undefined);
+assert.match(countdowns("save", { ...birthday, id: crypto.randomUUID() }).error, /up to 60/);
+assert.equal(countdowns("delete", { id: countdowns("list").items[0].id }).items.length, 59);
+admin("invites", { email: countdownsEmail, countdownsInvited: false });
+assert.match(countdowns("list").error, /invite-only/);
+assert.match(call({ app: "login", token: countdownsHub, action: "countdowns-list" }).error, /invite-only/);
+admin("delete", { email: countdownsEmail, confirm: countdownsEmail });
+assert.equal(records.has(countdownsRecord), false);
+console.log("Passed: Countdowns dates, holidays, due dates from other apps, Today, access and size limits.");
 // Focus: the timer is kept on the server, and finished time counts toward a class, a task or a name.
 const focusEmail = "focus-user@example.com";
 assert.match(signIn(focusEmail, "focus", false).error, /invite-only/);
@@ -1553,6 +2072,7 @@ admin("delete", { email: focusEmail, confirm: focusEmail });
 assert.equal(records.has(focusRecord), false);
 console.log("Passed: Focus timer, breaks, sessions, totals, School classes, access and size limits.");
 const phoneSize = file => fs.readFileSync(file, "utf8").match(/const phone = matchMedia\((".*?")\);/)[1];
+for (const file of ["shopping.js", "shopping.css"]) assert.equal(fs.readFileSync("errands-pages/" + file, "utf8"), fs.readFileSync("recipes-pages/" + file, "utf8"), file);
 assert.equal(phoneSize("docs/session.js"), phoneSize("docs/appearance.js"));
 // Phones and computers keep separate settings.
 const deviceEmail = "device-user@example.com";
@@ -1695,6 +2215,15 @@ sharedPolicy({ calInvited: true, messagingInvited: true, checklistInvited: true 
 assert.equal(auth("auth-needs", { email: sharedUser.toLowerCase() }).needs.join(), "calendar,send");
 sharedPolicy({ documentInvited: true, emailInvited: true });
 assert.equal(auth("auth-needs", { email: sharedUser }).needs.join(), "drive,calendar,mail,send");
+// Diagrams saves to Google Drive too.
+sharedPolicy({ documentInvited: false, diagramsInvited: true });
+assert.equal(auth("auth-needs", { email: sharedUser }).needs.join(), "drive,calendar,mail,send");
+const diagramsSession = auth("auth-session", { email: sharedUser.toLowerCase(), app: "diagrams", parent: "diagrams-browser", until: Date.now() + 86400000 });
+const diagramsApp = action => call({ app: "diagrams", token: diagramsSession.token, action, value: {} });
+assert.equal(diagramsApp("account").email.toLowerCase(), sharedUser.toLowerCase());
+for (const action of ["list", "share-invite", "planning-list"]) assert.match(diagramsApp(action).error, /Invalid Diagrams action/);
+sharedPolicy({ documentInvited: true, diagramsInvited: false });
+assert.match(diagramsApp("account").error, /invite-only/);
 const until = Date.now() + 86400000;
 const sharedSession = (app, parent = "browser-one") => auth("auth-session", { email: sharedUser.toLowerCase(), app, parent, until });
 assert.equal(sharedSession("checklist").email, sharedUser);
@@ -1718,7 +2247,22 @@ const partyGuest = "party-guest@example.com";
 assert.equal(auth("auth-needs", { email: partyGuest }).needs.length, 0);
 assert.equal(auth("auth-needs", { email: partyGuest, invite: partyInvites[0].id }).needs.join(), "calendar");
 assert.equal(auth("auth-session", { email: partyGuest, app: "cal", parent: "browser", until }).email, partyGuest);
+// Sites asks which levels a visitor holds. It works for people without an account, and doesn't make one.
+const visitorLevels = email => auth("auth-visitor", { email });
+assert.deepEqual(visitorLevels("no-account@example.com"), { blocked: false, levels: [] });
+assert.equal(records.has(context.platformUserKey_("no-account@example.com")), false);
+for (const [change, levels] of [[{ adminLevel: 0 }, []], [{ adminLevel: 3 }, [3]], [{ adminLevel: -2 }, [-2]], [{ adminLevel: -3, mix: [-4, -1] }, [-1, -4]]]) {
+  sharedPolicy(change);
+  assert.deepEqual(visitorLevels(sharedUser.toLowerCase()), { blocked: false, levels });
+}
+sharedPolicy({ deleted: true });
+assert.deepEqual(visitorLevels(sharedUser).levels, []);
+sharedPolicy({ deleted: undefined, adminLevel: 0, mix: undefined });
+assert.match(call({ app: "login", action: "auth-visitor", value: {} }).error, /Sign in/);
+// Every level has a name, including any specialty added later.
+assert.ok(context.platformLevelList_().every(({ name }) => name));
 sharedPolicy({ banned: true });
+assert.deepEqual(visitorLevels(sharedUser), { blocked: true, levels: [] });
 assert.match(sharedSession("checklist").error, /blocked/);
 assert.match(auth("auth-needs", { email: sharedUser }).error, /blocked/);
 sharedPolicy({ banned: false });

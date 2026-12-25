@@ -7,22 +7,43 @@ const LAYOUT_PHONE_KEY = "platform.layout.phone";
 const LAYOUT_PHONE_PREVIOUS_KEY = "platform.layout.phone.previous";
 // Script Properties hold at most 9 KB per value.
 const LAYOUT_LIMIT = 8800;
-const LAYOUT_LINKS = ["today", "cal", "checklist", "messaging", "schedule", "forms", "email", "motivation", "sites", "inventory", "cars", "focus",
-  "home", "money", "planning", "flashcards", "document", "spreadsheet", "presentation"];
+const LAYOUT_LINKS = ["today", "cal", "checklist", "messaging", "schedule", "forms", "email", "motivation", "sites", "inventory", "cars", "focus", "countdowns",
+  "home", "recipes", "money", "planning", "school", "flashcards", "projects", "games", "document", "spreadsheet", "presentation", "pdf", "video", "diagrams", "citations"];
 const LAYOUT_PAGES = ["login", ...LAYOUT_LINKS.slice(1)];
 const LAYOUT_FONTS = ["system", "humanist", "classic", "rounded", "serif", "oldstyle", "slab", "mono"];
 const LAYOUT_CHOICES = { font: LAYOUT_FONTS, headings: LAYOUT_FONTS, size: ["small", "normal", "large", "larger"],
   corners: ["square", "slight", "normal", "round"], shadow: ["none", "normal", "strong"],
   width: ["narrow", "normal", "wide", "full"] };
+// Menu sections: the two original ones, and any that are added in Layout manager.
+const LAYOUT_SECTION = /^(suite|more|s[0-9]{1,3})$/;
+const LAYOUT_SECTIONS_LIMIT = 12;
 const LAYOUT_COLORS = ["accent", "page", "surface", "ink"];
+// A design over the limit is stored with one capital letter for each of these setting names, by position.
+// Capitals are safe, because no setting name has any. Add new ones at the end.
+const LAYOUT_SHORT = ["light", "dark", ...LAYOUT_COLORS, ...Object.keys(LAYOUT_CHOICES)];
 
 function layoutRead_(store = PropertiesService.getScriptProperties()) {
   const phone = store.getProperty(LAYOUT_PHONE_KEY);
-  return { ...JSON.parse(store.getProperty(LAYOUT_KEY) || "{}"), ...(phone && { phone: JSON.parse(phone) }) };
+  return { ...layoutUnpack_(store.getProperty(LAYOUT_KEY) || "{}"), ...(phone && { phone: layoutUnpack_(phone) }) };
+}
+
+// JSON escapes quotes inside text, so these patterns only match setting names.
+function layoutPack_(layout) {
+  let text = JSON.stringify(layout);
+  if (text.length > LAYOUT_LIMIT) {
+    text = text.replace(/"([a-z]+)":/g, (match, name) =>
+      LAYOUT_SHORT.includes(name) ? '"' + String.fromCharCode(65 + LAYOUT_SHORT.indexOf(name)) + '":' : match);
+  }
+  if (text.length > LAYOUT_LIMIT) throw new Error("This design has too many separate settings to save. Reset some apps to match every app.");
+  return text;
+}
+
+function layoutUnpack_(text) {
+  return JSON.parse(text.replace(/"([A-Z])":/g, (match, letter) => '"' + LAYOUT_SHORT[letter.charCodeAt(0) - 65] + '":'));
 }
 
 function layoutList_(value, allowed) {
-  if (!Array.isArray(value) || value.length > 40 || new Set(value).size !== value.length || !value.every(allowed)) {
+  if (!Array.isArray(value) || value.length > 60 || new Set(value).size !== value.length || !value.every(allowed)) {
     throw new Error("The layout has an invalid list.");
   }
   return value;
@@ -57,6 +78,19 @@ function layoutChoice_(choices) {
 
 const layoutReaders_ = (keys, read) => Object.fromEntries(keys.map(key => [key, read]));
 
+function layoutSections_(value) {
+  if (!Array.isArray(value) || value.length > LAYOUT_SECTIONS_LIMIT) throw new Error("The menu can have up to " + LAYOUT_SECTIONS_LIMIT + " sections.");
+  const sections = value.map(section => {
+    const { id, name, items } = section || {};
+    if (typeof id !== "string" || !LAYOUT_SECTION.test(id)) throw new Error("The layout has an invalid menu section.");
+    return { id, name: layoutText_(30, "Section names")(name), items: layoutList_(items, item => LAYOUT_LINKS.includes(item)) };
+  });
+  // Each section has its own id, and an app is in one section at most.
+  layoutList_(sections.map(({ id }) => id), () => true);
+  layoutList_(sections.flatMap(({ items }) => items), () => true);
+  return sections;
+}
+
 function layoutLook_(value) {
   const colors = item => layoutObject_(item, layoutReaders_(LAYOUT_COLORS, color => {
     if (typeof color !== "string" || !/^#[0-9a-f]{6}$/.test(color)) throw new Error("The layout has an invalid color.");
@@ -68,13 +102,16 @@ function layoutLook_(value) {
 
 function layoutValidate_(value) {
   const block = id => typeof id === "string" && /^[a-z]{1,20}$/.test(id);
-  const layout = layoutObject_(value, {
+  return layoutObject_(value, {
     menu: menu => layoutObject_(menu, {
-      order: item => layoutList_(item, id => LAYOUT_LINKS.includes(id)),
+      // Sections are in the order too, by id.
+      order: item => layoutList_(item, id => LAYOUT_LINKS.includes(id) || (typeof id === "string" && LAYOUT_SECTION.test(id))),
+      sections: layoutSections_,
       hidden: item => layoutList_(item, id => id !== "today" && (id === "add" || LAYOUT_LINKS.includes(id))),
-      // The items under More instead of in the main menu.
+      // Designs saved before sections could be added list the apps under Suite and More here.
+      suite: item => layoutList_(item, id => LAYOUT_LINKS.includes(id)),
       more: item => layoutList_(item, id => LAYOUT_LINKS.includes(id)),
-      names: item => layoutObject_(item, layoutReaders_([...LAYOUT_LINKS, "add", "more"], layoutText_(30))),
+      names: item => layoutObject_(item, layoutReaders_([...LAYOUT_LINKS, "add", "suite", "more"], layoutText_(30))),
       position: layoutChoice_(["left", "right", "top"]),
       brand: layoutText_(30),
       mark: layoutText_(3)
@@ -93,8 +130,6 @@ function layoutValidate_(value) {
       order: item => layoutObject_(item, layoutReaders_(Object.keys(item || {}).filter(block), ids => layoutList_(ids, block)))
     })))
   });
-  if (JSON.stringify(layout).length > LAYOUT_LIMIT) throw new Error("This design has too many separate settings to save. Reset some apps to match every app.");
-  return layout;
 }
 
 // The caller holds the script lock and has checked that the actor may change the design.
@@ -106,8 +141,8 @@ function layoutAdmin_(store, actor, action, value) {
   if (action === "platform-admin-layout-save") {
     if (!value.layout || typeof value.layout !== "object" || Array.isArray(value.layout)) throw new Error("The layout is invalid.");
     const { phone, ...computer } = value.layout;
-    next = JSON.stringify(layoutValidate_(computer));
-    nextPhone = phone === undefined ? "" : JSON.stringify(layoutValidate_(phone));
+    next = layoutPack_(layoutValidate_(computer));
+    nextPhone = phone === undefined ? "" : layoutPack_(layoutValidate_(phone));
   } else if (action === "platform-admin-layout-undo") {
     if (!previous) throw new Error("There is no earlier design to go back to.");
     next = previous;
@@ -140,7 +175,7 @@ function layoutAppAdmin_(store, actor, action, value) {
       next.menu = { ...next.menu, names };
       next.apps = { ...next.apps, [app]: settings.page || {} };
       // JSON drops a name that isn't set.
-      return JSON.stringify(layoutValidate_(JSON.parse(JSON.stringify(next))));
+      return layoutPack_(layoutValidate_(JSON.parse(JSON.stringify(next))));
     };
     const next = change(computer, value.computer);
     const nextPhone = change(phone || computer, value.phone);

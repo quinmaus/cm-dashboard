@@ -8,7 +8,7 @@ const saved = byId("saved");
 const preview = byId("preview");
 const sharing = byId("sharing");
 const sharingForm = byId("sharing-form");
-const { slug: slugField, search: searchField } = sharingForm.elements;
+const { slug: slugField, search: searchField, access: accessField, password: passwordField, people: peopleField } = sharingForm.elements;
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -86,7 +86,7 @@ let owner = false;
 function stateOf(page) {
   if (page.blocked) return "Taken down by the owner of CM Apps";
   if (!page.live) return "Not published";
-  return page.changed ? "Published, with newer changes that aren’t public yet" : "Published";
+  return { link: "Published", password: "Published with a password", people: "Published for specific people" }[page.access] + (page.changed ? ", with newer changes that aren’t public yet" : "");
 }
 function publicLink(slug) {
   const link = el("a", "pages.charlesmaus.com/" + slug);
@@ -123,7 +123,7 @@ function showAll(pages) {
   byId("all-pages").replaceChildren(...pages.map(page => {
     const row = el("li");
     const words = el("div");
-    words.append(el("strong", page.title), el("p", page.email + (page.published ? " · Published " + friendly(page.published) : "")));
+    words.append(el("strong", page.title), el("p", page.email + (page.published ? " · Published " + friendly(page.published) : "") + ({ password: " · Has a password", people: " · Shared with specific people" }[page.access] || "")));
     if (page.blocked) words.append(el("p", "Taken down"));
     else if (page.slug) words.append(publicLink(page.slug));
     const change = button(page.blocked ? "Allow again" : "Take down");
@@ -140,6 +140,15 @@ function showAll(pages) {
 async function refresh() {
   const result = await api("list");
   owner = result.owner;
+  const levels = byId("page-levels");
+  levels.hidden = !result.levels.length;
+  levels.querySelector("div").replaceChildren(...result.levels.map(({ level, name }) => {
+    const label = el("label", " " + name, "sites-check"), box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = level;
+    label.prepend(box);
+    return label;
+  }));
   showPages(result.pages);
   if (owner) showAll((await api("all-list")).pages);
 }
@@ -591,13 +600,17 @@ for (const control of views.querySelectorAll("button")) control.onclick = () => 
 const suggestion = title => title.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 50).replace(/^-+|-+$/g, "");
 
 function showSharing(message = "") {
-  const { live, blocked, slug } = info;
+  const { live, blocked, slug, access, people = [], levels = [] } = info;
   byId("sharing-heading").textContent = live ? "This page is published" : "Publish this page";
   byId("sharing-text").textContent = blocked ? "The owner of CM Apps took this page down, so its link doesn’t open."
-    : live ? "Anyone with the link can see it. Changing the address stops the old link from working."
-    : "Anyone with the link can see a published page, without an account. Don’t include anything private.";
+    : live ? "Changing the address stops the old link from working."
+    : "Give the page an address and choose who can open it.";
+  accessField.value = access;
+  passwordField.value = "";
+  peopleField.value = people.join("\n");
+  for (const box of levelBoxes()) box.checked = levels.includes(Number(box.value));
+  showAccess();
   slugField.value = slug || suggestion(page.title);
-  searchField.checked = page.search;
   byId("sharing-publish").textContent = live ? "Publish changes" : "Publish";
   byId("sharing-publish").disabled = blocked;
   byId("unpublish").hidden = !live;
@@ -607,15 +620,32 @@ function showSharing(message = "") {
   line.querySelector("a").href = PUBLIC + "/" + slug;
   byId("sharing-status").textContent = message;
 }
+const levelBoxes = () => [...byId("page-levels").querySelectorAll("input")];
+function showAccess() {
+  const choice = accessField.value, kept = info.access === "password";
+  byId("password-field").hidden = choice !== "password";
+  byId("people-field").hidden = choice !== "people";
+  passwordField.required = choice === "password" && !kept;
+  // A hidden field must not stop the form.
+  passwordField.disabled = choice !== "password";
+  byId("password-hint").textContent = kept ? "Leave this empty to keep the current password. After a change, everyone needs the new one."
+    : "Write it down: it can be changed later, but not shown again. Don’t use a password you use anywhere else.";
+  // Search engines can only open a page that everyone can.
+  searchField.disabled = choice !== "link";
+  searchField.checked = choice === "link" && page.search;
+}
+accessField.onchange = showAccess;
+
 function openSharing() {
   showSharing();
   sharing.showModal();
 }
 byId("share").onclick = openSharing;
 
-async function publish(slug) {
+// Without sharing, the page keeps the sharing it has.
+async function publish(slug, sharing = {}) {
   await save();
-  info = await api("publish", { id: info.id, slug, revision: info.revision });
+  info = await api("publish", { id: info.id, slug, revision: info.revision, ...sharing });
   saved.textContent = "Published.";
   showState();
 }
@@ -629,12 +659,16 @@ sharingForm.onsubmit = event => {
     const slug = suggestion(slugField.value);
     slugField.value = slug;
     if (!SLUG.test(slug)) throw new Error("Use at least 3 letters or numbers for the address.");
+    const access = accessField.value;
+    // Leaving the password out keeps the one the page has.
+    const sharing = { access, ...(access === "password" && { password: passwordField.value || undefined }), ...(access === "people" && {
+      people: peopleField.value.split(/[\s,;]+/).filter(Boolean), levels: levelBoxes().filter(box => box.checked).map(box => Number(box.value)) }) };
     if (page.search !== searchField.checked) {
       page.search = searchField.checked;
       changed();
     }
-    await publish(slug);
-    showSharing("Published.");
+    await publish(slug, sharing);
+    showSharing(sharing.password ? "Published. Send people the link and the password." : access === "people" ? "Published. Send people the link." : "Published.");
   });
 };
 confirmFirst(byId("unpublish"), "Click again to take down", () => busy(byId("unpublish"), byId("sharing-status"), async () => {

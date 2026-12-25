@@ -5,10 +5,13 @@
 window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
   const links = { today: "Today", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
-    email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", cars: "Car care", focus: "Focus", home: "Home & Errands", money: "Money",
-    planning: "Notes", flashcards: "Flashcards", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
+    email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", cars: "Car care", focus: "Focus", countdowns: "Countdowns", home: "Home & Errands", recipes: "Recipes", money: "Money",
+    planning: "Notes", school: "School", flashcards: "Flashcards", projects: "Projects", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", video: "Video", diagrams: "Diagrams", citations: "Citations" };
   const addLink = "Quick Add";
   const moreLink = "More";
+  const suiteLink = "Suite";
+  // The apps under Suite in the original design.
+  const suiteApps = ["document", "spreadsheet", "presentation", "pdf", "video"];
   const fonts = {
     system: 'system-ui, -apple-system, "Segoe UI", sans-serif',
     humanist: 'Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", sans-serif',
@@ -37,6 +40,8 @@ window.cmLayout = (() => {
         { id: "tasks", title: "Tasks", find: '[aria-labelledby="today-tasks-title"]' },
         { id: "waiting", title: "Waiting on me", find: '[aria-labelledby="today-waiting-title"]' }] },
       { id: "extras", title: "Below the Today cards", within: "#today", blocks: [
+        { id: "countdowns", title: "Countdowns", find: "#countdowns-today" },
+        { id: "school", title: "School work", find: "#school-today" },
         { id: "reminders", title: "Reminders and routines", find: "#planning-today" },
         { id: "everyday", title: "Bills, maintenance and errands", find: "#everyday-today" },
         { id: "soon", title: "Coming soon", find: "#today > details" }] },
@@ -98,10 +103,19 @@ window.cmLayout = (() => {
       { id: "progress", title: "Goal and time spent", within: ".focus-progress", blocks: [
         { id: "week", title: "Today and the last 7 days", find: ".focus-week" },
         { id: "totals", title: "Time by class or task", find: ".focus-totals" }] }],
+    countdowns: [{ id: "page", title: "Page", within: "#workspace", blocks: [
+      { id: "coming", title: "Coming up", find: ".countdowns-coming", fixed: true },
+      { id: "due", title: "Due dates", find: ".countdowns-due" },
+      { id: "past", title: "Past", find: ".countdowns-past" }] }],
     home: [{ id: "page", title: "Page", within: "#items", blocks: [
       { id: "meal", title: "Meal plan", find: '[data-block="meal"]' },
       { id: "maintenance", title: "Maintenance", find: '[data-block="maintenance"]' },
-      { id: "errand", title: "Errands by place", find: '[data-block="errand"]' }] }],
+      { id: "errand", title: "Errands by place", find: '[data-block="errand"]' },
+      { id: "shopping", title: "Shopping list", find: '[data-block="shopping"]' }] }],
+    recipes: [{ id: "page", title: "Page", within: "#workspace", blocks: [
+      { id: "plan", title: "Meal plan", find: "#plan" },
+      { id: "recipes", title: "Recipes", find: "#recipes", fixed: true },
+      { id: "shopping", title: "Shopping list", find: "#shopping" }] }],
     money: [{ id: "page", title: "Page", within: "#items", blocks: [
       { id: "bills", title: "Upcoming bills and renewals", find: '[data-block="bills"]' },
       { id: "paid", title: "Paid", find: '[data-block="paid"]' },
@@ -110,10 +124,34 @@ window.cmLayout = (() => {
     planning: [{ id: "page", title: "Page", within: "#workspace", blocks: [
       { id: "due", title: "Needs attention", find: ".notes-due" },
       { id: "lists", title: "Notes, reminders, routines and checklists", find: ".notes-tabs, .notes-panel", fixed: true }] }],
+    school: [{ id: "page", title: "Page", within: "#blocks", blocks: [
+      { id: "work", title: "Work", find: '[data-block="work"]', fixed: true },
+      { id: "today", title: "Today’s classes", find: '[data-block="today"]' },
+      { id: "classes", title: "Classes and grades", find: '[data-block="classes"]', fixed: true }] }],
+    games: [{ id: "page", title: "Page", within: "#hub", blocks: [
+      { id: "open", title: "Your group games", find: "#open-games", fixed: true },
+      { id: "solo", title: "Play solo", find: "#solo-games" },
+      { id: "group", title: "Play with others", find: "#group-games" },
+      { id: "name", title: "Your name in games", find: "#you" }] }],
     flashcards: [{ id: "page", title: "Page", within: "#library", blocks: [
       { id: "due", title: "Ready to study", find: ".cards-due" },
       { id: "decks", title: "Your decks", find: ".cards-decks", fixed: true }] }],
-    document: [], spreadsheet: [], presentation: []
+    projects: [{ id: "page", title: "Project list", within: "#project-list", blocks: [
+      { id: "personal", title: "Your private projects", find: '[data-block="personal"]' },
+      { id: "shared", title: "Shared projects", find: '[data-block="shared"]' }] }],
+    document: [], spreadsheet: [], presentation: [],
+    pdf: [{ id: "page", title: "Page", within: "#home", blocks: [
+      { id: "start", title: "What do you want to do?", find: "#start-pdf", fixed: true },
+      { id: "saved", title: "Your PDFs", find: "#saved-pdfs", fixed: true }] }],
+    video: [{ id: "page", title: "Page", within: "#home", blocks: [
+      { id: "start", title: "What do you want to do?", find: "#start-video", fixed: true },
+      { id: "saved", title: "Your videos", find: "#saved-videos", fixed: true }] }],
+    diagrams: [{ id: "page", title: "Page", within: "#gallery", blocks: [
+      { id: "start", title: "Start a diagram", find: "#new-diagram", fixed: true },
+      { id: "saved", title: "Your diagrams", find: "#saved-diagrams", fixed: true }] }],
+    citations: [{ id: "page", title: "Page", within: "#workspace", blocks: [
+      { id: "add", title: "Add a source", find: ".cite-add", fixed: true },
+      { id: "sources", title: "Sources", find: ".cite-sources", fixed: true }] }]
   };
   const editors = ["document", "spreadsheet", "presentation"];
   // The choices each app offers in App manager. The app reads its own with setting() or follow().
@@ -151,20 +189,44 @@ window.cmLayout = (() => {
     focus: [
       { id: "minutes", title: "Timer starts at", normal: "25", choices: { 15: "15 minutes", 25: "25 minutes", 45: "45 minutes", 60: "1 hour" } },
       { id: "rest", title: "Breaks last", normal: "5", choices: { 5: "5 minutes", 10: "10 minutes", 15: "15 minutes" } }],
+    countdowns: [
+      { id: "lead", title: "New countdowns show on Today", normal: "30", choices: { 7: "7 days before", 30: "30 days before", 90: "90 days before", 366: "Always" } }],
     home: [
       { id: "priority", title: "New errands are", normal: "normal", choices: { high: "High priority", normal: "Normal priority", low: "Low priority" } },
       { id: "every", title: "New maintenance repeats every", normal: "90", choices: { 30: "30 days", 90: "90 days", 180: "180 days", 365: "365 days" } }],
+    recipes: [
+      { id: "slot", title: "New meals are", normal: "dinner", choices: { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" } },
+      { id: "servings", title: "New recipes serve", normal: "4", choices: { 1: "1", 2: "2", 4: "4", 6: "6", 8: "8" } },
+      { id: "order", title: "Recipe order", normal: "name", choices: { name: "Name", time: "Quickest first" } }],
     money: [
       { id: "frequency", title: "New bills repeat", normal: "monthly", choices: { once: "Once", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" } },
       { id: "lead", title: "New bill reminders", normal: "0", choices: { 0: "On the due date", 1: "1 day before", 3: "3 days before", 7: "7 days before" } }],
     planning: [
       { id: "tab", title: "Opens on", normal: "note", choices: { note: "Notes", reminder: "Reminders", routine: "Routines", checklist: "Checklists" } },
       { id: "every", title: "New routines repeat every", normal: "7", choices: { 1: "Day", 7: "7 days", 14: "14 days", 30: "30 days" } }],
+    school: [
+      { id: "kind", title: "New work is", normal: "homework", choices: { homework: "Homework", reading: "Reading", quiz: "A quiz", test: "A test", project: "A project" } },
+      { id: "grades", title: "Grades show", normal: "percent", choices: { percent: "Percent", letter: "Percent and letter", hidden: "Nothing" } },
+      { id: "done", title: "Finished work starts", normal: "hidden", choices: { hidden: "Hidden", shown: "Shown" } }],
+    games: [
+      { id: "level", title: "Solo games start at", normal: "easy", choices: { easy: "Easy", medium: "Medium", hard: "Hard" } }],
     flashcards: [
       { id: "round", title: "Cards in a round", normal: "20", choices: { 10: "10", 20: "20", 50: "50", all: "All" } },
       { id: "side", title: "Studying shows first", normal: "front", choices: { front: "The front", back: "The back" } },
       { id: "quiz", title: "Quizzes start as", normal: "choice", choices: { choice: "Multiple choice", typed: "Typed answers" } }],
-    document: [], spreadsheet: [], presentation: []
+    projects: [
+      { id: "columns", title: "New projects start with", normal: "three", choices: { three: "To do, In progress, Done", two: "To do, Done" } }],
+    document: [], spreadsheet: [], presentation: [],
+    pdf: [
+      { id: "ink", title: "Ink to start with", normal: "black", choices: { black: "Black", blue: "Blue" } }],
+    video: [
+      { id: "size", title: "Finished videos are", normal: "same", choices: { same: "The original size", 1080: "1080p at most", 720: "720p at most" } },
+      { id: "look", title: "New captions look", normal: "box", choices: { box: "White on a dark box", outline: "White with an outline", yellow: "Yellow with an outline" } }],
+    diagrams: [
+      { id: "line", title: "New arrows are", normal: "elbow", choices: { elbow: "Square corners", curve: "Curved", straight: "Straight" } },
+      { id: "snap", title: "Line shapes up while moving them", normal: "on", choices: { on: "On", off: "Off" } }],
+    citations: [
+      { id: "style", title: "Citation style to start with", normal: "apa", choices: { apa: "APA", mla: "MLA", chicago: "Chicago" } }]
   };
   const known = (table, value) => Object.hasOwn(table, value) ? table[value] : undefined;
 
@@ -241,7 +303,7 @@ window.cmLayout = (() => {
     }`);
     if (position === "top") rules.push(`@media (min-width: 64rem) {
       ${top} body { display: block; }
-      ${top} .site-header { position: static; min-height: 0; border: 0; border-block-end: 1px solid var(--line); }
+      ${top} .site-header { position: static; min-height: 0; max-height: none; overflow: visible; border: 0; border-block-end: 1px solid var(--line); }
       ${top} .site-header-inner { display: flex; gap: .65rem 1.5rem; padding: .75rem clamp(1rem, 4vw, 2.5rem); }
       ${top} .site-links { display: flex; gap: .15rem .35rem; }
       ${top} .site-links :is(a, summary) { width: auto; min-height: 2.4rem; }
@@ -257,13 +319,29 @@ window.cmLayout = (() => {
     return "[data-layout-hidden] { display: none !important; }\n" + (editor ? `@scope (html) to (#root) { ${css} }` : css);
   }
 
+  // The menu in order. An entry with items is a section, which opens a list of the apps in it.
   function menuFor(layout) {
     const menu = layout.menu || {};
-    const order = [...new Set([...(menu.order || []), ...Object.keys(links)])].filter(id => known(links, id));
+    // Without its own sections, a design has these two. Suite and More could be chosen before others could be added.
+    const sections = menu.sections || [
+      { id: "suite", name: menu.names?.suite || suiteLink, items: menu.suite || suiteApps },
+      { id: "more", name: menu.names?.more || moreLink, items: menu.more || [] }];
+    const holder = id => sections.find(section => section.items.includes(id));
+    const order = [...new Set(menu.order || [])].filter(id => known(links, id) || sections.some(section => section.id === id));
+    // Apps added to CM Apps after the design was published go after the last one in the main menu.
+    const last = menu.sections ? order.findLastIndex(id => known(links, id) && !holder(id)) + 1 : order.length;
+    order.splice(last, 0, ...Object.keys(links).filter(id => !order.includes(id)));
+    for (const section of sections) {
+      if (order.includes(section.id)) continue;
+      const first = !menu.sections && section.id === "suite" ? order.findIndex(id => holder(id) === section) : -1;
+      order.splice(first < 0 ? order.length : first, 0, section.id);
+    }
+    const app = id => ({ id, title: menu.names?.[id] || links[id], hidden: id !== "today" && Boolean(menu.hidden?.includes(id)) });
     return {
-      items: order.map(id => ({ id, title: menu.names?.[id] || links[id], hidden: id !== "today" && Boolean(menu.hidden?.includes(id)),
-        more: Boolean(menu.more?.includes(id)) })),
-      more: { title: menu.names?.more || moreLink },
+      entries: order.filter(id => !holder(id)).map(id => {
+        const section = sections.find(item => item.id === id);
+        return section ? { id, title: section.name, items: order.filter(item => holder(item) === section).map(app) } : app(id);
+      }),
       add: { title: menu.names?.add || addLink, hidden: Boolean(menu.hidden?.includes("add")) },
       brand: menu.brand || "CM Apps", mark: menu.mark || "CM"
     };
@@ -303,42 +381,45 @@ window.cmLayout = (() => {
     }
   }
 
-  // The apps that the Layout manager puts under More. It opens in place in a menu at the side or on a
-  // phone, and as a list over the page in a menu across the top.
-  let more;
-  function setupMore() {
-    more = document.createElement("details");
-    more.className = "site-more";
-    const title = document.createElement("summary");
+  // The menu's sections by id. They open in place in a menu at the side or on a phone, and as a list
+  // over the page in a menu across the top.
+  const dropdowns = new Map();
+  const floating = dropdown => getComputedStyle(dropdown.lastChild).position === "absolute";
+  function setupDropdown() {
+    const dropdown = document.createElement("details");
+    dropdown.className = "site-more";
     const list = document.createElement("div");
     list.className = "site-more-links";
-    more.append(title, list);
-    const floats = () => getComputedStyle(list).position === "absolute";
-    more.addEventListener("toggle", () => {
+    dropdown.append(document.createElement("summary"), list);
+    dropdown.addEventListener("toggle", () => {
       list.style.translate = "";
-      if (!more.open || !floats()) return;
+      if (!dropdown.open || !floating(dropdown)) return;
       const past = list.getBoundingClientRect().right + 8 - document.documentElement.clientWidth;
       if (past > 0) list.style.translate = -past + "px";
     });
-    document.addEventListener("click", event => {
-      if (more.open && floats() && !more.contains(event.target)) more.open = false;
+    dropdown.addEventListener("focusout", event => {
+      if (event.relatedTarget && !dropdown.contains(event.relatedTarget) && floating(dropdown)) dropdown.open = false;
     });
-    document.addEventListener("keydown", event => {
-      if (event.key !== "Escape" || !more.open || !floats()) return;
-      more.open = false;
-      title.focus();
-    });
-    more.addEventListener("focusout", event => {
-      if (event.relatedTarget && !more.contains(event.relatedTarget) && floats()) more.open = false;
-    });
-    // Otherwise the browser's Back button returns to a page with the list still over it.
-    window.addEventListener("pagehide", () => { if (floats()) more.open = false; });
+    return dropdown;
   }
+  const openLists = () => [...dropdowns.values()].filter(dropdown => dropdown.open && floating(dropdown));
+  document.addEventListener("click", event => {
+    for (const dropdown of openLists()) if (!dropdown.contains(event.target)) dropdown.open = false;
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    for (const dropdown of openLists()) {
+      dropdown.open = false;
+      dropdown.firstChild.focus();
+    }
+  });
+  // Otherwise the browser's Back button returns to a page with the list still over it.
+  window.addEventListener("pagehide", () => { for (const dropdown of openLists()) dropdown.open = false; });
 
   function arrangeMenu() {
     const header = document.querySelector(".site-header");
     if (!header || exempt()) return;
-    const { items, add, more: moreItem, brand, mark } = menuFor(current);
+    const { entries, add, brand, mark } = menuFor(current);
     const markNode = header.querySelector(".site-mark");
     if (markNode) {
       markNode.textContent = mark;
@@ -350,21 +431,29 @@ window.cmLayout = (() => {
     const today = navigation.querySelector("a:not([data-app-link], .site-action)");
     if (today) today.dataset.appLink = "today";
     const action = navigation.querySelector(".site-action");
-    if (!more) setupMore();
-    const [title, list] = more.children;
-    title.textContent = moreItem.title;
-    const main = [];
-    const others = [];
-    for (const { id, title, hidden, more } of items) {
+    const show = ({ id, title, hidden }) => {
       const link = navigation.querySelector('[data-app-link="' + id + '"]');
-      if (!link) continue;
+      if (!link) return [];
       link.textContent = title;
       link.toggleAttribute("data-layout-hidden", hidden);
-      (more ? others : main).push(link);
+      return [link];
+    };
+    const main = entries.flatMap(entry => {
+      if (!entry.items) return show(entry);
+      if (!dropdowns.has(entry.id)) dropdowns.set(entry.id, setupDropdown());
+      const dropdown = dropdowns.get(entry.id);
+      const apps = entry.items.flatMap(show);
+      dropdown.firstChild.textContent = entry.title;
+      place(dropdown.lastChild, apps, null);
+      dropdown.hidden = apps.every(link => link.hasAttribute("data-layout-hidden"));
+      return [dropdown];
+    });
+    place(navigation, main, action);
+    for (const [id, dropdown] of dropdowns) {
+      if (main.includes(dropdown)) continue;
+      dropdown.remove();
+      dropdowns.delete(id);
     }
-    place(list, others, null);
-    place(navigation, [...main, more], action);
-    more.hidden = others.every(link => link.hasAttribute("data-layout-hidden"));
     if (action) {
       action.textContent = add.title;
       action.toggleAttribute("data-layout-hidden", add.hidden);
@@ -384,11 +473,16 @@ window.cmLayout = (() => {
   function openMenu(open) {
     document.documentElement.toggleAttribute("data-menu-open", open);
     menuButton?.setAttribute("aria-expanded", String(open));
-    if (!open && phone.matches) openMore(false);
+    if (!open && phone.matches) openDropdowns(false);
   }
 
-  function openMore(open) {
-    if (more) more.open = open;
+  function openDropdowns(open) {
+    const all = [...dropdowns.values()];
+    for (const dropdown of all) {
+      // Lists over the page would cover each other, so only one of those opens.
+      const taken = all.some(other => other !== dropdown && other.open && !other.hidden);
+      dropdown.open = open && !dropdown.hidden && !(floating(dropdown) && taken);
+    }
   }
 
   function setupPhoneMenu() {
@@ -552,7 +646,7 @@ window.cmLayout = (() => {
   setupPhoneMenu();
   phone.addEventListener("change", () => apply(whole));
   try { apply(JSON.parse(localStorage.getItem(cacheKey) || "{}")); } catch { apply({}); }
-  return { apply, arrange, arrangeMenu, showBanners, openMenu, openMore, phone, update, menuFor, sectionsFor, lookFor, palette, contrast, links, pages, fonts, colors, editors, settings, setting, follow };
+  return { apply, arrange, arrangeMenu, showBanners, openMenu, openDropdowns, phone, update, menuFor, sectionsFor, lookFor, palette, contrast, links, pages, fonts, colors, editors, settings, setting, follow };
 })();
 
 (() => {
@@ -628,6 +722,65 @@ window.cmLayout = (() => {
     popup.showModal();
   }
 
+  // Ideas and problems for the people who run CM Apps, who sort them in Administration. The form stays
+  // on the page once it's opened, so closing it keeps what was typed.
+  let suggestion;
+  function openSuggestion() {
+    if (!suggestion) {
+      suggestion = document.createElement("dialog");
+      suggestion.className = "site-popup site-suggestion";
+      suggestion.setAttribute("aria-labelledby", "site-suggestion-title");
+      suggestion.innerHTML = `<form>
+        <h2 id="site-suggestion-title">Send a suggestion</h2>
+        <fieldset><legend>What is it?</legend>
+          <label><input type="radio" name="kind" value="idea" required checked> An idea</label>
+          <label><input type="radio" name="kind" value="problem"> Something isn’t working</label></fieldset>
+        <label>Which app? <select name="app" required></select></label>
+        <label>Tell us about it <textarea name="text" rows="5" maxlength="500" required></textarea></label>
+        <small>Your email address is sent with it.</small>
+        <p role="status"></p>
+        <div class="site-popup-actions"><button class="primary">Send</button> <button type="button">Close</button></div>
+      </form>`;
+      const form = suggestion.firstElementChild;
+      const feedback = form.querySelector("[role=status]");
+      const [send, close] = form.querySelectorAll("button");
+      close.onclick = () => suggestion.close();
+      form.oninput = () => { feedback.textContent = ""; };
+      form.onsubmit = async event => {
+        event.preventDefault();
+        const { kind, app, text } = form.elements;
+        send.disabled = true;
+        feedback.textContent = "Sending…";
+        try {
+          await cmSession.request("suggestion-send", { kind: kind.value, app: app.value, text: text.value });
+          text.value = "";
+          feedback.textContent = "Thank you! Your suggestion was sent.";
+        } catch (error) {
+          feedback.textContent = error.message;
+        } finally {
+          send.disabled = false;
+        }
+      };
+      document.body.append(suggestion);
+    }
+    const { app } = suggestion.firstElementChild.elements;
+    const here = document.documentElement.dataset.app || "login";
+    const chosen = app.value || here;
+    // The apps in this person's menu, by the names it shows, then the parts of the homepage.
+    const names = new Map([...document.querySelectorAll("[data-app-link]:not([data-layout-hidden])")]
+      .map(link => [link.dataset.appLink === "today" ? "login" : link.dataset.appLink, link.textContent]));
+    if (!names.has(here)) names.set(here, cmLayout.links[here === "login" ? "today" : here]);
+    for (const [part, title] of Object.entries({ files: "Files", spaces: "Group Spaces", search: "Search" })) {
+      if (window.cmAppAccess?.[part]) names.set(part, title);
+    }
+    names.set("other", "Something else");
+    app.replaceChildren(...[...names].map(([value, title]) => new Option(title, value)));
+    app.value = names.has(chosen) ? chosen : here;
+    suggestion.querySelector("[role=status]").textContent = "";
+    cmLayout.openMenu(false);
+    suggestion.showModal();
+  }
+
   function renderNavigation(result) {
     if (result?.layout) cmLayout.update(result.layout);
     updateBanners(result?.banners);
@@ -667,6 +820,16 @@ window.cmLayout = (() => {
       account.textContent = accountEmail;
       // On phones the Appearance choice is in the menu too, above these.
       (navigation.querySelector(".cm-appearance") || quickAdd).after(account, signOut);
+    }
+    // Sending one needs this app's session, which someone who is only signed in elsewhere doesn't have.
+    const signOut = navigation.querySelector(".site-sign-out");
+    if (signOut && accountEmail && !navigation.querySelector(".site-suggest")) {
+      const suggest = document.createElement("button");
+      suggest.type = "button";
+      suggest.className = "site-suggest";
+      suggest.textContent = "Send a suggestion";
+      suggest.onclick = openSuggestion;
+      signOut.before(suggest);
     }
     cmLayout.arrangeMenu();
   }
@@ -738,8 +901,8 @@ window.cmLayout = (() => {
     const requestFeedback = document.getElementById("invite-request-feedback");
     const requestNotice = document.getElementById("invite-request-notice");
     const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
-      files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", flashcards: "Flashcards",
-      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", cars: "Car care", focus: "Focus", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
+      files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", school: "School", flashcards: "Flashcards", projects: "Projects",
+      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", recipes: "Recipes & Meals", inventory: "Home Inventory", cars: "Car care", focus: "Focus", countdowns: "Countdowns", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", video: "Video", diagrams: "Diagrams", citations: "Citations" };
     let appRequests = [];
     let openedFromLink = false;
     function showRejectionNotice() {

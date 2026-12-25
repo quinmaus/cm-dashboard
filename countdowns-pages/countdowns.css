@@ -1,0 +1,59 @@
+.countdowns { max-width: 72rem; width: 100%; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+.countdowns h1 { margin: .35em 0; }
+.countdowns-heading, .countdowns-bar, .countdowns-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.countdowns-heading, .countdowns-bar { justify-content: space-between; }
+.countdowns-bar { margin-bottom: .85rem; }
+.countdowns-bar h2 { margin: 0; }
+.countdowns :is(#status, #editor-status, #holidays-status):empty { display: none; }
+#workspace { display: grid; gap: 1.5rem; }
+#workspace > * { min-width: 0; }
+.countdowns ul { list-style: none; margin: 0; padding: 0; }
+.countdowns-icon { font-size: 1.5rem; line-height: 1; }
+
+.countdowns-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: 1rem; }
+.countdowns-tile { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; gap: .35rem .75rem; padding: 1.1rem 1.25rem; }
+.countdowns-tile > .countdowns-icon { grid-area: 1 / 2; place-self: center end; }
+.countdowns-tile > div { grid-column: 1; min-width: 0; }
+.countdowns-tile > button { grid-column: 2; align-self: end; }
+.countdowns-tile :is(h3, p) { margin: 0; }
+.countdowns-note { white-space: nowrap; }
+.countdowns-tile h3 { font-size: 1.05rem; }
+.countdowns-days { font-weight: 650; }
+.countdowns-days strong { color: var(--ink); font-size: 2.4rem; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.countdowns-tile.is-today { background: var(--soft); border-color: var(--accent); }
+.countdowns-tile.is-today .countdowns-days strong { color: var(--accent); }
+.is-wanted { outline: 2px solid var(--focus); outline-offset: 3px; }
+.countdowns-empty { margin: 0; padding: 1.5rem; }
+
+.countdowns-panel { padding: clamp(1rem, 2.5vw, 1.75rem); }
+.countdowns-panel h2 { margin: 0 0 .35rem; }
+.countdowns-panel > p { margin: 0 0 .5rem; }
+.countdowns-rows li { display: flex; align-items: center; gap: .6rem; padding: .65rem 0; border-top: 1px solid var(--line); }
+.countdowns-rows li:first-child { border-top: 0; }
+.countdowns-rows li > div { flex: 1; min-width: 0; display: grid; justify-items: start; overflow-wrap: anywhere; }
+.countdowns-rows a { font-weight: 650; }
+.countdowns-rows button { flex: none; }
+
+.countdowns dialog { width: min(32rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.5rem; }
+.countdowns dialog :is(h2, p) { margin: 0; overflow-wrap: anywhere; }
+#editor-form, #editor-own, #holidays-form { display: grid; gap: .85rem; }
+#editor-form label:not(.countdowns-check) { display: grid; gap: .3rem; min-width: 0; }
+.countdowns-check { display: flex; align-items: center; gap: .5rem; }
+#editor-yearly { display: grid; grid-template-columns: 1.9fr .9fr 1.2fr; gap: .6rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+#editor-yearly legend { margin-bottom: .3rem; padding: 0; font-weight: 650; }
+#editor-yearly :is(input, select) { width: 100%; }
+#editor-delete { margin-inline-start: auto; }
+#holiday-list { max-height: 50dvh; overflow-y: auto; overscroll-behavior: contain; border-block: 1px solid var(--line); }
+#holiday-list label { display: flex; align-items: center; gap: .75rem; padding: .5rem .25rem; cursor: pointer; }
+#holiday-list label > :last-child { display: grid; min-width: 0; }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .countdowns { padding-block: .5rem 2rem; }
+  .countdowns h1 { margin: .4rem 0; }
+  .countdowns-bar .countdowns-actions { width: 100%; }
+  .countdowns-bar .countdowns-actions button { flex: 1; }
+  .countdowns-tiles { gap: .65rem; }
+  .countdowns-tile { padding: .85rem 1rem; }
+  .countdowns dialog { padding: 1.1rem; }
+}

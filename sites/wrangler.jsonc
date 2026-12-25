@@ -7,6 +7,8 @@
   "vars": {
     "SESSION_API": "https://script.google.com/macros/s/AKfycbzHj6mff2HxpQTSHO4qmQvIqGlRCOw0NQjPd42V8uOvBmL95gfUST5zplGjKAOi0ajF/exec"
   },
+  // The sign-in service says who a visitor is, and which administrator levels they hold.
+  "services": [{"binding":"SIGNIN","service":"cm-auth","entrypoint":"Visitors"}],
   "durable_objects":{"bindings":[{"name":"LIBRARY","class_name":"Library"}]},
   "migrations":[{"tag":"v1","new_sqlite_classes":["Library"]}]
 }

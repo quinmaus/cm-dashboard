@@ -1,7 +1,9 @@
 const EVERYDAY_TYPES = ["bill", "goal", "spending", "meal", "maintenance", "errand"];
 
-function everydayApp_(type) {
-  return ["bill", "goal", "spending", "payment", "contribution"].includes(type) ? "money" : "home";
+// The apps that show each type. Planned meals are in both Home & Errands and Recipes & Meals.
+function everydayApps_(type) {
+  if (["bill", "goal", "spending", "payment", "contribution"].includes(type)) return ["money"];
+  return type === "meal" ? ["home", "recipes"] : ["home"];
 }
 
 function everydayPrefix_(email) {
@@ -42,9 +44,12 @@ function everydayItem_(input, current, email, store) {
   if (type === "spending") return { ...item, amount: everydayCents_(input.amount), day: everydayDate_(input.day),
     category: scheduleText_(input.category, 60) };
   if (type === "meal") {
-    const ingredients = input.ingredients;
-    if (!Array.isArray(ingredients) || !ingredients.length || ingredients.length > 20) throw new Error("Add between 1 and 20 ingredients.");
-    return { ...item, day: everydayDate_(input.day), ingredients: ingredients.map(name => scheduleText_(name, 100)) };
+    // Home & Errands doesn't send the last three, so an edit there keeps them.
+    const { slot = "", recipeId = "", servings = 0 } = { ...current, ...input };
+    if (!["", "breakfast", "lunch", "dinner", "snack"].includes(slot)) throw new Error("Choose a meal of the day.");
+    if (recipeId && !scheduleId_(recipeId)) throw new Error("Choose a valid recipe.");
+    return { ...item, day: everydayDate_(input.day), ingredients: recipeIngredients_(input.ingredients), slot, recipeId,
+      servings: servings ? recipeServings_(servings) : 0 };
   }
   const link = input.taskId ? planningLink_(store, email, { kind: "task", id: input.taskId }) : undefined;
   if (type === "errand") {
@@ -60,7 +65,7 @@ function everydayItem_(input, current, email, store) {
     reference: calendarText_(input.reference || "", 120) };
 }
 
-// only: "money" or "home" when the request comes from the Money or Home & Errands app, which see only their own records.
+// only: "money", "home" or "recipes" when the request comes from that app, which sees only its own records.
 function everydayRequest_(claims, action, value = {}, only) {
   if (typeof isChecklistApi_ !== "function" || !isChecklistApi_()) throw new Error("Money and Home are unavailable.");
   checklistSession_(claims, action);
@@ -75,15 +80,16 @@ function everydayRequest_(claims, action, value = {}, only) {
   }
   if (action === "everyday-list") {
     const access = {
-      money: only !== "home" && platformCanUse_(claims.email, "money", claims),
-      home: only !== "money" && platformCanUse_(claims.email, "home", claims)
+      money: (!only || only === "money") && platformCanUse_(claims.email, "money", claims),
+      home: (!only || only === "home") && platformCanUse_(claims.email, "home", claims),
+      recipes: (!only || only === "recipes") && platformCanUse_(claims.email, "recipes", claims)
     };
     if (only) platformAccess_(claims.email, only, claims);
-    else if (!access.money && !access.home) platformAccess_(claims.email, "money", claims);
+    else if (!Object.values(access).some(Boolean)) platformAccess_(claims.email, "money", claims);
     const records = Object.entries(store.getProperties()).filter(([key]) => key.startsWith(prefix))
-      .map(([, json]) => JSON.parse(json)).filter(item => item.type !== "grocery-transfer" && access[everydayApp_(item.type)]);
+      .map(([, json]) => JSON.parse(json)).filter(item => item.type !== "grocery-transfer" && everydayApps_(item.type).some(app => access[app]));
     const preferences = access.money ? JSON.parse(deviceRead_(store, settingsKey) || '{"showBillTitles":false}') : {};
-    return { items: records, preferences, today: planningDay_(), tasks: access.home && platformCanUse_(claims.email, "checklist", claims)
+    return { items: records, preferences, recipes: access.recipes, today: planningDay_(), tasks: access.home && platformCanUse_(claims.email, "checklist", claims)
       ? readChecklist_(store, checklistKey_(claims.email)) : [] };
   }
   const lock = LockService.getScriptLock();
@@ -92,8 +98,9 @@ function everydayRequest_(claims, action, value = {}, only) {
     if (!scheduleId_(value.id)) throw new Error("Choose a valid item.");
     const key = prefix + value.id;
     const item = JSON.parse(store.getProperty(key) || "null");
-    if (only && everydayApp_(item?.type || value.type) !== only) throw new Error("This item is unavailable.");
-    platformAccess_(claims.email, everydayApp_(item?.type || value.type), claims);
+    const apps = everydayApps_(item?.type || value.type);
+    if (only && !apps.includes(only)) throw new Error("This item is unavailable.");
+    platformAccess_(claims.email, only || apps.find(app => platformCanUse_(claims.email, app, claims)) || apps[0], claims);
     if (action === "everyday-save") {
       if ((item?.revision || null) !== (value.revision || null)) {
         if (item && !value.revision && item.type === value.type) return { item };
@@ -104,6 +111,10 @@ function everydayRequest_(claims, action, value = {}, only) {
       return { item: updated };
     }
     if (!item) throw new Error("This item is unavailable.");
+    if (action === "everyday-delete" && item.type === "meal") {
+      store.deleteProperty(key);
+      return {};
+    }
     if (action === "everyday-groceries" && item.type === "meal") {
       platformAccess_(claims.email, "spaces", claims);
       const space = spaceGet_(store, value.spaceId);

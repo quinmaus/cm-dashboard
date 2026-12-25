@@ -3,8 +3,8 @@
 // Draws a sample page for the Layout manager, using the same styles and code as the real apps.
 window.showPreview = (() => {
   const titles = { login: "Today", cal: "My calendar", checklist: "My checklist", messaging: "Messaging",
-    schedule: "Find a time together", forms: "Forms", email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", cars: "Car care", focus: "Focus",
-    home: "Home & Errands", money: "Money", planning: "Notes & Routines", flashcards: "Flashcards" };
+    schedule: "Find a time together", forms: "Forms", email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", cars: "Car care", focus: "Focus", countdowns: "Countdowns",
+    home: "Home & Errands", recipes: "Recipes & Meals", money: "Money", planning: "Notes & Routines", school: "School", flashcards: "Flashcards", projects: "Projects", pdf: "PDF tools", video: "Video", diagrams: "Diagrams", citations: "Citations", games: "Games" };
   const page = document.getElementById("page");
   const navigation = document.querySelector(".site-links");
   document.addEventListener("submit", event => event.preventDefault());
@@ -71,7 +71,7 @@ window.showPreview = (() => {
     page.replaceChildren(Object.assign(el("div", "preview-workspace", controls, root), { id: app + "-workspace" }));
   }
 
-  return (layout, app, theme, menuOpen, moreOpen) => {
+  return (layout, app, theme, menuOpen, dropdownsOpen) => {
     document.documentElement.dataset.app = app;
     document.documentElement.dataset.theme = theme;
     if (navigation.querySelectorAll("[data-app-link]").length < 2) {
@@ -92,7 +92,7 @@ window.showPreview = (() => {
     else ordinary(app, groups);
     cmLayout.apply(layout, app);
     cmLayout.openMenu(menuOpen);
-    cmLayout.openMore(moreOpen);
+    cmLayout.openDropdowns(dropdownsOpen);
     for (const link of navigation.querySelectorAll("a")) {
       if (link.dataset.appLink === (app === "login" ? "today" : app)) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");

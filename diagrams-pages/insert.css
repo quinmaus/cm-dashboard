@@ -1,0 +1,21 @@
+.insert-diagram { box-sizing: border-box; width: min(46rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 2rem); margin: auto; padding: 1.25rem; overflow-y: auto; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 1rem; font: 15px/1.5 system-ui, sans-serif; }
+.insert-diagram::backdrop { background: #172b2677; }
+.insert-diagram [hidden] { display: none !important; }
+.insert-diagram header { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.insert-diagram h2 { margin: 0 auto 0 0; font-size: 1.25rem; }
+.insert-diagram :is(button, input) { min-height: 2.6rem; padding: .4rem .8rem; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: .6rem; font: inherit; }
+.insert-diagram button { cursor: pointer; font-weight: 600; }
+.insert-diagram button:hover { border-color: var(--accent); }
+.insert-diagram .connect-drive { color: var(--surface); background: var(--accent); }
+.insert-diagram p { margin: .75rem 0; }
+.insert-diagram p:empty { display: none; }
+.insert-diagram a { color: var(--accent); }
+.insert-diagram-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: .75rem; margin-top: .75rem; }
+.insert-diagram-list button { display: grid; gap: .4rem; min-width: 0; padding: .6rem; text-align: start; }
+.insert-diagram-list span { display: grid; place-items: center; height: 7rem; padding: .4rem; overflow: hidden; color: #50665e; background: #fff; border-radius: .4rem; }
+.insert-diagram-list img { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; }
+.insert-diagram-list strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) {
+  .insert-diagram-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .insert-diagram input { font-size: 16px; }
+}

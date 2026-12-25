@@ -36,11 +36,20 @@ its existing subdomain under `charlesmaus.com`.
 | notes | quinmaus/cm-dashboard | notes-pages/ |
 | flashcards | quinmaus/cm-dashboard | flashcards-pages/ |
 | errands | quinmaus/cm-dashboard | errands-pages/ |
+| recipes | quinmaus/cm-dashboard | recipes-pages/ |
 | focus | quinmaus/cm-dashboard | focus-pages/ |
+| projects | quinmaus/cm-dashboard | projects-pages/ |
+| countdowns | quinmaus/cm-dashboard | countdowns-pages/ |
+| citations | quinmaus/cm-dashboard | citations-pages/ |
+| games | quinmaus/cm-dashboard | games-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
 | forms | quinmaus/cm-dashboard | forms-pages/ |
+| school | quinmaus/cm-dashboard | school-pages/ |
 | sites | quinmaus/cm-dashboard | sites-pages/ |
+| diagrams | quinmaus/cm-dashboard | diagrams-pages/ |
+| pdf | quinmaus/cm-dashboard | pdf-pages/ |
+| video | quinmaus/cm-dashboard | video-pages/ |
 
 Login, Calendar, Checklist and Messaging use GitHub Pages.
 Document, Spreadsheet and Presentation each have a Git-connected Cloudflare Pages
@@ -51,12 +60,12 @@ Only changes to the routing code or domain configuration require running
 pnpm dlx wrangler@4.173.1 deploy --config deployment/wrangler-APP.jsonc
 with APP replaced by the editor name.
 
-For Email, Inventory, Car care, Focus, Money, Notes, Flashcards, Home & Errands, Motivation, Schedule, Forms and Sites, Cloudflare Pages
+For Email, Inventory, Focus, Money, Notes, Flashcards, Home & Errands, Motivation, Schedule, Forms, Sites, Diagrams, Citations and School, Cloudflare Pages
 project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
 `dist` using the following build command.
 
 ```sh
-mkdir -p dist && cp -R email-pages inventory-pages cars-pages focus-pages money-pages notes-pages flashcards-pages errands-pages motivation-pages schedule-pages forms-pages sites-pages dist/
+mkdir -p dist && cp -R email-pages inventory-pages focus-pages money-pages notes-pages flashcards-pages errands-pages motivation-pages schedule-pages forms-pages sites-pages diagrams-pages citations-pages school-pages dist/
 ```
 
 Each existing Cloudflare domain serves its folder through the Pages worker in
@@ -72,6 +81,20 @@ and an authenticated Wrangler session to run
 Verify the preview, then repeat with `-Branch main`. The Files gateway
 and Apps Script backend have separate release processes.
 
+Games has its own Git-connected project, `cm-games`. It has no build command and publishes
+`games-pages` as it is, at games.charlesmaus.com. Push changes to `main` to release them.
+PDF tools works the same way: `cm-pdf` publishes `pdf-pages` at pdf.charlesmaus.com.
+Projects does too: `cm-projects` publishes `projects-pages` at projects.charlesmaus.com.
+So does Countdowns: `cm-countdowns` publishes `countdowns-pages` at countdowns.charlesmaus.com.
+Video does too: `cm-video` publishes `video-pages` at video.charlesmaus.com.
+Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
+And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.charlesmaus.com.
+
+## Games
+
+`games-pages/` is the app and `play/` is its server, a separate Worker at play.charlesmaus.com that
+runs group games and keeps scores. See `play/README.md` for how it works, testing and release.
+
 ## Administrator permissions
 
 `platformAdmin_` in `apps-script/PlatformAdmin.js` decides what each level can do, `docs/admin.js`
@@ -85,7 +108,8 @@ manager (-2) and App administrator (-4, with the chosen apps in `adminApps` in t
 Mix (-3) gives one person two or more of them. To add another, use -5 or lower, then update both lists: `PLATFORM_SPECIALTIES` and the checks at the top of
 `platformAdmin_` in `apps-script/PlatformAdmin.js` (including the lowest level that the
 `platform-admin-role` action accepts), and `specialties`, `mySpecialties`, `roleName` and
-`levelPermissions` in `docs/admin.js`. Mix then offers it without further changes.
+`levelPermissions` in `docs/admin.js`, and add its name to `PLATFORM_LEVEL_NAMES` in
+`apps-script/PlatformAdmin.js`, which Sites uses for sharing. If the level has a guide page, add it to `guides` in `docs/admin.js`. Mix then offers it without further changes.
 
 ## Sites
 
@@ -113,13 +137,18 @@ with its router, the domain, and `forms-pages` in the build command above. Test 
 The owner, Level 4, or anyone with the Layout manager level or a mix that includes it, designs the apps in Administration: menu, look and page sections. Publishing
 stores the design in the Apps Script property `platform.layout` (`apps-script/Layout.js`),
 with the phone design in `platform.layout.phone` (phones use the computer design until one is
-published), and every app applies it through `cmLayout` in `docs/appearance.js`. Copy
+published). A design too long for one property is stored with short setting names, which `layoutRead_`
+turns back. Every app applies the design through `cmLayout` in `docs/appearance.js`. Copy
 `docs/appearance.js` and `docs/appearance.css` unchanged to every `*-pages` folder and to
 the Calendar, Checklist and Messaging repositories. A new movable section needs an entry in
 `pages` in `docs/appearance.js`; a new app needs entries there and in `Layout.js`.
 
-`menu.more` lists the items that open from More instead of the main menu. More is hidden until
-an item the person can see is in it.
+`menu.sections` lists the menu's sections, which open a list of apps: an `id`, a `name` and `items`.
+Layout manager adds, renames, moves and removes them, so a new one needs no code. `menu.order` has the
+sections' ids and every app, and sets the order inside sections too. A design without `menu.sections`
+has Suite and More, from `menu.suite` (or `suiteApps` in `docs/appearance.js`), `menu.more` and
+`menu.names`; Suite then sits where its first app would be and More is last. A section is hidden
+until an app the person can see is in it.
 
 Publish the session API first, then the frontends. Older frontends ignore the design.
 
@@ -136,6 +165,14 @@ To add a choice, add it to `settings` in `docs/appearance.js`, copy that file as
 in the app with `cmLayout.setting(id)`, or `cmLayout.follow(id, run)` to also apply it when a new
 choice arrives. Release in the same order as Layout manager.
 
+## Projects
+
+Boards are in `apps-script/Projects.js`: one small Script Property per board, and one record per card in
+the shared storage service. A board is private to its creator or shared with one Group Space, whose
+members can all change its cards; sharing it gives them the app. Its last column holds finished cards.
+Cards are also cached under the board's `version`, which every card change replaces, because open pages
+check for changes every 30 seconds.
+
 ## Announcements
 
 The owner and Level 4 send and edit announcements in Administration, up to five at once, and Level 3 can turn them off. A banner shows at the top of
@@ -143,6 +180,14 @@ every app, signed in or not, until it's turned off. Editing one keeps its id, so
 an app, until they acknowledge it; that is saved per account, so it covers every app and device.
 `apps-script/Announcements.js` stores them, and `docs/appearance.js` shows them, so copy that file and
 `docs/appearance.css` as above. Release the session API first, then the frontends.
+
+## Suggestion box
+
+Anyone signed in to an app sends an idea or a problem with "Send a suggestion" in its menu. The owner and
+Level 4 sort them in Administration. `apps-script/Suggestions.js` stores up to 100, one Script Property
+each, and `docs/appearance.js` has the form, so copy that file and `docs/appearance.css` as above. The
+form accepts the apps in `PLATFORM_APPS`, so a new app needs nothing more here. Release the session API
+first, then the frontends.
 
 ## Shared storage
 
@@ -189,6 +234,62 @@ Bans, invitations, administrator levels and sign-outs always cover both.
 
 Release: the sign-in service (`auth/`), then the session API, then the frontends.
 
+## PDF tools
+
+`pdf-pages/` fills in, signs, merges and splits PDFs in the browser. Nothing is stored in Apps Script.
+`engine.js` shows PDFs with pdf.js and writes the finished file with pdf-lib, `library.js` reads and saves
+PDFs in the person's Google Drive and keeps unfinished ones in the browser for seven days, and
+`signature.js` is the signature window. A PDF with all its pages is changed in place, so its form still
+works afterward. A merged or shortened one is a new file, with form boxes drawn onto the page and nothing
+from the removed pages left inside. `google-drive.js` is a copy of `auth/google-drive.js`.
+
+`pdf-pages/vendor/` holds unchanged copies of pdfjs-dist 6.5.438 (legacy build), @cantoo/pdf-lib 2.11.1,
+fflate 0.8.4 and two handwriting fonts, with their licenses.
+
+Run `node verify-pdf.mjs`. Release the sign-in service (`auth/`), then the session API, then the frontends.
+
+## Video
+
+`video-pages/` trims, joins and captions videos and records the screen, all in the browser. Nothing is
+stored in Apps Script. `timeline.js` works out where clips and captions fall and draws the captions,
+`player.js` plays the clips as one video, `engine.js` opens videos and writes the finished one with
+Mediabunny, `recorder.js` records the screen, and `library.js` reads and saves videos in the person's
+Google Drive and keeps unfinished ones in the browser for seven days. A caption belongs to a moment of
+a clip, so it moves with that moment. Videos too long for memory are written to the browser's own disk
+space and removed a day later. Browsers that can't make MP4 make WebM. `google-drive.js` is a copy of
+`auth/google-drive.js`.
+
+`video-pages/vendor/` holds unchanged copies of mediabunny and @mediabunny/aac-encoder 1.66.8 (MPL 2.0),
+with their licenses. The second one includes FFmpeg's AAC encoder (LGPL 2.1), for browsers without their own.
+
+Run `node verify-video.mjs`, which needs ffmpeg. Add part of a test's name to run only that one. Release
+the sign-in service (`auth/`), then the session API, then the frontends.
+
+## Diagrams
+
+`diagrams-pages/` draws flowcharts and mind maps. Each diagram is one SVG picture in the person's own
+Google Drive, with the editable diagram inside it (`model.js`), marked with the app property
+`cmApp=diagram` so Diagrams, Document and Presentation can list it (`library.js`). Changes wait in
+this browser until Drive has them. If a diagram also changed on another device in the meantime, both
+copies are kept. Nothing is stored in Apps Script. `google-drive.js` is a copy of `auth/google-drive.js`.
+
+Insert diagram in Document and Presentation adds a picture, using `insert.js`. Changing the diagram
+later doesn't change pictures already inserted.
+
+Run `node verify-diagrams.mjs`, and again with `--insert` after building Document and Presentation.
+Release the sign-in service (`auth/`), then the session API, then the frontends.
+
+## Countdowns
+
+`apps-script/Countdowns.js` keeps each account's countdowns in one Script Property of up to 7 KB. It stores
+dates only for what people add. Holidays are stored by id, and due dates by the id of their Checklist task or
+School assignment, so a changed due date moves its countdown. `countdown-dates.js` works out the days left and
+the holiday dates, and is the same file in `docs/` (for the card on Today) and `countdowns-pages/`. To add a
+holiday, add it there and to `COUNTDOWN_HOLIDAYS`.
+
+Run `node verify-sessions.cjs`, and `node auth/countdowns-test.mjs` after installing `document-pages`. Release the
+sign-in service (`auth/`), then the session API, then the frontends.
+
 ## Phones
 
 On phones, `docs/appearance.js` and `docs/appearance.css` turn the menu into a bar with Quick
@@ -196,6 +297,41 @@ Add and a Menu button. The app links, Appearance and Sign out open below it. The
 set tap sizes for every app, and each app's own stylesheet ends with its phone layout. Keep
 the phone size in those stylesheets the same as `phone` in `docs/appearance.js`. Document
 has its own phone menu in `document-pages/phone.jsx`, which borrows the same links.
+
+## Recipes & Meals
+
+`recipes-pages/` is recipes.charlesmaus.com. `apps-script/Recipes.js` keeps each person's recipes
+and their shopping list. Planned meals are the `meal` records in `apps-script/Everyday.js`,
+so Home & Errands shows the same meals and shopping list. A planned meal keeps its own copy of the
+ingredients, so changing or deleting a recipe doesn't change meals already planned.
+
+Recipes (up to 300 each person) and shopping lists are in the shared storage service, and planned
+meals are in Script Properties, so the meal plan still opens while the service is unavailable.
+
+Release: the storage service, the session API, then the sign-in service (`auth/`), then the frontends.
+
+## School
+
+`school-pages/` holds classes, dated work, reading schedules and grades, all private to each person.
+`apps-script/School.js` keeps each class and its work in one record in the shared storage service, up to
+60 KB a class and 300 KB a person. Today, Calendar, Search and Focus read a copy cached for five minutes,
+which saving in School clears. Move from Checklist takes a task out of Checklist once School has saved it,
+so nothing is kept twice. `school-logic.js` reads pasted schedules and works out grades.
+
+Release: the storage service and the sign-in service (`auth/`), then the session API, then the frontends, including the Calendar
+repository.
+
+## Citations
+
+`citations-pages/` keeps each person's sources in one file, `CM Citations.json`, in their own Google
+Drive, so nothing is stored in Apps Script. `library.js` reads and merges that file, `cite.js` writes
+the APA, MLA and Chicago styles, and `lookup.js` fills in details from Crossref (DOIs),
+Open Library (ISBNs) and Wikipedia's citation service (web links). Document's Citations button (`document-pages/citations.jsx`) imports
+`cite.js` and `library.js`, so a change to them also changes Document.
+
+Run `node citations-pages/test-cite.mjs`, `node citations-pages/test.mjs`, and `node test-citations.mjs`
+in `document-pages` after its build. Release the sign-in service (`auth/`) and the session API first,
+then the frontends.
 
 ## Car care
 

@@ -1,0 +1,90 @@
+.school { max-width: 78rem; width: 100%; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+.school-heading, .school-actions, .school-filters { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
+.school-heading { justify-content: space-between; }
+.school-actions { margin-block: .65rem; }
+.school h1 { margin: .35em 0; }
+.school label { display: grid; gap: .3rem; min-width: 0; }
+.school label.school-check { display: flex; align-items: center; gap: .4rem; }
+.school-grid { display: grid; gap: .85rem; margin-top: 1rem; }
+.school .card { min-width: 0; align-self: start; padding: 1.1rem; }
+.school .card h2 { display: flex; align-items: center; gap: .5rem; margin: 0 0 .6rem; font-size: 1.2rem; }
+.school .card h3 { margin: 1.1rem 0 .2rem; font-size: 1rem; }
+.school .card summary { margin-top: 1.1rem; color: var(--accent); font-weight: 700; }
+.school .card ul { list-style: none; margin: 0; padding: 0; }
+.school-filters { align-items: end; margin-block: .75rem; }
+.school-filters .school-check { min-height: 2.65rem; }
+.school-list > li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .1rem .75rem; align-items: start; padding-block: .6rem; border-top: 1px solid var(--line); }
+.school-list > li:first-child { border-top: 0; }
+.school-list input { width: 1.2rem; height: 1.2rem; margin: .2rem 0 0; }
+.school-title { min-height: 0; padding: 0; border: 0; background: none !important; color: var(--ink); text-align: start; overflow-wrap: anywhere; }
+.school-title:hover { text-decoration: underline; }
+.school-list p, .school-classes p { margin: .1rem 0 0; font-size: .92rem; }
+.school-about > .school-dot { margin-inline-end: .35rem; }
+.school-notes { white-space: pre-line; overflow-wrap: anywhere; }
+.school-due { color: var(--muted); font-size: .92rem; white-space: nowrap; }
+.school-list .overdue .school-due { color: #b3261e; font-weight: 650; }
+[data-theme="dark"] .school-list .overdue .school-due { color: #ffaaaa; }
+.school-list .done .school-title { color: var(--muted); text-decoration: line-through; }
+.school-list .highlight { outline: 2px solid var(--accent); outline-offset: .2rem; border-radius: .3rem; }
+[data-color="green"] { --class: #2e8b57; }
+[data-color="blue"] { --class: #3b7dd8; }
+[data-color="purple"] { --class: #8a5cd1; }
+[data-color="pink"] { --class: #d1569b; }
+[data-color="red"] { --class: #d0453f; }
+[data-color="orange"] { --class: #db7421; }
+[data-color="gold"] { --class: #b8921a; }
+[data-color="gray"] { --class: #7b8783; }
+.school-dot { display: inline-block; flex: none; width: .7rem; height: .7rem; border-radius: 50%; background: var(--class); }
+.school-meetings li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 .55rem; align-items: center; padding-block: .35rem; }
+.school-meetings li > span:last-child:not(.school-dot) { grid-column: 2; color: var(--muted); font-size: .92rem; }
+.school-meetings li:not(:has(.school-dot)) { display: block; color: var(--muted); }
+.school-classes li { margin-top: .6rem; padding: .15rem 0 .15rem .75rem; border-inline-start: 4px solid var(--class, transparent); }
+.school-classes li:not([data-color]) { padding: 0; border: 0; color: var(--muted); }
+.school-class-top { display: flex; justify-content: space-between; gap: .75rem; }
+.school-classes [aria-current="true"] { color: var(--accent); }
+.school-class-details p { margin: .25rem 0; }
+.school-grade { color: var(--ink); font-weight: 700; }
+.school table { border-collapse: collapse; font-size: .92rem; }
+.school :is(th, td) { padding: .3rem 1.1rem .3rem 0; border-bottom: 1px solid var(--line); text-align: start; }
+.school th { color: var(--muted); font-weight: 600; }
+#editor { width: min(40rem, calc(100% - 2rem)); }
+#editor-form, #editor-fields, .school-method { display: grid; gap: .8rem; }
+#editor h2 { margin: 0; }
+#editor p { margin: 0; }
+.school-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .75rem; align-items: end; }
+#editor :is(input:not([type="checkbox"]), select, textarea) { width: 100%; }
+#editor details p { margin-block: .4rem; }
+.school fieldset { min-width: 0; margin: 0; border: 1px solid var(--line); border-radius: .6rem; }
+.school-days { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.school-tasks { display: grid; gap: .5rem; }
+.school-tasks .school-check { align-items: start; overflow-wrap: anywhere; }
+.school-switch { display: flex; flex-wrap: wrap; gap: .4rem; }
+.school-switch [aria-pressed="true"] { border-color: var(--accent); background: var(--soft); color: var(--accent); }
+.school-preview { display: grid; gap: .4rem; max-height: 40vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.school-preview:empty { display: none; }
+.school-preview li { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) auto; gap: .4rem; }
+#delete { margin-inline-start: auto; color: #b3261e; }
+[data-theme="dark"] #delete { color: #ffaaaa; }
+#editor-status:empty, #status:empty { display: none; }
+
+@media (min-width: 52rem) {
+  .school-grid { grid-template-columns: minmax(0, 1.8fr) minmax(15rem, 1fr); grid-template-rows: auto 1fr; }
+  .school-grid > [data-block="work"] { grid-row: 1 / span 2; }
+}
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .school { padding-block: .5rem 2rem; }
+  .school h1 { margin: .4rem 0; }
+  #school-workspace > .school-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .school-filters label:not(.school-check) { flex: 1 1 40%; }
+  .school-filters select { width: 100%; }
+  .school-list > li { grid-template-columns: auto minmax(0, 1fr); }
+  .school-list input { width: 1.5rem; height: 1.5rem; margin: 0; }
+  .school-list .school-title { min-height: 1.8rem; }
+  .school-due { grid-column: 2; }
+  .school-classes .school-title { min-height: 2.2rem; }
+  .school-preview li { grid-template-columns: minmax(0, 1fr) auto; }
+  .school-preview li input[type="text"] { grid-column: 1 / -1; grid-row: 2; }
+  #editor .school-actions > button { flex: 1; }
+}
