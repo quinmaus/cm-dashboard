@@ -1,5 +1,5 @@
 const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "files", "email", "motivation",
-  "planning", "money", "spaces", "home", "inventory", "games", "document", "spreadsheet", "presentation", "search"];
+  "planning", "money", "spaces", "home", "inventory", "focus", "games", "document", "spreadsheet", "presentation", "search"];
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
 const PLATFORM_AUDIT_PREFIX = "platform.audit.";
@@ -646,7 +646,7 @@ function platformDeletePrivateData_(store, email) {
   const prefixes = addresses.flatMap(address => [calendarPrefix_(address), "messaging.poll." + emailDigest_(address) + "."]);
   exact.push(...["theme.", "money-preferences."].flatMap(name =>
     [name + emailDigest_(normalized), name + emailDigest_(normalized) + ".phone"]), "motivation." + emailDigest_(normalized),
-    announcementsSeenKey_(normalized));
+    announcementsSeenKey_(normalized), focusKey_(normalized));
   prefixes.push("motivation." + emailDigest_(normalized) + ".tasks.");
   exact.push(...Object.keys(PLATFORM_INVITABLE).map(app => platformRequestKey_(email, app)));
   prefixes.push(inventoryPrefix_(email));
