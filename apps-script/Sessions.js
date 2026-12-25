@@ -102,7 +102,7 @@ function sharedSignIn_(action, value) {
   }
   if (action === "auth-access") return platformAppAccess_(email);
   if (action === "auth-session") {
-    if (!["login", "checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(claims.app) || !claims.parent) throw new Error("Invalid application.");
+    if (!["login", "checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "recipes", "planning", "document", "spreadsheet", "presentation"].includes(claims.app) || !claims.parent) throw new Error("Invalid application.");
     if (claims.app === "cal" && claims.invite) calendarLinkSignIn_(email, claims.invite);
     return newAppSession_(email, claims.app, Math.min(claims.until, Date.now() + 8 * 60 * 60 * 1000), claims.parent);
   }
@@ -113,12 +113,12 @@ function doPost(event) {
   let response;
   try {
     const raw = event && event.postData && event.postData.contents;
-    // Notes of up to 4,000 characters and the Layout manager's two designs are longer; everything else stays under 4 KB.
+    // Notes and recipe steps of up to 4,000 characters and the Layout manager's two designs are longer; everything else stays under 4 KB.
     if (!raw || raw.length > 20480) throw new Error("Invalid request.");
     const { app, token, verifier, action, value, phone } = JSON.parse(raw);
     platformPhone_ = phone === true;
-    if (raw.length > (app === "planning" ? 12288 : 4096) && !["platform-admin-layout-save", "platform-admin-app-settings-save"].includes(action)) throw new Error("Invalid request.");
-    if (!["login", "checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(app)) throw new Error("Invalid application.");
+    if (raw.length > (["planning", "recipes"].includes(app) ? 12288 : 4096) && !["platform-admin-layout-save", "platform-admin-app-settings-save"].includes(action)) throw new Error("Invalid request.");
+    if (!["login", "checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "recipes", "planning", "document", "spreadsheet", "presentation"].includes(app)) throw new Error("Invalid application.");
     if (typeof action !== "string") throw new Error("Invalid request.");
     if (app === "schedule" && ["poll-read", "poll-submit"].includes(action)) {
       const pollClaims = token ? verifySession_(token, app) : undefined;
@@ -190,7 +190,7 @@ function doPost(event) {
       } else if (action === "app-session") {
         const target = value?.target;
         if (app !== "login" || !claims.sid || typeof isChecklistApi_ !== "function" || !isChecklistApi_() ||
-            !["checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(target)) throw new Error("Invalid app session request.");
+            !["checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "recipes", "planning", "document", "spreadsheet", "presentation"].includes(target)) throw new Error("Invalid app session request.");
         checklistSession_(claims, action);
         if (target === "presentation" && value.challenge !== undefined) {
           if (!/^[a-f0-9]{64}$/.test(value.challenge)) throw new Error("Start sign-in from Presentation again.");
@@ -234,11 +234,27 @@ function doPost(event) {
           response = action === "account" ? { email: claims.email } : {};
         } else if (["everyday-list", "everyday-save", "everyday-complete", "everyday-groceries"].includes(action)) {
           response = everydayRequest_(claims, action, value, "home");
+        } else if (action.startsWith("shopping-")) {
+          response = shoppingRequest_(claims, action, value);
         } else if (action === "spaces-list") {
           // Home & Errands lists the Group Spaces whose shared grocery lists meals can go to.
           platformAccess_(claims.email, "spaces", claims);
           response = spaceRequest_(claims, action, value);
         } else throw new Error("Invalid Home & Errands action.");
+      } else if (app === "recipes") {
+        if (action === "account" || action === "signout") {
+          checklistSession_(claims, action);
+          response = action === "account" ? { email: claims.email } : {};
+        } else if (action.startsWith("recipes-")) {
+          response = recipeRequest_(claims, action, value);
+        } else if (action.startsWith("shopping-")) {
+          response = shoppingRequest_(claims, action, value);
+        } else if (["everyday-save", "everyday-delete", "everyday-groceries"].includes(action)) {
+          response = everydayRequest_(claims, action, value, "recipes");
+        } else if (action === "spaces-list") {
+          platformAccess_(claims.email, "spaces", claims);
+          response = spaceRequest_(claims, action, value);
+        } else throw new Error("Invalid Recipes & Meals action.");
       } else if (app === "planning") {
         // The Notes & Routines app at notes.charlesmaus.com.
         if (action === "account" || action === "signout") {

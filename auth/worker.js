@@ -17,7 +17,7 @@ const NEEDS = {
   mail: {scope: "gmail.modify", apps: ["email"]}
 };
 const hosts = {login: "login", cal: "cal", checklist: "checklist", messaging: "messaging", schedule: "schedule",
-  email: "email", motivation: "motivation", inventory: "inventory", money: "money", home: "errands",
+  email: "email", motivation: "motivation", inventory: "inventory", money: "money", home: "errands", recipes: "recipes",
   planning: "notes", document: "document", spreadsheet: "spreadsheet", presentation: "presentation"};
 const origins = Object.fromEntries(Object.entries(hosts).map(([app, host]) => [app, "https://" + host + ".charlesmaus.com"]));
 

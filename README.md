@@ -34,6 +34,7 @@ its existing subdomain under `charlesmaus.com`.
 | money | quinmaus/cm-dashboard | money-pages/ |
 | notes | quinmaus/cm-dashboard | notes-pages/ |
 | errands | quinmaus/cm-dashboard | errands-pages/ |
+| recipes | quinmaus/cm-dashboard | recipes-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
 
@@ -46,12 +47,12 @@ Only changes to the routing code or domain configuration require running
 pnpm dlx wrangler@4.173.1 deploy --config deployment/wrangler-APP.jsonc
 with APP replaced by the editor name.
 
-For Email, Inventory, Money, Notes, Home & Errands, Motivation and Schedule, Cloudflare Pages
+For Email, Inventory, Money, Notes, Home & Errands, Recipes & Meals, Motivation and Schedule, Cloudflare Pages
 project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
 `dist` using the following build command.
 
 ```sh
-mkdir -p dist && cp -R email-pages inventory-pages money-pages notes-pages errands-pages motivation-pages schedule-pages dist/
+mkdir -p dist && cp -R email-pages inventory-pages money-pages notes-pages errands-pages recipes-pages motivation-pages schedule-pages dist/
 ```
 
 Each existing Cloudflare domain serves its folder through the Pages worker in
@@ -131,6 +132,19 @@ Add and a Menu button. The app links, Appearance and Sign out open below it. The
 set tap sizes for every app, and each app's own stylesheet ends with its phone layout. Keep
 the phone size in those stylesheets the same as `phone` in `docs/appearance.js`. Document
 has its own phone menu in `document-pages/phone.jsx`, which borrows the same links.
+
+## Recipes & Meals
+
+`recipes-pages/` is recipes.charlesmaus.com. `apps-script/Recipes.js` keeps each person's recipes
+and their shopping list. Planned meals are the `meal` records in `apps-script/Everyday.js`,
+so Home & Errands shows the same meals and shopping list. A planned meal keeps its own copy of the
+ingredients, so changing or deleting a recipe doesn't change meals already planned.
+
+Script Properties hold about 500 KB for all of CM Apps. Each person's recipes can
+use 80 KB, which is roughly 60 typical recipes, and recipes stop growing once the whole store
+passes 400 KB.
+
+Release: the session API, then the sign-in service (`auth/`), then the frontends.
 
 ## Phase 2 release
 

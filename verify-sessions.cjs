@@ -42,12 +42,12 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Sessions.js"]) {
+for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Recipes.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 const verifier = crypto.randomBytes(32).toString("hex");
 const state = crypto.createHash("sha256").update(verifier).digest("hex");
-const fixtureApps = ["cal", "checklist", "messaging", "schedule", "files", "planning", "money", "spaces", "home"];
+const fixtureApps = ["cal", "checklist", "messaging", "schedule", "files", "planning", "money", "spaces", "home", "recipes"];
 function inviteFixture(email) {
   const key = context.platformUserKey_(email);
   const account = JSON.parse(records.get(key) || JSON.stringify({email}));
@@ -451,6 +451,51 @@ assert.match(home("preferences", { showBillTitles: true }).error, /Invalid Home/
 assert.match(call({ app: "home", token: homeSession.token, action: "spaces-get", value: group }).error, /Invalid Home/);
 assert.match(call({ app: "home", token: ownerLogin, action: "everyday-list" }).error, /Sign in/);
 console.log("Passed: Home & Errands app sessions see and change only home records.");
+const cookSession = call({ app: "login", token: ownerLogin, action: "app-session", value: { target: "recipes" } });
+const cook = (action, value) => call({ app: "recipes", token: cookSession.token, action, value });
+assert.equal(cook("account").email, "space-owner@example.com");
+const recipe = { id: crypto.randomUUID(), title: "Tomato soup", servings: 4, minutes: 35, tags: ["Soup", "Soup"],
+  ingredients: ["2 cups stock", "6 tomatoes"], steps: "Simmer.", source: "https://example.com/soup", favorite: true };
+const savedRecipe = cook("recipes-save", recipe).recipe;
+assert.deepEqual(savedRecipe.tags, ["Soup"]);
+assert.match(cook("recipes-save", recipe).error, /changed/);
+assert.match(cook("recipes-save", { ...savedRecipe, source: "javascript:alert(1)" }).error, /web address/);
+assert.match(cook("recipes-save", { ...savedRecipe, ingredients: Array(41).fill("Salt") }).error, /40/);
+assert.match(cook("recipes-save", { ...savedRecipe, steps: "x".repeat(4001) }).error, /4000/);
+assert.equal(cook("recipes-save", { ...savedRecipe, steps: "x".repeat(4000) }).recipe.steps.length, 4000);
+const soupMeal = { id: crypto.randomUUID(), type: "meal", title: "Tomato soup", day: today, ingredients: ["2 cups stock"], slot: "lunch", recipeId: recipe.id, servings: 2 };
+assert.equal(cook("everyday-save", soupMeal).item.slot, "lunch");
+assert.ok(cook("recipes-list").meals.every(item => item.type === "meal"));
+// An edit in Home & Errands doesn't know about the slot or the recipe, and keeps both.
+const plannedSoup = home("list").items.find(item => item.id === soupMeal.id);
+const editedSoup = home("save", { id: plannedSoup.id, type: "meal", title: "Soup night", day: today, ingredients: ["Stock"], revision: plannedSoup.revision }).item;
+assert.deepEqual([editedSoup.title, editedSoup.slot, editedSoup.recipeId, editedSoup.servings], ["Soup night", "lunch", recipe.id, 2]);
+assert.deepEqual(cook("everyday-save", { ...soupMeal, id: crypto.randomUUID(), ingredients: [] }).item.ingredients, []);
+assert.match(cook("everyday-save", { ...soupMeal, id: crypto.randomUUID(), slot: "brunch" }).error, /meal of the day/);
+assert.match(cook("everyday-save", { ...errand, id: crypto.randomUUID() }).error, /unavailable/);
+assert.match(cook("everyday-delete", { id: errand.id }).error, /unavailable/);
+assert.match(cook("everyday-list").error, /Invalid Recipes/);
+assert.equal(cook("everyday-groceries", { id: soupMeal.id, entryId: crypto.randomUUID(), spaceId, ingredients: ["Stock"] }).space.id, spaceId);
+const shop = { items: [{ id: crypto.randomUUID(), title: "2 eggs" }, { id: crypto.randomUUID(), title: "Milk" }] };
+assert.equal(cook("shopping-add", shop).shopping.length, 2);
+assert.equal(cook("shopping-add", shop).shopping.length, 2);
+const homeShopping = (action, value) => call({ app: "home", token: homeSession.token, action: "shopping-" + action, value });
+assert.equal(homeShopping("check", { ids: [shop.items[0].id], done: true }).shopping[0].done, true);
+assert.deepEqual(cook("shopping-remove", { ids: [shop.items[0].id] }).shopping.map(item => item.title), ["Milk"]);
+assert.match(cook("shopping-add", { items: Array.from({ length: 100 }, () => ({ id: crypto.randomUUID(), title: "Salt" })) }).error, /100 items/);
+assert.deepEqual(cook("everyday-delete", { id: soupMeal.id }), {});
+assert.ok(!home("list").items.some(item => item.id === soupMeal.id));
+// One person's recipes, and then the whole store, reach their limits.
+const filler = Array.from({ length: 30 }, () => cook("recipes-save", { ...recipe, id: crypto.randomUUID(), steps: "x".repeat(4000) }));
+assert.match(filler.at(-1).error, /used all their space/);
+for (const { recipe } of filler) if (recipe) assert.deepEqual(cook("recipes-delete", recipe), {});
+records.set("filler", "x".repeat(400000));
+assert.match(cook("recipes-save", { ...recipe, id: crypto.randomUUID() }).error, /out of storage/);
+records.delete("filler");
+const otherCook = call({ app: "recipes", token: call({ app: "login", token: memberLogin, action: "app-session", value: { target: "recipes" } }).token, action: "recipes-list" });
+assert.deepEqual([otherCook.recipes, otherCook.meals, otherCook.shopping], [[], [], []]);
+assert.match(call({ app: "recipes", token: ownerLogin, action: "recipes-list" }).error, /Sign in/);
+console.log("Passed: Recipes & Meals recipes, meals shared with Home & Errands, shopping list and storage limits.");
 console.log("Passed: Phase 4 bill rollover, private money and preferences, savings, shared ingredients, and maintenance history.");
 
 const fileGrant = token => call({ app: "login", token, action: "files-grant" });
@@ -784,7 +829,7 @@ for (const app of ["cal","checklist","messaging","schedule","email","motivation"
 for (const action of ["planning-list","everyday-list","spaces-list","files-grant","list"]) {
   assert.match(uninvitedAction(action).error, /invite-only/);
 }
-assert.equal(uninvitedAction("invite-request-list").requests.length, 15);
+assert.equal(uninvitedAction("invite-request-list").requests.length, 16);
 assert.deepEqual(uninvitedAction("invite-request-create", {app:"cal"}), {status:"pending"});
 assert.deepEqual(admin("invite-request", {email:uninvitedEmail,app:"cal",decision:"approve"}), {});
 assert.equal(uninvitedAction("theme-get").appAccess.cal,true);
@@ -1052,8 +1097,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","email","motivation","inventory","home","recipes","money","planning","document","spreadsheet","presentation"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","email","motivation","inventory","home","recipes","money","planning","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
 assert.equal(admin("layout-save",{layout:fullDesign}).error,undefined);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
 // Phones have their own design, and each one can be as long as a single design used to be.
@@ -1206,6 +1251,7 @@ for (const folder of fs.readdirSync(".").filter(name => fs.existsSync(name + "/a
   }
 }
 const phoneSize = file => fs.readFileSync(file, "utf8").match(/const phone = matchMedia\((".*?")\);/)[1];
+for (const file of ["shopping.js", "shopping.css"]) assert.equal(fs.readFileSync("errands-pages/" + file, "utf8"), fs.readFileSync("recipes-pages/" + file, "utf8"), file);
 assert.equal(phoneSize("docs/session.js"), phoneSize("docs/appearance.js"));
 // Phones and computers keep separate settings.
 const deviceEmail = "device-user@example.com";

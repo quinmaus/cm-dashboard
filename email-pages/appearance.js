@@ -5,7 +5,7 @@
 window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
   const links = { today: "Today", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
-    email: "Email", motivation: "Motivation", inventory: "Home Inventory", home: "Home & Errands", money: "Money",
+    email: "Email", motivation: "Motivation", inventory: "Home Inventory", home: "Home & Errands", recipes: "Recipes", money: "Money",
     planning: "Notes", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
   const addLink = "Quick Add";
   const moreLink = "More";
@@ -83,7 +83,12 @@ window.cmLayout = (() => {
     home: [{ id: "page", title: "Page", within: "#items", blocks: [
       { id: "meal", title: "Meal plan", find: '[data-block="meal"]' },
       { id: "maintenance", title: "Maintenance", find: '[data-block="maintenance"]' },
-      { id: "errand", title: "Errands by place", find: '[data-block="errand"]' }] }],
+      { id: "errand", title: "Errands by place", find: '[data-block="errand"]' },
+      { id: "shopping", title: "Shopping list", find: '[data-block="shopping"]' }] }],
+    recipes: [{ id: "page", title: "Page", within: "#workspace", blocks: [
+      { id: "plan", title: "Meal plan", find: "#plan" },
+      { id: "recipes", title: "Recipes", find: "#recipes", fixed: true },
+      { id: "shopping", title: "Shopping list", find: "#shopping" }] }],
     money: [{ id: "page", title: "Page", within: "#items", blocks: [
       { id: "bills", title: "Upcoming bills and renewals", find: '[data-block="bills"]' },
       { id: "paid", title: "Paid", find: '[data-block="paid"]' },
@@ -122,6 +127,10 @@ window.cmLayout = (() => {
     home: [
       { id: "priority", title: "New errands are", normal: "normal", choices: { high: "High priority", normal: "Normal priority", low: "Low priority" } },
       { id: "every", title: "New maintenance repeats every", normal: "90", choices: { 30: "30 days", 90: "90 days", 180: "180 days", 365: "365 days" } }],
+    recipes: [
+      { id: "slot", title: "New meals are", normal: "dinner", choices: { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" } },
+      { id: "servings", title: "New recipes serve", normal: "4", choices: { 1: "1", 2: "2", 4: "4", 6: "6", 8: "8" } },
+      { id: "order", title: "Recipe order", normal: "name", choices: { name: "Name", time: "Quickest first" } }],
     money: [
       { id: "frequency", title: "New bills repeat", normal: "monthly", choices: { once: "Once", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" } },
       { id: "lead", title: "New bill reminders", normal: "0", choices: { 0: "On the due date", 1: "1 day before", 3: "3 days before", 7: "7 days before" } }],
@@ -703,7 +712,7 @@ window.cmLayout = (() => {
     const requestNotice = document.getElementById("invite-request-notice");
     const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
       files: "Files", email: "Email", motivation: "Motivation", planning: "Notes & Routines",
-      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
+      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", recipes: "Recipes & Meals", inventory: "Home Inventory", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
     let appRequests = [];
     let openedFromLink = false;
     function showRejectionNotice() {

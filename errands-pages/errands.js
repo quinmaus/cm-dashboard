@@ -10,6 +10,11 @@ const query = new URLSearchParams(location.search);
 let requested = query.get("item");
 let week = /^\d{4}-\d{2}-\d{2}$/.test(query.get("week") || "") ? query.get("week") : "";
 let model, submit, saving = false;
+const shoppingCard = el("section");
+shoppingCard.className = "card";
+shoppingCard.dataset.block = "shopping";
+shoppingCard.append(el("h2", "Shopping list"));
+const shopping = cmShopping.mount(shoppingCard, message => { status.textContent = message; });
 
 function el(tag, text) {
   const node = document.createElement(tag);
@@ -174,8 +179,8 @@ function render() {
   const meals = items.filter(item => item.type === "meal" && item.day >= week && item.day <= to)
     .sort((a, b) => a.day.localeCompare(b.day)).map(item => {
       const row = record(item, cmCalendar.format(item.day, { weekday: "short", month: "short", day: "numeric" }) +
-        " · " + item.ingredients.join(", "));
-      row.append(button("Add to shared groceries", () => transfer(item).catch(error => { status.textContent = error.message; })));
+        (item.ingredients.length ? " · " + item.ingredients.join(", ") : ""));
+      if (item.ingredients.length) row.append(button("Add to shared groceries", () => transfer(item).catch(error => { status.textContent = error.message; })));
       return row;
     });
   section("meal", "Meal plan", meals, "No meals planned this week.", [weekPicker()]);
@@ -209,6 +214,7 @@ function render() {
     });
     section(type, heading, rows, empty);
   }
+  byId("items").append(shoppingCard);
   window.cmLayout?.arrange();
   if (requested) {
     const target = byId("item-" + requested);
@@ -221,7 +227,10 @@ function render() {
 }
 
 async function refresh() {
-  model = await cmSession.request("everyday-list");
+  // The list is extra here, so a problem with it doesn't stop the page.
+  const [records, list] = await Promise.all([cmSession.request("everyday-list"), cmSession.request("shopping-list").catch(() => null)]);
+  model = records;
+  if (list) shopping.show(list.shopping);
   if (!week) {
     const meal = requested && model.items.find(item => item.id === requested && item.type === "meal");
     week = cmCalendar.week(meal ? meal.day : model.today);

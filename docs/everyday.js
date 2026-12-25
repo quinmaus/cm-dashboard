@@ -21,19 +21,21 @@ window.openEveryday = () => {
     return anchor;
   }
 
-  const itemLink = item => item.type === "bill"
+  const itemLink = (item, recipes) => item.type === "bill"
     ? "https://money.charlesmaus.com/?" + new URLSearchParams({ item: item.id, month: item.day.slice(0, 7) })
+    : item.type === "meal" && recipes ? "https://recipes.charlesmaus.com/?" + new URLSearchParams({ meal: item.id })
     : errandsApp + "?" + new URLSearchParams({ item: item.id, ...(item.type === "meal" ? { week: cmCalendar.week(item.day) } : {}) });
 
-  function render({ items, today, preferences }) {
+  function render({ items, today, preferences, recipes }) {
     list.replaceChildren();
     const soon = cmCalendar.shift(today, 4);
     const dated = items.filter(item => ["bill", "maintenance", "errand", "meal"].includes(item.type) && !item.done &&
+      (item.type !== "meal" || item.day >= today) &&
       (item.type === "bill" ? cmCalendar.shift(item.day, -item.lead) <= soon : item.day <= soon));
     for (const item of dated.sort((a, b) => a.day.localeCompare(b.day))) {
       const row = document.createElement("li");
       const title = item.type === "bill" && !preferences.showBillTitles ? "Bill reminder" : item.title;
-      row.append(link(itemLink(item), title), cmHomeItem.note(labels[item.type] + " · " + cmHomeItem.day(item.day)));
+      row.append(link(itemLink(item, recipes), title), cmHomeItem.note(labels[item.type] + " · " + cmHomeItem.day(item.day)));
       if (item.link) row.append(" · ", link("https://checklist.charlesmaus.com/?" +
         new URLSearchParams({ task: item.link.id }), "Open linked task"));
       list.append(row);
