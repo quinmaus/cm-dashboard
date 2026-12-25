@@ -813,7 +813,7 @@ for (const app of ["cal","checklist","messaging","schedule","email","motivation"
 for (const action of ["planning-list","everyday-list","spaces-list","files-grant","list"]) {
   assert.match(uninvitedAction(action).error, /invite-only/);
 }
-assert.equal(uninvitedAction("invite-request-list").requests.length, 21);
+assert.equal(uninvitedAction("invite-request-list").requests.length, 22);
 assert.deepEqual(uninvitedAction("invite-request-create", {app:"cal"}), {status:"pending"});
 assert.deepEqual(admin("invite-request", {email:uninvitedEmail,app:"cal",decision:"approve"}), {});
 assert.equal(uninvitedAction("theme-get").appAccess.cal,true);
@@ -986,6 +986,17 @@ assert.match(call({app:"citations",token:citerToken,action:"share-invite",value:
 assert.match(call({app:"document",token:citerToken,action:"account"}).error,/Sign in/);
 admin("invites",{email:citer,citationsInvited:false});
 assert.match(call({app:"citations",token:citerToken,action:"account"}).error,/invite-only/);
+// PDF tools is invite-only too, uses Drive, and never shares files.
+const pdfUser = "pdf-user@example.com";
+const pdfHub = signIn(pdfUser,"login",false).token;
+const pdfTools = () => call({app:"login",token:pdfHub,action:"app-session",value:{target:"pdf"}});
+assert.match(pdfTools().error,/invite-only/);
+assert.deepEqual(admin("invites",{email:pdfUser,pdfInvited:true}),{});
+const pdfToken = pdfTools().token;
+assert.equal(call({app:"pdf",token:pdfToken,action:"account"}).email,pdfUser);
+assert.match(call({app:"pdf",token:pdfToken,action:"share-invite",value:{emails:["x@example.com"]}}).error,/Invalid Pdf/);
+admin("invites",{email:pdfUser,pdfInvited:false});
+assert.match(call({app:"pdf",token:pdfToken,action:"account"}).error,/invite-only/);
 const asker = "asked-first@example.com";
 const askerToken = signIn(asker,"login",false).token;
 const ask = app => call({app:"login",token:askerToken,action:"invite-request-create",value:{app}});
@@ -1146,8 +1157,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","home","money","planning","flashcards","document","spreadsheet","presentation","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","home","money","planning","flashcards","document","spreadsheet","presentation","diagrams","citations"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","home","money","planning","flashcards","document","spreadsheet","presentation","pdf","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","home","money","planning","flashcards","document","spreadsheet","presentation","pdf","diagrams","citations"].map(id=>[id,everyApp]))};
 assert.equal(admin("layout-save",{layout:fullDesign}).error,undefined);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
 // Phones have their own design, and each one can be as long as a single design used to be.

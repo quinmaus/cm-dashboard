@@ -42,6 +42,7 @@ its existing subdomain under `charlesmaus.com`.
 | forms | quinmaus/cm-dashboard | forms-pages/ |
 | sites | quinmaus/cm-dashboard | sites-pages/ |
 | diagrams | quinmaus/cm-dashboard | diagrams-pages/ |
+| pdf | quinmaus/cm-dashboard | pdf-pages/ |
 
 Login, Calendar, Checklist and Messaging use GitHub Pages.
 Document, Spreadsheet and Presentation each have a Git-connected Cloudflare Pages
@@ -57,7 +58,7 @@ project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
 `dist` using the following build command.
 
 ```sh
-mkdir -p dist && cp -R email-pages inventory-pages focus-pages money-pages notes-pages flashcards-pages errands-pages motivation-pages schedule-pages forms-pages sites-pages diagrams-pages citations-pages dist/
+mkdir -p dist && cp -R email-pages inventory-pages focus-pages money-pages notes-pages flashcards-pages errands-pages motivation-pages schedule-pages forms-pages sites-pages pdf-pages diagrams-pages citations-pages dist/
 ```
 
 Each existing Cloudflare domain serves its folder through the Pages worker in
@@ -201,6 +202,21 @@ manager. The browser reports this itself, so only turning something off on both 
 Bans, invitations, administrator levels and sign-outs always cover both.
 
 Release: the sign-in service (`auth/`), then the session API, then the frontends.
+
+## PDF tools
+
+`pdf-pages/` fills in, signs, merges and splits PDFs in the browser. Nothing is stored in Apps Script.
+`engine.js` shows PDFs with pdf.js and writes the finished file with pdf-lib, `library.js` reads and saves
+PDFs in the person's Google Drive and keeps unfinished ones in the browser for seven days, and
+`signature.js` is the signature window. A PDF with all its pages is changed in place, so its form still
+works afterward. A merged or shortened one is a new file, with form boxes drawn onto the page and nothing
+from the removed pages left inside. `google-drive.js` is a copy of `auth/google-drive.js`.
+
+`pdf-pages/vendor/` holds unchanged copies of pdfjs-dist 6.5.438 (legacy build), @cantoo/pdf-lib 2.11.1,
+fflate 0.8.4 and two handwriting fonts, with their licenses. The Pages worker for this site must be the
+version of `deployment/pages-router.js` that serves `vendor/`.
+
+Run `node verify-pdf.mjs`. Release the sign-in service (`auth/`), then the session API, then the frontends.
 
 ## Diagrams
 

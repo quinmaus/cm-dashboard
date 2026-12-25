@@ -3,9 +3,10 @@
 // access to that one file. The editor receives only the file's ID.
 (async () => {
   const kinds = {
-    document: { view: "DOCUMENTS", type: "document", title: "Choose a Google Doc" },
-    spreadsheet: { view: "SPREADSHEETS", type: "spreadsheet", title: "Choose a Google Sheet" },
-    presentation: { view: "PRESENTATIONS", type: "presentation", title: "Choose a Google Slides file" }
+    document: { view: "DOCUMENTS", type: "application/vnd.google-apps.document", title: "Choose a Google Doc" },
+    spreadsheet: { view: "SPREADSHEETS", type: "application/vnd.google-apps.spreadsheet", title: "Choose a Google Sheet" },
+    presentation: { view: "PRESENTATIONS", type: "application/vnd.google-apps.presentation", title: "Choose a Google Slides file" },
+    pdf: { view: "PDFS", type: "application/pdf", title: "Choose a PDF" }
   };
   const status = document.getElementById("message");
   document.getElementById("cancel").onclick = () => window.close();
@@ -29,7 +30,7 @@
     });
     const picker = window.google.picker;
     const view = () => new picker.DocsView(picker.ViewId[kind.view])
-      .setMimeTypes("application/vnd.google-apps." + kind.type).setMode(picker.DocsViewMode.LIST);
+      .setMimeTypes(kind.type).setMode(picker.DocsViewMode.LIST);
     const builder = new picker.PickerBuilder()
       .setTitle(kind.title)
       .addView(view()).addView(view().setEnableDrives(true))

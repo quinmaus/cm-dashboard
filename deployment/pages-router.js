@@ -7,7 +7,8 @@ export default {
     if (!["GET", "HEAD"].includes(request.method)) {
       return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
     }
-    if (pathname !== "/" && !/^\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(pathname)) {
+    // PDF tools keeps the PDF programs it borrows in vendor/, with one more level inside.
+    if (pathname !== "/" && !/^\/(vendor\/([a-z_]+\/)?)?[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(pathname)) {
       return new Response("Not found", { status: 404 });
     }
     // Fetch only the static path. Keep cookies, query strings and sign-in
