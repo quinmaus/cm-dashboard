@@ -320,11 +320,11 @@ function platformAdmin_(actor, action, value = {}) {
       return { ...(layoutManager && { layoutManager }), ...(adminApps.length && { adminApps }) };
     }
     if (appManager) {
-      if (!owner && !adminApps.includes(value.app)) throw new Error("Only the owner and this app’s administrators can change its settings.");
+      if (level < 4 && !adminApps.includes(value.app)) throw new Error("Only Level 4 and this app’s administrators can change its settings.");
       return layoutAppAdmin_(store, actor, action, value);
     }
     if (action === "platform-admin-maintenance") {
-      if (level < 3) throw new Error("Level 3 administrator access is required.");
+      if (level < 4) throw new Error("Level 4 administrator access is required.");
       if (typeof value.disabled !== "boolean") throw new Error("Choose a valid system status.");
       if (![undefined, "computer", "phone"].includes(value.device)) throw new Error("Choose computers or phones.");
       const next = phone => String(value.device === (phone ? "computer" : "phone") ? maintenance(phone) : value.disabled);
@@ -334,11 +334,12 @@ function platformAdmin_(actor, action, value = {}) {
       return {};
     }
     if (action.startsWith("platform-admin-layout")) {
-      if (!owner && !layoutManager) throw new Error("Only the owner and layout managers can change the design.");
+      if (level < 4 && !layoutManager) throw new Error("Only Level 4 and layout managers can change the design.");
       return layoutAdmin_(store, actor, action, value);
     }
     if (action.startsWith("platform-admin-announcement")) {
-      if (!owner) throw new Error("Only the owner can send announcements.");
+      const needed = action === "platform-admin-announcement-off" ? 3 : 4;
+      if (level < needed) throw new Error("Level " + needed + " administrator access is required.");
       return announcementAdmin_(store, actor, action, value);
     }
     if (action === "platform-admin-audit-exports") {
@@ -383,7 +384,7 @@ function platformAdmin_(actor, action, value = {}) {
       }
       store.setProperties(platformAuditEntry_(actor, "Opened user management"));
       return { owner, level, maintenance: maintenance(false), maintenancePhone: maintenance(true),
-        invitationRequests, ...(owner && { announcements: announcementsRead_(store) }),
+        ...(level >= 2 && { invitationRequests }), ...(level >= 3 && { announcements: announcementsRead_(store) }),
         accounts: [...accounts.values()].filter(account => !checklistIsAdmin_(account.email))
         .map(({ generation, ...account }) => ({ ...account, adminLevel: platformAccountLevel_(account),
           searchEligible: platformSearchEligible_(account.email), rejectedApps: platformRejectedApps_(records, account.email) }))
@@ -398,9 +399,9 @@ function platformAdmin_(actor, action, value = {}) {
       // An Administration page left open from before phones had their own list sends only one.
       const pausedPhone = value.phoneApps !== undefined ? platformValidateApps_(value.phoneApps)
         : store.getProperty(PLATFORM_PAUSED_KEY + ".phone") ? previousPhone : null;
-      // The owner can turn off more, and other administrators can save around those.
+      // Level 3 and higher can turn off more, and Level 2 can save around those.
       const tooMany = (next, before) => next.length > 2 && next.some(app => !before.includes(app));
-      if (!owner && (tooMany(paused, previous) || tooMany(pausedPhone || [], previousPhone))) {
+      if (level < 3 && (tooMany(paused, previous) || tooMany(pausedPhone || [], previousPhone))) {
         throw new Error("You can disable up to two apps at a time on computers, and up to two on phones.");
       }
       store.setProperties({ [PLATFORM_PAUSED_KEY]: JSON.stringify(paused),
@@ -430,6 +431,7 @@ function platformAdmin_(actor, action, value = {}) {
     if (email.toLowerCase() === actor.toLowerCase()) {
       throw new Error("You can’t manage your own account in Administration.");
     }
+    if (level === 1 && targetLevel !== 0) throw new Error("Level 1 administrators can’t manage other administrators.");
     if (!owner && !reviewer && targetLevel >= level) {
       throw new Error("You can only manage administrator accounts below your level.");
     }
@@ -438,8 +440,9 @@ function platformAdmin_(actor, action, value = {}) {
       if (!Number.isInteger(nextLevel) || nextLevel < PLATFORM_APP_ADMINISTRATOR || nextLevel > 4) {
         throw new Error("Choose a valid administrator role.");
       }
-      if (!owner && (targetLevel !== 0 || level < 4 || nextLevel < 1 || nextLevel > 2)) {
-        throw new Error("Only the owner can change roles or grant levels above 2.");
+      if (level < 4) throw new Error("Level 4 administrator access is required.");
+      if (!owner && (targetLevel > 2 || nextLevel > 2)) {
+        throw new Error("Only the owner can give, change or remove Level 3 or 4.");
       }
       if (nextLevel && (account.banned || account.deleted)) throw new Error("Choose an active account.");
       const mix = nextLevel === PLATFORM_MIX ? platformMix_(value.mix) : undefined;
@@ -483,7 +486,7 @@ function platformAdmin_(actor, action, value = {}) {
     } else if (action === "platform-admin-access") {
       if (account.deleted) throw new Error("This account has been deleted.");
       if (typeof value.banned !== "boolean") throw new Error("Choose an account status.");
-      if (!owner && value.banned !== Boolean(account.banned)) throw new Error("Only the owner can ban or unban users.");
+      if (level < 4 && value.banned !== Boolean(account.banned)) throw new Error("Level 4 administrator access is required to ban or unban users.");
       const invites = platformUpdateInvites_(account, value, level);
       account.restricted = platformValidateApps_(value.apps);
       if (value.phoneApps !== undefined) account.restrictedPhone = platformValidateApps_(value.phoneApps);
