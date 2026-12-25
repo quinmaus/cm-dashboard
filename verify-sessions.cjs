@@ -43,7 +43,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Focus.js", "Sessions.js"]) {
+for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Cars.js", "Focus.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 // Stands in for the storage service (storage/worker.js). storage/test.mjs repeats these calls on the real one.
@@ -66,7 +66,7 @@ Object.defineProperty(context, "UrlFetchApp", { configurable: true, set: value =
 } }) });
 const verifier = crypto.randomBytes(32).toString("hex");
 const state = crypto.createHash("sha256").update(verifier).digest("hex");
-const fixtureApps = ["cal", "checklist", "messaging", "schedule", "files", "planning", "money", "spaces", "home"];
+const fixtureApps = ["cal", "checklist", "messaging", "schedule", "files", "planning", "money", "spaces", "home", "cars"];
 function inviteFixture(email) {
   const key = context.platformUserKey_(email);
   const account = JSON.parse(records.get(key) || JSON.stringify({email}));
@@ -470,6 +470,91 @@ assert.match(home("preferences", { showBillTitles: true }).error, /Invalid Home/
 assert.match(call({ app: "home", token: homeSession.token, action: "spaces-get", value: group }).error, /Invalid Home/);
 assert.match(call({ app: "home", token: ownerLogin, action: "everyday-list" }).error, /Sign in/);
 console.log("Passed: Home & Errands app sessions see and change only home records.");
+const carSession = call({ app: "login", token: ownerLogin, action: "app-session", value: { target: "cars" } });
+const cars = (action, value) => call({ app: "cars", token: carSession.token, action: action === "account" ? action : "cars-" + action, value });
+const ownerSpending = () => call({ app: "login", token: ownerLogin, action: "everyday-list" }).items.filter(item => item.type === "spending");
+assert.equal(cars("account").email, "space-owner@example.com");
+const carDay = count => context.planningShift_(today, count);
+const carId = crypto.randomUUID();
+const civic = { id: carId, title: "Civic", year: 2019, plate: "ABC123", miles: 40000, notes: "" };
+assert.equal(cars("save", civic).cars[0].miles, 40000);
+assert.equal(cars("save", civic).cars.length, 1);
+assert.match(cars("save", { ...civic, title: "Stale", revision: "old" }).error, /changed/);
+assert.match(cars("save", { ...civic, id: crypto.randomUUID(), miles: -1 }).error, /mileage/);
+const oil = { carId, id: crypto.randomUUID(), title: "Oil change", every: 5000, months: 6, day: carDay(100), at: 41000 };
+const plates = { carId, id: crypto.randomUUID(), title: "Registration", every: 0, months: 12, day: "2027-01-31", at: 0, fixed: true };
+assert.match(cars("reminder-save", { ...oil, day: "" }).error, /due next/);
+assert.equal(cars("reminder-save", oil).cars[0].reminders[0].left, 1000);
+cars("reminder-save", plates);
+const fuel = { carId, id: crypto.randomUUID(), kind: "gas", day: carDay(-30), miles: 40300, gallons: 10125, cents: 3501, fill: "full", money: true };
+assert.match(cars("log-save", { ...fuel, gallons: 0 }).error, /gallons/);
+assert.match(cars("log-save", { ...fuel, day: carDay(5) }).error, /future/);
+assert.equal(cars("log-save", fuel).cars[0].log.length, 1);
+assert.equal(cars("log-save", fuel).cars[0].log.length, 1);
+const gasSpending = ownerSpending().find(item => item.id === fuel.id);
+assert.deepEqual([gasSpending.title, gasSpending.amount, gasSpending.category, gasSpending.day], ["Gas · Civic", 3501, "Gas", fuel.day]);
+// Moving an entry to another month moves its record, and Money follows.
+assert.equal(cars("log-save", { ...fuel, day: carDay(-70), cents: 3600 }).cars[0].log[0].day, carDay(-70));
+assert.deepEqual([ownerSpending().find(item => item.id === fuel.id).amount, ownerSpending().find(item => item.id === fuel.id).day], [3600, carDay(-70)]);
+assert.equal([...cloud.keys()].filter(key => key.includes("." + carId + ".")).length, 1);
+assert.match(cars("save", { ...civic, miles: 100, revision: cars("list").cars[0].revision }).error, /Your log has 40,300/);
+cars("log-save", { ...fuel, id: crypto.randomUUID(), miles: 40800, day: carDay(-1), money: false });
+const nearly = cars("list").cars[0].reminders.find(item => item.id === oil.id);
+assert.deepEqual([nearly.left, nearly.soon, nearly.overdue], [200, true, false]);
+const dueCars = () => call({ app: "login", token: ownerLogin, action: "cars-due" }).items.map(item => item.title);
+assert.ok(dueCars().includes("Oil change"));
+assert.match(call({ app: "login", token: ownerLogin, action: "cars-list" }).error || "", /./);
+const change = { carId, id: crypto.randomUUID(), kind: "service", title: "Oil change", day: today, miles: 40900, cents: 5999, done: [oil.id, plates.id], money: true };
+const reminder = (result, id) => result.cars[0].reminders.find(item => item.id === id);
+const changedOil = cars("log-save", change);
+assert.deepEqual([reminder(changedOil, oil.id).at, reminder(changedOil, oil.id).day], [45900, context.carMonths_(today, 6)]);
+assert.equal(reminder(changedOil, plates.id).day, "2028-01-31");
+// Fixing the mileage moves the next oil change, but the registration must not skip another year.
+const fixedOil = cars("log-save", { ...change, miles: 40950 });
+assert.deepEqual([reminder(fixedOil, oil.id).at, reminder(fixedOil, plates.id).day], [45950, "2028-01-31"]);
+assert.ok(!dueCars().includes("Oil change"));
+assert.equal(context.carMonths_("2027-01-31", 1), "2027-02-28");
+assert.ok(ownerSpending().some(item => item.id === change.id));
+cars("log-delete", { carId, id: change.id });
+assert.ok(!ownerSpending().some(item => item.id === change.id));
+const once = { carId, id: crypto.randomUUID(), title: "Recall", every: 0, months: 0, day: today, at: 0 };
+cars("reminder-save", once);
+assert.equal(reminder(cars("log-save", { ...change, id: crypto.randomUUID(), done: [once.id], money: false }), once.id), undefined);
+// Money and one person's cars reach their limits. Without Money, the log still saves.
+records.set("filler", "x".repeat(400000));
+assert.match(cars("log-save", { ...fuel, id: crypto.randomUUID() }).error, /Money is out of storage/);
+assert.equal(cars("log-save", { ...fuel, id: crypto.randomUUID(), money: false }).error, undefined);
+records.set("filler", "");
+let fullCar;
+for (let index = 0; index < 900 && !fullCar; index++) {
+  fullCar = cars("log-save", { ...fuel, id: crypto.randomUUID(), day: carDay(-index), notes: "x".repeat(200), money: false }).error;
+}
+assert.match(fullCar, /Car care is full/);
+records.delete("filler");
+const carGuest = call({ app: "cars", token: signIn("cars-guest@example.com", "cars").token, action: "cars-list" });
+assert.deepEqual(carGuest.cars, []);
+assert.match(call({ app: "cars", token: signIn("cars-guest@example.com", "cars").token, action: "cars-log-save", value: fuel }).error, /unavailable/);
+// Nothing is half saved while the storage service is down, and trying again doesn't repeat a cost.
+storageDown = true;
+const retried = { ...fuel, id: crypto.randomUUID() };
+assert.match(cars("log-save", retried).error, /reached right now/);
+assert.match(call({ app: "login", token: ownerLogin, action: "cars-due" }).error, /reached right now/);
+storageDown = false;
+assert.ok(!ownerSpending().some(item => item.id === retried.id));
+const callsBefore = storageCalls.length;
+assert.equal(call({ app: "login", token: ownerLogin, action: "cars-due" }).error, undefined);
+assert.equal(storageCalls.length - callsBefore, 1);
+const outsider = signIn("no-cars@example.com", "login").token;
+records.set(context.platformUserKey_("no-cars@example.com"), JSON.stringify({ ...JSON.parse(records.get(context.platformUserKey_("no-cars@example.com"))), carsInvited: false }));
+assert.match(call({ app: "login", token: outsider, action: "cars-due" }).error, /invite-only/);
+assert.equal(storageCalls.length - callsBefore, 1);
+assert.deepEqual(cars("delete", { id: carId }).cars, []);
+cloud.set(context.carPrefix_("gone@example.com") + carId, "{}");
+context.platformDeletePrivateData_(context.PropertiesService.getScriptProperties(), "Gone@example.com");
+assert.equal(cloud.has(context.carPrefix_("gone@example.com") + carId), false);
+assert.ok(![...cloud.keys(), ...records.keys()].some(key => key.includes(carId)));
+assert.ok(ownerSpending().some(item => item.id === fuel.id));
+console.log("Passed: Car care reminders, log, Money link, limits and account isolation.");
 console.log("Passed: Phase 4 bill rollover, private money and preferences, savings, shared ingredients, and maintenance history.");
 
 const fileGrant = token => call({ app: "login", token, action: "files-grant" });
@@ -805,7 +890,7 @@ for (const app of ["cal","checklist","messaging","schedule","email","motivation"
 for (const action of ["planning-list","everyday-list","spaces-list","files-grant","list"]) {
   assert.match(uninvitedAction(action).error, /invite-only/);
 }
-assert.equal(uninvitedAction("invite-request-list").requests.length, 16);
+assert.equal(uninvitedAction("invite-request-list").requests.length, 17);
 assert.deepEqual(uninvitedAction("invite-request-create", {app:"cal"}), {status:"pending"});
 assert.deepEqual(admin("invite-request", {email:uninvitedEmail,app:"cal",decision:"approve"}), {});
 assert.equal(uninvitedAction("theme-get").appAccess.cal,true);
@@ -1091,8 +1176,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","email","motivation","inventory","focus","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","email","motivation","inventory","focus","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","email","motivation","inventory","cars","focus","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","email","motivation","inventory","cars","focus","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
 assert.equal(admin("layout-save",{layout:fullDesign}).error,undefined);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
 // Phones have their own design, and each one can be as long as a single design used to be.

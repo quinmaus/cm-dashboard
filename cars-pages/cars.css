@@ -1,0 +1,47 @@
+.cars { max-width: 78rem; width: 100%; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+.cars-heading, .cars-actions { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; justify-content: space-between; }
+.cars-actions { justify-content: flex-start; }
+.cars h1 { margin: .35em 0; }
+.cars label { display: grid; gap: .3rem; min-width: 0; }
+.cars label.cars-check { display: flex; align-items: center; gap: .5rem; }
+.cars .card { min-width: 0; padding: 1rem; }
+.cars .card h2 { margin: 0; font-size: 1.15rem; }
+#picker { margin-block: .65rem 1rem; }
+#picker [aria-pressed="true"] { background: var(--soft); border-color: var(--accent); color: var(--accent); }
+#car { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: center; justify-content: space-between; margin-bottom: .85rem; }
+#car h2 { font-size: 1.45rem; }
+#car p { margin: .25rem 0 0; white-space: pre-wrap; }
+.cars-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: .85rem; align-items: start; }
+.cars-grid [data-block="log"] { grid-column: 1 / -1; }
+.cars-top { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; margin-bottom: .85rem; }
+.cars-grid ul { list-style: none; margin: 0; padding: 0; }
+.cars-grid li { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; justify-content: space-between; padding-block: .65rem; }
+.cars-grid li + li { border-top: 1px solid var(--line); }
+.cars-grid li > div:first-child { flex: 1 1 12rem; min-width: 0; }
+.cars-grid li p { margin: .15rem 0 0; }
+.cars-grid li.highlight { outline: 2px solid currentColor; outline-offset: .2rem; border-radius: .25rem; }
+.cars-grid li.soon .cars-due { color: var(--accent); font-weight: 650; }
+.cars-grid li.overdue .cars-due { color: #b3261e; font-weight: 650; }
+[data-theme="dark"] .cars-grid li.overdue .cars-due { color: #ffaaaa; }
+.cars-costs { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .85rem; margin: 0; }
+.cars-costs dt { color: var(--muted); font-size: .9rem; }
+.cars-costs dd { margin: 0; font-size: 1.2rem; font-weight: 650; }
+.cars-more { margin-top: .65rem; }
+#editor { width: min(38rem, calc(100% - 2rem)); }
+#editor-form { display: grid; gap: .75rem; }
+#editor-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; align-items: end; }
+#editor-fields > .wide { grid-column: 1 / -1; }
+#editor-fields p { margin: 0; }
+.cars fieldset { border: 1px solid var(--line); border-radius: .5rem; display: grid; gap: .4rem; margin: 0; }
+#editor-status:empty, #status:empty { display: none; }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .cars { padding-block: .5rem 2rem; }
+  .cars h1 { margin: .4rem 0; }
+  #picker { flex-wrap: nowrap; overflow-x: auto; margin-block: .5rem .75rem; padding: .25rem; }
+  #picker button { flex: none; }
+  #car .cars-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .cars-costs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #editor .cars-actions > button { flex: 1; }
+}

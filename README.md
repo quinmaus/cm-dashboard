@@ -31,6 +31,7 @@ its existing subdomain under `charlesmaus.com`.
 | messaging | quinmaus/messaging | repository root |
 | email | quinmaus/cm-dashboard | email-pages/ |
 | inventory | quinmaus/cm-dashboard | inventory-pages/ |
+| cars | quinmaus/cm-dashboard | cars-pages/ |
 | money | quinmaus/cm-dashboard | money-pages/ |
 | notes | quinmaus/cm-dashboard | notes-pages/ |
 | errands | quinmaus/cm-dashboard | errands-pages/ |
@@ -47,12 +48,12 @@ Only changes to the routing code or domain configuration require running
 pnpm dlx wrangler@4.173.1 deploy --config deployment/wrangler-APP.jsonc
 with APP replaced by the editor name.
 
-For Email, Inventory, Focus, Money, Notes, Home & Errands, Motivation and Schedule, Cloudflare Pages
+For Email, Inventory, Car care, Focus, Money, Notes, Home & Errands, Motivation and Schedule, Cloudflare Pages
 project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
 `dist` using the following build command.
 
 ```sh
-mkdir -p dist && cp -R email-pages inventory-pages focus-pages money-pages notes-pages errands-pages motivation-pages schedule-pages dist/
+mkdir -p dist && cp -R email-pages inventory-pages cars-pages focus-pages money-pages notes-pages errands-pages motivation-pages schedule-pages dist/
 ```
 
 Each existing Cloudflare domain serves its folder through the Pages worker in
@@ -159,6 +160,16 @@ Add and a Menu button. The app links, Appearance and Sign out open below it. The
 set tap sizes for every app, and each app's own stylesheet ends with its phone layout. Keep
 the phone size in those stylesheets the same as `phone` in `docs/appearance.js`. Document
 has its own phone menu in `document-pages/phone.jsx`, which borrows the same links.
+
+## Car care
+
+`cars-pages/` is cars.charlesmaus.com. `apps-script/Cars.js` keeps each car with its reminders in one
+record, and its gas and service log in one record per month, all in the shared storage service. Each
+person can use 200 KB, which is roughly 1,500 log entries. A cost added to Money is an ordinary
+`spending` record in `apps-script/Everyday.js` with the same id as the log entry, so Car care
+can change or delete it later. Today asks for `cars-due` and lists what is due with the bills and errands.
+
+Release: the storage service, the session API, the sign-in service (`auth/`), then the frontends.
 
 ## Phase 2 release
 

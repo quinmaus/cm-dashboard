@@ -5,7 +5,7 @@
 window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
   const links = { today: "Today", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
-    email: "Email", motivation: "Motivation", inventory: "Home Inventory", focus: "Focus", home: "Home & Errands", money: "Money",
+    email: "Email", motivation: "Motivation", inventory: "Home Inventory", cars: "Car care", focus: "Focus", home: "Home & Errands", money: "Money",
     planning: "Notes", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
   const addLink = "Quick Add";
   const moreLink = "More";
@@ -80,6 +80,10 @@ window.cmLayout = (() => {
         { id: "store", title: "Task store", find: ".task-columns > :has(#store)", fixed: true },
         { id: "active", title: "In progress", find: ".task-columns > :has(#active)", fixed: true }] }],
     inventory: [],
+    cars: [{ id: "page", title: "Page", within: "#blocks", blocks: [
+      { id: "reminders", title: "Coming up", find: '[data-block="reminders"]' },
+      { id: "costs", title: "Costs and mileage", find: '[data-block="costs"]' },
+      { id: "log", title: "Gas and service log", find: '[data-block="log"]', fixed: true }] }],
     focus: [
       { id: "page", title: "Page", within: "#workspace", blocks: [
         { id: "timer", title: "Timer", find: ".focus-timer", fixed: true },
@@ -127,6 +131,9 @@ window.cmLayout = (() => {
       { id: "minutes", title: "Suggested time for a task", normal: "none", choices: { 15: "15 minutes", 30: "30 minutes", 60: "1 hour", 120: "2 hours", none: "None" } }],
     inventory: [
       { id: "order", title: "Item order", normal: "name", choices: { name: "Name", location: "Location", category: "Category" } }],
+    cars: [
+      { id: "money", title: "“Add to Money” starts", normal: "on", choices: { on: "On", off: "Off" } },
+      { id: "period", title: "Costs cover", normal: "year", choices: { year: "This year", twelve: "The past 12 months", all: "All time" } }],
     focus: [
       { id: "minutes", title: "Timer starts at", normal: "25", choices: { 15: "15 minutes", 25: "25 minutes", 45: "45 minutes", 60: "1 hour" } },
       { id: "rest", title: "Breaks last", normal: "5", choices: { 5: "5 minutes", 10: "10 minutes", 15: "15 minutes" } }],
@@ -714,7 +721,7 @@ window.cmLayout = (() => {
     const requestNotice = document.getElementById("invite-request-notice");
     const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
       files: "Files", email: "Email", motivation: "Motivation", planning: "Notes & Routines",
-      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", focus: "Focus", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
+      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", cars: "Car care", focus: "Focus", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
     let appRequests = [];
     let openedFromLink = false;
     function showRejectionNotice() {
