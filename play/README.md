@@ -34,6 +34,6 @@ parts to run only those: `solo`, `turns`, `timed` or `access`. `SHOTS=folder` sa
 1. The sign-in service (`auth/`), which must know the app before anyone can sign in to it.
 2. This Worker: `pnpm dlx wrangler@4.173.1 deploy --config play/wrangler.jsonc`
 3. Both Apps Script deployments.
-4. Cloudflare Pages: add `games-pages` to the `cm-apps-github` build command, create the `cm-games`
-   project with games.charlesmaus.com, and run `deployment/route-pages.ps1 -Site games`.
+4. Once only: a Git-connected Cloudflare Pages project `cm-games` for branch `main`, with no build command, output folder
+   `games-pages` and the domain games.charlesmaus.com.
 5. Push to `main`, then copy `appearance.js` to the Calendar, Checklist and Messaging repositories.
