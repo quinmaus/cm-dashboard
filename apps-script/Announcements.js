@@ -43,13 +43,27 @@ function announcementSeen_(email, value) {
   return {};
 }
 
+function announcementText_(value) {
+  const text = typeof value === "string" ? value.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f]/g, " ").trim() : "";
+  if (!text || text.length > ANNOUNCEMENT_LENGTH) throw new Error("Announcements must be 1 to " + ANNOUNCEMENT_LENGTH + " characters.");
+  return text;
+}
+
 // The caller holds the script lock and has checked that the actor is the owner.
 function announcementAdmin_(store, actor, action, value) {
   const active = announcementsRead_(store);
-  if (action === "platform-admin-announcement-send") {
+  if (["platform-admin-announcement-send", "platform-admin-announcement-edit"].includes(action)) {
     if (!ANNOUNCEMENT_KINDS.includes(value.kind)) throw new Error("Choose a banner or a popup.");
-    const text = typeof value.text === "string" ? value.text.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f]/g, " ").trim() : "";
-    if (!text || text.length > ANNOUNCEMENT_LENGTH) throw new Error("Announcements must be 1 to " + ANNOUNCEMENT_LENGTH + " characters.");
+    const text = announcementText_(value.text);
+    if (action.endsWith("edit")) {
+      const edited = active.find(({ id }) => id === value.id);
+      if (!edited) throw new Error("This announcement is already off.");
+      // Keeps its id, so a popup doesn't come back for people who already acknowledged it.
+      Object.assign(edited, { kind: value.kind, text });
+      store.setProperties({ [ANNOUNCEMENTS_KEY]: JSON.stringify(active),
+        ...platformAuditEntry_(actor, "Edited an announcement", "", { kind: value.kind, message: text }) });
+      return {};
+    }
     if (active.length >= ANNOUNCEMENTS_AT_ONCE) throw new Error("You can have up to " + ANNOUNCEMENTS_AT_ONCE + " announcements at once. Turn one off first.");
     active.push({ id: Utilities.getUuid(), kind: value.kind, text, at: new Date().toISOString() });
     store.setProperties({ [ANNOUNCEMENTS_KEY]: JSON.stringify(active),

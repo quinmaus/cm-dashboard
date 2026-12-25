@@ -1168,9 +1168,15 @@ assert.deepEqual(call({app:"cal",token:announcedCal,action:"announcement-seen",v
 assert.deepEqual(popupsFor(announcedLogin,"login"),[]);
 assert.deepEqual(popupsFor(signIn(announcedEmail,"login").token,"login"),[]);
 assert.deepEqual(popupsFor(visibilityToken,"login"),["New calendar"]);
+const edit = value => admin("announcement-edit",value);
+assert.deepEqual(edit({id:popupSent.id,kind:"popup",text:" Newer calendar "}),{});
+assert.deepEqual([popupsFor(announcedCal,"cal"),popupsFor(visibilityToken,"login")],[[],["Newer calendar"]]);
+assert.deepEqual(edit({id:bannerSent.id,kind:"banner",text:"Closed Monday"}),{});
+assert.deepEqual(call({app:"cal",action:"layout-get"}).banners,[{id:bannerSent.id,text:"Closed Monday"}]);
+for (const bad of [{id:"x",kind:"popup",text:"Hi"},{id:bannerSent.id,kind:"x",text:"Hi"},{id:bannerSent.id,kind:"banner",text:""}]) assert.ok(edit(bad).error);
 announcement("popup","Second");
 assert.deepEqual(popupsFor(announcedCal,"cal"),["Second"]);
-for (const token of [announcedLogin,noteToken]) for (const action of ["announcement-send","announcement-off"]) {
+for (const token of [announcedLogin,noteToken]) for (const action of ["announcement-send","announcement-edit","announcement-off"]) {
   assert.ok(call({app:"login",token,action:"platform-admin-"+action,value:{kind:"banner",text:"Hi",id:bannerSent.id}}).error);
 }
 assert.match(call({app:"login",token:noteToken,action:"platform-admin-announcement-send",value:{kind:"banner",text:"Hi"}}).error,/Only the owner can send/);

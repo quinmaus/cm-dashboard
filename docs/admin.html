@@ -10,7 +10,7 @@
   <script src="session.js?v=devices" defer></script>
   <script src="appearance.js?v=announcements" defer></script>
   <script src="layout-manager.js?v=more" defer></script>
-  <script src="admin.js?v=announcements" defer></script>
+  <script src="admin.js?v=announcement-edit" defer></script>
   <link rel="stylesheet" href="layout-manager.css?v=more">
   <link rel="stylesheet" href="appearance.css?v=announcements">
 </head>
@@ -63,7 +63,11 @@
               <label><input type="radio" name="kind" value="banner" required> <strong>Banner</strong> at the top of every app until you turn it off. People who are signed out see it too.</label>
               <label><input type="radio" name="kind" value="popup" required> <strong>Popup</strong> the next time each person opens an app signed in. Once they press “Got it”, they never see it again.</label>
             </fieldset>
-            <button class="primary">Send announcement</button>
+            <p id="announcement-editing" role="status" hidden></p>
+            <div class="admin-actions">
+              <button class="primary" id="announcement-save">Send announcement</button>
+              <button type="button" id="announcement-cancel" hidden>Cancel</button>
+            </div>
           </form>
           <h2>On now</h2>
           <ul id="announcement-list"></ul>

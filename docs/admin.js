@@ -65,7 +65,7 @@ const levelPermissions = [
     "Ban or unban accounts",
     "Delete accounts and allow deleted accounts to be created again",
     "Disable any number of apps at once",
-    "Send announcements to everyone as a banner or a popup, and turn them off",
+    "Send announcements to everyone as a banner or a popup, edit them, and turn them off",
     "Design the menu, look and page sections of every app with Layout manager",
     "Change the settings, look and page sections of any app with App manager",
     "Manage administrators at every level"] }
@@ -246,7 +246,24 @@ function showAccount() {
   byId("rejected-apps").textContent = "Previously rejected from " + rejected.map(app => apps[app] || app).join(", ") + ".";
 }
 
+// The announcement being edited in the form, or null when writing a new one.
+let editing = null;
+function editAnnouncement(announcement) {
+  const form = byId("announcement-form");
+  editing = announcement;
+  form.reset();
+  if (editing) {
+    form.elements.text.value = editing.text;
+    form.elements.kind.value = editing.kind;
+    form.elements.text.focus();
+  }
+  byId("announcement-save").textContent = editing ? "Save changes" : "Send announcement";
+  byId("announcement-cancel").hidden = byId("announcement-editing").hidden = !editing;
+  byId("announcement-editing").textContent = editing ? "You’re editing an announcement that is on now. People who already pressed “Got it” on a popup won’t see it again." : "";
+}
+
 function showAnnouncements(announcements) {
+  if (editing && !announcements.some(({ id }) => id === editing.id)) editAnnouncement(null);
   const rows = announcements.map(({ id, kind, text, at }) => {
     const row = document.createElement("li");
     const message = document.createElement("p");
@@ -257,7 +274,11 @@ function showAnnouncements(announcements) {
     off.type = "button";
     off.textContent = "Turn off";
     off.onclick = () => save("announcement-off", { id });
-    row.append(message, details, " ", off);
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = "Edit";
+    edit.onclick = () => editAnnouncement({ id, kind, text });
+    row.append(message, details, " ", edit, " ", off);
     return row;
   });
   if (!rows.length) {
@@ -526,9 +547,11 @@ byId("announcement-form").onsubmit = async event => {
   event.preventDefault();
   const form = event.currentTarget;
   const kind = form.elements.kind.value;
-  if (!window.confirm("Send this " + kind + " to everyone who uses CM Apps?")) return;
-  if (await save("announcement-send", { kind, text: form.elements.text.value })) form.reset();
+  const text = form.elements.text.value;
+  if (!editing && !window.confirm("Send this " + kind + " to everyone who uses CM Apps?")) return;
+  if (await save(editing ? "announcement-edit" : "announcement-send", { ...(editing && { id: editing.id }), kind, text })) editAnnouncement(null);
 };
+byId("announcement-cancel").onclick = () => editAnnouncement(null);
 byId("audit-reload").onclick = () => refreshAudit().catch(error => { status.textContent = error.message; });
 byId("audit-more").onclick = () => refreshAudit(true).catch(error => { status.textContent = error.message; });
 byId("audit-exports-reload").onclick = () => refreshAuditExports().catch(error => { status.textContent = error.message; });

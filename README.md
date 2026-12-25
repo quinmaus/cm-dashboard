@@ -107,7 +107,7 @@ choice arrives. Release in the same order as Layout manager.
 ## Announcements
 
 The owner sends announcements in Administration, up to five at once. A banner shows at the top of
-every app, signed in or not, until it's turned off. A popup shows when a signed-in person next opens
+every app, signed in or not, until it's turned off. Editing one keeps its id, so a popup doesn't return for people who acknowledged it. A popup shows when a signed-in person next opens
 an app, until they acknowledge it; that is saved per account, so it covers every app and device.
 `apps-script/Announcements.js` stores them, and `docs/appearance.js` shows them, so copy that file and
 `docs/appearance.css` as above. Release the session API first, then the frontends.
