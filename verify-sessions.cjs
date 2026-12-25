@@ -42,7 +42,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Sessions.js"]) {
+for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Projects.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 const verifier = crypto.randomBytes(32).toString("hex");
@@ -784,7 +784,7 @@ for (const app of ["cal","checklist","messaging","schedule","email","motivation"
 for (const action of ["planning-list","everyday-list","spaces-list","files-grant","list"]) {
   assert.match(uninvitedAction(action).error, /invite-only/);
 }
-assert.equal(uninvitedAction("invite-request-list").requests.length, 15);
+assert.equal(uninvitedAction("invite-request-list").requests.length, vm.runInContext("Object.keys(PLATFORM_INVITABLE).length", context));
 assert.deepEqual(uninvitedAction("invite-request-create", {app:"cal"}), {status:"pending"});
 assert.deepEqual(admin("invite-request", {email:uninvitedEmail,app:"cal",decision:"approve"}), {});
 assert.equal(uninvitedAction("theme-get").appAccess.cal,true);
@@ -1030,6 +1030,86 @@ const retryRequest = review("list").invitationRequests.find(request=>request.ema
 assert.equal(retryRequest.previouslyRejected,true);
 assert.equal(retryRequest.note,"New reason");
 
+// Projects
+{
+  inviteFixture("board-owner@example.com");
+  inviteFixture("board-member@example.com");
+  const boardUser = email => {
+    const token = signIn(email, "login", false).token;
+    const session = call({ app: "login", token, action: "app-session", value: { target: "projects" } });
+    return { token, session, error: session.error, spaces: (action, value) => call({ app: "login", token, action: "spaces-" + action, value }),
+      projects: (action, value) => call({ app: "projects", token: session.token, action: "projects-" + action, value }) };
+  };
+  assert.match(boardUser("board-owner@example.com").error, /invite-only/);
+  admin("invites", { email: "board-owner@example.com", projectsInvited: true });
+  const boardOwner = boardUser("board-owner@example.com");
+  const columns = ["To do", "Doing", "Done"].map(title => ({ id: crypto.randomUUID(), title }));
+  const boardId = crypto.randomUUID();
+  const newBoard = { id: boardId, title: "Garden", columns };
+  let board = boardOwner.projects("board-save", newBoard);
+  assert.equal(board.space, null);
+  assert.equal(boardOwner.projects("board-save", newBoard).revision, board.revision);
+  const cardAction = (action, value, user = boardOwner) => user.projects("card-" + action, { id: boardId, ...value });
+  const newCard = title => ({ cardId: crypto.randomUUID(), title, details: "", column: columns[0].id });
+  const [seeds, soil, water] = ["Buy seeds", "Order soil", "Water beds"].map(newCard);
+  for (const card of [seeds, soil, water]) board = cardAction("save", card);
+  const order = column => board.cards.filter(card => card.column === columns[column].id).map(card => card.title);
+  assert.deepEqual(order(0), ["Buy seeds", "Order soil", "Water beds"]);
+  board = cardAction("move", { cardId: water.cardId, column: columns[0].id, before: soil.cardId });
+  assert.deepEqual(order(0), ["Buy seeds", "Water beds", "Order soil"]);
+  board = cardAction("move", { cardId: soil.cardId, column: columns[0].id, before: seeds.cardId });
+  assert.deepEqual(order(0), ["Order soil", "Buy seeds", "Water beds"]);
+  board = cardAction("move", { cardId: seeds.cardId, column: columns[2].id });
+  assert.deepEqual(order(2), ["Buy seeds"]);
+  const savedSoil = board.cards.find(card => card.id === soil.cardId);
+  const checked = { ...soil, revision: savedSoil.revision, details: "x".repeat(1000), due: "2020-01-01", checks: [{ title: "Measure", done: true }] };
+  assert.equal(cardAction("save", checked).error, undefined);
+  assert.match(cardAction("save", checked).error, /changed this card/);
+  for (const bad of [{ title: "" }, { due: "soon" }, { assignee: "board-member@example.com" }, { column: crypto.randomUUID() }, { details: "x".repeat(1001) },
+    { checks: Array(16).fill({ title: "a" }) }]) assert.ok(cardAction("save", { ...newCard("Bad"), ...bad }).error, JSON.stringify(bad));
+  assert.deepEqual(boardOwner.projects("list").boards, [{ id: boardId, title: "Garden", space: null, total: 3, open: 2, late: 1 }]);
+  assert.match(boardOwner.projects("board-save", { ...newBoard, revision: board.revision, columns: columns.slice(1) }).error, /cards in To do/);
+  assert.match(boardUser("board-member@example.com").error, /invite-only/);
+  const boardSpace = crypto.randomUUID();
+  boardOwner.spaces("create", { id: boardSpace, title: "Gardeners" });
+  boardOwner.spaces("invite", { id: boardSpace, email: "board-member@example.com" });
+  const joining = boardUser("board-member@example.com");
+  board = boardOwner.projects("board-save", { ...newBoard, revision: board.revision, space: boardSpace });
+  assert.equal(board.space.title, "Gardeners");
+  assert.match(boardUser("board-member@example.com").error, /invite-only/);
+  joining.spaces("respond", { id: boardSpace, accept: true });
+  const boardMember = boardUser("board-member@example.com");
+  assert.equal(boardMember.error, undefined);
+  assert.equal(boardMember.projects("get", { id: boardId }).manage, false);
+  assert.match(boardMember.projects("board-delete", { id: boardId }).error, /creator/);
+  assert.match(boardMember.projects("board-save", { ...newBoard, revision: board.revision, space: boardSpace }).error, /creator/);
+  const shared = { ...newCard("Build trellis"), assignee: "board-member@example.com" };
+  assert.equal(cardAction("save", shared, boardMember).cards.length, 4);
+  assert.equal(boardMember.spaces("list").cards[0].title, "Build trellis");
+  assert.deepEqual(boardMember.spaces("get", { id: boardSpace }).projects, [{ id: boardId, title: "Garden" }]);
+  assert.deepEqual(boardMember.spaces("search", { query: "trellis" }).items.map(item => [item.type, item.projectId]), [["Card", boardId]]);
+  assert.equal(boardMember.spaces("search", { query: "trellis", scope: "personal" }).items.length, 0);
+  assert.equal(boardMember.spaces("search", { query: "buy seeds", status: "completed" }).items.length, 1);
+  boardOwner.spaces("remove-member", { id: boardSpace, email: "board-member@example.com" });
+  assert.match(boardMember.projects("get", { id: boardId }).error, /unavailable/);
+  assert.match(cardAction("delete", { cardId: shared.cardId }, boardMember).error, /unavailable/);
+  assert.deepEqual(boardMember.projects("list").boards, []);
+  assert.deepEqual(boardMember.spaces("search", { query: "trellis" }).items, []);
+  assert.equal(boardOwner.projects("get", { id: boardId }).cards.find(card => card.id === shared.cardId).assignee, "");
+  let full;
+  for (let count = 0; count < 60 && !full; count++) full = cardAction("save", { ...newCard("Long"), details: "x".repeat(1000) }).error;
+  assert.match(full, /are full/);
+  assert.equal(cardAction("move", { cardId: water.cardId, column: columns[1].id }).error, undefined);
+  assert.match(call({ app: "projects", token: boardOwner.session.token, action: "planning-list" }).error, /Invalid Projects/);
+  const privateBoard = { id: crypto.randomUUID(), title: "Private", columns: columns.slice(0, 2) };
+  assert.deepEqual(boardOwner.projects("board-delete", { id: boardId }), {});
+  assert.equal([...records.keys()].some(key => key.startsWith("project." + boardId)), false);
+  assert.equal(boardOwner.projects("board-save", privateBoard).error, undefined);
+  admin("delete", { email: "board-owner@example.com", confirm: "board-owner@example.com" });
+  assert.equal([...records.keys()].some(key => key.startsWith("project.")), false);
+  console.log("Passed: private and shared projects, card order, automatic access, search, limits and removal.");
+}
+
 // Layout manager
 assert.deepEqual(call({app:"cal",action:"layout-get"}).layout,{});
 assert.match(call({app:"login",token:noteToken,action:"platform-admin-layout"}).error,/Only the owner and layout/);
@@ -1052,8 +1132,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","projects","document","spreadsheet","presentation"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","projects","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
 assert.equal(admin("layout-save",{layout:fullDesign}).error,undefined);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
 // Phones have their own design, and each one can be as long as a single design used to be.

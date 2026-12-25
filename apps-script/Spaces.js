@@ -40,13 +40,17 @@ function spacePrefs_(store, email) {
 }
 
 function spaceOverview_(store, email) {
-  const spaces = spaceSpaces_(store.getProperties());
+  const records = store.getProperties();
+  const spaces = spaceSpaces_(records);
   const mySpaces = spaces.filter(space => spaceRole_(space, email));
   return {
     spaces: mySpaces.map(spaceSummary_),
     invitations: spaces.filter(space => space.invites.includes(email)).map(spaceSummary_),
     assignments: mySpaces.flatMap(space => space.tasks.filter(task => !task.done && task.assignee === email)
       .map(task => ({ id: task.id, title: task.title, space: spaceSummary_(space) }))),
+    cards: projectVisible_(records, email).filter(({ space }) => space).flatMap(({ board, cards }) =>
+      cards.filter(card => card.assignee === email && !projectDone_(board, card))
+        .map(card => ({ id: card.id, title: card.title, project: { id: board.id, title: board.title } }))),
     polls: mySpaces.flatMap(space => (space.polls || []).flatMap(id => {
       const saved = store.getProperty("schedule." + id);
       if (!saved) return [];
@@ -59,17 +63,24 @@ function spaceOverview_(store, email) {
   };
 }
 
-function spaceView_(store, space, email) {
-  const role = spaceRequire_(space, email);
-  const polls = (space.polls || []).flatMap(id => {
+function spacePolls_(store, space, role) {
+  return (space.polls || []).flatMap(id => {
     const saved = store.getProperty("schedule." + id);
     if (!saved) return [];
     const { title, confirmed, guestKey, event } = JSON.parse(saved);
     return [{ id, title, confirmed, event, ...(role === "owner" && guestKey ? { guestKey } : {}) }];
   });
+}
+
+function spaceView_(store, space, email) {
+  const role = spaceRequire_(space, email);
+  const polls = spacePolls_(store, space, role);
+  // Missing when this person can't use Projects.
+  const projects = platformCanUse_(email, "projects")
+    ? projectBoards_(store.getProperties()).filter(board => board.space === space.id).map(({ id, title }) => ({ id, title })) : undefined;
   return {
     ...spaceSummary_(space), role, owner: space.owner, members: space.members,
-    invites: role === "owner" ? space.invites : [], tasks: space.tasks, polls,
+    invites: role === "owner" ? space.invites : [], tasks: space.tasks, polls, projects,
     messages: space.messages || [], notes: space.notes || [], groceries: space.groceries || []
   };
 }
@@ -113,6 +124,8 @@ function spaceRequest_(claims, action, value = {}) {
       space.invites = space.invites.filter(invited => invited !== email);
       if (value.accept) space.members.push(email);
       spaceSave_(store, space);
+      // The space's boards come with it, so its members need Projects.
+      if (value.accept && projectBoards_(store.getProperties()).some(board => board.space === space.id)) projectInvite_(store, space.owner, space, [email]);
       return spaceOverview_(store, email);
     }
     const role = spaceRequire_(space, email);
@@ -234,6 +247,15 @@ function spaceSearch_(store, email, { query, scope = "all", type = "all", status
         event.location + "\n" + event.notes);
     }
   }
+  for (const { board, space, cards } of projectVisible_(records, email)) {
+    if (scope !== "all" && scope !== (space ? space.id : "personal")) continue;
+    const where = space ? space.title : "Personal";
+    add({ id: board.id, title: board.title, type: "Project", scope: where });
+    for (const card of cards) {
+      add({ id: card.id, projectId: board.id, title: card.title, type: "Card", day: card.due, scope: board.title + " · " + where },
+        [card.details, ...(card.checks || []).map(check => check.title)].join("\n"), projectDone_(board, card));
+    }
+  }
   for (const space of (platformCanUse_(email, "spaces") ? spaceSpaces_(records) : [])) {
     if (!spaceRole_(space, email) || (scope !== "all" && scope !== space.id)) continue;
     add({ id: space.id, title: space.title, type: "Space", scope: "Shared" });
@@ -248,7 +270,7 @@ function spaceSearch_(store, email, { query, scope = "all", type = "all", status
     for (const note of space.notes || []) {
       add({ id: note.id, title: note.title, type: "Note", scope: space.title, spaceId: space.id }, note.body);
     }
-    for (const poll of spaceView_(store, space, email).polls) {
+    for (const poll of spacePolls_(store, space, spaceRole_(space, email))) {
       add({ id: poll.id, title: poll.title, type: "Poll", day: poll.confirmed?.day, scope: space.title, spaceId: space.id });
       if (poll.event) add({ id: poll.id, title: poll.event.title, type: "Event",
         day: poll.event.start.slice(0, 10), scope: space.title, spaceId: space.id });

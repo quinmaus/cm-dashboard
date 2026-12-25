@@ -34,6 +34,7 @@ its existing subdomain under `charlesmaus.com`.
 | money | quinmaus/cm-dashboard | money-pages/ |
 | notes | quinmaus/cm-dashboard | notes-pages/ |
 | errands | quinmaus/cm-dashboard | errands-pages/ |
+| projects | quinmaus/cm-dashboard | projects-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
 
@@ -46,12 +47,12 @@ Only changes to the routing code or domain configuration require running
 pnpm dlx wrangler@4.173.1 deploy --config deployment/wrangler-APP.jsonc
 with APP replaced by the editor name.
 
-For Email, Inventory, Money, Notes, Home & Errands, Motivation and Schedule, Cloudflare Pages
+For Email, Inventory, Money, Notes, Projects, Home & Errands, Motivation and Schedule, Cloudflare Pages
 project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
 `dist` using the following build command.
 
 ```sh
-mkdir -p dist && cp -R email-pages inventory-pages money-pages notes-pages errands-pages motivation-pages schedule-pages dist/
+mkdir -p dist && cp -R email-pages inventory-pages money-pages notes-pages projects-pages errands-pages motivation-pages schedule-pages dist/
 ```
 
 Each existing Cloudflare domain serves its folder through the Pages worker in
@@ -103,6 +104,13 @@ back past an App manager change.
 To add a choice, add it to `settings` in `docs/appearance.js`, copy that file as above, and read it
 in the app with `cmLayout.setting(id)`, or `cmLayout.follow(id, run)` to also apply it when a new
 choice arrives. Release in the same order as Layout manager.
+
+## Projects
+
+Boards are in `apps-script/Projects.js`, one property per board and one per card. A board is private
+to its creator or shared with one Group Space, whose members can all change its cards; sharing it
+gives them the app. Its last column holds finished cards. Everything in one person's boards is capped
+at 40 KB, because every app shares one 500 KB store.
 
 ## Announcements
 

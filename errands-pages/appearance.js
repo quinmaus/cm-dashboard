@@ -6,7 +6,7 @@ window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
   const links = { today: "Today", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
     email: "Email", motivation: "Motivation", inventory: "Home Inventory", home: "Home & Errands", money: "Money",
-    planning: "Notes", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
+    planning: "Notes", projects: "Projects", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
   const addLink = "Quick Add";
   const moreLink = "More";
   const fonts = {
@@ -92,6 +92,9 @@ window.cmLayout = (() => {
     planning: [{ id: "page", title: "Page", within: "#workspace", blocks: [
       { id: "due", title: "Needs attention", find: ".notes-due" },
       { id: "lists", title: "Notes, reminders, routines and checklists", find: ".notes-tabs, .notes-panel", fixed: true }] }],
+    projects: [{ id: "page", title: "Project list", within: "#project-list", blocks: [
+      { id: "personal", title: "Your private projects", find: '[data-block="personal"]' },
+      { id: "shared", title: "Shared projects", find: '[data-block="shared"]' }] }],
     document: [], spreadsheet: [], presentation: []
   };
   const editors = ["document", "spreadsheet", "presentation"];
@@ -128,6 +131,8 @@ window.cmLayout = (() => {
     planning: [
       { id: "tab", title: "Opens on", normal: "note", choices: { note: "Notes", reminder: "Reminders", routine: "Routines", checklist: "Checklists" } },
       { id: "every", title: "New routines repeat every", normal: "7", choices: { 1: "Day", 7: "7 days", 14: "14 days", 30: "30 days" } }],
+    projects: [
+      { id: "columns", title: "New projects start with", normal: "three", choices: { three: "To do, In progress, Done", two: "To do, Done" } }],
     document: [], spreadsheet: [], presentation: []
   };
   const known = (table, value) => Object.hasOwn(table, value) ? table[value] : undefined;
@@ -702,7 +707,7 @@ window.cmLayout = (() => {
     const requestFeedback = document.getElementById("invite-request-feedback");
     const requestNotice = document.getElementById("invite-request-notice");
     const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
-      files: "Files", email: "Email", motivation: "Motivation", planning: "Notes & Routines",
+      files: "Files", email: "Email", motivation: "Motivation", planning: "Notes & Routines", projects: "Projects",
       money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
     let appRequests = [];
     let openedFromLink = false;

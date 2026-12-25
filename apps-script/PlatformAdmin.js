@@ -1,5 +1,5 @@
 const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "files", "email", "motivation",
-  "planning", "money", "spaces", "home", "inventory", "document", "spreadsheet", "presentation", "search"];
+  "planning", "projects", "money", "spaces", "home", "inventory", "document", "spreadsheet", "presentation", "search"];
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
 const PLATFORM_AUDIT_PREFIX = "platform.audit.";
@@ -649,6 +649,8 @@ function platformDeletePrivateData_(store, email) {
   prefixes.push(inventoryPrefix_(email));
   prefixes.push(planningPrefix_(normalized), everydayPrefix_(normalized));
   const records = store.getProperties();
+  // Boards shared with a Group Space stay with the space.
+  for (const board of projectBoards_(records)) if (board.owner === normalized && !board.space) projectRemove_(store, records, board);
   for (const [key, json] of Object.entries(records)) {
     if (exact.includes(key) || prefixes.some(prefix => key.startsWith(prefix))) store.deleteProperty(key);
     else if (key.startsWith("calendar.invite.")) {
