@@ -260,7 +260,7 @@ window.cmLayout = (() => {
     }`);
     if (position === "top") rules.push(`@media (min-width: 64rem) {
       ${top} body { display: block; }
-      ${top} .site-header { position: static; min-height: 0; border: 0; border-block-end: 1px solid var(--line); }
+      ${top} .site-header { position: static; min-height: 0; max-height: none; overflow: visible; border: 0; border-block-end: 1px solid var(--line); }
       ${top} .site-header-inner { display: flex; gap: .65rem 1.5rem; padding: .75rem clamp(1rem, 4vw, 2.5rem); }
       ${top} .site-links { display: flex; gap: .15rem .35rem; }
       ${top} .site-links :is(a, summary) { width: auto; min-height: 2.4rem; }

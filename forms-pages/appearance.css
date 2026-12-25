@@ -120,6 +120,11 @@
   .site-more-links { position: static; width: auto; min-width: 0; max-height: none; margin: .35rem 0 0 .65rem; padding: 0 0 0 .35rem; border-width: 0 0 0 1px; border-radius: 0; box-shadow: none; }
 }
 
+/* A menu at the side that's longer than the window scrolls by itself, apart from the page. */
+@media (min-width: 64rem) {
+  .site-header { max-height: 100vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+}
+
 /* Phones: one slim bar that stays at the top, with the app links in a panel below it.
    The size matches "phone" in appearance.js. */
 .site-quick-add, .site-menu-button, .site-links .site-account { display: none; }
