@@ -39,7 +39,7 @@ function carRead_(records, prefix) {
   for (const [key, json] of Object.entries(records)) {
     if (!key.startsWith(prefix)) continue;
     const [id, month] = key.slice(prefix.length).split(".");
-    if (month) (logs[id] ||= []).push(...JSON.parse(json));
+    if (month) logs[id] = [...(logs[id] || []), ...JSON.parse(json)];
     else cars.push(JSON.parse(json));
   }
   return cars.sort((a, b) => a.title.localeCompare(b.title)).map(car => ({ car, log: (logs[car.id] || [])
@@ -258,7 +258,8 @@ function carRequest_(claims, action, value = {}) {
     // Each month of the log that this touches, without the entry's earlier version.
     const month = day => {
       const name = carLogKey_(prefix, carId, day);
-      return changes[name] ||= JSON.parse(records[name] || "[]").filter(entry => entry.id !== value.id);
+      changes[name] = changes[name] || JSON.parse(records[name] || "[]").filter(entry => entry.id !== value.id);
+      return changes[name];
     };
     if (previous) month(previous.day);
     let spending;

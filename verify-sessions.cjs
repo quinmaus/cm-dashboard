@@ -43,7 +43,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Cars.js", "Focus.js", "Sessions.js"]) {
+for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Cars.js", "Flashcards.js", "Forms.js", "Focus.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 // Stands in for the storage service (storage/worker.js). storage/test.mjs repeats these calls on the real one.
@@ -691,6 +691,14 @@ assert.equal(call({ app: "email", token: mailSession, action: "account" }).email
 assert.match(call({ app: "email", token: mailSession, action: "list" }).error, /Invalid Email/);
 assert.deepEqual(admin("access", { email: mailUser, banned: false, apps: [], emailInvited: false }), {});
 assert.match(call({ app: "email", token: mailSession, action: "account" }).error, /invite-only/);
+const sitesUser = "sites-user@example.com";
+assert.match(signIn(sitesUser, "sites").error, /invite-only/);
+assert.deepEqual(admin("access", { email: sitesUser, banned: false, apps: [], sitesInvited: true }), {});
+const sitesToken = signIn(sitesUser, "sites").token;
+assert.deepEqual(call({ app: "sites", token: sitesToken, action: "account" }), { email: sitesUser, owner: false });
+assert.equal(call({ app: "sites", token: signIn("owner@example.com", "sites").token, action: "account" }).owner, true);
+assert.match(call({ app: "sites", token: sitesToken, action: "list" }).error, /Invalid Sites/);
+assert.match(call({ app: "money", token: sitesToken, action: "account" }).error, /Sign in/);
 const motivationEmail = "motivation-user@example.com";
 assert.match(signIn(motivationEmail, "motivation").error, /invite-only/);
 assert.deepEqual(admin("access", { email: motivationEmail, banned: false, apps: [], motivationInvited: true }), {});
@@ -890,7 +898,7 @@ for (const app of ["cal","checklist","messaging","schedule","email","motivation"
 for (const action of ["planning-list","everyday-list","spaces-list","files-grant","list"]) {
   assert.match(uninvitedAction(action).error, /invite-only/);
 }
-assert.equal(uninvitedAction("invite-request-list").requests.length, 17);
+assert.equal(uninvitedAction("invite-request-list").requests.length, 20);
 assert.deepEqual(uninvitedAction("invite-request-create", {app:"cal"}), {status:"pending"});
 assert.deepEqual(admin("invite-request", {email:uninvitedEmail,app:"cal",decision:"approve"}), {});
 assert.equal(uninvitedAction("theme-get").appAccess.cal,true);
@@ -925,24 +933,59 @@ assert.equal(capacity("list").tasks.length,50);
 assert.equal(capacity("list").goals.daily,15);
 assert.match(capacity("create",{id:crypto.randomUUID(),title:"One too many",points:2}).error,/50 tasks/);
 assert.equal(capacity("remove",{id:legacyTask.id}).tasks.length,49);
-// The storage service holds bulkier records. Only this backend's own key is confirmed.
-const cloudStore = context.cloudStore_();
-cloudStore.setProperties({ "test.one.a": "1", "test.one.b": "2", "test.two.a": "3" });
-assert.equal(cloudStore.getProperty("test.one.a"), "1");
-assert.equal(cloudStore.getProperty("test.none"), null);
-assert.deepEqual({ ...cloudStore.getProperties("test.one.", "test.two.") }, { "test.one.a": "1", "test.one.b": "2", "test.two.a": "3" });
-cloudStore.update({ removePrefix: ["test.one."], remove: ["test.two.a"], set: { "test.one.c": "4" } });
-assert.deepEqual({ ...cloudStore.getProperties("test.") }, { "test.one.c": "4" });
-cloudStore.deleteProperty("test.one.c");
-assert.equal(cloud.size, 0);
+const cardsEmail = "flashcards-user@example.com";
+assert.match(signIn(cardsEmail,"flashcards",false).error,/invite-only/);
+admin("invites",{email:cardsEmail,flashcardsInvited:true});
+const cardsToken = signIn(cardsEmail,"flashcards",false).token;
+const cards = (action,value) => call({app:"flashcards",token:cardsToken,action:"flashcards-"+action,value});
+const cardKeys = () => [...cloud.keys()].filter(key=>key.startsWith("flashcards."));
+const makeCard = (id,text) => ({id:"card"+String(id).padStart(4,"0"),front:"Front "+id,back:text || "Back "+id});
+assert.deepEqual(cards("list").decks,[]);
+assert.equal(cards("list").notes,false);
+assert.match(cards("notes").error,/invite-only/);
+const deckId = crypto.randomUUID();
+const smallDeck = {id:deckId,revision:null,title:" Spanish ",cards:[makeCard(1),makeCard(2)]};
+const savedDeck = cards("save",smallDeck).deck;
+assert.equal(savedDeck.title,"Spanish");
+assert.deepEqual(savedDeck.cards[0],{...makeCard(1),step:0,due:""});
+assert.match(cards("save",smallDeck).error,/changed somewhere else/);
+for (const bad of [{title:""},{cards:[]},{cards:[makeCard(1),makeCard(1)]},{cards:[{...makeCard(1),front:" "}]},{cards:[makeCard(1,"x".repeat(601))]},{cards:[null]},{cards:Array.from({length:201},(_,id)=>makeCard(id))}]) {
+  assert.ok(cards("save",{...smallDeck,id:crypto.randomUUID(),...bad}).error,JSON.stringify(bad).slice(0,80));
+}
+// A known card comes back tomorrow, and knowing it again today doesn't push it further away.
+const studied = cards("progress",{id:deckId,results:[["card0001",true],["card0001",true],["card0002",true],["card0002",false],["gone",true]]});
+assert.deepEqual(studied.deck.cards.map(card=>[card.step,card.due]),[[1,context.planningShift_(studied.today,1)],[0,studied.today]]);
+assert.equal(studied.deck.revision,savedDeck.revision);
+assert.match(cards("progress",{id:deckId,results:[["card0001","yes"]]}).error,/Invalid/);
+// Editing keeps what was learned. Long decks use several pages, and shrinking one clears the pages it left.
+const longCards = [{...makeCard(1),back:"New back"},...Array.from({length:149},(_,id)=>makeCard(id+10,"é".repeat(90)))];
+const longDeck = cards("save",{...smallDeck,revision:savedDeck.revision,cards:longCards}).deck;
+assert.equal(longDeck.cards[0].step,1);
+assert.equal(longDeck.cards.length,150);
+assert.deepEqual(cards("list").decks[0],longDeck);
+assert.equal(cards("progress",{id:deckId,results:longCards.map(card=>[card.id,true])}).deck.cards[149].step,1);
+assert.equal(cards("save",{...smallDeck,revision:longDeck.revision}).deck.cards.length,2);
+assert.equal(cardKeys().length,1);
+assert.ok(![...records.keys()].some(key=>key.startsWith("flashcards.")));
 storageDown = true;
-assert.throws(() => cloudStore.getProperties("test."), /can’t be reached/);
+assert.match(cards("list").error,/can’t be reached/);
+
 storageDown = false;
+// The service only accepts the key that this backend made.
 const confirmKey = key => call({app:"login",action:"storage-confirm",value:{hash:crypto.createHash("sha256").update(key).digest("hex")}});
 assert.deepEqual(confirmKey(records.get("storage.key")),{confirmed:true});
 assert.deepEqual(confirmKey("0".repeat(64)),{confirmed:false});
 assert.deepEqual(call({app:"login",action:"storage-confirm"}),{confirmed:false});
-console.log("Passed: the storage service calls, outages and key confirmation.");
+const otherCards = signIn("owner@example.com","flashcards").token;
+assert.deepEqual(call({app:"flashcards",token:otherCards,action:"flashcards-list"}).decks,[]);
+assert.match(call({app:"flashcards",token:otherCards,action:"flashcards-progress",value:{id:deckId,results:[["card0001",true]]}}).error,/deleted/);
+assert.equal(call({app:"flashcards",token:cardsToken,action:"account"}).email,cardsEmail);
+assert.match(call({app:"flashcards",token:cardsToken,action:"planning-list"}).error,/Choose a deck/);
+context.platformDeletePrivateData_(properties(records),cardsEmail);
+assert.equal(cardKeys().length,0);
+admin("invites",{email:cardsEmail,flashcardsInvited:false});
+assert.match(cards("list").error,/invite-only/);
+console.log("Passed: private flashcard decks, spaced review, the storage service and account deletion.");
 const inventoryEmail = "inventory-user@example.com";
 assert.match(signIn(inventoryEmail,"inventory",false).error,/invite-only/);
 admin("invites",{email:inventoryEmail,inventoryInvited:true,filesInvited:true,homeInvited:true});
@@ -1176,8 +1219,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","email","motivation","inventory","cars","focus","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","email","motivation","inventory","cars","focus","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","cars","focus","home","money","planning","flashcards","document","spreadsheet","presentation"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","cars","focus","home","money","planning","flashcards","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
 assert.equal(admin("layout-save",{layout:fullDesign}).error,undefined);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
 // Phones have their own design, and each one can be as long as a single design used to be.
@@ -1577,6 +1620,28 @@ assert.deepEqual([false, true].map(phone => device(phone, "spaces-list").prefere
 device(false, "everyday-preferences", { showBillTitles: true });
 assert.deepEqual([false, true].map(phone => device(phone, "everyday-list").preferences.showBillTitles), [true, false]);
 console.log("Passed: separate phone and computer settings for apps, restrictions, availability and preferences.");
+// Forms keeps forms and answers in its own service (forms/worker.js) and asks here who may use it.
+const formOwner = "form-owner@example.com";
+assert.match(signIn(formOwner, "forms").error, /invite-only/);
+assert.equal(admin("invites", { email: formOwner, formsInvited: true }).error, undefined);
+const formToken = signIn(formOwner, "forms").token;
+const { grant: formGrant } = call({ app: "forms", token: formToken, action: "account" });
+const formOpen = (token = formGrant, value, phone) => call({ app: "forms", token, action: "form-open", value, phone });
+assert.deepEqual(formOpen(), {});
+assert.match(formOpen(formToken).error, /Sign in/);
+for (const app of ["forms", "login", "checklist"]) assert.match(call({ app, token: formGrant, action: "account" }).error, /Sign in/);
+assert.match(call({ app: "forms", token: formToken, action: "list" }).error, /Invalid Forms/);
+assert.equal(admin("pause", { apps: ["forms"], phoneApps: [] }).error, undefined);
+assert.match(formOpen().error, /turned off on computers/);
+assert.deepEqual(formOpen(formGrant, undefined, true), {});
+admin("pause", { apps: [], phoneApps: [] });
+assert.equal(admin("invites", { email: formOwner, formsInvited: false }).error, undefined);
+assert.match(formOpen().error, /available/);
+assert.deepEqual(formOpen(formGrant, { check: true }), {});
+assert.deepEqual(admin("delete", { email: formOwner, confirm: formOwner }), {});
+assert.deepEqual(formOpen(formGrant, { check: true }), { gone: true, email: formOwner });
+console.log("Passed: Forms access for its owner, and forms that stay open while the owner is signed out.");
+
 // When the store that every app shares is full, people can still sign in, use what they have and sign out,
 // and the owner can still open Administration to make room.
 const fullEmail = "full-store@example.com";

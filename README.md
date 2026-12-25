@@ -34,10 +34,13 @@ its existing subdomain under `charlesmaus.com`.
 | cars | quinmaus/cm-dashboard | cars-pages/ |
 | money | quinmaus/cm-dashboard | money-pages/ |
 | notes | quinmaus/cm-dashboard | notes-pages/ |
+| flashcards | quinmaus/cm-dashboard | flashcards-pages/ |
 | errands | quinmaus/cm-dashboard | errands-pages/ |
 | focus | quinmaus/cm-dashboard | focus-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
+| forms | quinmaus/cm-dashboard | forms-pages/ |
+| sites | quinmaus/cm-dashboard | sites-pages/ |
 
 Login, Calendar, Checklist and Messaging use GitHub Pages.
 Document, Spreadsheet and Presentation each have a Git-connected Cloudflare Pages
@@ -48,12 +51,12 @@ Only changes to the routing code or domain configuration require running
 pnpm dlx wrangler@4.173.1 deploy --config deployment/wrangler-APP.jsonc
 with APP replaced by the editor name.
 
-For Email, Inventory, Car care, Focus, Money, Notes, Home & Errands, Motivation and Schedule, Cloudflare Pages
+For Email, Inventory, Car care, Focus, Money, Notes, Flashcards, Home & Errands, Motivation, Schedule, Forms and Sites, Cloudflare Pages
 project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
 `dist` using the following build command.
 
 ```sh
-mkdir -p dist && cp -R email-pages inventory-pages cars-pages focus-pages money-pages notes-pages errands-pages motivation-pages schedule-pages dist/
+mkdir -p dist && cp -R email-pages inventory-pages cars-pages focus-pages money-pages notes-pages flashcards-pages errands-pages motivation-pages schedule-pages forms-pages sites-pages dist/
 ```
 
 Each existing Cloudflare domain serves its folder through the Pages worker in
@@ -83,6 +86,27 @@ Mix (-3) gives one person two or more of them. To add another, use -5 or lower, 
 `platformAdmin_` in `apps-script/PlatformAdmin.js` (including the lowest level that the
 `platform-admin-role` action accepts), and `specialties`, `mySpecialties`, `roleName` and
 `levelPermissions` in `docs/admin.js`. Mix then offers it without further changes.
+
+## Sites
+
+People make public web pages in Sites. The pages are stored and shown by a separate Worker at
+`pages.charlesmaus.com`. See `sites/README.md` for its safety rules and release order.
+
+## Forms
+
+People with the Forms invitation build surveys, sign-ups and quizzes at forms.charlesmaus.com. Anyone
+with a form's link can answer it without an account. Forms and answers live in their own Worker,
+`forms/` (cm-forms-api at forms-api.charlesmaus.com), because Apps Script has 500 KB for every app.
+Each form is one Durable Object, so two people can't take the same last spot. Apps Script only
+confirms who is signed in, and whether a form's owner may still use Forms (`apps-script/Forms.js`).
+Turning Forms off, or taking it away from the owner, closes their forms to the public within a
+minute. Deleting an account erases its forms within a day. "One answer per person" goes by browser.
+Answers can be saved to a Google Sheet, which Spreadsheet opens from `?sheet=<id>`.
+
+Release: the Worker (`npx wrangler deploy --config forms/wrangler.jsonc`), the sign-in service
+(`auth/`), the session API, then the frontends. A new site also needs the cm-forms Pages project
+with its router, the domain, and `forms-pages` in the build command above. Test with `npm ci` and
+`npm test` in `forms/`.
 
 ## Layout manager
 
@@ -141,6 +165,18 @@ are under CM Apps availability.
 Run `node verify-sessions.cjs` and, after `npm ci` in `auth`, `node storage/test.mjs`. Release with
 `npx wrangler deploy --config storage/wrangler.jsonc` before the session API.
 
+## Flashcards
+
+`apps-script/Flashcards.js` keeps each account's decks in the storage service (see Shared storage),
+up to 40 decks of 200 cards. Study results wait in the browser
+until they are saved. `flashcards-pages/make-cards.js` turns text, notes, Word files and Google Docs
+into cards in the browser; Google Docs use `docs/picker.html` and the drive.file permission, which
+is only asked for when someone picks a Doc.
+
+Run `node verify-sessions.cjs` and `node auth/flashcards-test.mjs`. Release the sign-in and
+storage services (`auth/` and `storage/`), then the session API, then the frontends, including the Calendar, Checklist and Messaging
+repositories.
+
 ## Phone and computer settings
 
 Phones and computers keep separate settings: which apps are off, each person's restricted apps,
@@ -169,7 +205,7 @@ person can use 200 KB, which is roughly 1,500 log entries. A cost added to Money
 `spending` record in `apps-script/Everyday.js` with the same id as the log entry, so Car care
 can change or delete it later. Today asks for `cars-due` and lists what is due with the bills and errands.
 
-Release: the storage service, the session API, the sign-in service (`auth/`), then the frontends.
+Release: the session API, the sign-in service (`auth/`), then the frontends.
 
 ## Phase 2 release
 
