@@ -43,7 +43,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "School.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Flashcards.js", "Forms.js", "Focus.js", "Sessions.js"]) {
+for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "School.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Flashcards.js", "Forms.js", "Focus.js", "Countdowns.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 // Stands in for the storage service (storage/worker.js). storage/test.mjs repeats these calls on the real one.
@@ -932,7 +932,7 @@ for (const app of ["cal","checklist","messaging","schedule","email","motivation"
 for (const action of ["planning-list","everyday-list","spaces-list","files-grant","list"]) {
   assert.match(uninvitedAction(action).error, /invite-only/);
 }
-assert.equal(uninvitedAction("invite-request-list").requests.length, 25);
+assert.equal(uninvitedAction("invite-request-list").requests.length, 26);
 assert.deepEqual(uninvitedAction("invite-request-create", {app:"cal"}), {status:"pending"});
 assert.deepEqual(admin("invite-request", {email:uninvitedEmail,app:"cal",decision:"approve"}), {});
 assert.equal(uninvitedAction("theme-get").appAccess.cal,true);
@@ -1318,8 +1318,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","home","money","planning","school","flashcards","games","document","spreadsheet","presentation","pdf","video","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","home","money","planning","school","flashcards","games","document","spreadsheet","presentation","pdf","video","diagrams","citations"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","countdowns","home","money","planning","school","flashcards","games","document","spreadsheet","presentation","pdf","video","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","countdowns","home","money","planning","school","flashcards","games","document","spreadsheet","presentation","pdf","video","diagrams","citations"].map(id=>[id,everyApp]))};
 assert.equal(admin("layout-save",{layout:fullDesign}).error,undefined);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
 // Phones have their own design, and each one can be as long as a single design used to be.
@@ -1603,7 +1603,111 @@ for (const folder of fs.readdirSync(".").filter(name => fs.existsSync(name + "/a
 }
 assert.equal(fs.readFileSync("diagrams-pages/google-drive.js", "utf8"), fs.readFileSync("auth/google-drive.js", "utf8"), "Copy auth/google-drive.js to diagrams-pages");
 assert.equal(fs.readFileSync("pdf-pages/google-drive.js", "utf8"), fs.readFileSync("auth/google-drive.js", "utf8"), "Copy auth/google-drive.js to pdf-pages");
-assert.equal(fs.readFileSync("video-pages/google-drive.js", "utf8"), fs.readFileSync("auth/google-drive.js", "utf8"), "Copy auth/google-drive.js to video-pages");
+assert.equal(fs.readFileSync("countdowns-pages/countdown-dates.js", "utf8"), fs.readFileSync("docs/countdown-dates.js", "utf8"), "Copy docs/countdown-dates.js to countdowns-pages");
+// Countdowns: what each person counts down to, and the dates worked out in the browser.
+const datesPage = vm.createContext({ window: {}, Intl, Date });
+vm.runInContext(fs.readFileSync("docs/countdown-dates.js", "utf8"), datesPage);
+const dates = datesPage.window.cmCountdowns;
+assert.deepEqual(vm.runInContext("[...COUNTDOWN_HOLIDAYS].sort()", context).join(), Object.keys(dates.holidays).sort().join());
+for (const [id, from, day] of [["easter", "2026-12-25", "2027-03-28"], ["easter", "2027-03-28", "2027-03-28"], ["easter", "2027-03-29", "2028-04-16"],
+  ["thanksgiving", "2026-12-25", "2027-11-25"], ["memorial", "2027-01-01", "2027-05-31"], ["memorial", "2028-01-01", "2028-05-29"],
+  ["mother", "2027-01-01", "2027-05-09"], ["labor", "2027-01-01", "2027-09-06"], ["mlk", "2027-01-01", "2027-01-18"], ["newyear", "2026-12-25", "2027-01-01"],
+  ["passover", "2027-01-01", "2027-04-22"], ["rosh", "2027-01-01", "2027-10-02"], ["hanukkah", "2027-01-01", "2027-12-25"],
+  ["ramadan", "2027-01-01", "2027-02-08"], ["lunar", "2026-12-25", "2027-02-06"], ["diwali", "2027-01-01", "2027-10-29"], ["diwali", "2036-01-01", ""]]) {
+  assert.equal(dates.holidayDay(id, from), day, id + " after " + from);
+}
+const entryOf = (item, today) => dates.entries({ items: [{ id: "a", title: "A", kind: "birthday", yearly: true, lead: 30, ...item }], holidays: {}, due: [], today })[0];
+for (const [item, today, day, left, note] of [
+  [{ day: "2010-12-25" }, "2026-12-25", "2026-12-25", 0, "Turning 16"], [{ day: "2010-12-24" }, "2026-12-25", "2027-12-24", 364, "Turning 17"],
+  [{ day: "2012-02-29" }, "2027-02-01", "2027-02-28", 27, "Turning 15"], [{ day: "2012-02-29" }, "2028-02-01", "2028-02-29", 28, "Turning 16"],
+  [{ day: "2000-01-02", noYear: true }, "2026-12-31", "2027-01-02", 2, ""], [{ day: "2026-12-25" }, "2026-12-25", "2026-12-25", 0, ""],
+  [{ day: "2028-05-01", kind: "anniversary" }, "2026-12-25", "2028-05-01", 493, ""], [{ day: "2026-01-01", kind: "anniversary" }, "2026-12-25", "2027-01-01", 7, "1 year"],
+  [{ day: "2026-12-20", kind: "trip", yearly: false }, "2026-12-25", "2026-12-20", -5, ""], [{ day: "2027-03-15", kind: "trip", yearly: false }, "2027-03-13", "2027-03-15", 2, ""]]) {
+  const entry = entryOf(item, today);
+  assert.deepEqual([entry.day, entry.left, entry.note], [day, left, note]);
+}
+assert.deepEqual([[30, 30], [31, 30], [0, 0], [0, -1], [365, 366], [-1, 366]].map(([left, lead]) => dates.onToday({ left, lead })), [true, false, true, false, true, false]);
+const countdownsEmail = "countdowns-user@example.com";
+assert.match(signIn(countdownsEmail, "countdowns", false).error, /invite-only/);
+admin("invites", { email: countdownsEmail, countdownsInvited: true, checklistInvited: true });
+const countdownsToken = signIn(countdownsEmail, "countdowns", false).token;
+const countdowns = (action, value) => call({ app: "countdowns", token: countdownsToken, action: "countdowns-" + action, value });
+const countdownsRecord = context.countdownsKey_(countdownsEmail);
+assert.equal(call({ app: "countdowns", token: countdownsToken, action: "account" }).email, countdownsEmail);
+assert.deepEqual(countdowns("list"), { items: [], holidays: {}, due: [], today: context.planningDay_() });
+assert.equal(records.has(countdownsRecord), false);
+const birthday = { id: crypto.randomUUID(), kind: "birthday", title: " Mom’s birthday ", day: "2000-04-05", yearly: true, noYear: true, lead: 30 };
+assert.deepEqual(countdowns("save", birthday).items, [{ ...birthday, title: "Mom’s birthday" }]);
+assert.equal(countdowns("save", birthday).items.length, 1);
+assert.deepEqual(countdowns("save", { ...birthday, day: "1970-04-05", noYear: false, lead: 366 }).items[0].noYear, false);
+for (const bad of [{ id: "x" }, { kind: "party" }, { title: " " }, { title: "x".repeat(81) }, { day: "2027-02-30" }, { day: "1899-01-01" }, { lead: 5 }, { lead: "30" }]) {
+  assert.ok(countdowns("save", { ...birthday, ...bad }).error, JSON.stringify(bad));
+}
+// Holidays keep their own setting when the list is saved again.
+assert.deepEqual(countdowns("holidays", { chosen: ["christmas", "easter"], lead: 30 }).holidays, { christmas: 30, easter: 30 });
+assert.equal(countdowns("holiday", { id: "christmas", lead: 90 }).holidays.christmas, 90);
+assert.deepEqual(countdowns("holidays", { chosen: ["christmas", "nye"], lead: 7 }).holidays, { christmas: 90, nye: 7 });
+assert.deepEqual(countdowns("holiday", { id: "nye", lead: null }).holidays, { christmas: 90 });
+for (const chosen of [["toString"], ["__proto__"], "christmas", null]) assert.match(countdowns("holidays", { chosen, lead: 30 }).error, /from the list/);
+assert.match(countdowns("holiday", { id: "easter", lead: 7 }).error, /no longer/);
+// Due dates follow the task: a new date moves the countdown, and finishing or deleting the task ends it.
+const dueTask = { id: crypto.randomUUID(), title: "Essay", due: "2027-01-10", done: false };
+const setTasks = tasks => records.set(context.checklistKey_(countdownsEmail), JSON.stringify(tasks));
+setTasks([dueTask, { id: crypto.randomUUID(), title: "No date", done: false }, { id: crypto.randomUUID(), title: "Done", due: "2027-01-01", done: true }]);
+assert.deepEqual(countdowns("list").due, [{ source: "task", id: dueTask.id, title: "Essay", day: "2027-01-10" }]);
+assert.match(countdowns("follow", { source: "task", id: "gone", lead: 30 }).error, /no longer open/);
+assert.equal(countdowns("follow", { source: "task", id: dueTask.id, lead: 30 }).due[0].lead, 30);
+setTasks([{ ...dueTask, due: "2027-02-01" }]);
+assert.deepEqual(countdowns("list").due, [{ source: "task", id: dueTask.id, title: "Essay", day: "2027-02-01", lead: 30 }]);
+setTasks([{ ...dueTask, done: true }]);
+assert.deepEqual(countdowns("list").due, []);
+const follows = () => JSON.parse(records.get(countdownsRecord)).follows;
+countdowns("follow", { source: "task", id: "other", lead: null });
+assert.equal(follows().length, 1);
+setTasks([]);
+countdowns("follow", { source: "task", id: "other", lead: null });
+assert.equal(follows().length, 0);
+// Assignments come from School, for people who can use it. A failed read there forgets nothing.
+{
+  const listed = vm.runInContext('Object.hasOwn(PLATFORM_INVITABLE, "school")', context);
+  if (!listed) vm.runInContext('PLATFORM_INVITABLE.school = "schoolInvited"', context);
+  const realWork = context.schoolWork_;
+  const account = records.get(context.platformUserKey_(countdownsEmail));
+  context.schoolWork_ = () => [{ id: "abcdefghij", className: "Biology", title: "Lab", due: "2027-01-12", done: false }];
+  assert.deepEqual(countdowns("list").due, []);
+  records.set(context.platformUserKey_(countdownsEmail), JSON.stringify({ ...JSON.parse(account), schoolInvited: true }));
+  assert.deepEqual(countdowns("follow", { source: "work", id: "abcdefghij", lead: 7 }).due,
+    [{ source: "work", id: "abcdefghij", title: "Lab", day: "2027-01-12", note: "Biology", lead: 7 }]);
+  context.schoolWork_ = () => { throw new Error("Unavailable"); };
+  assert.deepEqual(countdowns("follow", { source: "task", id: "other", lead: null }).due, []);
+  assert.equal(follows().length, 1);
+  records.set(context.platformUserKey_(countdownsEmail), account);
+  context.schoolWork_ = realWork;
+  if (!listed) vm.runInContext("delete PLATFORM_INVITABLE.school", context);
+}
+// Today reads the same list, and only for people with Countdowns.
+const countdownsHub = signIn(countdownsEmail, "login").token;
+assert.equal(call({ app: "login", token: countdownsHub, action: "countdowns-list" }).items.length, 1);
+assert.ok(call({ app: "login", token: countdownsHub, action: "countdowns-delete", value: { id: birthday.id } }).error);
+assert.match(countdowns("nope").error, /Invalid Countdowns action/);
+assert.match(call({ app: "countdowns", token: countdownsToken, action: "planning-list" }).error, /Invalid Countdowns action/);
+// It stays small, and someone with a full list can still delete.
+let fullAt = 0;
+while (!fullAt) {
+  const added = countdowns("save", { ...birthday, id: crypto.randomUUID(), title: "学".repeat(80) });
+  if (added.error) { assert.match(added.error, /Delete one/); fullAt = countdowns("list").items.length; }
+}
+assert.ok(Buffer.byteLength(records.get(countdownsRecord)) <= 7000);
+for (const { id } of countdowns("list").items) countdowns("delete", { id });
+for (let index = 0; index < 60; index++) assert.equal(countdowns("save", { ...birthday, id: crypto.randomUUID(), title: "Birthday number " + index }).error, undefined);
+assert.match(countdowns("save", { ...birthday, id: crypto.randomUUID() }).error, /up to 60/);
+assert.equal(countdowns("delete", { id: countdowns("list").items[0].id }).items.length, 59);
+admin("invites", { email: countdownsEmail, countdownsInvited: false });
+assert.match(countdowns("list").error, /invite-only/);
+assert.match(call({ app: "login", token: countdownsHub, action: "countdowns-list" }).error, /invite-only/);
+admin("delete", { email: countdownsEmail, confirm: countdownsEmail });
+assert.equal(records.has(countdownsRecord), false);
+console.log("Passed: Countdowns dates, holidays, due dates from other apps, Today, access and size limits.");
 // Focus: the timer is kept on the server, and finished time counts toward a class, a task or a name.
 const focusEmail = "focus-user@example.com";
 assert.match(signIn(focusEmail, "focus", false).error, /invite-only/);

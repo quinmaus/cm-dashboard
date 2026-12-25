@@ -74,6 +74,20 @@ body:not(.is-signed-in) :is(.app-nav, .dashboard-inbox, .dashboard-schedule) { d
 .today > :is(#capture-result, #today-status, #everyday-today):empty { display: none; }
 .today details { border-top: 1px solid #c4d7c4; padding-top: .75rem; }
 .today summary { font-weight: 700; color: var(--accent); }
+#countdowns-today { margin-block: 1rem; }
+#countdowns-today h2 a { color: inherit; text-decoration: none; }
+#countdowns-today h2 a:hover { text-decoration: underline; }
+#countdowns-soon { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr)); gap: .75rem; margin: 0; padding: 0; list-style: none; }
+#countdowns-soon a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; height: 100%; padding: .7rem .9rem; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: .7rem; text-decoration: none; overflow-wrap: anywhere; }
+#countdowns-soon li { margin: 0; }
+#countdowns-today h2 { margin-block: 0 .75rem; }
+[data-theme="dark"] #countdowns-soon a { background: var(--page); }
+#countdowns-soon a:hover { border-color: var(--accent); }
+.countdown-days { color: var(--accent); font-size: 1.5rem; line-height: 1.25; }
+.countdown-days small { font-size: .9rem; }
+.countdown-icon { grid-area: 1 / 2; font-size: 1.25rem; }
+.countdown-title { grid-column: 1 / -1; font-weight: 650; }
+#countdowns-soon a > small { grid-column: 1 / -1; }
 [data-temporary-restriction] > :not(h2, h3, .restriction-notice) { display: none !important; }
 .account-card h1 { font-size: clamp(1.65rem, 4vw, 2.6rem); margin: 0; }
 .account-card .button { margin-top: .75rem; }
@@ -174,7 +188,7 @@ body:not(.is-signed-in) :is(.app-nav, .dashboard-inbox, .dashboard-schedule) { d
   .today-actions { order: 1; justify-content: flex-end; font-size: .9rem; }
   body:has(.site-quick-add:not([hidden])) #quick-add { display: none; }
   .today-grid { gap: .75rem; }
-  .today-grid section, #planning-today, #school-today, #everyday-today, .today > details, .preview-extra {
+  .today-grid section, #countdowns-today, #planning-today, #school-today, #everyday-today, .today > details, .preview-extra {
     padding: .85rem 1rem;
     border: 1px solid var(--line);
     border-radius: 1rem;
@@ -195,6 +209,16 @@ body:not(.is-signed-in) :is(.app-nav, .dashboard-inbox, .dashboard-schedule) { d
   .today ul > li:last-child { padding-block-end: .2rem; }
   .today li a { color: var(--ink); font-weight: 600; text-decoration: none; }
   .today li:not(:has(a)) { color: var(--muted); }
+  #countdowns-today h2 { margin-block-end: .25rem; }
+  #countdowns-soon { gap: 0; }
+  #countdowns-soon li { padding-block: .7rem; }
+  #countdowns-soon a { grid-template-columns: 1.75rem minmax(0, 1fr) auto; column-gap: .4rem; align-items: center; padding: 0; border: 0; background: none; }
+  [data-theme="dark"] #countdowns-soon a { background: none; }
+  .countdown-icon { grid-area: 1 / 1 / span 2; }
+  .countdown-days { grid-area: 1 / 3 / span 2; font-size: 1.15rem; }
+  .countdown-title { grid-area: 1 / 2; }
+  #countdowns-soon a > small { grid-area: 2 / 2; font-weight: 400; }
+  #countdowns-soon .countdown-more a { display: block; color: var(--accent); }
   .item-note { display: block; color: var(--muted); font-size: .9rem; }
   .item-dot, .item-prefix { display: none; }
   .today li:has(button) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: .25rem; align-items: center; padding-block: .3rem; }

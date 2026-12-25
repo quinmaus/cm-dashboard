@@ -36,6 +36,7 @@ its existing subdomain under `charlesmaus.com`.
 | flashcards | quinmaus/cm-dashboard | flashcards-pages/ |
 | errands | quinmaus/cm-dashboard | errands-pages/ |
 | focus | quinmaus/cm-dashboard | focus-pages/ |
+| countdowns | quinmaus/cm-dashboard | countdowns-pages/ |
 | citations | quinmaus/cm-dashboard | citations-pages/ |
 | games | quinmaus/cm-dashboard | games-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
@@ -79,8 +80,9 @@ and Apps Script backend have separate release processes.
 
 Games has its own Git-connected project, `cm-games`. It has no build command and publishes
 `games-pages` as it is, at games.charlesmaus.com. Push changes to `main` to release them.
-PDF tools works the same way: `cm-pdf` publishes `pdf-pages` at pdf.charlesmaus.com, and
-`cm-video` publishes `video-pages` at video.charlesmaus.com.
+PDF tools works the same way: `cm-pdf` publishes `pdf-pages` at pdf.charlesmaus.com.
+So does Countdowns: `cm-countdowns` publishes `countdowns-pages` at countdowns.charlesmaus.com.
+Video does too: `cm-video` publishes `video-pages` at video.charlesmaus.com.
 
 ## Games
 
@@ -261,6 +263,17 @@ later doesn't change pictures already inserted.
 
 Run `node verify-diagrams.mjs`, and again with `--insert` after building Document and Presentation.
 Release the sign-in service (`auth/`), then the session API, then the frontends.
+
+## Countdowns
+
+`apps-script/Countdowns.js` keeps each account's countdowns in one Script Property of up to 7 KB. It stores
+dates only for what people add. Holidays are stored by id, and due dates by the id of their Checklist task or
+School assignment, so a changed due date moves its countdown. `countdown-dates.js` works out the days left and
+the holiday dates, and is the same file in `docs/` (for the card on Today) and `countdowns-pages/`. To add a
+holiday, add it there and to `COUNTDOWN_HOLIDAYS`.
+
+Run `node verify-sessions.cjs`, and `node auth/countdowns-test.mjs` after installing `document-pages`. Release the
+sign-in service (`auth/`), then the session API, then the frontends.
 
 ## Phones
 
