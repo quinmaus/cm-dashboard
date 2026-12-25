@@ -1,1 +1,1 @@
-{"name":"cm-sites-pages","private":true,"type":"module","scripts":{"test":"node test.mjs"},"devDependencies":{"miniflare":"4.20260730.0"}}
+{"name":"cm-sites-pages","private":true,"type":"module","scripts":{"test":"node test.mjs"},"devDependencies":{"jsqr":"1.4.0","miniflare":"4.20260730.0"}}
