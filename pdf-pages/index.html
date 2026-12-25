@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en" data-app="pdf">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="referrer" content="no-referrer">
+  <title>PDF tools | CM Apps</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css?v=scroll">
+  <link rel="stylesheet" href="vendor/annotation-layer.css">
+  <link rel="stylesheet" href="pdf-tools.css?v=pdf">
+  <script src="config.js" defer></script>
+  <script src="session.js?v=devices" defer></script>
+  <script src="appearance.js?v=school" defer></script>
+  <script type="module" src="pdf-tools.js?v=pdf"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Today</a>
+        <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
+  <main class="pdf">
+    <header class="home-heading">
+      <h1>PDF tools</h1>
+      <button type="button" id="sign-out" hidden>Sign out</button>
+    </header>
+    <button type="button" id="sign-in" hidden>Sign in with Google</button>
+    <p id="status" role="status"></p>
+    <div id="home" hidden>
+      <section class="card" id="start-pdf" aria-labelledby="start-heading">
+        <h2 id="start-heading">What do you want to do?</h2>
+        <div class="starts" id="starts"></div>
+        <p class="start-more">
+          <button type="button" id="from-drive">Open from Google Drive</button>
+          <span class="drop-hint">You can also drop PDFs on this page.</span>
+        </p>
+        <p id="home-status" role="status"></p>
+        <p class="private">Your PDFs are opened and changed in this browser. CM Apps never stores them, and your original file stays as it is.</p>
+      </section>
+      <section class="card" id="saved-pdfs" aria-labelledby="saved-heading" hidden>
+        <h2 id="saved-heading">Your PDFs</h2>
+        <ul id="files" class="files"></ul>
+      </section>
+    </div>
+    <section id="editor" aria-label="PDF" hidden>
+      <div class="editor-top">
+        <button type="button" id="back" title="Close" aria-label="Close this PDF">←</button>
+        <input id="title" maxlength="120" aria-label="File name" autocomplete="off" spellcheck="false">
+        <div class="views" role="group" aria-label="View">
+          <button type="button" id="view-fill" aria-pressed="true">Fill &amp; sign</button>
+          <button type="button" id="view-pages" aria-pressed="false">Pages</button>
+        </div>
+        <button type="button" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+        <button type="button" id="redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
+        <details id="save">
+          <summary class="button-like">Save</summary>
+          <div class="save-menu">
+            <button type="button" class="primary" id="download">Download PDF</button>
+            <button type="button" id="save-drive">Save to Google Drive</button>
+            <label id="lock-choice"><input type="checkbox" id="lock"> Lock the boxes I filled in</label>
+            <p id="save-note"></p>
+          </div>
+        </details>
+      </div>
+      <p id="editor-status" role="status" hidden></p>
+      <div id="notices"></div>
+      <div class="tools" id="fill-tools" role="toolbar" aria-label="Add to the page"></div>
+      <div class="tools" id="page-tools" role="toolbar" aria-label="Change pages" hidden></div>
+      <div class="tools options" id="options" role="toolbar" aria-label="Options" hidden></div>
+      <div id="sheets" class="sheets"></div>
+      <ol id="thumbs" class="thumbs" hidden></ol>
+      <div class="zoom" id="zoom" role="group" aria-label="Zoom">
+        <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+        <button type="button" id="zoom-fit" title="Fit the page to the window">Fit</button>
+        <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+      </div>
+      <p id="announce" class="spoken" aria-live="polite"></p>
+    </section>
+    <input type="file" id="chooser" accept="application/pdf,.pdf" multiple hidden>
+  </main>
+
+  <dialog id="signature-dialog" aria-labelledby="signature-heading">
+    <form method="dialog">
+      <h2 id="signature-heading">Your signature</h2>
+      <div class="views" role="group" aria-label="How to add it" id="signature-ways">
+        <button type="button" data-way="draw" aria-pressed="true">Draw</button>
+        <button type="button" data-way="type" aria-pressed="false">Type</button>
+        <button type="button" data-way="photo" aria-pressed="false">Photo</button>
+      </div>
+      <div data-panel="draw">
+        <canvas id="pad" width="1200" height="450" aria-label="Draw here with a finger, pen or mouse"></canvas>
+        <button type="button" id="pad-clear">Clear</button>
+      </div>
+      <div data-panel="type" hidden>
+        <label>Name <input id="signature-name" maxlength="60" autocomplete="name"></label>
+        <div class="hands" id="hands" role="group" aria-label="Style"></div>
+      </div>
+      <div data-panel="photo" hidden>
+        <p>Sign on white paper, take a photo and choose it here. The paper is removed.</p>
+        <button type="button" id="photo-choose">Choose a photo</button>
+        <input type="file" id="photo" accept="image/*" hidden>
+        <div class="photo-preview" id="photo-preview" hidden><img alt="Your signature from the photo"></div>
+      </div>
+      <fieldset class="inks" id="inks"><legend>Ink</legend>
+        <label><input type="radio" name="ink" value="black"> Black</label>
+        <label><input type="radio" name="ink" value="blue"> Blue</label>
+      </fieldset>
+      <label class="keep"><input type="checkbox" id="signature-keep"> <span>Remember it on this device. Leave this off on a computer you share.</span></label>
+      <p id="signature-status" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" value="cancel" data-close>Cancel</button>
+        <button type="submit" class="primary" id="signature-use" value="use">Use it</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="password-dialog" aria-labelledby="password-heading">
+    <form method="dialog">
+      <h2 id="password-heading">This PDF has a password</h2>
+      <p id="password-about"></p>
+      <label>Password <input type="password" id="password" autocomplete="off"></label>
+      <div class="dialog-actions">
+        <button type="button" data-close>Cancel</button>
+        <button type="submit" class="primary" value="use">Open</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="split-dialog" aria-labelledby="split-heading">
+    <form method="dialog">
+      <h2 id="split-heading">Split into separate PDFs</h2>
+      <fieldset class="split-ways">
+        <legend class="spoken">How to split</legend>
+        <label><input type="radio" name="split" value="each" checked> <span>One file for each page</span></label>
+        <label><input type="radio" name="split" value="every"> <span>A new file every <input type="number" id="split-every" min="1" value="2" aria-label="Number of pages"> pages</span></label>
+        <label><input type="radio" name="split" value="ranges"> <span>These pages <input id="split-ranges" placeholder="1-3, 4-6" aria-label="Pages for each file" autocomplete="off"></span></label>
+      </fieldset>
+      <p id="split-status" role="status"></p>
+      <div class="dialog-actions">
+        <button type="button" data-close>Cancel</button>
+        <button type="button" id="split-drive">Save to Google Drive</button>
+        <button type="submit" class="primary" value="download">Download</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

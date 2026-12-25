@@ -5,17 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Administration | CM Apps</title>
   <link rel="stylesheet" href="theme.css?v=workspace">
-  <link rel="stylesheet" href="admin.css?v=announcements">
+  <link rel="stylesheet" href="admin.css?v=guide">
   <script src="config.js" defer></script>
   <script src="session.js?v=devices" defer></script>
   <script src="appearance.js?v=school" defer></script>
   <script src="layout-manager.js?v=school" defer></script>
   <script src="admin.js?v=school" defer></script>
-  <link rel="stylesheet" href="layout-manager.css?v=more">
-  <link rel="stylesheet" href="appearance.css?v=announcements">
+  <link rel="stylesheet" href="layout-manager.css?v=games">
+  <link rel="stylesheet" href="appearance.css?v=scroll">
 </head>
 <body class="admin-page">
   <main>
+    <p id="admin-guide" hidden></p>
     <a href="/">Back to CM Apps</a>
     <h1>Administration</h1>
     <p id="signed-in-role" hidden></p>
@@ -71,6 +72,14 @@
           </form>
           <h2>On now</h2>
           <ul id="announcement-list"></ul>
+        </section>
+        <section id="suggestions" aria-label="Suggestions" hidden>
+          <div class="suggestion-filters">
+            <label>Show <select id="suggestion-status"></select></label>
+            <label>App <select id="suggestion-app"></select></label>
+          </div>
+          <ul id="suggestion-list"></ul>
+          <p><small>The box holds 100 suggestions. When it’s full, the oldest one marked Done or Not planned is removed to make room.</small></p>
         </section>
         <section id="system-availability" aria-label="CM Apps availability" hidden>
           <p id="system-status"></p>

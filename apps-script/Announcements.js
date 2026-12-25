@@ -43,9 +43,9 @@ function announcementSeen_(email, value) {
   return {};
 }
 
-function announcementText_(value) {
+function announcementText_(value, name = "Announcements") {
   const text = typeof value === "string" ? value.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f]/g, " ").trim() : "";
-  if (!text || text.length > ANNOUNCEMENT_LENGTH) throw new Error("Announcements must be 1 to " + ANNOUNCEMENT_LENGTH + " characters.");
+  if (!text || text.length > ANNOUNCEMENT_LENGTH) throw new Error(name + " must be 1 to " + ANNOUNCEMENT_LENGTH + " characters.");
   return text;
 }
 
