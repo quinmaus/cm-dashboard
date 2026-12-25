@@ -248,4 +248,3 @@ export function ChecklistButton() {
     </div>}
   </div>;
 }
-export const checklistButton = () => <ChecklistButton/>;

@@ -8,7 +8,7 @@ import {createStore, set} from "idb-keyval";
 import {createLiveSession, seedSnapshot} from "./collab.js";
 import {menu} from "./export";
 import {insertRows} from "./diagram.jsx";
-import {checklistButton} from "./checklist.jsx";
+import {titleBarButtons} from "./citations.jsx";
 import {PhoneView, usePhone} from "./phone.jsx";
 import "./style.css";
 
@@ -52,7 +52,7 @@ function LiveEditor({doc, email, bytes}) {
     {error && <div className="cmError" role="alert">{error}<button onClick={() => setError("")}>Dismiss</button></div>}
     <main>
       <DocxEditor ref={editor} document={bytes} fonts={[]} mode="edit" colorMode={theme}
-        modules={[live.module]} menu={{...menu, children: insertRows}} renderTitleBarRight={checklistButton}
+        modules={[live.module]} menu={{...menu, children: insertRows}} renderTitleBarRight={titleBarButtons}
         title={title} onTitleChange={value => meta.set("title", value)} rulers={!phone}><PhoneView/></DocxEditor>
     </main>
   </>;

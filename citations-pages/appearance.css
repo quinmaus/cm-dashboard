@@ -1,0 +1,309 @@
+.cm-appearance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin-block: .5rem 1rem;
+  color: var(--muted);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e5eee8;
+  --muted: #b0c3ba;
+  --page: #151d1a;
+  --surface: #202b26;
+  --soft: #2c3b34;
+  --line: #40544a;
+  --accent: #8bd6bd;
+  --accent-hover: #b4e9d8;
+  --focus: #8bd6bd;
+  --shadow: 0 5px 20px #0003;
+}
+
+[data-theme="dark"] button.primary,
+[data-theme="dark"] .site-mark,
+[data-theme="dark"][data-app="cal"] .count,
+[data-theme="dark"][data-app="schedule"] .slot[aria-pressed="true"] {
+  color: #13271f;
+}
+
+[data-theme="dark"][data-app="cal"] .days .outside,
+[data-theme="dark"][data-app="schedule"] td { background: var(--soft); }
+[data-theme="dark"] #delete-account:not(:disabled) { color: #ffaaaa; }
+
+/* These match the Quick Add link above them. */
+.site-links :is(.site-suggest, .site-sign-out) {
+  min-height: 2.4rem;
+  padding: .2rem .65rem;
+  border-radius: .5rem;
+  color: var(--muted);
+  font-size: .9rem;
+  text-align: start;
+}
+.site-links :is(.site-suggest, .site-sign-out):hover:not(:disabled) { color: var(--accent); }
+@media (max-width: 36rem) {
+  .site-links :is(.site-suggest, .site-sign-out) { padding-inline: .42rem; font-size: .83rem; }
+}
+@media (min-width: 64rem) {
+  .site-links :is(.site-suggest, .site-sign-out) { min-height: 2.65rem; }
+}
+
+/* Layout manager: when a page's two panels trade places, their column widths trade too. */
+.dashboard-columns:has(> [data-layout-empty]) { grid-template-columns: minmax(0, 1fr); }
+:is(.today-grid, .dashboard-side, .dashboard-work)[data-layout-empty] { display: none; }
+@media (min-width: 52rem) {
+  .today-grid:has(> [data-layout-hidden]) { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+}
+@media (min-width: 48rem) {
+  .mail-columns[data-layout-swapped] { grid-template-columns: minmax(0, 1.8fr) minmax(15rem, 1fr); }
+}
+@media (min-width: 76rem) {
+  .calendar-workspace:has(> .agenda[data-layout-hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .calendar-workspace[data-layout-swapped] { grid-template-columns: minmax(15rem, 1fr) minmax(0, 1.6fr); }
+  [data-app="checklist"] #checklist[data-layout-swapped] { grid-template-columns: minmax(0, 1.6fr) minmax(14rem, .9fr); }
+  [data-layout-swapped] > .checklist-entry { border-inline: 1px solid var(--line); border-inline-end: 0; padding-inline: 1.5rem 0; }
+}
+
+/* The apps under Suite and More in the menu. Next to a menu at the side it opens in place, otherwise over the page. */
+.site-links .site-more { position: relative; min-width: 0; margin: 0; padding: 0; border: 0; }
+.site-links .site-more[hidden] { display: none; }
+.site-more summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  min-height: 2.4rem;
+  margin: 0;
+  padding: .2rem .65rem;
+  border-radius: .5rem;
+  color: var(--muted);
+  font-size: .9rem;
+  font-weight: 650;
+  list-style: none;
+  cursor: pointer;
+}
+.site-more summary::-webkit-details-marker { display: none; }
+.site-more summary::after {
+  content: "";
+  flex: none;
+  width: .4rem;
+  height: .4rem;
+  margin-block-end: .2rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+.site-more[open] summary::after { margin-block-end: -.2rem; rotate: 225deg; }
+.site-more summary:hover, .site-more:has([aria-current="page"]) summary { background: var(--soft); color: var(--accent); }
+.site-more-links {
+  position: absolute;
+  inset: 100% auto auto 0;
+  z-index: 60;
+  display: grid;
+  gap: .15rem;
+  width: max-content;
+  min-width: 11rem;
+  max-width: calc(100vw - 1rem);
+  max-height: 70vh;
+  margin-top: .25rem;
+  padding: .4rem;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: .7rem;
+  box-shadow: var(--shadow);
+}
+.site-links .site-more-links a { width: 100%; }
+@media (min-width: 64rem) {
+  .site-more summary { min-height: 2.65rem; }
+  .site-more-links { position: static; width: auto; min-width: 0; max-height: none; margin: .35rem 0 0 .65rem; padding: 0 0 0 .35rem; border-width: 0 0 0 1px; border-radius: 0; box-shadow: none; }
+}
+
+/* Phones: one slim bar that stays at the top, with the app links in a panel below it.
+   The size matches "phone" in appearance.js. */
+.site-quick-add, .site-menu-button, .site-links .site-account { display: none; }
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  /* The editors scope this file, where only :root can name the page itself. */
+  :root { --bar: 3.5rem; scroll-padding-top: calc(var(--bar) + .75rem); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  .site-header { position: sticky; top: 0; z-index: 20; min-height: 0; border: 0; }
+  .site-header-inner {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: .5rem;
+    max-width: none;
+    height: var(--bar);
+    padding: 0 max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left));
+    background: var(--surface);
+    border-block-end: 1px solid var(--line);
+  }
+  .site-brand { flex: 0 1 auto; min-width: 0; min-height: 2.75rem; margin-inline-end: auto; overflow: hidden; }
+  .site-mark { flex: none; }
+  .site-quick-add, .site-menu-button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-height: 2.5rem;
+    padding: .2rem .8rem;
+    border: 1px solid var(--line);
+    border-radius: .6rem;
+    color: var(--accent);
+    background: var(--surface);
+    font-size: .95rem;
+    font-weight: 650;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .site-menu-button::before {
+    content: "";
+    width: 1rem;
+    height: .7rem;
+    margin-inline-end: .5rem;
+    background: linear-gradient(currentColor, currentColor) 0 0 / 100% 2px no-repeat,
+      linear-gradient(currentColor, currentColor) 0 50% / 100% 2px no-repeat,
+      linear-gradient(currentColor, currentColor) 0 100% / 100% 2px no-repeat;
+  }
+  .site-menu-button[aria-expanded="true"] { background: var(--soft); border-color: var(--accent); }
+  .site-header .site-links { display: none; }
+  :root[data-menu-open] { overflow: hidden; }
+  :root[data-menu-open] .site-header::after { content: ""; position: fixed; inset: 0; background: #172b2677; }
+  :root[data-menu-open] .site-header .site-links {
+    position: fixed;
+    inset: var(--bar) 0 auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: dense;
+    gap: .5rem;
+    max-height: calc(100vh - var(--bar));
+    max-height: calc(100dvh - var(--bar));
+    padding: .85rem max(1rem, env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--surface);
+    border-block-end: 1px solid var(--line);
+    border-radius: 0 0 1.15rem 1.15rem;
+  }
+  .site-links .site-more { grid-column: 1 / -1; }
+  .site-more-links {
+    position: static;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .5rem;
+    width: auto;
+    max-width: none;
+    max-height: none;
+    margin: .5rem 0 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .site-header .site-links :is(a, summary, .site-suggest, .site-sign-out) {
+    width: 100%;
+    min-height: 3rem;
+    padding: .4rem .85rem;
+    border: 1px solid var(--line);
+    border-radius: .7rem;
+    color: var(--ink);
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+  }
+  .site-header .site-links :is(a[aria-current="page"], .site-more:has([aria-current="page"]) summary) { color: var(--accent); border-color: var(--accent); }
+  /* Quick Add is already in the bar. */
+  .site-header .site-links .site-action { display: none; }
+  .site-links .cm-appearance, .site-links .site-account, .site-links .site-suggest, .site-links .site-sign-out { grid-column: 1 / -1; }
+  .site-links .cm-appearance { margin: .35rem 0 0; }
+  .site-links .cm-appearance label { display: flex; flex: 1; align-items: center; justify-content: space-between; font-weight: 650; }
+  .site-links .site-account { display: block; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
+  .site-links :is(.site-suggest, .site-sign-out) { text-align: center; }
+
+  /* Every app: room for fingers, and text large enough that phones don't zoom in on a box being typed in. */
+  button, select, input:not([type="checkbox"], [type="radio"]), textarea { min-height: 2.75rem; font-size: max(1rem, 16px); }
+  input[type="checkbox"], input[type="radio"] { flex: none; width: 1.35rem; height: 1.35rem; }
+  summary { padding-block: .5rem; }
+  body > main { padding-inline: 1rem; }
+  main h1 { font-size: 2.1rem; }
+  /* The menu has the only sign out button a phone needs. */
+  body:has(.site-links .site-sign-out) main :is(#sign-out, #logout) { display: none; }
+}
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 500px) {
+  :root[data-menu-open] .site-header :is(.site-links, .site-more-links) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* This app is turned off on this kind of device. */
+:root[data-turned-off] :is(#sign-in, #access a) { display: none !important; }
+
+/* App manager can put the inbox before the form in Messages. */
+.inbox-pane:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.inbox-pane + .compose-pane { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--line); }
+@media (min-width: 72rem) {
+  [data-app="messaging"] .inbox-pane:first-child { padding: 0; border: 0; }
+  [data-app="messaging"] .inbox-pane + .compose-pane { margin: 0; padding: 0 0 0 1.5rem; border: 0; border-inline-start: 1px solid var(--line); }
+}
+
+/* The message an administrator can put at the top of an app. */
+.app-notice {
+  grid-column: 1 / -1;
+  margin: 0 0 1rem;
+  padding: .7rem 1rem;
+  overflow-wrap: anywhere;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: .6rem;
+}
+
+/* The owner's announcements: banners at the top of every app, and a popup until it's acknowledged. */
+.site-banners { grid-column: 1 / -1; display: grid; gap: .5rem; margin: 0 0 1rem; }
+/* Short pages sit in the middle of the window, which would leave the banner there too. */
+@media (min-width: 64rem) {
+  :root:not([data-app="schedule"], [data-app="messaging"]) body > main:has(> .site-banners) { margin-block: 0 auto; }
+}
+.site-banners p {
+  margin: 0;
+  padding: .75rem 1rem;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  color: var(--surface);
+  background: var(--accent);
+  border-radius: .6rem;
+  font-weight: 600;
+}
+/* The editors fill the window, so a long banner scrolls instead of covering the file. */
+:is(#document-workspace, #spreadsheet-workspace, #presentation-workspace) > .site-banners {
+  flex: none;
+  gap: 1px;
+  max-height: 6rem;
+  margin: 0;
+  overflow-y: auto;
+}
+:is(#document-workspace, #spreadsheet-workspace, #presentation-workspace) > .site-banners p { padding: .5rem 1rem; border-radius: 0; font-size: .95rem; }
+.site-popup {
+  box-sizing: border-box;
+  width: min(30rem, calc(100% - 2rem));
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 1.5rem;
+  overflow-y: auto;
+}
+.site-popup h2 { margin: 0 0 .75rem; outline: 0; }
+.site-popup p { margin: 0 0 1rem; overflow-wrap: anywhere; }
+.site-popup p:empty { display: none; }
+.site-popup-message { white-space: pre-line; }
+.site-popup-message + .site-popup-message { padding-top: 1rem; border-top: 1px solid var(--line); }
+.site-suggestion form { display: block; }
+.site-suggestion fieldset { margin: 0 0 1rem; padding: 0; border: 0; }
+.site-suggestion legend { padding: 0; }
+.site-suggestion form > label { display: block; margin: 0 0 1rem; }
+.site-suggestion fieldset label { display: flex; align-items: center; gap: .5rem; padding-block: .3rem; }
+.site-suggestion input[type="radio"] { flex: none; width: 1.15rem; height: 1.15rem; min-height: 0; margin: 0; padding: 0; }
+.site-suggestion :is(select, textarea) { display: block; box-sizing: border-box; width: 100%; margin-top: .35rem; }
+.site-suggestion small { display: block; margin: 0 0 1rem; color: var(--muted); }
+.site-popup-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  [data-app="checklist"] .site-banners { margin-block-start: .75rem; }
+}

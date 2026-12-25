@@ -6,7 +6,7 @@ window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
   const links = { today: "Today", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
     email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", focus: "Focus", home: "Home & Errands", money: "Money",
-    planning: "Notes", flashcards: "Flashcards", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", diagrams: "Diagrams" };
+    planning: "Notes", flashcards: "Flashcards", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", diagrams: "Diagrams", citations: "Citations" };
   const addLink = "Quick Add";
   const moreLink = "More";
   const suiteLink = "Suite";
@@ -115,7 +115,10 @@ window.cmLayout = (() => {
     document: [], spreadsheet: [], presentation: [],
     diagrams: [{ id: "page", title: "Page", within: "#gallery", blocks: [
       { id: "start", title: "Start a diagram", find: "#new-diagram", fixed: true },
-      { id: "saved", title: "Your diagrams", find: "#saved-diagrams", fixed: true }] }]
+      { id: "saved", title: "Your diagrams", find: "#saved-diagrams", fixed: true }] }],
+    citations: [{ id: "page", title: "Page", within: "#workspace", blocks: [
+      { id: "add", title: "Add a source", find: ".cite-add", fixed: true },
+      { id: "sources", title: "Sources", find: ".cite-sources", fixed: true }] }]
   };
   const editors = ["document", "spreadsheet", "presentation"];
   // The choices each app offers in App manager. The app reads its own with setting() or follow().
@@ -166,7 +169,9 @@ window.cmLayout = (() => {
     document: [], spreadsheet: [], presentation: [],
     diagrams: [
       { id: "line", title: "New arrows are", normal: "elbow", choices: { elbow: "Square corners", curve: "Curved", straight: "Straight" } },
-      { id: "snap", title: "Line shapes up while moving them", normal: "on", choices: { on: "On", off: "Off" } }]
+      { id: "snap", title: "Line shapes up while moving them", normal: "on", choices: { on: "On", off: "Off" } }],
+    citations: [
+      { id: "style", title: "Citation style to start with", normal: "apa", choices: { apa: "APA", mla: "MLA", chicago: "Chicago" } }]
   };
   const known = (table, value) => Object.hasOwn(table, value) ? table[value] : undefined;
 
@@ -825,7 +830,7 @@ window.cmLayout = (() => {
     const requestNotice = document.getElementById("invite-request-notice");
     const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
       files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", flashcards: "Flashcards",
-      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", focus: "Focus", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", diagrams: "Diagrams" };
+      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", focus: "Focus", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", diagrams: "Diagrams", citations: "Citations" };
     let appRequests = [];
     let openedFromLink = false;
     function showRejectionNotice() {

@@ -36,6 +36,7 @@ its existing subdomain under `charlesmaus.com`.
 | flashcards | quinmaus/cm-dashboard | flashcards-pages/ |
 | errands | quinmaus/cm-dashboard | errands-pages/ |
 | focus | quinmaus/cm-dashboard | focus-pages/ |
+| citations | quinmaus/cm-dashboard | citations-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
 | forms | quinmaus/cm-dashboard | forms-pages/ |
@@ -51,12 +52,12 @@ Only changes to the routing code or domain configuration require running
 pnpm dlx wrangler@4.173.1 deploy --config deployment/wrangler-APP.jsonc
 with APP replaced by the editor name.
 
-For Email, Inventory, Focus, Money, Notes, Flashcards, Home & Errands, Motivation, Schedule, Forms, Sites and Diagrams, Cloudflare Pages
+For Email, Inventory, Focus, Money, Notes, Flashcards, Home & Errands, Motivation, Schedule, Forms, Sites, Diagrams and Citations, Cloudflare Pages
 project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
 `dist` using the following build command.
 
 ```sh
-mkdir -p dist && cp -R email-pages inventory-pages focus-pages money-pages notes-pages flashcards-pages errands-pages motivation-pages schedule-pages forms-pages sites-pages diagrams-pages dist/
+mkdir -p dist && cp -R email-pages inventory-pages focus-pages money-pages notes-pages flashcards-pages errands-pages motivation-pages schedule-pages forms-pages sites-pages diagrams-pages citations-pages dist/
 ```
 
 Each existing Cloudflare domain serves its folder through the Pages worker in
@@ -220,6 +221,18 @@ Add and a Menu button. The app links, Appearance and Sign out open below it. The
 set tap sizes for every app, and each app's own stylesheet ends with its phone layout. Keep
 the phone size in those stylesheets the same as `phone` in `docs/appearance.js`. Document
 has its own phone menu in `document-pages/phone.jsx`, which borrows the same links.
+
+## Citations
+
+`citations-pages/` keeps each person's sources in one file, `CM Citations.json`, in their own Google
+Drive, so nothing is stored in Apps Script. `library.js` reads and merges that file, `cite.js` writes
+the APA, MLA and Chicago styles, and `lookup.js` fills in details from Crossref (DOIs),
+Open Library (ISBNs) and Wikipedia's citation service (web links). Document's Citations button (`document-pages/citations.jsx`) imports
+`cite.js` and `library.js`, so a change to them also changes Document.
+
+Run `node citations-pages/test-cite.mjs`, `node citations-pages/test.mjs`, and `node test-citations.mjs`
+in `document-pages` after its build. Release the sign-in service (`auth/`) and the session API first,
+then the frontends.
 
 ## Phase 2 release
 

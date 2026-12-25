@@ -8,7 +8,7 @@ import {Cloud, CloudOff, Copy, Download, FilePlus2, FolderOpen, FileText, Upload
 import * as drive from "./drive";
 import {menu} from "./export";
 import {insertRows} from "./diagram.jsx";
-import {checklistButton} from "./checklist.jsx";
+import {titleBarButtons} from "./citations.jsx";
 import {MAX_SNAPSHOT} from "./collab.js";
 import {PhoneMenu, PhoneView, usePhone} from "./phone.jsx";
 import "./style.css";
@@ -359,7 +359,7 @@ function App(){
         title={doc.title} onTitleChange={title=>{changeDoc({...current.current,title});changed()}}
         onChange={event=>{if(event.source!=="load" && event.source!=="refresh")changed()}}
         onSave={()=>run(async()=>{ await persist(true); if(linkedSync())await syncNow(); })} onOpen={()=>run(library)}
-        menu={{...menu, children: insertRows}} renderTitleBarRight={checklistButton}
+        menu={{...menu, children: insertRows}} renderTitleBarRight={titleBarButtons}
         rulers={!phone} navigation={{open:finding,onOpenChange:setFinding,toggle:!phone}}><PhoneView/></DocxEditor>
     </main>
     {modal && <Modal title={titles[modal]} close={close} busy={busy}>
