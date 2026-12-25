@@ -36,6 +36,7 @@ its existing subdomain under `charlesmaus.com`.
 | errands | quinmaus/cm-dashboard | errands-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
+| diagrams | quinmaus/cm-dashboard | diagrams-pages/ |
 
 Login, Calendar, Checklist and Messaging use GitHub Pages.
 Document, Spreadsheet and Presentation each have a Git-connected Cloudflare Pages
@@ -46,12 +47,12 @@ Only changes to the routing code or domain configuration require running
 pnpm dlx wrangler@4.173.1 deploy --config deployment/wrangler-APP.jsonc
 with APP replaced by the editor name.
 
-For Email, Inventory, Money, Notes, Home & Errands, Motivation and Schedule, Cloudflare Pages
+For Email, Inventory, Money, Notes, Home & Errands, Motivation, Schedule and Diagrams, Cloudflare Pages
 project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
 `dist` using the following build command.
 
 ```sh
-mkdir -p dist && cp -R email-pages inventory-pages money-pages notes-pages errands-pages motivation-pages schedule-pages dist/
+mkdir -p dist && cp -R email-pages inventory-pages money-pages notes-pages errands-pages motivation-pages schedule-pages diagrams-pages dist/
 ```
 
 Each existing Cloudflare domain serves its folder through the Pages worker in
@@ -123,6 +124,20 @@ manager. The browser reports this itself, so only turning something off on both 
 Bans, invitations, administrator levels and sign-outs always cover both.
 
 Release: the sign-in service (`auth/`), then the session API, then the frontends.
+
+## Diagrams
+
+`diagrams-pages/` draws flowcharts and mind maps. Each diagram is one SVG picture in the person's own
+Google Drive, with the editable diagram inside it (`model.js`), marked with the app property
+`cmApp=diagram` so Diagrams, Document and Presentation can list it (`library.js`). Changes wait in
+this browser until Drive has them. If a diagram also changed on another device in the meantime, both
+copies are kept. Nothing is stored in Apps Script. `google-drive.js` is a copy of `auth/google-drive.js`.
+
+Insert diagram in Document and Presentation adds a picture, using `insert.js`. Changing the diagram
+later doesn't change pictures already inserted.
+
+Run `node verify-diagrams.mjs`, and again with `--insert` after building Document and Presentation.
+Release the sign-in service (`auth/`), then the session API, then the frontends.
 
 ## Phones
 

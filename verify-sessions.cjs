@@ -784,7 +784,7 @@ for (const app of ["cal","checklist","messaging","schedule","email","motivation"
 for (const action of ["planning-list","everyday-list","spaces-list","files-grant","list"]) {
   assert.match(uninvitedAction(action).error, /invite-only/);
 }
-assert.equal(uninvitedAction("invite-request-list").requests.length, 15);
+assert.equal(uninvitedAction("invite-request-list").requests.length, 16);
 assert.deepEqual(uninvitedAction("invite-request-create", {app:"cal"}), {status:"pending"});
 assert.deepEqual(admin("invite-request", {email:uninvitedEmail,app:"cal",decision:"approve"}), {});
 assert.equal(uninvitedAction("theme-get").appAccess.cal,true);
@@ -1052,8 +1052,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation","diagrams"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation","diagrams"].map(id=>[id,everyApp]))};
 assert.equal(admin("layout-save",{layout:fullDesign}).error,undefined);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
 // Phones have their own design, and each one can be as long as a single design used to be.
@@ -1205,6 +1205,7 @@ for (const folder of fs.readdirSync(".").filter(name => fs.existsSync(name + "/a
     assert.equal(fs.readFileSync(folder + "/" + file, "utf8"), fs.readFileSync("docs/" + file, "utf8"), "Copy docs/" + file + " to " + folder);
   }
 }
+assert.equal(fs.readFileSync("diagrams-pages/google-drive.js", "utf8"), fs.readFileSync("auth/google-drive.js", "utf8"), "Copy auth/google-drive.js to diagrams-pages");
 const phoneSize = file => fs.readFileSync(file, "utf8").match(/const phone = matchMedia\((".*?")\);/)[1];
 assert.equal(phoneSize("docs/session.js"), phoneSize("docs/appearance.js"));
 // Phones and computers keep separate settings.
@@ -1302,6 +1303,15 @@ sharedPolicy({ calInvited: true, messagingInvited: true, checklistInvited: true 
 assert.equal(auth("auth-needs", { email: sharedUser.toLowerCase() }).needs.join(), "calendar,send");
 sharedPolicy({ documentInvited: true, emailInvited: true });
 assert.equal(auth("auth-needs", { email: sharedUser }).needs.join(), "drive,calendar,mail,send");
+// Diagrams saves to Google Drive too.
+sharedPolicy({ documentInvited: false, diagramsInvited: true });
+assert.equal(auth("auth-needs", { email: sharedUser }).needs.join(), "drive,calendar,mail,send");
+const diagramsSession = auth("auth-session", { email: sharedUser.toLowerCase(), app: "diagrams", parent: "diagrams-browser", until: Date.now() + 86400000 });
+const diagramsApp = action => call({ app: "diagrams", token: diagramsSession.token, action, value: {} });
+assert.equal(diagramsApp("account").email.toLowerCase(), sharedUser.toLowerCase());
+for (const action of ["list", "share-invite", "planning-list"]) assert.match(diagramsApp(action).error, /Invalid Diagrams action/);
+sharedPolicy({ documentInvited: true, diagramsInvited: false });
+assert.match(diagramsApp("account").error, /invite-only/);
 const until = Date.now() + 86400000;
 const sharedSession = (app, parent = "browser-one") => auth("auth-session", { email: sharedUser.toLowerCase(), app, parent, until });
 assert.equal(sharedSession("checklist").email, sharedUser);
