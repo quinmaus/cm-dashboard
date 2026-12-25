@@ -11,10 +11,18 @@ the live-collaboration server in `live/`, and uses none of the Apps Script stora
   doesn't reach this record. The person can clear their scores in Games.
 - **Sign-in:** the page sends its CM Apps session, and the server asks the session API who it is. That
   is repeated every four minutes in a room, so losing Games ends the connection within six.
+- **Guests:** anyone who opens a game's link can also play without signing in, by choosing a name. The browser
+  makes up an id that stands in for the account, so they keep their place after reloading. Guests can't
+  create, start or run a game, and have no player record. The host can remove them or turn them off for a game.
 - **Links:** anyone who opens a game's link and signs in gets Games, as with shared files. The session API
   first checks that the room exists (`GET /room/ID` answers 204 or 404).
 - **Solo games** run in the browser, so their scores are the person's own word. Unfinished ones stay on
   the device, except today's word.
+
+`rules.js` runs every group game and lists what a game provides. `boards.js` and `chess.js` hold the newer ones, and
+`turns.js` what they share. Their screens are in `games-pages/group.js` and `games-pages/boards.js`. Solo games
+are in `solo.js`, `arcade.js`, `puzzles.js` and `cards.js`. A new solo game with a best score also goes in `BESTS` in
+`worker.js`. When a file in `games-pages/` changes, change every `?v=` for it in `index.html`.
 
 `games-pages/words.js` is shared with the app. Its answers are in a fixed order, which picks the daily word.
 
@@ -26,7 +34,7 @@ the live-collaboration server in `live/`, and uses none of the Apps Script stora
     node play/test.mjs
 
 Run the last one in a second terminal. It plays every game in a browser, with a stand-in for sign-in. Name
-parts to run only those: `solo`, `turns`, `timed` or `access`. `SHOTS=folder` saves screenshots, and
+parts to run only those: `solo`, `more`, `turns`, `tables`, `timed`, `guests`, `busy` or `access`. `SHOTS=folder` saves screenshots, and
 `PLAYWRIGHT` can point to a Playwright install other than the one in `document-pages/`.
 
 ## Release

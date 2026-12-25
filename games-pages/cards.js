@@ -145,17 +145,17 @@ export function solitaire(root, game) {
   function draw() {
     const active = document.activeElement?.closest?.(".solitaire") && document.activeElement;
     const had = active && (active.dataset.card || active.className);
-    const stock = button(state.stock.length ? "" : state.waste.length ? "↻" : "", turnStock, { className: state.stock.length ? "playing-card back" : "slot stock",
+    const stock = button(state.stock.length ? "" : state.waste.length ? "↻" : "", turnStock, { className: state.stock.length ? "playing-card face-down" : "slot stock",
       "aria-label": state.stock.length ? "Turn over a card. " + state.stock.length + " left" : "Go through the cards again", disabled: !(state.stock.length + state.waste.length) });
     const waste = el("div", { data: { place: "waste" } }, state.waste.length ? face("waste", state.waste.at(-1)) : el("span", { className: "slot" }));
     const homes = state.homes.map((count, suit) => el("div", { data: { place: "home" + suit } },
       count ? face("home" + suit, suit * 13 + count - 1) : el("span", { className: "slot", textContent: SUITS[suit] })));
     const piles = state.piles.map(({ cards, down }, index) => el("div", { className: "column", data: { place: "pile" + index } },
-      ...(cards.length ? cards.map((card, at) => at < down ? el("span", { className: "playing-card back", role: "img", "aria-label": "Face down" }) : face("pile" + index, card)) : [el("span", { className: "slot" })])));
+      ...(cards.length ? cards.map((card, at) => at < down ? el("span", { className: "playing-card face-down", role: "img", "aria-label": "Face down" }) : face("pile" + index, card)) : [el("span", { className: "slot" })])));
     table.replaceChildren(el("div", {}, stock), waste, el("div"), ...homes, ...piles);
     undo.disabled = !past.length || over;
     finish.hidden = !ready();
-    if (had) (table.querySelector('[data-card="' + had + '"]') || (active.className.includes("back") || active.className.includes("stock") ? table.querySelector("button") : null))?.focus();
+    if (had) (table.querySelector('[data-card="' + had + '"]') || (active.className.includes("face-down") || active.className.includes("stock") ? table.querySelector("button") : null))?.focus();
     save();
   }
   if (state) begin();

@@ -45,7 +45,7 @@ function pieces(kind) {
     const cells = Array.from({ length: 64 }, (item, index) => button("", () => press(flipped ? 63 - index : index)));
     grid.append(...cells);
     gridKeys(grid, 8);
-    root.append(lost[0], grid, crown, lost[1]);
+    root.append(...(kind === "chess" ? [lost[0], grid, crown, lost[1]] : [grid]));
 
     const targets = () => latest.game.moves.filter(([from]) => from === selected).map(([, to]) => to);
     function press(square) {
@@ -227,7 +227,7 @@ function eights(root, send) {
     const mine = phase === "play" && game.turn === you;
     others.replaceChildren(...game.counts.map((count, index) => [count, index]).filter(([, index]) => index !== you && !players[index].out).map(([count, index]) =>
       el("span", { className: index === game.turn && phase === "play" ? "now" : "" }, el("i", { className: "card-back" }), players[index].name + ": " + count)));
-    const deck = button("", () => send({ type: "move", draw: true }), { className: "playing-card back", disabled: !mine || game.drew || game.stuck, "aria-label": "Draw a card. " + game.deck + " left" });
+    const deck = button("", () => send({ type: "move", draw: true }), { className: "playing-card face-down", disabled: !mine || game.drew || game.stuck, "aria-label": "Draw a card. " + game.deck + " left" });
     middle.replaceChildren(el("div", {}, deck, el("small", { textContent: "Draw" })), el("div", {}, playingCard(game.top), el("small", { className: "suit" + (game.suit % 3 ? " red" : ""), textContent: "Match " + SUITS[game.suit] })));
     if (mine && (game.drew || game.stuck)) middle.append(button("Pass", () => send({ type: "move", pass: true })));
     const last = game.said;

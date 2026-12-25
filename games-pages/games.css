@@ -114,6 +114,7 @@
 /* While a game is running, leaving it moves below the board. */
 .room.running > .game-actions { order: 1; margin-top: 1rem; }
 .room > .invite { order: 2; }
+.room:not(.running) > .game-actions:not(:empty) { margin-bottom: .8rem; }
 .room > .message:empty { min-height: 0; margin: 0; }
 .room-head { display: flex; align-items: center; justify-content: center; gap: 1rem; }
 .time { padding: .2rem .7rem; border-radius: .6rem; background: var(--soft); font-size: 1.2rem; font-variant-numeric: tabular-nums; }
@@ -242,7 +243,7 @@
 .stones i:nth-child(3n) { background-color: #e0913d; } .stones i:nth-child(3n + 1) { background-color: #6fae5a; }
 
 .dice { display: flex; justify-content: center; gap: .6rem; margin-bottom: .8rem; }
-.games .die { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; width: 4rem; min-width: 0; height: 4rem; min-height: 0; padding: .5rem; border: 2px solid var(--line); border-radius: .8rem; background: #fffefa; opacity: 1; }
+.games button.die { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; width: 4rem; min-width: 0; height: 4rem; min-height: 0; padding: .5rem; border: 2px solid var(--line); border-radius: .8rem; background: #fffefa; opacity: 1; }
 .die i { width: .7rem; height: .7rem; border-radius: 50%; } .die .pip { background: #1d2f29; }
 .games .die.kept { border-color: var(--accent); background: #cfe6d6; box-shadow: 0 0 0 2px var(--accent); translate: 0 -.3rem; }
 .sheet-wrap { max-width: 100%; overflow-x: auto; }
@@ -254,11 +255,11 @@
 .sheet .total { background: var(--soft); font-weight: 750; }
 
 /* Playing cards */
-.games .playing-card { position: relative; display: block; flex: none; width: var(--card, 4.4rem); min-width: 0; min-height: 0; aspect-ratio: 5 / 7; padding: 0; border: 1px solid #b9c2bc; border-radius: calc(var(--card, 4.4rem) * .09); background: #fffefa; color: #1b2522; box-shadow: 0 1px 2px #0003; line-height: 1; user-select: none; touch-action: manipulation; }
-.playing-card.red { color: #c02f22; }
+.games :is(button, span).playing-card { position: relative; display: block; flex: none; width: var(--card, 4.4rem); min-width: 0; min-height: 0; aspect-ratio: 5 / 7; padding: 0; border: 1px solid #b9c2bc; border-radius: calc(var(--card, 4.4rem) * .09); background: #fffefa; color: #1b2522; box-shadow: 0 1px 2px #0003; line-height: 1; user-select: none; touch-action: manipulation; }
+.games .playing-card.red { color: #c02f22; }
 .playing-card b { position: absolute; top: 5%; left: 8%; font-size: calc(var(--card, 4.4rem) * .3); letter-spacing: -.06em; }
 .playing-card i { position: absolute; right: 8%; bottom: 6%; font-size: calc(var(--card, 4.4rem) * .52); font-style: normal; }
-.games .playing-card.back, .card-back { background: repeating-linear-gradient(45deg, #ffffff26 0 4px, transparent 4px 9px) #22624f; border-color: #dfe8e2; }
+.games .playing-card.face-down, .card-back { background: repeating-linear-gradient(45deg, #ffffff26 0 4px, transparent 4px 9px) #22624f; border-color: #dfe8e2; }
 .games button.playing-card:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; z-index: 2; }
 .opponents { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-bottom: .9rem; }
 .opponents span { display: flex; align-items: center; gap: .5rem; padding: .3rem .7rem; border-radius: .6rem; background: var(--soft); }
@@ -267,7 +268,7 @@
 .pile { display: flex; justify-content: center; align-items: center; gap: 1.4rem; --card: 5.4rem; }
 .pile > div { display: grid; justify-items: center; gap: .3rem; }
 .pile small { font-weight: 700; } .pile small.red, .games button.red:not(.playing-card) { color: var(--bad); }
-.games .pile .back:disabled { opacity: .75; }
+.games .pile .face-down:disabled { opacity: .75; }
 .hand { display: flex; flex-wrap: wrap; justify-content: center; gap: .45rem; max-width: 46rem; margin-top: .4rem; }
 .games .hand .playing-card:disabled { opacity: 1; filter: brightness(.78); cursor: default; }
 .games .hand .playing-card:not(:disabled):hover { translate: 0 -.4rem; }
@@ -321,14 +322,14 @@
 .games .lights button { aspect-ratio: 1; border: 0; border-radius: .6rem; background: #35443f; }
 .games .lights .on { background: #ffd35c; box-shadow: 0 0 .9rem #ffd35c88; }
 
-.solitaire { --gap: clamp(.25rem, 1vw, .7rem); --card: min(5.2rem, calc((100cqi - 6 * var(--gap)) / 7)); display: grid; grid-template-columns: repeat(7, var(--card)); justify-content: center; align-items: start; gap: 1.1rem var(--gap); width: 100%; min-height: 30rem; user-select: none; -webkit-touch-callout: none; }
+.solitaire { --gap: clamp(.25rem, 1vw, .7rem); --card: min(5.2rem, calc((100cqi - 6 * var(--gap)) / 7)); display: grid; grid-template-columns: repeat(7, var(--card)); justify-content: center; align-content: start; align-items: start; gap: 1.1rem var(--gap); width: 100%; min-height: 30rem; user-select: none; -webkit-touch-callout: none; }
 .solo-solitaire { container-type: inline-size; }
 .slot { display: grid; place-items: center; width: var(--card); aspect-ratio: 5 / 7; border: 2px dashed var(--line); border-radius: .4rem; color: var(--muted); font-size: calc(var(--card) * .45); }
 .games .slot.stock { min-width: 0; min-height: 0; padding: 0; background: none; }
 .games .solitaire .playing-card { touch-action: none; cursor: grab; }
 .column { min-height: calc(var(--card) * 2); }
 .games .column .playing-card + .playing-card { margin-top: calc(var(--card) * -.98); }
-.games .column .back + .playing-card { margin-top: calc(var(--card) * -1.2); }
+.games .column .face-down + .playing-card { margin-top: calc(var(--card) * -1.2); }
 .games .playing-card.dragged { z-index: 5; pointer-events: none; box-shadow: 0 6px 14px #0005; }
 
 /* Joining without an account */
@@ -396,7 +397,7 @@
   .games .mancala .pit, .mancala .store { flex-direction: row; min-height: 3rem; padding: .3rem .8rem; gap: .4rem; }
   .mancala .store .stones { max-width: none; } .stones i { width: .6rem; height: .6rem; }
   .tictactoe button { font-size: 3.6rem !important; }
-  .dice { gap: .4rem; } .games .die { width: 3.4rem; height: 3.4rem; }
+  .dice { gap: .4rem; } .games button.die { width: 3.4rem; height: 3.4rem; }
   .sheet { font-size: .9rem; } .sheet small { display: none; } .sheet :is(th, td) { min-width: 3.2rem; height: 2rem; padding: .1rem .4rem; }
   .hand { --card: 3.6rem; gap: .3rem; } .pile { --card: 4.4rem; }
   .seas section { width: min(21rem, 100%); }

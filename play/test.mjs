@@ -418,11 +418,11 @@ async function tables() {
   await button(ivy, "Start game").click();
   await ivy.locator(".hand .playing-card").first().waitFor();
   assert.equal(await jon.locator(".hand .playing-card").count(), await ivy.locator(".hand .playing-card").count());
-  await playOn([ivy, jon, kim], [".board-area .choices button", ".hand .playing-card:not(:disabled)", ".pile .back:not(:disabled)", ".pile > button"], 12);
+  await playOn([ivy, jon, kim], [".board-area .choices button", ".hand .playing-card:not(:disabled)", ".pile .face-down:not(:disabled)", ".pile > button"], 12);
   await shot(kim, "computer-eights-dark");
   await shot(jon, "phone-eights");
   await fits(jon);
-  await playOn([ivy, jon, kim], [".board-area .choices button", ".hand .playing-card:not(:disabled)", ".pile .back:not(:disabled)", ".pile > button"], 160);
+  await playOn([ivy, jon, kim], [".board-area .choices button", ".hand .playing-card:not(:disabled)", ".pile .face-down:not(:disabled)", ".pile > button"], 160);
   await ivy.getByText(/won!|tied!/).waitFor();
 }
 
