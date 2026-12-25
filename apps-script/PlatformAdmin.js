@@ -1,5 +1,5 @@
 const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "files", "email", "motivation",
-  "planning", "money", "spaces", "home", "inventory", "document", "spreadsheet", "presentation", "search"];
+  "planning", "money", "spaces", "home", "inventory", "games", "document", "spreadsheet", "presentation", "search"];
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
 const PLATFORM_AUDIT_PREFIX = "platform.audit.";
@@ -577,13 +577,13 @@ function platformShareInvite_(claims, value) {
 // exists first, so a made-up link opens nothing.
 function platformLinkInvite_(claims, value) {
   const { target, live } = value || {};
-  if (!["document", "spreadsheet", "presentation"].includes(target) || !/^[a-f0-9-]{36}$/.test(live || "")) {
+  if (!["document", "spreadsheet", "presentation", "games"].includes(target) || !/^[a-f0-9-]{36}$/.test(live || "")) {
     throw new Error("This link is invalid.");
   }
   if (platformCanUse_(claims.email, target, claims)) return {};
-  const code = UrlFetchApp.fetch("https://live.charlesmaus.com/" + target + "/" + live,
+  const code = UrlFetchApp.fetch(target === "games" ? "https://play.charlesmaus.com/room/" + live : "https://live.charlesmaus.com/" + target + "/" + live,
     { muteHttpExceptions: true, followRedirects: false }).getResponseCode();
-  if (code === 404) throw new Error("This shared file is no longer available. Ask the owner for a new link.");
+  if (code === 404) throw new Error(target === "games" ? "This game is no longer available. Ask for a new link." : "This shared file is no longer available. Ask the owner for a new link.");
   if (code !== 204) throw new Error("Could not check this link. Try again.");
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);

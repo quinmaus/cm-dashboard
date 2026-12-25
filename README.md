@@ -34,6 +34,7 @@ its existing subdomain under `charlesmaus.com`.
 | money | quinmaus/cm-dashboard | money-pages/ |
 | notes | quinmaus/cm-dashboard | notes-pages/ |
 | errands | quinmaus/cm-dashboard | errands-pages/ |
+| games | quinmaus/cm-dashboard | games-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
 
@@ -46,12 +47,12 @@ Only changes to the routing code or domain configuration require running
 pnpm dlx wrangler@4.173.1 deploy --config deployment/wrangler-APP.jsonc
 with APP replaced by the editor name.
 
-For Email, Inventory, Money, Notes, Home & Errands, Motivation and Schedule, Cloudflare Pages
+For Email, Inventory, Money, Notes, Home & Errands, Games, Motivation and Schedule, Cloudflare Pages
 project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
 `dist` using the following build command.
 
 ```sh
-mkdir -p dist && cp -R email-pages inventory-pages money-pages notes-pages errands-pages motivation-pages schedule-pages dist/
+mkdir -p dist && cp -R email-pages inventory-pages money-pages notes-pages errands-pages games-pages motivation-pages schedule-pages dist/
 ```
 
 Each existing Cloudflare domain serves its folder through the Pages worker in
@@ -66,6 +67,11 @@ and an authenticated Wrangler session to run
 `./deployment/route-pages.ps1 -Site schedule` (substitute the site name).
 Verify the preview, then repeat with `-Branch main`. The Files gateway
 and Apps Script backend have separate release processes.
+
+## Games
+
+`games-pages/` is the app and `play/` is its server, a separate Worker at play.charlesmaus.com that
+runs group games and keeps scores. See `play/README.md` for how it works, testing and release.
 
 ## Administrator permissions
 

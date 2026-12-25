@@ -35,16 +35,16 @@ cmSession.load().then(async session => {
     heading.textContent = "Signed in to CM Apps";
   }
   const target = new URLSearchParams(location.search).get("open");
-  if (["document", "spreadsheet", "presentation"].includes(target)) {
+  if (["document", "spreadsheet", "presentation", "games"].includes(target)) {
     const live = new URLSearchParams(location.search).get("live");
     const destination = new URL("https://" + target + ".charlesmaus.com/");
     if (/^[a-f0-9-]{36}$/.test(live)) {
       destination.searchParams.set("live", live);
-      heading.textContent = "Opening the shared file…";
+      heading.textContent = target === "games" ? "Opening the game…" : "Opening the shared file…";
       // Having the link is enough to get access to its app.
       try { await cmSession.request("share-link", { target, live }); }
       catch (error) {
-        heading.textContent = "The shared file could not be opened";
+        heading.textContent = target === "games" ? "The game could not be opened" : "The shared file could not be opened";
         throw error;
       }
     }

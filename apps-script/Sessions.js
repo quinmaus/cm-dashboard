@@ -102,7 +102,7 @@ function sharedSignIn_(action, value) {
   }
   if (action === "auth-access") return platformAppAccess_(email);
   if (action === "auth-session") {
-    if (!["login", "checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(claims.app) || !claims.parent) throw new Error("Invalid application.");
+    if (!["login", "checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "planning", "games", "document", "spreadsheet", "presentation"].includes(claims.app) || !claims.parent) throw new Error("Invalid application.");
     if (claims.app === "cal" && claims.invite) calendarLinkSignIn_(email, claims.invite);
     return newAppSession_(email, claims.app, Math.min(claims.until, Date.now() + 8 * 60 * 60 * 1000), claims.parent);
   }
@@ -118,7 +118,7 @@ function doPost(event) {
     const { app, token, verifier, action, value, phone } = JSON.parse(raw);
     platformPhone_ = phone === true;
     if (raw.length > (app === "planning" ? 12288 : 4096) && !["platform-admin-layout-save", "platform-admin-app-settings-save"].includes(action)) throw new Error("Invalid request.");
-    if (!["login", "checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(app)) throw new Error("Invalid application.");
+    if (!["login", "checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "planning", "games", "document", "spreadsheet", "presentation"].includes(app)) throw new Error("Invalid application.");
     if (typeof action !== "string") throw new Error("Invalid request.");
     if (app === "schedule" && ["poll-read", "poll-submit"].includes(action)) {
       const pollClaims = token ? verifySession_(token, app) : undefined;
@@ -190,7 +190,7 @@ function doPost(event) {
       } else if (action === "app-session") {
         const target = value?.target;
         if (app !== "login" || !claims.sid || typeof isChecklistApi_ !== "function" || !isChecklistApi_() ||
-            !["checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(target)) throw new Error("Invalid app session request.");
+            !["checklist", "messaging", "schedule", "cal", "email", "motivation", "inventory", "money", "home", "planning", "games", "document", "spreadsheet", "presentation"].includes(target)) throw new Error("Invalid app session request.");
         checklistSession_(claims, action);
         if (target === "presentation" && value.challenge !== undefined) {
           if (!/^[a-f0-9]{64}$/.test(value.challenge)) throw new Error("Start sign-in from Presentation again.");
@@ -247,6 +247,16 @@ function doPost(event) {
         } else if (action.startsWith("planning-")) {
           response = planningRequest_(claims, action, value);
         } else throw new Error("Invalid Notes & Routines action.");
+      } else if (app === "games") {
+        // Games at games.charlesmaus.com. Its own server in play/ keeps the games and scores.
+        if (action === "account" || action === "signout") {
+          checklistSession_(claims, action);
+          response = action === "account" ? { email: claims.email } : {};
+        } else if (action === "spaces-list" || action === "spaces-message") {
+          // An invitation to a game can be posted to a Group Space.
+          platformAccess_(claims.email, "spaces", claims);
+          response = spaceRequest_(claims, action, value);
+        } else throw new Error("Invalid Games action.");
       } else if (app === "email" || app === "document" || app === "spreadsheet" || app === "presentation") {
         const sharing = action === "share-invite" && app !== "email";
         if (!sharing && !["account", "signout"].includes(action)) throw new Error("Invalid " + app[0].toUpperCase() + app.slice(1) + " action.");
