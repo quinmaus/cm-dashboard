@@ -2,7 +2,8 @@
 // Each card has its own property, so people moving different cards don't overwrite each other.
 const PROJECT_PREFIX = "project.";
 // All of CM Apps shares one 500 KB store, so everything in one person's boards is capped at 40 KB.
-const PROJECT_LIMITS = { boards: 12, columns: 8, cards: 100, bytes: 40000, checks: 15 };
+// Boards also stop growing once the whole store passes 400 KB, which leaves room for the other apps to save.
+const PROJECT_LIMITS = { boards: 12, columns: 8, cards: 100, bytes: 40000, store: 400000, checks: 15 };
 
 const projectKey_ = id => PROJECT_PREFIX + id;
 const projectCardPrefix_ = id => projectKey_(id) + ".card.";
@@ -137,6 +138,10 @@ function projectRequest_(claims, action, value) {
       if (owner && json.length > (records[key] || "").length &&
           projectSize_(records, owner) - (records[key] || "").length + json.length > PROJECT_LIMITS.bytes) {
         throw new Error("The projects " + (owner === email ? "you" : "this project's creator") + " made are full. Delete finished cards or old projects first.");
+      }
+      if (owner && json.length > (records[key] || "").length &&
+          Object.entries(records).reduce((total, [name, saved]) => total + name.length + saved.length, 0) > PROJECT_LIMITS.store) {
+        throw new Error("CM Apps is almost out of storage, so projects can't grow right now. Tell the site's owner.");
       }
       store.setProperty(key, json);
       records[key] = json;
