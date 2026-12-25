@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en" data-app="sites">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Sites | CM Apps</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css?v=announcements">
+  <link rel="stylesheet" href="sites.css">
+  <script src="config.js" defer></script>
+  <script src="session.js?v=devices" defer></script>
+  <script src="appearance.js?v=recipes" defer></script>
+  <script src="sites.js" type="module"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Today</a>
+        <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
+  <main class="sites">
+    <header class="sites-heading">
+      <h1>Sites</h1>
+      <button type="button" id="sign-out" hidden>Sign out</button>
+    </header>
+    <button type="button" id="sign-in" hidden>Sign in with Google</button>
+    <p id="status" role="status"></p>
+
+    <div id="library" hidden>
+      <section id="mine" class="card" aria-labelledby="mine-heading">
+        <div class="sites-row">
+          <h2 id="mine-heading">Your pages</h2>
+          <button type="button" class="primary" id="new">New page</button>
+        </div>
+        <ul id="pages" class="sites-list"></ul>
+      </section>
+      <section id="all" class="card" aria-labelledby="all-heading" hidden>
+        <h2 id="all-heading">Everyone’s published pages</h2>
+        <p>Only you can see this list. Taking a page down closes its link until you allow it again.</p>
+        <ul id="all-pages" class="sites-list"></ul>
+      </section>
+    </div>
+
+    <div id="editor" hidden>
+      <div class="sites-toolbar">
+        <button type="button" id="back">All pages</button>
+        <p id="saved" role="status"></p>
+        <span class="sites-row">
+          <button type="button" id="share">Sharing</button>
+          <button type="button" class="primary" id="publish">Publish</button>
+        </span>
+      </div>
+      <div class="sites-views" role="group" aria-label="Show">
+        <button type="button" data-view="edit" aria-pressed="true">Edit</button>
+        <button type="button" data-view="preview" aria-pressed="false">Preview</button>
+      </div>
+      <div class="sites-columns" data-showing="edit">
+        <div class="sites-edit">
+          <details class="card" id="page-settings" open>
+            <summary><h2>Page name and look</h2></summary>
+            <div class="sites-fields" id="settings"></div>
+          </details>
+          <h2 id="sections-heading">Sections</h2>
+          <p id="sections-status" class="visually-hidden" role="status"></p>
+          <ol id="sections" aria-labelledby="sections-heading"></ol>
+          <div class="card sites-add">
+            <label>Add a section <select id="add-kind"></select></label>
+            <button type="button" id="add">Add</button>
+          </div>
+        </div>
+        <div class="sites-preview">
+          <div class="sites-row">
+            <h2>Preview</h2>
+            <div class="sites-row" id="widths" role="group" aria-label="Preview size">
+              <button type="button" data-width="computer" aria-pressed="true">Computer</button>
+              <button type="button" data-width="phone" aria-pressed="false">Phone</button>
+            </div>
+          </div>
+          <!-- No scripts can run in here. -->
+          <iframe id="preview" title="Preview of your page" sandbox="allow-same-origin"></iframe>
+        </div>
+      </div>
+    </div>
+
+    <dialog id="templates" aria-labelledby="templates-heading">
+      <h2 id="templates-heading">Choose a template</h2>
+      <p>You can change everything afterwards.</p>
+      <div id="template-list"></div>
+      <p id="templates-status" role="status"></p>
+      <button type="button" data-close>Cancel</button>
+    </dialog>
+    <dialog id="sharing" aria-labelledby="sharing-heading">
+      <form id="sharing-form">
+        <h2 id="sharing-heading">Publish this page</h2>
+        <p id="sharing-text"></p>
+        <label>Address <span class="sites-address"><span>pages.charlesmaus.com/</span><input name="slug" maxlength="50" required autocomplete="off" autocapitalize="none" spellcheck="false"></span></label>
+        <label class="sites-check"><input type="checkbox" name="search"> Let search engines such as Google show this page</label>
+        <p id="sharing-link" hidden><a target="_blank" rel="noopener"></a> <button type="button" id="copy">Copy link</button></p>
+        <p id="sharing-status" role="status"></p>
+        <div class="sites-row">
+          <button id="sharing-publish">Publish</button>
+          <button type="button" id="unpublish" hidden>Take down</button>
+          <button type="button" data-close>Close</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+</body>
+</html>

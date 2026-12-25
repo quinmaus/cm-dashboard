@@ -17,6 +17,7 @@ same time, so Drive, Calendar and Gmail need no separate connection.
 | Permission | Asked when the person has |
 | --- | --- |
 | drive.file | Document, Spreadsheet, Presentation, or administrator level 4 |
+| drive.file | Flashcards, only after choosing Google Doc in it |
 | calendar.events.owned | Calendar |
 | gmail.send | Messages without Email |
 | gmail.modify | Email |

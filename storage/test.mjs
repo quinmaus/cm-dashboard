@@ -28,7 +28,7 @@ try {
   assert.equal((await send({}, {Origin: 'https://login.charlesmaus.com'})).status, 403);
   assert.equal((await send({}, {}, {method: 'GET', body: undefined})).status, 403);
   // Everything the backend's own tests did gets the same answers here.
-  assert.ok(storageCalls.length > 5);
+  assert.ok(storageCalls.length > 15);
   for (const {payload, values: expected} of storageCalls) assert.deepEqual(await values(payload), expected);
   assert.equal(asked, 2);
   // Several changes happen together or not at all, and a read sees the write just before it.

@@ -1,5 +1,5 @@
-const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "files", "email", "motivation",
-  "planning", "money", "spaces", "home", "recipes", "inventory", "focus", "document", "spreadsheet", "presentation", "search"];
+const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "forms", "files", "email", "motivation", "sites",
+  "planning", "flashcards", "money", "spaces", "home", "recipes", "inventory", "focus", "document", "spreadsheet", "presentation", "search"];
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
 const PLATFORM_AUDIT_PREFIX = "platform.audit.";
@@ -660,7 +660,8 @@ function platformStorage_(records) {
 
 function platformDeletePrivateData_(store, email) {
   const normalized = email.toLowerCase();
-  cloudStore_().update({ removePrefix: [recipePrefix_(normalized), shoppingKey_(normalized)] });
+  // Records in the storage service go first, so if it can't be reached, nothing is half deleted.
+  cloudStore_().update({ removePrefix: [flashcardsPrefix_(normalized), recipePrefix_(normalized), shoppingKey_(normalized)] });
   const addresses = [...new Set([email, normalized])];
   const exact = addresses.flatMap(address => [checklistKey_(address), checklistActivityKey_(address), inboxKey_(address),
     "messaging.session." + emailDigest_(address), "preferences." + emailDigest_(address), "preferences." + emailDigest_(address) + ".phone"]);
