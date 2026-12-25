@@ -1108,7 +1108,7 @@ assert.equal(retryRequest.note,"New reason");
   assert.equal(cardAction("move", { cardId: water.cardId, column: columns[2].id }).error, undefined);
   const trimmed = context.projectCards_(Object.fromEntries(records), { id: boardId }).find(card => card.details?.length === 1000);
   assert.match(cardAction("save", { ...newCard("Extra") }).error, /almost out of storage/);
-  assert.equal(cardAction("save", { ...trimmed, cardId: trimmed.id, details: "Short" }).error, undefined);
+  assert.equal(cardAction("save", { ...trimmed, id: boardId, cardId: trimmed.id, details: "Short" }).error, undefined);
   assert.equal(cardAction("delete", { cardId: trimmed.id }).error, undefined);
   records.delete("test.filler");
   assert.match(call({ app: "projects", token: boardOwner.session.token, action: "planning-list" }).error, /Invalid Projects/);
