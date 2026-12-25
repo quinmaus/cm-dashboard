@@ -33,7 +33,8 @@ const context = vm.createContext({
       return new Date(wallClock - offset);
     },
     getUuid: () => crypto.randomUUID(),
-    base64EncodeWebSafe: value => Buffer.from(value).toString("base64url"),
+    // Google's version keeps the "=" padding.
+    base64EncodeWebSafe: value => Buffer.from(value).toString("base64").replace(/\+/g, "-").replace(/\//g, "_"),
     base64DecodeWebSafe: value => Buffer.from(value, "base64url"),
     computeHmacSha256Signature: (value, key) => crypto.createHmac("sha256", key).update(value).digest(),
     DigestAlgorithm: { SHA_256: "sha256" },
@@ -47,12 +48,16 @@ for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Mes
 }
 // Stands in for the storage service (storage/worker.js). storage/test.mjs repeats these calls on the real one.
 const cloud = new Map(), storageCalls = [];
+// The same rules as isKey and isPrefix there.
+const storageKeyRule = /^[\w.@=-]{1,300}$/, storagePrefixRule = /^[a-z]+\./;
 let storageDown = false, webFetch;
 Object.defineProperty(context, "UrlFetchApp", { configurable: true, set: value => { webFetch = value; }, get: () => ({ fetch(url, options) {
   if (url !== "https://storage.charlesmaus.com/") return webFetch.fetch(url, options);
   if (storageDown) throw new Error("Address unavailable");
   assert.match(options.headers.Authorization, /^Bearer [a-f0-9]{64}$/);
   const { get = [], list = [], set = {}, remove = [], removePrefix = [] } = JSON.parse(options.payload);
+  if (![...get, ...remove, ...list, ...removePrefix, ...Object.keys(set)].every(key => storageKeyRule.test(key)) ||
+      ![...list, ...removePrefix].every(prefix => storagePrefixRule.test(prefix))) return { getResponseCode: () => 400, getContentText: () => "" };
   for (const key of [...cloud.keys()]) if (remove.includes(key) || removePrefix.some(prefix => key.startsWith(prefix))) cloud.delete(key);
   for (const [key, value] of Object.entries(set)) cloud.set(key, value);
   const values = Object.fromEntries([...cloud].filter(([key]) => get.includes(key) || list.some(prefix => key.startsWith(prefix))));

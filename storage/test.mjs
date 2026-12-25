@@ -38,6 +38,8 @@ try {
   for (const bad of [{set: {'app.x': '9', 'bad key': '1'}}, {set: {'app.x': '9', 'app.y': 1}}, {set: {'app.x': '9'}, removePrefix: ['app']}, {set: {'app.x': 'x'.repeat(1000001)}}, {list: ['']}, 'junk'])
     assert.equal((await send(bad)).status, 400, JSON.stringify(bad).slice(0, 60));
   assert.deepEqual(await values({get: ['app.x', 'other.a']}), {'other.a': '4'});
+  // A key made with emailDigest_, as Google pads it.
+  assert.deepEqual(await values({set: {'digest.a_-b=.1': '1'}, list: ['digest.a_-b=.']}), {'digest.a_-b=.1': '1'});
   assert.equal((await values({set: {'app.long': 'x'.repeat(1000000)}, get: ['app.long']}))['app.long'].length, 1000000);
   // A new key takes over once the backend confirms it, and the old one stops working.
   const old = key();
