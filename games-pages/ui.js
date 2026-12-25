@@ -15,6 +15,9 @@ export const button = (text, onclick, options = {}) => el("button", { type: "but
 export const clock = seconds => Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 export const plural = (count, word) => count + " " + word + (count === 1 ? "" : "s");
 
+// The shared confetti. It does nothing for people who turned it off.
+export const celebrate = () => window.cmConfetti?.rain();
+
 export const random = max => Math.floor(Math.random() * max);
 export function shuffle(list) {
   for (let i = list.length - 1; i > 0; i--) {

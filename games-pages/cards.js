@@ -1,5 +1,5 @@
 // Solitaire: seven piles, one card drawn at a time, and as many times through the deck as needed.
-import { el, button, clock, shuffle, stopwatch, playingCard, isRed, SUITS } from "./ui.js";
+import { el, button, celebrate, clock, shuffle, stopwatch, playingCard, isRed, SUITS } from "./ui.js";
 
 const suitOf = card => Math.floor(card / 13), rankOf = card => card % 13;
 
@@ -41,6 +41,7 @@ export function solitaire(root, game) {
     draw();
     if (!over) return;
     watch.pause();
+    celebrate();
     message.textContent = "You won in " + clock(watch.seconds) + "!";
     game.report(watch.seconds);
   }

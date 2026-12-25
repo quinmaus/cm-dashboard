@@ -188,9 +188,14 @@ export function ChecklistButton() {
     const boxes = editor.setContentControlWidgetChrome({kinds: ["checkbox"], onRequest(session) {
       const surface = editor.surface, scope = surface.storyScope();
       const p = surface.session.paragraphIdsIn(scope).map(id => read(surface, id, scope)).find(p => p?.item?.id === session.controlId);
-      if (!p?.item.ours) return void session.apply(String(session.value !== "true"));
+      if (!p?.item.ours) {
+        const checked = session.value !== "true";
+        session.apply(String(checked));
+        if (checked) window.cmConfetti?.rain();
+        return;
+      }
       session.cancel();
-      toggle(surface, p);
+      if (toggle(surface, p) && !p.item.checked) window.cmConfetti?.rain();
       editor.focus();
     }});
     const keys = e => {

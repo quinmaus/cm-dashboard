@@ -1,4 +1,4 @@
-import { el, button } from "./ui.js";
+import { el, button, celebrate } from "./ui.js";
 import { SOLO, SOLO_ORDER } from "./solo.js";
 import { GROUP, openRoom } from "./group.js";
 
@@ -152,6 +152,7 @@ function openSolo(id) {
         const better = score && (!old || (SOLO[id].score ? score > old : score < old));
         if (!better) return;
         player.best[name] = score;
+        if (old && SOLO[id].score) celebrate();
         showBest();
         record("best", { game: name, score });
       }

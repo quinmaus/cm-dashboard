@@ -1,5 +1,5 @@
 // Group games. The server in play/ keeps the game; this shows it and sends moves.
-import { el, button, plural, drawWords, wordKeyboard, gridKeys, colors } from "./ui.js";
+import { el, button, celebrate, plural, drawWords, wordKeyboard, gridKeys, colors } from "./ui.js";
 import { boards, boardNote } from "./boards.js";
 
 const server = "wss://play.charlesmaus.com/room/";
@@ -258,7 +258,7 @@ export function openRoom(root, { id, create, guest, leave }) {
   const invite = invitePanel(id, () => GROUP[room?.kind]?.title || "a game", guest, allow => send({ type: "guests", allow }));
   root.append(el("div", { className: "room-head" }, heading, time), turn, people, actions, message, board, invite);
   turn.textContent = "Connecting…";
-  let room, view, viewKind, socket, checkIn, retry, stopped = false, renewed = false, until = 0, messageTimer, started = false, strokes = [], misses = 0;
+  let room, view, viewKind, lastPhase, socket, checkIn, retry, stopped = false, renewed = false, until = 0, messageTimer, started = false, strokes = [], misses = 0;
 
   function say(text) {
     clearTimeout(messageTimer);
@@ -273,6 +273,9 @@ export function openRoom(root, { id, create, guest, leave }) {
   function show() {
     const { kind, phase, players, you, host, winners, game } = room;
     const { title, turns, points } = GROUP[kind];
+    // Only as the game ends, not when someone comes back to a finished one.
+    if (lastPhase === "play" && phase === "done" && winners.includes(you)) celebrate();
+    lastPhase = phase;
     const me = players[you];
     const playing = me && !me.out;
     heading.textContent = title;

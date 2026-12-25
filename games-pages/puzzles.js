@@ -1,5 +1,5 @@
 // Solo puzzles: Hangman, Word Search, Picture Cross, Fifteen and Lights Out.
-import { el, button, clock, plural, random, shuffle, stopwatch, wordKeyboard, gridKeys } from "./ui.js";
+import { el, button, celebrate, clock, plural, random, shuffle, stopwatch, wordKeyboard, gridKeys } from "./ui.js";
 
 const TOPICS = {
   Animals: "alligator,antelope,armadillo,badger,beaver,buffalo,camel,caribou,cheetah,chipmunk,cougar,coyote,dolphin,donkey,elephant,falcon,ferret,flamingo,gazelle,giraffe,gopher,gorilla,hamster,hedgehog,iguana,jaguar,kangaroo,leopard,lobster,meerkat,moose,octopus,ostrich,otter,parrot,pelican,penguin,porcupine,possum,rabbit,raccoon,reindeer,salamander,scorpion,seahorse,squirrel,tortoise,walrus,weasel,wombat",
@@ -36,6 +36,7 @@ export function hangman(root, game) {
     state.tried += letter;
     if (solved()) {
       state.row++;
+      celebrate();
       game.report(state.row);
     } else if (missed() === 6) state.row = 0;
     draw();
@@ -146,6 +147,7 @@ export function search(root, game) {
   function win() {
     watch.pause();
     draw();
+    celebrate();
     message.textContent = "You found them all in " + clock(watch.seconds) + ".";
     game.report(watch.seconds);
     game.store(null);
@@ -272,6 +274,7 @@ export function picture(root, game) {
     if (state.rows.every((numbers, index) => done(index, true)) && state.columns.every((numbers, index) => done(index, false))) {
       over = true;
       watch.pause();
+      celebrate();
       message.textContent = "Solved in " + clock(watch.seconds) + ".";
       game.report(watch.seconds);
       game.store(null);
@@ -353,6 +356,7 @@ export function fifteen(root, game) {
     over = state.order.every((tile, index) => tile === index);
     draw();
     if (!over) return;
+    celebrate();
     message.textContent = "Solved in " + plural(state.moves, "move") + ".";
     game.report(state.moves);
     game.store(null);
@@ -424,6 +428,7 @@ export function lights(root, game) {
     draw();
     if (!over) return;
     watch.pause();
+    celebrate();
     message.textContent = "Lights out in " + clock(watch.seconds) + ".";
     game.report(watch.seconds);
     game.store(null);

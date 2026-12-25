@@ -645,8 +645,10 @@ byId("share").onclick = openSharing;
 // Without sharing, the page keeps the sharing it has.
 async function publish(slug, sharing = {}) {
   await save();
+  const first = !info.live;
   info = await api("publish", { id: info.id, slug, revision: info.revision, ...sharing });
   saved.textContent = "Published.";
+  if (first) window.cmConfetti?.rain();
   showState();
 }
 byId("publish").onclick = event => {

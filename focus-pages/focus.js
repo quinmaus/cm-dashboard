@@ -145,6 +145,8 @@ function render() {
   tick();
 }
 
+const goalMet = () => (state.days[state.today] || 0) >= state.goal;
+
 function empty(text) {
   const row = element("li", text);
   row.className = "focus-empty";
@@ -179,7 +181,10 @@ async function save(action, value, { after, feedback = status } = {}) {
   try {
     const result = await cmSession.request("focus-" + action, value);
     const { ended, now, ...rest } = result;
+    const met = !state || goalMet();
     state = rest;
+    // Finishing a session, or reaching the daily goal. Changing the goal itself doesn't count.
+    if (ended?.complete && !ended.rest || action !== "goal" && !met && goalMet()) window.cmConfetti?.rain();
     clockOffset = now - Date.now();
     retryAt = 0;
     after?.();

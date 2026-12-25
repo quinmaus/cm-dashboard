@@ -94,15 +94,24 @@ function edit(type, item) {
   });
 }
 
+const savedFor = goal => model.items.filter(entry => entry.type === "contribution" && entry.parentId === goal.id)
+  .reduce((sum, entry) => sum + entry.amount, 0);
+
 function transaction(item) {
   const pay = item.type === "bill";
   const entryId = crypto.randomUUID();
   show(pay ? "Record payment" : "Add contribution", () => {
     entryAmount(pay ? "Actual amount paid (USD)" : "Amount saved (USD)", pay ? item.amount : undefined);
     field("day", pay ? "Payment date" : "Contribution date", "date", model.today, { required: true });
-  }, value => cmSession.request(pay ? "everyday-pay" : "everyday-contribute", {
-    id: item.id, entryId, occurrence: item.day, day: value.day, amount: cents(value.amount)
-  }));
+  }, async value => {
+    const amount = cents(value.amount);
+    const saved = pay ? 0 : savedFor(item);
+    await cmSession.request(pay ? "everyday-pay" : "everyday-contribute", {
+      id: item.id, entryId, occurrence: item.day, day: value.day, amount
+    });
+    // Paying a bill already gets confetti. A goal does once it's reached.
+    if (!pay && saved < item.amount && saved + amount >= item.amount) window.cmConfetti?.rain();
+  });
 }
 
 function record(item, text) {
@@ -155,8 +164,7 @@ function render() {
     spending.map(item => record(item, item.day + " · " + item.category + " · " + dollars(item.amount))),
     "No spending entries this month.", [summary]);
   const goals = items.filter(item => item.type === "goal").map(item => {
-    const saved = items.filter(entry => entry.type === "contribution" && entry.parentId === item.id)
-      .reduce((sum, entry) => sum + entry.amount, 0);
+    const saved = savedFor(item);
     const row = record(item, dollars(saved) + " saved · " + dollars(Math.max(0, item.amount - saved)) + " remaining" +
       (item.day ? " · Target " + item.day : ""));
     const progress = el("progress");

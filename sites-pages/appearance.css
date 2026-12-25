@@ -6,6 +6,8 @@
   margin-block: .5rem 1rem;
   color: var(--muted);
 }
+.cm-appearance .cm-confetti { display: inline-flex; align-items: center; gap: .35rem; margin-inline-start: .5rem; }
+.cm-appearance .cm-confetti input { width: auto; margin: 0; }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -222,6 +224,8 @@
   .site-links .cm-appearance, .site-links .site-account, .site-links .site-suggest, .site-links .site-sign-out { grid-column: 1 / -1; }
   .site-links .cm-appearance { margin: .35rem 0 0; }
   .site-links .cm-appearance label { display: flex; flex: 1; align-items: center; justify-content: space-between; font-weight: 650; }
+  .site-links .cm-appearance .cm-confetti { flex: 1 0 100%; flex-direction: row-reverse; min-height: 2.75rem; margin: 0; }
+  .site-links .cm-appearance .cm-confetti input { width: 1.35rem; }
   .site-links .site-account { display: block; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
   .site-links :is(.site-suggest, .site-sign-out) { text-align: center; }
 

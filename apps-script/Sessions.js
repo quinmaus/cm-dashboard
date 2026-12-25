@@ -171,14 +171,18 @@ function doPost(event) {
         if (claims.sid && typeof isChecklistApi_ === "function" && isChecklistApi_()) checklistSession_(claims, action);
         const store = PropertiesService.getScriptProperties();
         const key = "theme." + emailDigest_(claims.email.toLowerCase());
-        if (action === "theme-save") {
+        const confettiKey = "confetti." + emailDigest_(claims.email.toLowerCase());
+        if (action === "theme-save" && value?.confetti !== undefined) {
+          if (typeof value.confetti !== "boolean") throw new Error("Choose whether to show confetti.");
+          deviceSave_(store, confettiKey, value.confetti ? "on" : "off", "on");
+        } else if (action === "theme-save") {
           if (!["light", "dark"].includes(value?.theme)) throw new Error("Choose light or dark mode.");
           deviceSave_(store, key, value.theme, "light");
         }
         const { appAccess, appVisibility } = platformAppAccess_(claims.email, claims);
         const emailAvailable = appAccess.email;
         const motivationAvailable = appAccess.motivation;
-        response = { theme: deviceRead_(store, key) || "light", emailAvailable, motivationAvailable, appAccess, appVisibility,
+        response = { theme: deviceRead_(store, key) || "light", confetti: deviceRead_(store, confettiKey) !== "off", emailAvailable, motivationAvailable, appAccess, appVisibility,
           layout: layoutRead_(), banners: announcementBanners_(store), popups: announcementPopups_(store, claims.email) };
       } else if (action === "announcement-seen") {
         if (claims.sid && typeof isChecklistApi_ === "function" && isChecklistApi_()) checklistSession_(claims, action);

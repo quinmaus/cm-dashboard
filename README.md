@@ -250,6 +250,14 @@ set tap sizes for every app, and each app's own stylesheet ends with its phone l
 the phone size in those stylesheets the same as `phone` in `docs/appearance.js`. Document
 has its own phone menu in `document-pages/phone.jsx`, which borrows the same links.
 
+## Confetti
+
+`cmConfetti` in `docs/appearance.js` rains confetti over any app when something good happens. Requests
+that count, such as `complete`, are listed in `moments` there. For anything else, call
+`window.cmConfetti?.rain()`, or `celebrate()` in Games. The Confetti box beside Appearance turns it off,
+and the session API keeps that choice (`theme-save`), separately for phones and computers. It never
+shows on a device set to reduce motion. Release the session API first, then the frontends.
+
 ## Citations
 
 `citations-pages/` keeps each person's sources in one file, `CM Citations.json`, in their own Google

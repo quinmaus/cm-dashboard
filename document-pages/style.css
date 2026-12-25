@@ -87,6 +87,8 @@ html[data-theme=dark] .phoneMenu .site-links a[aria-current]{background:var(--so
 .phoneMenu :is(.site-sign-out,.site-account){display:none}
 .phoneMenu .site-suggest{grid-column:1/-1;justify-content:flex-start;text-align:left}
 .phoneMenu .site-links .cm-appearance{grid-column:1/-1;margin:8px 0 0;padding-inline:8px}
+.phoneMenu .cm-appearance .cm-confetti{display:flex;flex-direction:row;align-items:center;gap:8px;min-height:44px;width:100%}
+.phoneMenu .cm-confetti input{width:20px;height:20px;margin:0}
 .phoneMenu .cm-appearance select{min-height:44px;margin-left:8px;padding:4px 10px;border:1px solid #b3c9c0;border-radius:8px;background:transparent;color:inherit}
 
 /* Title and menus share the top row; formatting moves below the page. */

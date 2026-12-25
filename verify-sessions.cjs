@@ -596,6 +596,16 @@ assert.equal(call({app:"login", token:themeLogin, action:"theme-save", value:{th
 assert.equal(call({app:"cal", token:themeCal, action:"theme-get"}).theme, "dark");
 assert.equal(call({app:"login", token:platformOwner, action:"theme-get"}).theme, "light");
 assert.match(call({app:"login", token:themeLogin, action:"theme-save", value:{theme:"bad"}}).error, /Choose/);
+const confetti = (token, value, phone) => call({app:"login", token, action:value === undefined ? "theme-get" : "theme-save", value:value === undefined ? undefined : {confetti:value}, phone});
+assert.equal(confetti(themeLogin).confetti, true);
+assert.equal(confetti(themeLogin, false, true).confetti, false);
+assert.equal(confetti(themeLogin).confetti, true, "Phones and computers keep their own choice");
+assert.equal(confetti(themeLogin, false).confetti, false);
+assert.equal(confetti(themeLogin, true, true).confetti, true);
+assert.equal(confetti(themeLogin).confetti, false);
+assert.equal(confetti(themeLogin).theme, "dark");
+assert.equal(confetti(platformOwner).confetti, true);
+assert.match(confetti(themeLogin, "yes").error, /confetti/);
 const mailUser = "mail-user@example.com";
 const ownerMailSession = signIn("owner@example.com", "email").token;
 assert.equal(call({ app: "email", token: ownerMailSession, action: "account" }).email, "owner@example.com");

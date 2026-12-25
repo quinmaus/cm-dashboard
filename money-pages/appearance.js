@@ -606,8 +606,96 @@ window.cmLayout = (() => {
   return { apply, arrange, arrangeMenu, showBanners, openMenu, openDropdowns, phone, update, menuFor, sectionsFor, lookFor, palette, contrast, links, pages, fonts, colors, editors, settings, setting, follow };
 })();
 
+// Confetti for good moments. Apps call cmConfetti.rain(), and the requests in “moments” below do it by themselves.
+window.cmConfetti = (() => {
+  // Remembers the choice, so it's right before the account loads and for guests in Games.
+  const key = "cm-apps.confetti";
+  const colors = ["#e8505b", "#f9a826", "#ffd23f", "#2fb380", "#3a86ff", "#9b5de5", "#ff70a6"];
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  let on = true;
+  try { on = localStorage.getItem(key) !== "off"; } catch { /* It starts on. */ }
+  let canvas, pieces = [];
+
+  function rain() {
+    // One shower at a time, so checking off a whole list doesn't bury the page.
+    if (!on || still.matches || document.hidden || canvas) return;
+    canvas = document.createElement("canvas");
+    canvas.className = "site-confetti";
+    canvas.setAttribute("aria-hidden", "true");
+    // The editors keep the shared styles away from their open file, so these are set here.
+    Object.assign(canvas.style, { position: "fixed", inset: "0", width: "100%", height: "100%", maxWidth: "none", maxHeight: "none",
+      margin: "0", padding: "0", border: "0", background: "none", pointerEvents: "none", zIndex: "2147483647" });
+    document.body.append(canvas);
+    // Above any open dialog, where the browser allows it.
+    if (canvas.showPopover) {
+      canvas.popover = "manual";
+      canvas.showPopover();
+    }
+    const width = innerWidth, height = innerHeight, scale = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    const paper = canvas.getContext("2d");
+    const between = (low, high) => low + Math.random() * (high - low);
+    pieces = Array.from({ length: Math.round(Math.min(170, 60 + width / 11)) }, (_, index) => ({
+      x: between(0, width), y: between(-.7 * height, -20), speed: between(.42, .68) * height + 60,
+      size: between(7, 12), long: between(.45, 1.5), round: index % 5 === 0, color: colors[index % colors.length],
+      sway: between(12, 38), swing: between(1.5, 3.5), turn: between(0, 6.3), spin: between(-4, 4), flip: between(4, 9), age: between(0, 6)
+    }));
+    let last;
+    requestAnimationFrame(function draw(now) {
+      // A slow frame, or a tab that was away, carries on from where it was.
+      const step = Math.min((now - (last ?? now)) / 1000, .05);
+      last = now;
+      paper.setTransform(scale, 0, 0, scale, 0, 0);
+      paper.clearRect(0, 0, width, height);
+      for (const piece of pieces) {
+        piece.age += step;
+        piece.y += piece.speed * step;
+        piece.turn += piece.spin * step;
+        paper.save();
+        paper.translate(piece.x + Math.sin(piece.age * piece.swing) * piece.sway, piece.y);
+        paper.rotate(piece.turn);
+        paper.scale(1, Math.cos(piece.age * piece.flip));
+        paper.fillStyle = piece.color;
+        paper.beginPath();
+        if (piece.round) paper.arc(0, 0, piece.size / 2, 0, 7);
+        else paper.rect(-piece.size / 2, -piece.size * piece.long / 2, piece.size, piece.size * piece.long);
+        paper.fill();
+        paper.restore();
+      }
+      pieces = pieces.filter(piece => piece.y < height + 20);
+      if (pieces.length) return requestAnimationFrame(draw);
+      stop();
+    });
+  }
+
+  function stop() {
+    pieces = [];
+    canvas?.remove();
+    canvas = null;
+  }
+
+  return { rain, still, get on() { return on; }, set on(value) {
+    on = value;
+    if (!on) stop();
+    try { localStorage.setItem(key, on ? "on" : "off"); } catch { /* The account still has it. */ }
+  } };
+})();
+
 (() => {
   if (!window.cmSession) return;
+  // Requests that are a good moment once they succeed. Each gets what was sent and what came back.
+  const ticked = sent => sent.done;
+  const moments = {
+    complete: () => true, "planning-complete": () => true, "everyday-complete": () => true, "motivation-complete": () => true,
+    "everyday-pay": () => true, "poll-confirm": () => true, "spaces-task-status": ticked, "planning-template-status": ticked
+  };
+  const request = cmSession.request;
+  cmSession.request = async (action, value) => {
+    const result = await request(action, value);
+    if (Object.hasOwn(moments, action) && moments[action](value, result)) cmConfetti.rain();
+    return result;
+  };
   const appLinks = Object.entries(cmLayout.links).filter(([app]) => app !== "today");
   // Some apps keep their platform app id on a differently named subdomain.
   const hosts = { planning: "notes", home: "errands" };
@@ -827,7 +915,14 @@ window.cmLayout = (() => {
     const feedback = document.createElement("span");
     feedback.setAttribute("role", "status");
     label.append(select);
-    bar.append(label, feedback);
+    const confettiLabel = document.createElement("label");
+    confettiLabel.className = "cm-confetti";
+    const confetti = document.createElement("input");
+    confetti.type = "checkbox";
+    confetti.checked = cmConfetti.on;
+    confettiLabel.append(confetti, " Confetti");
+    confettiLabel.title = "Rains when something good happens, such as finishing a task or winning a game. " + select.title;
+    bar.append(label, confettiLabel, feedback);
     const main = document.querySelector("main");
     if (!main) return;
     const heading = main.querySelector("h1");
@@ -1002,6 +1097,7 @@ window.cmLayout = (() => {
       theme = result.theme;
       document.documentElement.dataset.theme = theme;
       select.value = theme;
+      cmConfetti.on = confetti.checked = result.confetti !== false;
       const visibility = result.appVisibility || result.appAccess;
       if (result.appAccess) {
         const access = result.appAccess;
@@ -1059,27 +1155,35 @@ window.cmLayout = (() => {
     let lastAccess;
     async function sync() {
       if (select.disabled) return;
-      select.disabled = true;
+      select.disabled = confetti.disabled = true;
       try {
         apply(await cmSession.request("theme-get"));
         feedback.textContent = "";
       } catch (error) {
         feedback.textContent = error.message;
       } finally {
-        select.disabled = false;
+        select.disabled = confetti.disabled = false;
       }
     }
-    select.addEventListener("change", async () => {
-      select.disabled = true;
+    async function save(value) {
+      select.disabled = confetti.disabled = true;
       try {
-        apply(await cmSession.request("theme-save", { theme: select.value }));
+        apply(await cmSession.request("theme-save", value));
         feedback.textContent = "";
+        return true;
       } catch (error) {
         select.value = theme;
+        confetti.checked = cmConfetti.on;
         feedback.textContent = error.message;
       } finally {
-        select.disabled = false;
+        select.disabled = confetti.disabled = false;
       }
+    }
+    select.addEventListener("change", () => save({ theme: select.value }));
+    confetti.addEventListener("change", async () => {
+      if (!await save({ confetti: confetti.checked }) || !cmConfetti.on) return;
+      if (cmConfetti.still.matches) feedback.textContent = "This device is set to reduce motion, so confetti won’t show here.";
+      else cmConfetti.rain();
     });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) loadAppRequests(); });

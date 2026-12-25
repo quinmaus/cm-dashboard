@@ -308,6 +308,7 @@ function showQuestion(item) {
 
 function finish() {
   const { mode, decks, total, right, missed } = round;
+  if (total && (mode === "study" || right / total >= .8)) window.cmConfetti?.rain();
   byId("round-bar").hidden = true;
   byId("meter").hidden = true;
   const heading = el("h3", mode === "quiz" ? "You got " + right + " of " + total + " right" + (total ? " (" + Math.round(right / total * 100) + "%)" : "")

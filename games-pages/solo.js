@@ -1,6 +1,6 @@
 // The solo games. Each mount(root, game) draws one game and returns a function that stops it.
 // game: { level, best, report(score), load(), store(state) }. Unfinished games are kept on this device.
-import { el, button, clock, plural, random, shuffle, stopwatch, drawWords, wordKeyboard, gridKeys, PICTURES } from "./ui.js";
+import { el, button, celebrate, clock, plural, random, shuffle, stopwatch, drawWords, wordKeyboard, gridKeys, PICTURES } from "./ui.js";
 import { snake, blocks, bricks, echo } from "./arcade.js";
 import { hangman, search, picture, fifteen, lights } from "./puzzles.js";
 import { solitaire } from "./cards.js";
@@ -76,6 +76,7 @@ function word(root, game) {
     else if (!isWord(typing)) return say("“" + typing.toUpperCase() + "” isn’t in the word list.");
     else {
       state.guesses.push(typing);
+      if (solved()) celebrate();
       typing = "";
       say("", true);
       const saved = game.load() || {};
@@ -185,6 +186,7 @@ function twenty48(root, game) {
     message.textContent = "";
     if (!state.won && state.tiles.some(tile => tile.value >= 2048)) {
       state.won = true;
+      celebrate();
       message.textContent = "You made 2048! Keep going for a higher score.";
     }
     if (!["left", "right", "up", "down"].some(way => slide(state.tiles, way).moved)) {
@@ -299,6 +301,7 @@ function mines(root, game) {
     } else if (state.open.length === cells.length - count) {
       state.over = "won";
       state.flags = [...state.mines];
+      celebrate();
       message.textContent = "Cleared in " + clock(Math.max(1, watch.seconds)) + "!";
       game.report(Math.max(1, watch.seconds));
     }
@@ -434,6 +437,7 @@ function sudoku(root, game) {
       else {
         state.over = true;
         watch.pause();
+        celebrate();
         message.textContent = "Solved in " + clock(Math.max(1, watch.seconds)) + "!";
         game.report(Math.max(1, watch.seconds));
       }
@@ -506,6 +510,7 @@ function memory(root, game) {
       } else timer = setTimeout(() => { hide(); draw(); }, 1100);
     }
     if (state.found.length === pairs) {
+      celebrate();
       message.textContent = "All " + pairs + " pairs in " + plural(state.turns, "turn") + "!";
       game.report(state.turns);
     }
