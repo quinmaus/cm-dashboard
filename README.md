@@ -37,6 +37,7 @@ its existing subdomain under `charlesmaus.com`.
 | errands | quinmaus/cm-dashboard | errands-pages/ |
 | focus | quinmaus/cm-dashboard | focus-pages/ |
 | citations | quinmaus/cm-dashboard | citations-pages/ |
+| games | quinmaus/cm-dashboard | games-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
 | forms | quinmaus/cm-dashboard | forms-pages/ |
@@ -73,6 +74,14 @@ and an authenticated Wrangler session to run
 `./deployment/route-pages.ps1 -Site schedule` (substitute the site name).
 Verify the preview, then repeat with `-Branch main`. The Files gateway
 and Apps Script backend have separate release processes.
+
+Games has its own Git-connected project, `cm-games`. It has no build command and publishes
+`games-pages` as it is, at games.charlesmaus.com. Push changes to `main` to release them.
+
+## Games
+
+`games-pages/` is the app and `play/` is its server, a separate Worker at play.charlesmaus.com that
+runs group games and keeps scores. See `play/README.md` for how it works, testing and release.
 
 ## Administrator permissions
 

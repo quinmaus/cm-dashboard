@@ -580,7 +580,7 @@ window.cmDesigner = (() => {
       if (attempt !== opening) return;
       receive(result);
       byId("layout-workspace").hidden = false;
-      if (!frame.src) frame.src = "layout-preview.html?v=sections";
+      if (!frame.src) frame.src = "layout-preview.html?v=games";
       fitPreview();
       status.textContent = "";
     } catch (error) {

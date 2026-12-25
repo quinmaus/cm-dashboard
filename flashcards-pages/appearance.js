@@ -6,7 +6,7 @@ window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
   const links = { today: "Today", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
     email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", focus: "Focus", home: "Home & Errands", money: "Money",
-    planning: "Notes", flashcards: "Flashcards", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", diagrams: "Diagrams", citations: "Citations" };
+    planning: "Notes", flashcards: "Flashcards", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", diagrams: "Diagrams", citations: "Citations" };
   const addLink = "Quick Add";
   const moreLink = "More";
   const suiteLink = "Suite";
@@ -109,6 +109,11 @@ window.cmLayout = (() => {
     planning: [{ id: "page", title: "Page", within: "#workspace", blocks: [
       { id: "due", title: "Needs attention", find: ".notes-due" },
       { id: "lists", title: "Notes, reminders, routines and checklists", find: ".notes-tabs, .notes-panel", fixed: true }] }],
+    games: [{ id: "page", title: "Page", within: "#hub", blocks: [
+      { id: "open", title: "Your group games", find: "#open-games", fixed: true },
+      { id: "solo", title: "Play solo", find: "#solo-games" },
+      { id: "group", title: "Play with others", find: "#group-games" },
+      { id: "name", title: "Your name in games", find: "#you" }] }],
     flashcards: [{ id: "page", title: "Page", within: "#library", blocks: [
       { id: "due", title: "Ready to study", find: ".cards-due" },
       { id: "decks", title: "Your decks", find: ".cards-decks", fixed: true }] }],
@@ -165,6 +170,8 @@ window.cmLayout = (() => {
     planning: [
       { id: "tab", title: "Opens on", normal: "note", choices: { note: "Notes", reminder: "Reminders", routine: "Routines", checklist: "Checklists" } },
       { id: "every", title: "New routines repeat every", normal: "7", choices: { 1: "Day", 7: "7 days", 14: "14 days", 30: "30 days" } }],
+    games: [
+      { id: "level", title: "Solo games start at", normal: "easy", choices: { easy: "Easy", medium: "Medium", hard: "Hard" } }],
     flashcards: [
       { id: "round", title: "Cards in a round", normal: "20", choices: { 10: "10", 20: "20", 50: "50", all: "All" } },
       { id: "side", title: "Studying shows first", normal: "front", choices: { front: "The front", back: "The back" } },
@@ -852,7 +859,7 @@ window.cmLayout = (() => {
     const requestNotice = document.getElementById("invite-request-notice");
     const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
       files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", flashcards: "Flashcards",
-      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", focus: "Focus", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", diagrams: "Diagrams", citations: "Citations" };
+      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", focus: "Focus", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", diagrams: "Diagrams", citations: "Citations" };
     let appRequests = [];
     let openedFromLink = false;
     function showRejectionNotice() {

@@ -813,7 +813,7 @@ for (const app of ["cal","checklist","messaging","schedule","email","motivation"
 for (const action of ["planning-list","everyday-list","spaces-list","files-grant","list"]) {
   assert.match(uninvitedAction(action).error, /invite-only/);
 }
-assert.equal(uninvitedAction("invite-request-list").requests.length, 22);
+assert.equal(uninvitedAction("invite-request-list").requests.length, 23);
 assert.deepEqual(uninvitedAction("invite-request-create", {app:"cal"}), {status:"pending"});
 assert.deepEqual(admin("invite-request", {email:uninvitedEmail,app:"cal",decision:"approve"}), {});
 assert.equal(uninvitedAction("theme-get").appAccess.cal,true);
@@ -1025,12 +1025,12 @@ assert.match(signIn(decliner,"cal",false).error,/invite-only/);
 // Links work for people whose email was never added.
 let liveStatus = 204, liveChecks = 0;
 context.UrlFetchApp = { fetch(url) {
-  assert.match(url, /^https:\/\/live\.charlesmaus\.com\/(document|spreadsheet|presentation)\/[a-f0-9-]{36}$/);
+  assert.match(url, /^https:\/\/(live\.charlesmaus\.com\/(document|spreadsheet|presentation)|play\.charlesmaus\.com\/room)\/[a-f0-9-]{36}$/);
   liveChecks++;
   return { getResponseCode: () => liveStatus };
 } };
 const live = crypto.randomUUID();
-for (const target of ["document", "spreadsheet", "presentation"]) {
+for (const target of ["document", "spreadsheet", "presentation", "games"]) {
   const visitor = "link-" + target + "@example.com";
   const token = signIn(visitor,"login",false).token;
   const open = value => call({app:"login",token,action:"share-link",value:{target,live,...value}});
@@ -1050,6 +1050,23 @@ for (const target of ["document", "spreadsheet", "presentation"]) {
   admin("invites", {email:visitor,[target + "Invited"]:false});
   assert.match(open().error, /invite-only/);
 }
+// Games can post an invitation to the person's own Group Spaces, and nothing else.
+const gamer = "games-user@example.com";
+admin("invites", {email:gamer,gamesInvited:true,spacesInvited:true});
+const gamerToken = signIn(gamer,"games",false).token;
+const games = (action, value) => call({app:"games",token:gamerToken,action,value});
+assert.equal(games("account").email, gamer);
+const gameSpace = crypto.randomUUID();
+assert.equal(call({app:"login",token:signIn(gamer,"login",false).token,action:"spaces-create",value:{id:gameSpace,title:"Game night"}}).title, "Game night");
+assert.deepEqual(games("spaces-list").spaces, [{id:gameSpace,title:"Game night"}]);
+const gameLink = "Come play with me: https://games.charlesmaus.com/?live=" + live;
+assert.equal(games("spaces-message",{id:gameSpace,messageId:crypto.randomUUID(),body:gameLink}).messages[0].body, gameLink);
+assert.match(games("spaces-remove-member",{id:gameSpace,email:"x@example.com"}).error, /Invalid Games/);
+assert.match(games("list").error, /Invalid Games/);
+admin("invites", {email:gamer,spacesInvited:false});
+assert.match(games("spaces-list").error, /invite-only/);
+admin("invites", {email:gamer,gamesInvited:false});
+assert.match(games("account").error, /invite-only/);
 const linkInvite = cal("calendar-invite-add",{eventId:hostEvent.id,email:"link-owner@example.com"},calHost).invites.find(invite=>invite.email==="link-owner@example.com");
 const openCalendarLink = (email, invite) => call({app:"cal",token:context.issueTicket_(email,"cal",state),action:"exchange",verifier,value:{invite}});
 assert.match(openCalendarLink("link-guest@example.com", crypto.randomUUID()).error, /invite-only/);
@@ -1157,8 +1174,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","home","money","planning","flashcards","document","spreadsheet","presentation","pdf","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","home","money","planning","flashcards","document","spreadsheet","presentation","pdf","diagrams","citations"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","home","money","planning","flashcards","games","document","spreadsheet","presentation","pdf","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","home","money","planning","flashcards","games","document","spreadsheet","presentation","pdf","diagrams","citations"].map(id=>[id,everyApp]))};
 assert.equal(admin("layout-save",{layout:fullDesign}).error,undefined);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
 // Phones have their own design, and each one can be as long as a single design used to be.
@@ -1441,6 +1458,7 @@ for (const folder of fs.readdirSync(".").filter(name => fs.existsSync(name + "/a
   }
 }
 assert.equal(fs.readFileSync("diagrams-pages/google-drive.js", "utf8"), fs.readFileSync("auth/google-drive.js", "utf8"), "Copy auth/google-drive.js to diagrams-pages");
+assert.equal(fs.readFileSync("pdf-pages/google-drive.js", "utf8"), fs.readFileSync("auth/google-drive.js", "utf8"), "Copy auth/google-drive.js to pdf-pages");
 // Focus: the timer is kept on the server, and finished time counts toward a class, a task or a name.
 const focusEmail = "focus-user@example.com";
 assert.match(signIn(focusEmail, "focus", false).error, /invite-only/);

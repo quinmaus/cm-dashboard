@@ -1,0 +1,427 @@
+// Group games. The server in play/ keeps the game; this shows it and sends moves.
+import { el, button, plural, drawWords, wordKeyboard, gridKeys } from "./ui.js";
+
+const server = "wss://play.charlesmaus.com/room/";
+export const GROUP = {
+  four: { title: "Four in a Row", people: "2 players", about: "Drop discs and line up four before they do." },
+  dots: { title: "Dots and Boxes", people: "2 to 4 players", about: "Draw lines, close boxes and take another turn." },
+  race: { title: "Word Race", people: "2 to 8 players", about: "Everyone hunts for the same word at once." },
+  draw: { title: "Draw and Guess", people: "2 to 8 players", about: "One person draws while the rest guess." }
+};
+const colors = ["#2f74c0", "#d9731a", "#a8438c", "#3f8a4a"];
+const listNames = names => names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names.at(-1);
+
+// Each view returns { update(room), stop() }.
+function four(root, send) {
+  const grid = el("div", { className: "four", role: "group", "aria-label": "Board, 7 columns by 6 rows" });
+  const cells = Array.from({ length: 42 }, (item, cell) => button("", () => send({ type: "move", column: cell % 7 })));
+  grid.append(...cells);
+  gridKeys(grid, 7);
+  // Shows where the disc will land.
+  const point = event => {
+    const cell = cells.indexOf(event.target.closest("button"));
+    cells.forEach((node, index) => node.classList.toggle("aim", cell >= 0 && index % 7 === cell % 7));
+  };
+  for (const type of ["pointerover", "pointerleave", "focusin"]) grid.addEventListener(type, point);
+  root.append(grid);
+  return { update({ game, you, phase, players }) {
+    grid.classList.toggle("can-move", phase === "play" && game.turn === you);
+    grid.style.setProperty("--mine", colors[you] || "transparent");
+    game.board.forEach((player, cell) => {
+      const node = cells[cell];
+      node.classList.toggle("disc", player >= 0);
+      node.classList.toggle("last", cell === game.last);
+      node.classList.toggle("winning", game.line.includes(cell));
+      node.classList.toggle("landing", player < 0 && (cell > 34 || game.board[cell + 7] >= 0));
+      node.style.setProperty("--disc", colors[player] || "transparent");
+      node.style.setProperty("--fall", Math.floor(cell / 7) + 1);
+      node.setAttribute("aria-label", "Column " + (cell % 7 + 1) + ", row " + (Math.floor(cell / 7) + 1) + ", " + (player < 0 ? "empty" : players[player].name));
+    });
+  } };
+}
+
+function dots(root, send) {
+  // Lines sit in an 11 by 11 grid, between the dots and the boxes.
+  const grid = el("div", { className: "dots", role: "group", "aria-label": "Board, 5 by 5 boxes" });
+  const lines = [], boxes = [];
+  for (let row = 0; row < 11; row++) for (let column = 0; column < 11; column++) {
+    if (row % 2 && column % 2) grid.append(boxes[(row - 1) / 2 * 5 + (column - 1) / 2] = el("span", { className: "box" }));
+    else if (!(row % 2) && !(column % 2)) grid.append(el("span", { className: "dot" }));
+    else {
+      const across = !(row % 2);
+      const line = across ? row / 2 * 5 + (column - 1) / 2 : 30 + (row - 1) / 2 * 6 + column / 2;
+      grid.append(lines[line] = button("", () => send({ type: "move", line }), { className: across ? "across" : "down" }));
+    }
+  }
+  root.append(grid);
+  return { update({ game, you, phase, players }) {
+    grid.classList.toggle("can-move", phase === "play" && game.turn === you);
+    grid.style.setProperty("--mine", colors[you] || "transparent");
+    game.lines.forEach((player, line) => {
+      const node = lines[line];
+      node.classList.toggle("drawn", player >= 0);
+      node.classList.toggle("last", line === game.last);
+      node.disabled = player >= 0;
+      node.style.setProperty("--line-color", colors[player] || "transparent");
+      node.setAttribute("aria-label", (line < 30 ? "Across, row " + (Math.floor(line / 5) + 1) + ", column " + (line % 5 + 1)
+        : "Down, row " + (Math.floor((line - 30) / 6) + 1) + ", column " + ((line - 30) % 6 + 1)) + (player < 0 ? ", open" : ", " + players[player].name));
+    });
+    game.boxes.forEach((player, box) => {
+      boxes[box].style.setProperty("--box", colors[player] || "transparent");
+      boxes[box].textContent = player < 0 ? "" : [...players[player].name][0].toUpperCase();
+    });
+  } };
+}
+
+function race(root, send, say) {
+  let typing = "", round = 0, sent = 0, latest;
+  const title = el("h3");
+  const mine = el("div");
+  const others = el("div", { className: "rivals" });
+  const keyboard = wordKeyboard(key => {
+    const board = latest?.game.boards[latest.you];
+    if (!board || board.done || latest.game.show || latest.phase !== "play") return;
+    if (key === "<") typing = typing.slice(0, -1);
+    else if (key !== ">") typing = (typing + key).slice(0, 5);
+    else if (typing.length < 5) return say("That needs five letters.");
+    // The word stays on the board until the server accepts it.
+    else return send({ type: "move", word: typing });
+    drawWords(mine, board.guesses, typing);
+  });
+  root.append(title, el("div", { className: "race" }, el("div", {}, mine, keyboard.keys), others));
+  return {
+    update(room) {
+      latest = room;
+      const { game, you, players, phase } = room;
+      const board = game.boards[you];
+      if (game.round !== round || (board && board.guesses.length !== sent)) typing = "";
+      round = game.round;
+      sent = board?.guesses.length || 0;
+      title.textContent = "Word " + round + " of " + game.rounds + (game.word ? " · It was " + game.word.toUpperCase() : "");
+      mine.hidden = keyboard.keys.hidden = !board;
+      if (board) {
+        drawWords(mine, board.guesses, typing);
+        keyboard.show(board.guesses, board.done || game.show || phase !== "play");
+      }
+      const rows = game.boards.map((item, index) => index).filter(index => index !== you && players[index]);
+      while (others.children.length > rows.length) others.lastChild.remove();
+      while (others.children.length < rows.length) others.append(el("div", {}, el("p"), el("div")));
+      rows.forEach((index, at) => {
+        const [name, grid] = others.children[at].children;
+        name.textContent = players[index].name + (game.boards[index].points ? " +" + game.boards[index].points : "");
+        drawWords(grid, game.boards[index].guesses, "", true);
+      });
+    },
+    stop: keyboard.stop
+  };
+}
+
+const PENS = { Black: "#1d1d1d", Red: "#d23b32", Orange: "#ee8a1d", Yellow: "#f4cf2b", Green: "#3f9a4b", Blue: "#2c72c7", Purple: "#8447ad", Pink: "#ef8fb6", Brown: "#7f5233", Eraser: "#ffffff" };
+const WIDTH = 1000, HEIGHT = 750;
+function draw(root, send) {
+  const banner = el("h3");
+  const choices = el("div", { className: "choices" });
+  const canvas = el("canvas", { width: WIDTH, height: HEIGHT, role: "img", "aria-label": "The drawing" });
+  const log = el("ul", { className: "guesses", "aria-live": "polite", "aria-label": "Guesses" });
+  const input = el("input", { maxLength: 60, placeholder: "Type your guess", autocomplete: "off", "aria-label": "Your guess", enterKeyHint: "send" });
+  const form = el("form", { className: "guess-form" }, input, el("button", { type: "submit", textContent: "Guess" }));
+  let color = PENS.Black, size = 8, drawing = false, stroke, fresh, pointer, timer;
+  const pens = el("div", { className: "pens", role: "group", "aria-label": "Pen" });
+  for (const [name, value] of Object.entries(PENS)) {
+    pens.append(button(name === "Eraser" ? "Eraser" : "", event => {
+      color = value;
+      for (const pen of pens.querySelectorAll("[data-pen]")) pen.setAttribute("aria-pressed", String(pen === event.currentTarget));
+    }, { "aria-label": name, "aria-pressed": String(name === "Black"), data: { pen: name }, style: "--pen:" + value }));
+  }
+  const sizes = el("select", { "aria-label": "Pen size", onchange: () => { size = Number(sizes.value); } },
+    new Option("Thin", "4"), new Option("Medium", "8", true, true), new Option("Thick", "20"), new Option("Very thick", "44"));
+  pens.append(sizes, button("Clear", () => { wipe(); send({ stroke: { clear: true } }); }));
+  root.append(banner, choices, el("div", { className: "draw" }, el("div", {}, canvas, pens), el("div", { className: "guess-pane" }, log, form)));
+  const paper = canvas.getContext("2d");
+  function wipe() {
+    paper.fillStyle = "#ffffff";
+    paper.fillRect(0, 0, WIDTH, HEIGHT);
+  }
+  function ink({ points, color, size }) {
+    paper.strokeStyle = color;
+    paper.lineWidth = size;
+    paper.lineCap = paper.lineJoin = "round";
+    paper.beginPath();
+    paper.moveTo(points[0], points[1]);
+    if (points.length === 2) paper.lineTo(points[0], points[1]);
+    for (let i = 2; i < points.length; i += 2) paper.lineTo(points[i], points[i + 1]);
+    paper.stroke();
+  }
+  wipe();
+  const at = event => {
+    const box = canvas.getBoundingClientRect();
+    const place = (value, start, length, full) => Math.max(-100, Math.min(1100, Math.round((value - start) / length * full)));
+    return [place(event.clientX, box.left, box.width, WIDTH), place(event.clientY, box.top, box.height, HEIGHT)];
+  };
+  const pen = () => ({ color, size });
+  function pass() {
+    if (fresh.length < 2) return;
+    send({ stroke: { ...pen(), points: fresh } });
+    // The next piece starts where this one ended.
+    fresh = [];
+  }
+  function finish() {
+    if (!stroke) return;
+    clearInterval(timer);
+    pass();
+    send({ stroke: { ...pen(), points: stroke, whole: true } });
+    stroke = null;
+  }
+  canvas.addEventListener("pointerdown", event => {
+    if (!drawing || event.button || stroke) return;
+    event.preventDefault();
+    canvas.setPointerCapture(event.pointerId);
+    pointer = event.pointerId;
+    stroke = at(event);
+    fresh = [...stroke];
+    ink({ ...pen(), points: stroke });
+    timer = setInterval(pass, 100);
+  });
+  canvas.addEventListener("pointermove", event => {
+    if (!stroke || event.pointerId !== pointer) return;
+    for (const part of event.getCoalescedEvents?.() || [event]) {
+      const point = at(part), last = stroke.slice(-2);
+      if (Math.hypot(point[0] - last[0], point[1] - last[1]) < 3) continue;
+      if (!fresh.length) fresh.push(...last);
+      fresh.push(...point);
+      stroke.push(...point);
+      ink({ ...pen(), points: [...last, ...point] });
+      // Long strokes are saved in parts.
+      if (stroke.length > 1600) {
+        send({ stroke: { ...pen(), points: stroke, whole: true } });
+        stroke = [...point];
+      }
+    }
+  });
+  for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type, event => { if (event.pointerId === pointer) finish(); });
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (input.value.trim()) send({ type: "move", text: input.value });
+    input.value = "";
+  };
+  return {
+    update({ game, you, players, phase }) {
+      const { drawer, step, word, solved } = game;
+      const running = phase === "play", mine = you === drawer;
+      drawing = running && mine && step === "draw";
+      if (!drawing && stroke) finish();
+      canvas.classList.toggle("drawing", drawing);
+      pens.hidden = !drawing;
+      form.hidden = !running || mine || you < 0 || solved.includes(you) || Boolean(players[you].out);
+      input.disabled = step !== "draw";
+      const name = players[drawer]?.name;
+      banner.textContent = step === "pick" ? mine ? "Your turn to draw. Choose a word:" : name + " is choosing a word…"
+        : step === "show" || !running ? "It was “" + word + "”"
+          : word ? (mine ? "Draw “" : "You got it: “") + word + "”" : game.hint.replace(/ /g, "\u2003").replace(/_/g, "_ ").trim();
+      banner.classList.toggle("hint", step === "draw" && !word);
+      if (step === "draw" && !word) banner.setAttribute("aria-label", "The word has " + game.hint.split(" ").map(part => part.replace("-", "").length).join(" and ") + " letters");
+      else banner.removeAttribute("aria-label");
+      choices.replaceChildren(...(running ? game.choices : []).map(choice => button(choice, () => send({ type: "move", choice }), { className: "primary" })));
+      log.replaceChildren(...game.log.map(({ player, text, solved }) => el("li", { className: solved ? "solved" : "" },
+        el("strong", { textContent: players[player]?.name || "" }), solved ? " got it! +" + solved : " " + text)));
+      log.scrollTop = log.scrollHeight;
+    },
+    stroke: ink,
+    clear: wipe,
+    stop: () => clearInterval(timer)
+  };
+}
+const views = { four, dots, race, draw };
+
+// Opens a room. create is the kind of game when this person is starting it.
+export function openRoom(root, { id, create, leave }) {
+  const session = window.cmSession;
+  const heading = el("h2");
+  const turn = el("p", { className: "turn", role: "status" });
+  const time = el("strong", { className: "time", role: "timer" });
+  const message = el("p", { className: "message", role: "status" });
+  const people = el("ul", { className: "players", "aria-label": "Players" });
+  const actions = el("div", { className: "game-actions" });
+  const board = el("div", { className: "board-area" });
+  const invite = invitePanel(id, () => GROUP[room?.kind]?.title || "a game");
+  root.append(el("div", { className: "room-head" }, heading, time), turn, people, actions, message, board, invite);
+  turn.textContent = "Connecting…";
+  let room, view, viewKind, socket, checkIn, retry, stopped = false, renewed = false, until = 0, messageTimer, started = false, strokes = [];
+
+  function say(text) {
+    clearTimeout(messageTimer);
+    message.textContent = text;
+    messageTimer = setTimeout(() => { message.textContent = ""; }, 4000);
+  }
+  function send(data) {
+    if (socket?.readyState === 1 && room) socket.send(JSON.stringify(data));
+    else say("Reconnecting. Try again in a moment.");
+  }
+
+  function show() {
+    const { kind, phase, players, you, host, winners, game } = room;
+    const { title } = GROUP[kind];
+    const me = players[you];
+    const playing = me && !me.out;
+    heading.textContent = title;
+    document.title = title + " | CM Apps";
+    const here = players.filter(player => !player.out);
+    const scored = kind !== "four";
+    root.classList.toggle("running", phase === "play");
+    people.replaceChildren(...players.map((player, index) => {
+      const row = el("li", { className: [player.out ? "out" : player.online ? "online" : "", phase === "play" && (game.turn === index && kind !== "draw" || game.drawer === index) ? "now" : ""].join(" ") },
+        el("span", { className: "seat", style: "--seat:" + (["four", "dots"].includes(kind) ? colors[index] || "var(--line)" : "var(--accent)") }),
+        el("span", { className: "name", textContent: player.name + (index === you ? " (you)" : "") }));
+      if (scored && phase !== "lobby") row.append(el("strong", { textContent: player.score, "aria-label": plural(player.score, "point") }));
+      const note = player.out ? "left" : !player.online ? "away" : player.host && phase === "lobby" ? "host" : "";
+      if (note) row.append(el("small", { textContent: note }));
+      if (host && index !== you && !player.out) row.append(button("Remove", () => {
+        if (confirm("Remove " + player.name + " from this game?")) send({ type: "remove", player: index });
+      }, { className: "remove", "aria-label": "Remove " + player.name }));
+      return row;
+    }));
+
+    const minimum = here.length < 2;
+    actions.replaceChildren();
+    if (phase !== "play" && playing && host) {
+      actions.append(button(phase === "lobby" ? "Start game" : "Play again", () => send({ type: "start" }), { className: "primary", disabled: minimum }));
+    }
+    if (phase !== "play" && !playing) actions.append(button("Join game", () => send({ type: "join" }), { className: "primary" }));
+    if (playing) {
+      actions.append(button("Leave game", () => {
+        if (phase === "play" && !confirm("Leave this game? You can’t come back until it ends.")) return;
+        send({ type: "leave" });
+        if (phase !== "done") leave();
+      }));
+    }
+
+    if (phase === "lobby") {
+      turn.textContent = minimum ? "Waiting for someone to join. Send them the link below."
+        : host ? "Ready when you are. " + plural(here.length, "player") + " here." : "Waiting for the host to start.";
+    } else if (phase === "done") {
+      const names = winners.map(index => index === you ? "You" : players[index].name);
+      turn.textContent = !names.length ? "It’s a draw." : names.length > 1 ? listNames(names) + " tied!" : names[0] === "You" ? "You won!" : names[0] + " won!";
+      if (!host && playing) turn.textContent += " Waiting for the host to play again.";
+    } else if (!me) turn.textContent = "You’re watching. You can join the next game.";
+    else if (me.out) turn.textContent = "You left this game. You can join the next one.";
+    else if (["four", "dots"].includes(kind)) turn.textContent = game.turn === you ? "Your turn" : players[game.turn].name + "’s turn";
+    else if (kind === "draw") turn.textContent = "Drawing " + game.turn + " of " + game.turns;
+    else turn.textContent = game.show ? "Next word soon…" : game.boards[you]?.done ? "Waiting for the others…" : "Find the word";
+    turn.classList.toggle("yours", phase === "play" && ["four", "dots"].includes(kind) && game.turn === you);
+
+    if (!game) {
+      view?.stop?.();
+      view = null;
+      board.replaceChildren();
+    } else {
+      if (!view || viewKind !== kind) {
+        board.replaceChildren();
+        view = views[kind](board, send, say);
+        viewKind = kind;
+        for (const stroke of strokes) view.stroke?.(stroke);
+        strokes = [];
+      }
+      view.update(room);
+    }
+    // The link is what a waiting room is for. Later it folds away.
+    if (phase === "lobby") invite.open = true;
+    else if (!started) invite.open = false;
+    started = phase !== "lobby";
+  }
+
+  function tick() {
+    const left = until ? Math.max(0, Math.ceil((until - Date.now()) / 1000)) : 0;
+    time.hidden = !until;
+    const text = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+    if (time.textContent !== text) time.textContent = text;
+    time.classList.toggle("soon", left <= 10);
+  }
+  const ticker = setInterval(tick, 250);
+
+  function connect() {
+    socket = new WebSocket(server + id);
+    const checkin = () => socket.send(JSON.stringify({ token: sessionStorage.getItem("cm-apps.session"), create }));
+    const current = socket;
+    socket.onopen = () => {
+      checkin();
+      checkIn = setInterval(() => { if (current.readyState === 1) checkin(); }, 240000);
+    };
+    socket.onmessage = event => {
+      const data = JSON.parse(event.data);
+      if (data.room) {
+        room = data.room;
+        renewed = false;
+        until = room.left ? Date.now() + room.left : 0;
+        create = undefined;
+        show();
+        tick();
+      }
+      if (data.clear) { strokes = []; view?.clear?.(); }
+      if (data.stroke) view?.stroke ? view.stroke(data.stroke) : strokes.push(data.stroke);
+      if (data.error) say(data.error);
+    };
+    socket.onclose = async event => {
+      clearInterval(checkIn);
+      if (stopped) return;
+      if (event.code === 4003 && event.reason === "Sign in again." && !renewed) {
+        // Asking for the account also renews a session that has run out.
+        renewed = true;
+        if (await session.request("account").catch(() => null)) return connect();
+      }
+      if (event.code === 4003 || event.code === 4004) {
+        until = 0;
+        view?.stop?.();
+        view = null;
+        root.replaceChildren(el("h2", { textContent: "Game closed" }), el("p", { textContent: event.reason, role: "status" }),
+          button("Back to all games", leave, { className: "primary" }));
+        return;
+      }
+      if (room) turn.textContent = "Reconnecting…";
+      // A saved drawing is sent again in full.
+      view?.clear?.();
+      retry = setTimeout(connect, 2500);
+    };
+  }
+  connect();
+  return () => {
+    stopped = true;
+    clearInterval(ticker);
+    clearInterval(checkIn);
+    clearTimeout(retry);
+    clearTimeout(messageTimer);
+    view?.stop?.();
+    socket.close();
+  };
+}
+
+function invitePanel(id, title) {
+  const link = el("input", { readOnly: true, value: location.origin + "/?live=" + id, "aria-label": "Link to this game", onfocus: () => link.select() });
+  const copy = button("Copy link", async () => {
+    try {
+      await navigator.clipboard.writeText(link.value);
+      copy.textContent = "Copied";
+      setTimeout(() => { copy.textContent = "Copy link"; }, 2000);
+    } catch { link.select(); }
+  }, { className: "primary" });
+  const panel = el("details", { className: "invite card" }, el("summary", { textContent: "Invite people" }),
+    el("p", { textContent: "Anyone who opens this link and signs in can play, even if they don’t have Games yet." }),
+    el("div", { className: "invite-row" }, link, copy));
+  if (navigator.share) panel.lastChild.append(button("Share…", () => navigator.share({ title: "Play " + title(), url: link.value }).catch(() => {})));
+  window.cmSession.request("spaces-list").then(({ spaces }) => {
+    if (!spaces.length) return;
+    const choice = el("select", { "aria-label": "Group Space" }, new Option("Choose a Group Space", ""), ...spaces.map(space => new Option(space.title, space.id)));
+    const feedback = el("p", { role: "status" });
+    const post = button("Post to space", async () => {
+      if (!choice.value) return void (feedback.textContent = "Choose a Group Space first.");
+      post.disabled = true;
+      try {
+        await window.cmSession.request("spaces-message", { id: choice.value, messageId: crypto.randomUUID(),
+          body: "Come play " + title() + " with me: " + link.value });
+        feedback.textContent = "Posted to " + choice.selectedOptions[0].text + ".";
+      } catch (error) { feedback.textContent = error.message; }
+      post.disabled = false;
+    });
+    panel.append(el("div", { className: "invite-row" }, choice, post), feedback);
+  }).catch(() => { /* This person doesn't use Group Spaces. */ });
+  return panel;
+}
