@@ -3,6 +3,8 @@
 const SCHOOL_KINDS = ["homework", "reading", "quiz", "test", "project", "other"];
 const SCHOOL_COLORS = ["green", "blue", "purple", "pink", "red", "orange", "gold", "gray"];
 const SCHOOL_PERSON_LIMIT = 30000;
+// Sign-in writes to the same store, so School stops growing well before the store is full.
+const SCHOOL_STORE_LIMIT = 400000;
 
 function schoolPrefix_(email) {
   return "school." + emailDigest_(email.toLowerCase()) + ".";
@@ -122,9 +124,10 @@ function schoolRequest_(claims, action, value) {
       const own = Object.entries({ ...records, ...updates }).filter(([key]) => key.startsWith(prefix));
       const size = entries => entries.reduce((sum, [key, json]) => sum + key.length + schoolBytes_(json), 0);
       // Someone over the limit can still make things smaller.
-      if (size(own) > SCHOOL_PERSON_LIMIT &&
-          size(own) > size(Object.entries(records).filter(([key]) => key.startsWith(prefix)))) {
-        throw new Error("School is full. Delete a class you no longer need to make room.");
+      if (size(own) > size(Object.entries(records).filter(([key]) => key.startsWith(prefix)))) {
+        if (size(own) > SCHOOL_PERSON_LIMIT) throw new Error("School is full. Delete a class you no longer need to make room.");
+        const total = Object.entries({ ...records, ...updates }).reduce((sum, [key, json]) => sum + key.length + json.length, 0);
+        if (total > SCHOOL_STORE_LIMIT) throw new Error("CM Apps is almost out of storage, so School can’t save anything new right now.");
       }
       store.setProperties({ ...updates, ...extra });
       return { classes: items };
@@ -184,11 +187,11 @@ function schoolRequest_(claims, action, value) {
       const checklist = readChecklistRecord_(store, key);
       const moving = checklist.tasks.filter(task => value.tasks.includes(task.id));
       if (!moving.length) throw new Error("Those tasks are no longer in Checklist.");
-      const taken = new Set(item.work.map(work => work.id));
       for (const task of moving) {
-        let id;
-        do id = Utilities.getUuid().replace(/-/g, "").slice(0, 10); while (taken.has(id));
-        taken.add(id);
+        // The ID comes from the task, so moving it again after an interruption can't add it twice.
+        const id = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, task.id)
+          .slice(0, 5).map(byte => (byte & 255).toString(16).padStart(2, "0")).join("");
+        item.work = item.work.filter(work => work.id !== id);
         item.work.push(schoolWorkItem_({ id, kind: value.kind, title: task.title, due: task.due, done: task.done }));
       }
       checklist.tasks = checklist.tasks.filter(task => !moving.includes(task));
