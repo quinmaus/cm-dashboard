@@ -1,5 +1,5 @@
 const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "forms", "files", "email", "motivation", "sites",
-  "planning", "flashcards", "projects", "money", "spaces", "home", "inventory", "focus", "games", "document", "spreadsheet", "presentation", "pdf", "diagrams", "citations", "search"];
+  "planning", "school", "flashcards", "projects", "money", "spaces", "home", "recipes", "inventory", "focus", "countdowns", "games", "document", "spreadsheet", "presentation", "pdf", "video", "diagrams", "citations", "search"];
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
 const PLATFORM_AUDIT_PREFIX = "platform.audit.";
@@ -685,14 +685,16 @@ function platformDeletePrivateData_(store, email) {
   // Boards shared with a Group Space stay with the space.
   const records = store.getProperties();
   const boards = projectBoards_(records).filter(board => board.owner === normalized && !board.space);
-  cloudStore_().update({ removePrefix: [flashcardsPrefix_(normalized), ...boards.map(board => projectCardPrefix_(board.id))] });
+  cloudStore_().update({ removePrefix: [flashcardsPrefix_(normalized), schoolPrefix_(normalized), recipePrefix_(normalized), shoppingKey_(normalized),
+    ...boards.map(board => projectCardPrefix_(board.id))] });
+  schoolForget_(normalized);
   const addresses = [...new Set([email, normalized])];
   const exact = addresses.flatMap(address => [checklistKey_(address), checklistActivityKey_(address), inboxKey_(address),
     "messaging.session." + emailDigest_(address), "preferences." + emailDigest_(address), "preferences." + emailDigest_(address) + ".phone"]);
   const prefixes = addresses.flatMap(address => [calendarPrefix_(address), "messaging.poll." + emailDigest_(address) + "."]);
   exact.push(...["theme.", "money-preferences."].flatMap(name =>
     [name + emailDigest_(normalized), name + emailDigest_(normalized) + ".phone"]), "motivation." + emailDigest_(normalized),
-    announcementsSeenKey_(normalized), focusKey_(normalized));
+    announcementsSeenKey_(normalized), focusKey_(normalized), countdownsKey_(normalized));
   prefixes.push("motivation." + emailDigest_(normalized) + ".tasks.");
   exact.push(...Object.keys(PLATFORM_INVITABLE).map(app => platformRequestKey_(email, app)));
   prefixes.push(inventoryPrefix_(email));

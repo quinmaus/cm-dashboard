@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en" data-app="video">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="referrer" content="no-referrer">
+  <title>Video | CM Apps</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css?v=recipes">
+  <link rel="stylesheet" href="video.css?v=video">
+  <script type="importmap">{ "imports": { "mediabunny": "./vendor/mediabunny.min.mjs" } }</script>
+  <script src="config.js" defer></script>
+  <script src="session.js?v=devices" defer></script>
+  <script src="appearance.js?v=projects" defer></script>
+  <script type="module" src="video.js?v=video"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Today</a>
+        <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
+  <main class="video">
+    <header class="home-heading">
+      <h1>Video</h1>
+      <button type="button" id="sign-out" hidden>Sign out</button>
+    </header>
+    <button type="button" id="sign-in" hidden>Sign in with Google</button>
+    <p id="status" role="status"></p>
+    <div id="home" hidden>
+      <section class="card" id="start-video" aria-labelledby="start-heading">
+        <h2 id="start-heading">What do you want to do?</h2>
+        <div class="starts" id="starts"></div>
+        <p id="phone-note" hidden>To record a phone’s screen, use the phone’s own screen recorder, then open the video here.</p>
+        <p class="drop-hint">You can also drop videos on this page.</p>
+        <p id="home-status" role="status"></p>
+        <p class="private">Your videos are opened and changed in this browser. CM Apps never stores them, and your original file stays as it is.</p>
+      </section>
+      <section class="card" id="saved-videos" aria-labelledby="saved-heading" hidden>
+        <h2 id="saved-heading">Your videos</h2>
+        <ul id="files" class="files"></ul>
+      </section>
+    </div>
+    <section id="editor" aria-label="Video editor" hidden>
+      <div class="editor-top">
+        <button type="button" id="back" title="Close" aria-label="Close this video">←</button>
+        <input id="title" maxlength="120" aria-label="File name" autocomplete="off" spellcheck="false">
+        <button type="button" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+        <button type="button" id="redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
+        <details id="save">
+          <summary class="button-like">Save</summary>
+          <div class="save-menu">
+            <label>Size <select id="size"></select></label>
+            <button type="button" class="primary" id="download">Download video</button>
+            <button type="button" id="save-drive">Save to Google Drive</button>
+            <button type="button" id="save-captions">Download captions only (.srt)</button>
+            <p id="save-note"></p>
+          </div>
+        </details>
+      </div>
+      <p id="editor-status" role="status" hidden></p>
+      <div id="notices"></div>
+      <div class="workspace">
+        <div class="stage" id="stage">
+          <div class="screen" id="screen">
+            <video id="video-a" playsinline preload="auto"></video>
+            <video id="video-b" playsinline preload="auto" hidden></video>
+            <canvas id="words" aria-hidden="true"></canvas>
+          </div>
+        </div>
+        <section class="captions" aria-labelledby="captions-heading">
+          <header>
+            <h2 id="captions-heading">Captions</h2>
+            <button type="button" id="add-caption">+ Caption</button>
+          </header>
+          <p id="no-captions">Move to the moment you want, then add a caption.</p>
+          <ol id="captions"></ol>
+        </section>
+      </div>
+      <div class="tools" id="tools" role="toolbar" aria-label="Playing and trimming">
+        <button type="button" id="play" class="primary" title="Play or pause (Space)" aria-label="Play"></button>
+        <output id="clock" aria-live="off"></output>
+        <span class="gap"></span>
+      </div>
+      <div class="timeline" id="timeline">
+        <div class="strip" id="strip">
+          <canvas id="film" aria-hidden="true"></canvas>
+          <div id="ruler" role="slider" tabindex="0" aria-label="Moment in the video" aria-valuemin="0"></div>
+          <div id="clips"></div>
+          <div id="bars"></div>
+          <div id="needle" aria-hidden="true"></div>
+        </div>
+      </div>
+      <p id="announce" class="spoken" aria-live="polite"></p>
+    </section>
+    <input type="file" id="chooser" accept="video/*,.mkv,.mov,.m4v,.mp4,.webm" multiple hidden>
+  </main>
+
+  <dialog id="record-dialog" aria-labelledby="record-heading">
+    <form method="dialog">
+      <h2 id="record-heading">Record your screen</h2>
+      <p>Your browser asks which screen, window or tab to record.</p>
+      <label class="choice"><input type="checkbox" id="record-microphone" checked> <span><strong>Microphone</strong><small>Your voice while you record</small></span></label>
+      <label class="choice"><input type="checkbox" id="record-computer"> <span><strong>Computer sound</strong><small id="record-sound-note">Also turn on sharing sound in the window your browser opens. It works best in Chrome and Edge, and for tabs.</small></span></label>
+      <div class="dialog-actions">
+        <button type="button" data-close>Cancel</button>
+        <button type="submit" class="primary" value="start">Start recording</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="recording-dialog" aria-labelledby="recording-heading">
+    <h2 id="recording-heading"><span class="red" aria-hidden="true"></span> <span id="recording-state">Recording</span></h2>
+    <p class="recording-clock" id="recording-clock">0:00</p>
+    <p id="recording-note">Go to what you want to show. Come back here when you’re done, and keep this tab open.</p>
+    <div class="dialog-actions">
+      <button type="button" id="recording-pause">Pause</button>
+      <button type="button" class="primary" id="recording-stop">Stop and edit</button>
+    </div>
+  </dialog>
+
+  <dialog id="making-dialog" aria-labelledby="making-heading">
+    <h2 id="making-heading">Making your video</h2>
+    <progress id="making-bar" max="1" value="0" aria-labelledby="making-heading"></progress>
+    <p id="making-note" role="status"></p>
+    <div class="dialog-actions"><button type="button" id="making-cancel">Cancel</button></div>
+  </dialog>
+</body>
+</html>

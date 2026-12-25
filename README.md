@@ -35,16 +35,20 @@ its existing subdomain under `charlesmaus.com`.
 | notes | quinmaus/cm-dashboard | notes-pages/ |
 | flashcards | quinmaus/cm-dashboard | flashcards-pages/ |
 | errands | quinmaus/cm-dashboard | errands-pages/ |
+| recipes | quinmaus/cm-dashboard | recipes-pages/ |
 | focus | quinmaus/cm-dashboard | focus-pages/ |
 | projects | quinmaus/cm-dashboard | projects-pages/ |
+| countdowns | quinmaus/cm-dashboard | countdowns-pages/ |
 | citations | quinmaus/cm-dashboard | citations-pages/ |
 | games | quinmaus/cm-dashboard | games-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
 | forms | quinmaus/cm-dashboard | forms-pages/ |
+| school | quinmaus/cm-dashboard | school-pages/ |
 | sites | quinmaus/cm-dashboard | sites-pages/ |
 | diagrams | quinmaus/cm-dashboard | diagrams-pages/ |
 | pdf | quinmaus/cm-dashboard | pdf-pages/ |
+| video | quinmaus/cm-dashboard | video-pages/ |
 
 Login, Calendar, Checklist and Messaging use GitHub Pages.
 Document, Spreadsheet and Presentation each have a Git-connected Cloudflare Pages
@@ -55,12 +59,12 @@ Only changes to the routing code or domain configuration require running
 pnpm dlx wrangler@4.173.1 deploy --config deployment/wrangler-APP.jsonc
 with APP replaced by the editor name.
 
-For Email, Inventory, Focus, Money, Notes, Flashcards, Projects, Home & Errands, Motivation, Schedule, Forms, Sites, Diagrams and Citations, Cloudflare Pages
+For Email, Inventory, Focus, Money, Notes, Flashcards, Home & Errands, Motivation, Schedule, Forms, Sites, Diagrams, Citations and School, Cloudflare Pages
 project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
 `dist` using the following build command.
 
 ```sh
-mkdir -p dist && cp -R email-pages inventory-pages focus-pages money-pages notes-pages flashcards-pages projects-pages errands-pages motivation-pages schedule-pages forms-pages sites-pages diagrams-pages citations-pages dist/
+mkdir -p dist && cp -R email-pages inventory-pages focus-pages money-pages notes-pages flashcards-pages errands-pages motivation-pages schedule-pages forms-pages sites-pages diagrams-pages citations-pages school-pages dist/
 ```
 
 Each existing Cloudflare domain serves its folder through the Pages worker in
@@ -79,6 +83,10 @@ and Apps Script backend have separate release processes.
 Games has its own Git-connected project, `cm-games`. It has no build command and publishes
 `games-pages` as it is, at games.charlesmaus.com. Push changes to `main` to release them.
 PDF tools works the same way: `cm-pdf` publishes `pdf-pages` at pdf.charlesmaus.com.
+Projects does too: `cm-projects` publishes `projects-pages` at projects.charlesmaus.com.
+So does Countdowns: `cm-countdowns` publishes `countdowns-pages` at countdowns.charlesmaus.com.
+Video does too: `cm-video` publishes `video-pages` at video.charlesmaus.com.
+And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.charlesmaus.com.
 
 ## Games
 
@@ -127,7 +135,8 @@ with its router, the domain, and `forms-pages` in the build command above. Test 
 The owner, Level 4, or anyone with the Layout manager level or a mix that includes it, designs the apps in Administration: menu, look and page sections. Publishing
 stores the design in the Apps Script property `platform.layout` (`apps-script/Layout.js`),
 with the phone design in `platform.layout.phone` (phones use the computer design until one is
-published), and every app applies it through `cmLayout` in `docs/appearance.js`. Copy
+published). A design too long for one property is stored with short setting names, which `layoutRead_`
+turns back. Every app applies the design through `cmLayout` in `docs/appearance.js`. Copy
 `docs/appearance.js` and `docs/appearance.css` unchanged to every `*-pages` folder and to
 the Calendar, Checklist and Messaging repositories. A new movable section needs an entry in
 `pages` in `docs/appearance.js`; a new app needs entries there and in `Layout.js`.
@@ -237,6 +246,23 @@ fflate 0.8.4 and two handwriting fonts, with their licenses.
 
 Run `node verify-pdf.mjs`. Release the sign-in service (`auth/`), then the session API, then the frontends.
 
+## Video
+
+`video-pages/` trims, joins and captions videos and records the screen, all in the browser. Nothing is
+stored in Apps Script. `timeline.js` works out where clips and captions fall and draws the captions,
+`player.js` plays the clips as one video, `engine.js` opens videos and writes the finished one with
+Mediabunny, `recorder.js` records the screen, and `library.js` reads and saves videos in the person's
+Google Drive and keeps unfinished ones in the browser for seven days. A caption belongs to a moment of
+a clip, so it moves with that moment. Videos too long for memory are written to the browser's own disk
+space and removed a day later. Browsers that can't make MP4 make WebM. `google-drive.js` is a copy of
+`auth/google-drive.js`.
+
+`video-pages/vendor/` holds unchanged copies of mediabunny and @mediabunny/aac-encoder 1.66.8 (MPL 2.0),
+with their licenses. The second one includes FFmpeg's AAC encoder (LGPL 2.1), for browsers without their own.
+
+Run `node verify-video.mjs`, which needs ffmpeg. Add part of a test's name to run only that one. Release
+the sign-in service (`auth/`), then the session API, then the frontends.
+
 ## Diagrams
 
 `diagrams-pages/` draws flowcharts and mind maps. Each diagram is one SVG picture in the person's own
@@ -251,6 +277,17 @@ later doesn't change pictures already inserted.
 Run `node verify-diagrams.mjs`, and again with `--insert` after building Document and Presentation.
 Release the sign-in service (`auth/`), then the session API, then the frontends.
 
+## Countdowns
+
+`apps-script/Countdowns.js` keeps each account's countdowns in one Script Property of up to 7 KB. It stores
+dates only for what people add. Holidays are stored by id, and due dates by the id of their Checklist task or
+School assignment, so a changed due date moves its countdown. `countdown-dates.js` works out the days left and
+the holiday dates, and is the same file in `docs/` (for the card on Today) and `countdowns-pages/`. To add a
+holiday, add it there and to `COUNTDOWN_HOLIDAYS`.
+
+Run `node verify-sessions.cjs`, and `node auth/countdowns-test.mjs` after installing `document-pages`. Release the
+sign-in service (`auth/`), then the session API, then the frontends.
+
 ## Phones
 
 On phones, `docs/appearance.js` and `docs/appearance.css` turn the menu into a bar with Quick
@@ -258,6 +295,29 @@ Add and a Menu button. The app links, Appearance and Sign out open below it. The
 set tap sizes for every app, and each app's own stylesheet ends with its phone layout. Keep
 the phone size in those stylesheets the same as `phone` in `docs/appearance.js`. Document
 has its own phone menu in `document-pages/phone.jsx`, which borrows the same links.
+
+## Recipes & Meals
+
+`recipes-pages/` is recipes.charlesmaus.com. `apps-script/Recipes.js` keeps each person's recipes
+and their shopping list. Planned meals are the `meal` records in `apps-script/Everyday.js`,
+so Home & Errands shows the same meals and shopping list. A planned meal keeps its own copy of the
+ingredients, so changing or deleting a recipe doesn't change meals already planned.
+
+Recipes (up to 300 each person) and shopping lists are in the shared storage service, and planned
+meals are in Script Properties, so the meal plan still opens while the service is unavailable.
+
+Release: the storage service, the session API, then the sign-in service (`auth/`), then the frontends.
+
+## School
+
+`school-pages/` holds classes, dated work, reading schedules and grades, all private to each person.
+`apps-script/School.js` keeps each class and its work in one record in the shared storage service, up to
+60 KB a class and 300 KB a person. Today, Calendar, Search and Focus read a copy cached for five minutes,
+which saving in School clears. Move from Checklist takes a task out of Checklist once School has saved it,
+so nothing is kept twice. `school-logic.js` reads pasted schedules and works out grades.
+
+Release: the storage service and the sign-in service (`auth/`), then the session API, then the frontends, including the Calendar
+repository.
 
 ## Citations
 
