@@ -1,4 +1,4 @@
-import {createElement,Undo2,Redo2,Type,ImagePlus,Square,Circle,Copy,Trash2,Plus,Play,ArrowUp,ArrowDown,BringToFront,SendToBack,AlignLeft,AlignCenter,AlignRight,Bold,Italic,ChevronLeft,ChevronRight,X,Palette,Download,FolderOpen,Cloud,Save,StickyNote,Maximize,EyeOff,Workflow,Images} from 'lucide';
+import {createElement,Undo2,Redo2,Type,ImagePlus,Square,Circle,Copy,Trash2,Plus,Play,ArrowUp,ArrowDown,BringToFront,SendToBack,AlignLeft,AlignCenter,AlignRight,Bold,Italic,ChevronLeft,ChevronRight,X,Palette,Download,FolderOpen,Cloud,Save,StickyNote,Maximize,EyeOff,Workflow,Images,Smartphone} from 'lucide';
 import {get,set,del,keys} from 'idb-keyval';
 import {shareButton,roomId,connect} from '../live/client.js';
 import {model,updateText,Y} from './model.js';
@@ -10,11 +10,14 @@ import {chooseDiagram} from '../diagrams-pages/insert.js';
 import {choosePhoto} from '../photo-pages/photo-insert.js';
 import '../photo-pages/photo-insert.css';
 import * as connection from '../auth/google-drive.js';
+import {host} from './remote-show.js';
+import {onPhone} from './remote-link.js';
+import code from './remote-qr.svg';
 import './style.css';
 
 const root=document.getElementById('root'), $=id=>document.getElementById(id);
 const make=(tag,txt)=>{const n=document.createElement(tag);if(txt!=null)n.textContent=txt;return n};
-let stop,doc,m,page,selected,editing,drag,prefix,key,linked,theme=0,dirty=false,timer,frame,locked=false,rev=0,showIndex=0,thumbs=new Map();
+let stop,doc,m,page,selected,editing,drag,prefix,key,linked,theme=0,dirty=false,timer,frame,locked=false,rev=0,showIndex=0,remote,account,thumbs=new Map();
 const name=()=>((roomId?doc.getMap('meta').get('title'):$('name').value)||'').trim()||'Untitled presentation';
 const current=()=>m.pages.get(page);
 const objects=()=>m.items(page);
@@ -202,14 +205,32 @@ function present(i,step=1){
   if(i<0){i=slides.findIndex(s=>!s.hidden);if(i<0){d.close();return}}
   if(i>=slides.length){d.close();return}
   showIndex=Math.max(0,i);
-  if(!d.open){d.showModal();document.documentElement.requestFullscreen?.().catch(()=>{})}
+  d.classList.remove('black');
+  if(!d.open){
+    d.showModal();document.documentElement.requestFullscreen?.().catch(()=>{});
+    remote=host(account,{slides:m.slides,index:()=>showIndex,go:present,end:()=>d.close(),
+      black:()=>d.classList.contains('black'),blank:on=>d.classList.toggle('black',on),
+      phones(count){
+        const b=$('phone');if(!b)return;
+        b.classList.toggle('active',count>0);b.title=count?'Phone remote connected':'Phone remote';
+        if(count&&$('dialog').querySelector('.remote-code'))$('dialog').close();
+      }});
+  }
   $('position').textContent=(showIndex+1)+' / '+slides.length;
   paint($('screen'),slides[showIndex],null,1920);
+  remote.update();
+}
+async function remotePanel(){
+  if(onPhone()){if(dirty)await save();location.assign('/?remote=1');return}
+  const d=panel('Phone remote'),img=make('img');
+  d.append(make('p','Scan this with your phone’s camera, or open Presentation on your phone and tap Remote. Sign in there as '+account+'.'));
+  img.src=code;img.alt='QR code that opens the remote on your phone';img.className='remote-code';d.append(img);
+  d.append(make('p',$('show').open?'Your phone joins this slideshow by itself.':'Then press Present here. Your phone shows your notes, a timer and the next slide.'));
 }
 function keysDown(e){
   if(locked||!m)return;
   const k=e.key,ctrl=e.ctrlKey||e.metaKey;
-  if($('show').open){
+  if($('show').open&&!$('dialog').open){
     if(['ArrowRight',' ','PageDown','Enter'].includes(k))present(showIndex+1);
     else if(['ArrowLeft','PageUp','Backspace'].includes(k))present(showIndex-1,-1);
     else if(k==='Escape')$('show').close();
@@ -372,7 +393,7 @@ function ui(host){
       return data;
     });
   }else top.append(make('strong','Presentation'));
-  btn(top,'Export',Download,exportsMenu);btn(top,'Present',Play,()=>present(0)).className='prime';
+  btn(top,'Export',Download,exportsMenu);btn(top,'Remote',Smartphone,remotePanel).title='Run the slideshow from your phone';btn(top,'Present',Play,()=>present(0)).className='prime';
   btn(bar,'Undo',Undo2,()=>m.history.undo(),true).id='undo';btn(bar,'Redo',Redo2,()=>m.history.redo(),true).id='redo';
   bar.append(make('i'));
   btn(bar,'Text',Type,()=>{add(text('Your text',180,190,580,120,36,current().get('bg')===themes[theme][1]?themes[theme][2]:themes[theme][1]));begin()});
@@ -404,15 +425,16 @@ function ui(host){
   btn(below,'Present from here',Maximize,()=>present(index()),true);
   btn($('controls'),'Previous',ChevronLeft,()=>present(showIndex-1,-1),true);
   btn($('controls'),'Next',ChevronRight,()=>present(showIndex+1),true);
+  btn($('controls'),'Phone remote',Smartphone,remotePanel,true).id='phone';
   btn($('controls'),'Exit slideshow',X,()=>$('show').close(),true);
   $('screen').onclick=()=>present(showIndex+1);
-  $('show').onclose=()=>{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
+  $('show').onclose=()=>{remote?.stop();remote=null;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
   $('source').onchange=run(async e=>{const file=e.target.files[0];e.target.value='';if(file)await importFile(file.name.replace(/\.(pptx|pptm|ppsx|ppsm|potx|potm)$/i,''),await file.arrayBuffer())});
   $('image').onchange=run(async e=>{const file=e.target.files[0];e.target.value='';await imageFile(file)});
   pointers();addEventListener('keydown',keysDown,true);
 }
 export async function mount(email){
-  prefix='cm-presentation:'+email+':';
+  account=email;prefix='cm-presentation:'+email+':';
   // Fonts kept from imported decks; redraw once they are ready.
   restore().then(n=>{if(n&&!locked){thumbs=new Map();render()}}).catch(()=>{});
   if(roomId){
@@ -433,7 +455,7 @@ export async function mount(email){
   }
 }
 export function lock(){
-  locked=true;clearTimeout(timer);removeEventListener('keydown',keysDown,true);drive.lock();
+  locked=true;clearTimeout(timer);remote?.stop();removeEventListener('keydown',keysDown,true);drive.lock();
   if(stop)stop();else doc?.destroy();
   root.replaceChildren();
 }

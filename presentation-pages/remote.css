@@ -1,0 +1,62 @@
+/* The remote fills the phone, so it leaves out the menu bar and account row. */
+html[data-remote] :is(.site-header,#account-controls){display:none!important}
+.remote,.remote *{box-sizing:border-box}
+.remote{display:flex;flex-direction:column;gap:10px;height:100%;max-width:640px;margin:0 auto;padding:10px 14px max(14px,env(safe-area-inset-bottom));color:var(--ink);background:var(--page);font:16px/1.45 system-ui,sans-serif;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.remote [hidden]{display:none!important}
+.remote button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;min-width:44px;padding:6px 12px;font:inherit;font-weight:600;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:11px;cursor:pointer}
+.remote button:disabled{opacity:.4;cursor:default}
+.remote button.active{background:var(--ink);color:var(--page)}
+.remote svg{width:19px;height:19px;flex:none}
+.remote header{display:flex;align-items:center;gap:10px}
+.remote header>:is(strong,h2){margin:0 auto 0 0}
+.remote .time{font-variant-numeric:tabular-nums}
+.remote .time.soon{background:#f4d58a;border-color:#c99a2e;color:#3b2b00}
+.remote .time.over{background:#a92b20;border-color:#a92b20;color:#fff}
+.remote .wait{margin:auto;padding:0 12px 12vh;text-align:center;overflow-wrap:anywhere}
+.remote h1{margin:0 0 8px;font:600 30px/1.15 Georgia,serif;letter-spacing:-.02em}
+.remote h2{font:600 22px Georgia,serif}
+.remote p{margin:0;color:var(--muted)}
+.remote main{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+.remote main img{display:block;aspect-ratio:16/9;background:var(--soft);border:1px solid var(--line);border-radius:8px}
+.remote .now{width:100%;max-height:38dvh;object-fit:contain}
+.remote .now.dark{opacity:.3}
+.remote .side{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted)}
+.remote .side img{width:112px}
+.remote .notes{flex:1;min-height:0;overflow:auto;padding:12px 14px;font-size:18px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface);border:1px solid var(--line);border-radius:11px}
+.remote .notes.empty{color:var(--muted)}
+.remote .tools{display:flex;gap:8px}
+.remote .tools button{flex:1 1 auto;font-size:14px;padding:6px 8px;white-space:nowrap}
+.remote .sure{background:#a92b20!important;border-color:#a92b20!important;color:#fff!important}
+.remote .steps{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+.remote .steps button{min-height:84px;font-size:20px}
+.remote .steps button:last-child{flex-direction:row-reverse;background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.remote .steps svg{width:28px;height:28px}
+.remote dialog{width:min(560px,calc(100vw - 20px));max-height:calc(100dvh - 40px);padding:16px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:16px}
+.remote dialog[open]{display:flex;flex-direction:column;gap:12px}
+.remote dialog::backdrop{background:#101e1ba8}
+.remote dialog label{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.remote dialog input{width:100px;min-height:44px;padding:6px 10px;font:inherit;color:inherit;background:var(--page);border:1px solid var(--line);border-radius:9px}
+.remote .list{display:grid;gap:6px;overflow:auto}
+.remote .list button{justify-content:flex-start;text-align:left;font-weight:500;overflow-wrap:anywhere}
+.remote .list span{min-width:1.6em;color:var(--muted)}
+.remote .list .here{border-color:var(--accent);background:var(--soft)}
+/* Sideways, the slides sit beside the notes. */
+@media (orientation:landscape) and (max-height:500px){
+  .remote{max-width:none;gap:6px;padding:6px max(12px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,34vw);grid-template-rows:auto minmax(0,1fr) auto}
+  .remote:not(.on){display:flex}
+  .remote>header{grid-column:1/-1}
+  .remote main{grid-row:2/4;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .remote .now{max-height:48dvh}
+  .remote .side{align-self:start}
+  .remote .notes{grid-column:2;grid-row:1/3}
+  .remote .steps{grid-column:2;grid-row:2}
+  .remote>.tools{grid-column:2;grid-row:3;flex-wrap:wrap}
+  .remote>.tools button{font-size:13px;padding:4px 6px}
+  .remote .steps button{padding:4px;font-size:18px}
+}
+@media (max-width:350px){
+  .remote .tools{gap:5px}
+  .remote .tools button{gap:4px;padding:4px;font-size:12px}
+  .remote .tools svg{width:15px;height:15px}
+  .remote .steps button{padding:4px;font-size:18px}
+}
