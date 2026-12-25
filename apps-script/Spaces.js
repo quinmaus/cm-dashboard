@@ -48,7 +48,7 @@ function spaceOverview_(store, email) {
     invitations: spaces.filter(space => space.invites.includes(email)).map(spaceSummary_),
     assignments: mySpaces.flatMap(space => space.tasks.filter(task => !task.done && task.assignee === email)
       .map(task => ({ id: task.id, title: task.title, space: spaceSummary_(space) }))),
-    cards: projectVisible_(records, email).filter(({ space }) => space).flatMap(({ board, cards }) =>
+    cards: projectVisibleElsewhere_(records, email).filter(({ space }) => space).flatMap(({ board, cards }) =>
       cards.filter(card => card.assignee === email && !projectDone_(board, card))
         .map(card => ({ id: card.id, title: card.title, project: { id: board.id, title: board.title } }))),
     polls: mySpaces.flatMap(space => (space.polls || []).flatMap(id => {
@@ -247,7 +247,7 @@ function spaceSearch_(store, email, { query, scope = "all", type = "all", status
         event.location + "\n" + event.notes);
     }
   }
-  for (const { board, space, cards } of projectVisible_(records, email)) {
+  for (const { board, space, cards } of projectVisibleElsewhere_(records, email)) {
     if (scope !== "all" && scope !== (space ? space.id : "personal")) continue;
     const where = space ? space.title : "Personal";
     add({ id: board.id, title: board.title, type: "Project", scope: where });

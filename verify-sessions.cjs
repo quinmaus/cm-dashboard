@@ -1099,7 +1099,7 @@ assert.equal(retryRequest.note,"New reason");
   const checked = { ...soil, revision: savedSoil.revision, details: "x".repeat(1000), due: "2020-01-01", checks: [{ title: "Measure", done: true }] };
   assert.equal(cardAction("save", checked).error, undefined);
   assert.match(cardAction("save", checked).error, /changed this card/);
-  for (const bad of [{ title: "" }, { due: "soon" }, { assignee: "board-member@example.com" }, { column: crypto.randomUUID() }, { details: "x".repeat(1001) },
+  for (const bad of [{ title: "" }, { due: "soon" }, { assignee: "board-member@example.com" }, { column: crypto.randomUUID() }, { details: "x".repeat(2001) },
     { checks: Array(16).fill({ title: "a" }) }]) assert.ok(cardAction("save", { ...newCard("Bad"), ...bad }).error, JSON.stringify(bad));
   assert.deepEqual(boardOwner.projects("list").boards, [{ id: boardId, title: "Garden", space: null, total: 3, open: 2, late: 1 }]);
   assert.match(boardOwner.projects("board-save", { ...newBoard, revision: board.revision, columns: columns.slice(1) }).error, /cards in To do/);
@@ -1130,26 +1130,41 @@ assert.equal(retryRequest.note,"New reason");
   assert.deepEqual(boardMember.projects("list").boards, []);
   assert.deepEqual(boardMember.spaces("search", { query: "trellis" }).items, []);
   assert.equal(boardOwner.projects("get", { id: boardId }).cards.find(card => card.id === shared.cardId).assignee, "");
+  // Reading again uses the cached cards, and a change made by anyone is seen at once.
+  const calls = storageCalls.length;
+  assert.equal(boardOwner.projects("get", { id: boardId }).cards.length, 4);
+  assert.equal(storageCalls.length, calls);
+  // Without the storage service, Projects explains itself, and Today, Search and Group Spaces still work.
+  cache.clear();
+  storageDown = true;
+  assert.match(boardOwner.projects("get", { id: boardId }).error, /can’t be reached/);
+  assert.match(cardAction("save", newCard("Lost")).error, /can’t be reached/);
+  assert.match(boardOwner.projects("board-delete", { id: boardId }).error, /can’t be reached/);
+  assert.deepEqual(boardOwner.spaces("list").cards, []);
+  assert.deepEqual(boardOwner.spaces("search", { query: "trellis" }).items, []);
+  assert.equal(boardOwner.spaces("get", { id: boardSpace }).projects.length, 1);
+  storageDown = false;
+  assert.equal(boardOwner.projects("get", { id: boardId }).cards.length, 4);
   let full;
-  for (let count = 0; count < 60 && !full; count++) full = cardAction("save", { ...newCard("Long"), details: "x".repeat(1000) }).error;
-  assert.match(full, /are full/);
+  for (let count = 0; count < 60 && !full; count++) full = cardAction("save", { ...newCard("Long"), details: "x".repeat(2000) }).error;
+  assert.match(full, /is full/);
   assert.equal(cardAction("move", { cardId: water.cardId, column: columns[1].id }).error, undefined);
+  const trimmed = boardOwner.projects("get", { id: boardId }).cards.find(card => card.details?.length === 2000);
+  assert.equal(cardAction("save", { ...trimmed, id: boardId, cardId: trimmed.id, details: "Short" }).error, undefined);
+  assert.equal(cardAction("delete", { cardId: trimmed.id }).cards.some(card => card.id === trimmed.id), false);
   // Accented letters take two bytes each.
   records.set("test.filler", "é".repeat(200000));
-  assert.match(boardOwner.projects("board-save", { id: crypto.randomUUID(), title: "Too much", columns }).error, /almost out of storage/);
-  assert.equal(cardAction("move", { cardId: water.cardId, column: columns[2].id }).error, undefined);
-  const trimmed = context.projectCards_(Object.fromEntries(records), { id: boardId }).find(card => card.details?.length === 1000);
-  assert.match(cardAction("save", { ...newCard("Extra") }).error, /almost out of storage/);
-  assert.equal(cardAction("save", { ...trimmed, id: boardId, cardId: trimmed.id, details: "Short" }).error, undefined);
-  assert.equal(cardAction("delete", { cardId: trimmed.id }).error, undefined);
+  assert.match(boardOwner.projects("board-save", { id: crypto.randomUUID(), title: "Too much", columns }).error, /almost out of space/);
   records.delete("test.filler");
   assert.match(call({ app: "projects", token: boardOwner.session.token, action: "planning-list" }).error, /Invalid Projects/);
   const privateBoard = { id: crypto.randomUUID(), title: "Private", columns: columns.slice(0, 2) };
   assert.deepEqual(boardOwner.projects("board-delete", { id: boardId }), {});
-  assert.equal([...records.keys()].some(key => key.startsWith("project." + boardId)), false);
+  assert.equal(records.has("project." + boardId), false);
+  assert.equal([...cloud.keys()].some(key => key.startsWith("projects.")), false);
   assert.equal(boardOwner.projects("board-save", privateBoard).error, undefined);
+  assert.equal(cardAction("save", { ...newCard("Private card"), id: privateBoard.id }).cards.length, 1);
   admin("delete", { email: "board-owner@example.com", confirm: "board-owner@example.com" });
-  assert.equal([...records.keys()].some(key => key.startsWith("project.")), false);
+  assert.equal([...records.keys(), ...cloud.keys()].some(key => /^projects?\./.test(key)), false);
   console.log("Passed: private and shared projects, card order, automatic access, search, limits and removal.");
 }
 

@@ -114,11 +114,11 @@ choice arrives. Release in the same order as Layout manager.
 
 ## Projects
 
-Boards are in `apps-script/Projects.js`, one property per board and one per card. A board is private
-to its creator or shared with one Group Space, whose members can all change its cards; sharing it
-gives them the app. Its last column holds finished cards. Everything in one person's boards is capped
-at 40 KB, and boards stop growing once the whole store passes 400 KB, because every app shares one
-500 KB store.
+Boards are in `apps-script/Projects.js`: one small Script Property per board, and one record per card in
+the shared storage service. A board is private to its creator or shared with one Group Space, whose
+members can all change its cards; sharing it gives them the app. Its last column holds finished cards.
+Cards are also cached under the board's `version`, which every card change replaces, because open pages
+check for changes every 30 seconds.
 
 ## Announcements
 

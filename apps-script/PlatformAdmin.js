@@ -673,7 +673,7 @@ function platformDeletePrivateData_(store, email) {
   prefixes.push(planningPrefix_(normalized), everydayPrefix_(normalized));
   const records = store.getProperties();
   // Boards shared with a Group Space stay with the space.
-  for (const board of projectBoards_(records)) if (board.owner === normalized && !board.space) projectRemove_(store, records, board);
+  projectRemove_(store, projectBoards_(records).filter(board => board.owner === normalized && !board.space));
   for (const [key, json] of Object.entries(records)) {
     if (exact.includes(key) || prefixes.some(prefix => key.startsWith(prefix))) store.deleteProperty(key);
     else if (key.startsWith("calendar.invite.")) {
