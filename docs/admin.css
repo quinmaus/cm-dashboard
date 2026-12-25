@@ -8,6 +8,18 @@ body.admin-page { display: block; }
   padding: clamp(1rem, 4vw, 3rem);
 }
 
+/* Announcements go in above this, at the very top of the page. */
+#admin-guide {
+  margin: 0 0 1rem;
+  padding: .7rem 1rem;
+  overflow-wrap: anywhere;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: .6rem;
+}
+#admin-guide a { font-weight: 700; }
+
 .admin-page h1 {
   margin: .55em 0 .4em;
   font-size: clamp(1.8rem, 5vw, 3.5rem);

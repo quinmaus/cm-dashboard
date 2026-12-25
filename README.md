@@ -98,7 +98,7 @@ Mix (-3) gives one person two or more of them. To add another, use -5 or lower, 
 `platformAdmin_` in `apps-script/PlatformAdmin.js` (including the lowest level that the
 `platform-admin-role` action accepts), and `specialties`, `mySpecialties`, `roleName` and
 `levelPermissions` in `docs/admin.js`, and add its name to `PLATFORM_LEVEL_NAMES` in
-`apps-script/PlatformAdmin.js`, which Sites uses for sharing. Mix then offers it without further changes.
+`apps-script/PlatformAdmin.js`, which Sites uses for sharing. If the level has a guide page, add it to `guides` in `docs/admin.js`. Mix then offers it without further changes.
 
 ## Sites
 

@@ -83,6 +83,31 @@ function permissionsFor(value) {
 
 const mySpecialties = () => specialties.filter(value => ({ "-1": reviewer, "-2": layoutManager, "-4": adminApps.length > 0 })[value]);
 
+// The how-to page for each level, made in Sites and shared only with the levels it's for.
+// The Owner gets the Level 4 guide, and a Mix gets the guide for each of its levels.
+const guides = {
+  "-4": "cmadminappadministratorguide",
+  "-2": "cmadminlayoutmanagerguide",
+  "-1": "cmadmininvitationreviewerguide",
+  1: "cmadminlvl1guide",
+  2: "cmadminlvl2guide",
+  3: "cmadminlvl3guide",
+  4: "cmadminlvl4guide"
+};
+function showGuide(role) {
+  const levels = (role === -3 ? mySpecialties() : [Math.min(role, 4)]).filter(value => guides[value]);
+  const banner = byId("admin-guide");
+  banner.hidden = !levels.length;
+  banner.replaceChildren("Before using the admin panel view your admin guide: ", ...levels.flatMap((value, index) => {
+    const link = document.createElement("a");
+    link.href = "https://pages.charlesmaus.com/" + guides[value];
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = roleName(value) + " guide";
+    return index ? [", ", link] : [link];
+  }));
+}
+
 function listItems(items) {
   return items.map(text => {
     const item = document.createElement("li");
@@ -356,6 +381,7 @@ async function refresh() {
   byId("signed-in-role").textContent = owner ? "Signed in as Owner" :
     "Signed in as " + (role === -3 ? mixName(mySpecialties()) : roleName(role)) + (role < 0 ? "" : " administrator");
   byId("signed-in-role").hidden = false;
+  showGuide(role);
   showPermissions(role);
   maintenance = { computer: data.maintenance, phone: data.maintenancePhone ?? data.maintenance };
   accounts = data.accounts || [];
