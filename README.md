@@ -326,6 +326,10 @@ Release: the storage service, the session API, then the sign-in service (`auth/`
 which saving in School clears. Move from Checklist takes a task out of Checklist once School has saved it,
 so nothing is kept twice. `school-logic.js` reads pasted schedules and works out grades.
 
+`calculator.js` is School's calculator: solving, graphs, unit conversion and formulas. `school-math.js` reads
+what is typed with its own parser, never as code, and holds the units and the common formulas. Each person's
+own formulas (up to 100) are one record in the shared storage service. Recent answers and graphs stay in the browser.
+
 Release: the storage service and the sign-in service (`auth/`), then the session API, then the frontends, including the Calendar
 repository.
 

@@ -685,7 +685,7 @@ function platformDeletePrivateData_(store, email) {
   // Boards shared with a Group Space stay with the space.
   const records = store.getProperties();
   const boards = projectBoards_(records).filter(board => board.owner === normalized && !board.space);
-  cloudStore_().update({ removePrefix: [flashcardsPrefix_(normalized), carPrefix_(normalized), schoolPrefix_(normalized), recipePrefix_(normalized), shoppingKey_(normalized),
+  cloudStore_().update({ removePrefix: [flashcardsPrefix_(normalized), carPrefix_(normalized), schoolPrefix_(normalized), schoolFormulasKey_(normalized), recipePrefix_(normalized), shoppingKey_(normalized),
     ...boards.map(board => projectCardPrefix_(board.id))] });
   schoolForget_(normalized);
   const addresses = [...new Set([email, normalized])];
