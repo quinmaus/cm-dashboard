@@ -25,7 +25,8 @@ const list = (value, valid) => {
   if (!Array.isArray(value) || value.length > 1000 || !value.every(valid)) throw Error('Invalid list');
   return value;
 };
-const isKey = key => typeof key === 'string' && /^[\w.@-]{1,300}$/.test(key);
+// The backend's email digests end in "=".
+const isKey = key => typeof key === 'string' && /^[\w.@=-]{1,300}$/.test(key);
 // At least an app's name and a dot, so no request can cover more than one app.
 const isPrefix = prefix => isKey(prefix) && /^[a-z]+\./.test(prefix);
 
