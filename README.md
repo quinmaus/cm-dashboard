@@ -250,20 +250,32 @@ Run `node verify-pdf.mjs`. Release the sign-in service (`auth/`), then the sessi
 
 ## Video
 
-`video-pages/` trims, joins and captions videos and records the screen, all in the browser. Nothing is
-stored in Apps Script. `timeline.js` works out where clips and captions fall and draws the captions,
-`player.js` plays the clips as one video, `engine.js` opens videos and writes the finished one with
-Mediabunny, `recorder.js` records the screen, and `library.js` reads and saves videos in the person's
-Google Drive and keeps unfinished ones in the browser for seven days. A caption belongs to a moment of
-a clip, so it moves with that moment. Videos too long for memory are written to the browser's own disk
-space and removed a day later. Browsers that can't make MP4 make WebM. `google-drive.js` is a copy of
-`auth/google-drive.js`.
+`video-pages/` is a video editor and recorder that works entirely in the browser. Nothing is stored in Apps
+Script. A project is a list of clips (videos and photos), captions, overlays and sounds:
+
+- `timeline.js` works out where everything falls. A caption belongs to a moment of a clip, so it moves with it.
+  Overlays and sounds have a time of their own, and `follow` moves them when the clips change.
+- `compose.js` draws one moment. The page and the finished video both use it, so they always match. Colors and
+  green screen use WebGL, because Safari can't filter a canvas.
+- `player.js` plays the project with hidden video elements, and `sound.js` mixes the sound of the finished video.
+- `engine.js` opens files and writes the finished video with Mediabunny. It reads the result back, and tries
+  another encoder when one fails. Videos too long for memory go to the browser's own disk space for a day.
+  Browsers that can't make MP4 make WebM.
+- `video.js` is the page, `strip.js` the timeline, `panels.js` the panel beside the picture, and `stage.js` moves
+  things on the picture. They share `app` in `ui.js`.
+- `recorder.js` records the screen, camera and voice. `library.js` reads and saves in the person's Google Drive,
+  keeps unfinished work in the browser for seven days, and packs project files (`.cmvideo`: a JSON description
+  followed by the files it names).
+
+Audio studio opens `/?from=audio` and passes a sound with `postMessage` (`cm-audio-ready`, `cm-audio`, then
+`cm-audio-done` or `cm-audio-error`). `google-drive.js` is a copy of `auth/google-drive.js`.
 
 `video-pages/vendor/` holds unchanged copies of mediabunny and @mediabunny/aac-encoder 1.66.8 (MPL 2.0),
 with their licenses. The second one includes FFmpeg's AAC encoder (LGPL 2.1), for browsers without their own.
 
-Run `node verify-video.mjs`, which needs ffmpeg. Add part of a test's name to run only that one. Release
-the sign-in service (`auth/`), then the session API, then the frontends.
+Run `node verify-video.mjs`, which needs ffmpeg. Add part of a test's name to run only that one. `SHOTS=folder`
+saves pictures, and `SEED=number` changes the random edits. Changes in `video-pages/` alone need only the
+frontends. Otherwise release the sign-in service (`auth/`), then the session API, then the frontends.
 
 ## Diagrams
 
