@@ -38,6 +38,7 @@ its existing subdomain under `charlesmaus.com`.
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
 | school | quinmaus/cm-dashboard | school-pages/ |
+| sites | quinmaus/cm-dashboard | sites-pages/ |
 
 Login, Calendar, Checklist and Messaging use GitHub Pages.
 Document, Spreadsheet and Presentation each have a Git-connected Cloudflare Pages
@@ -48,12 +49,12 @@ Only changes to the routing code or domain configuration require running
 pnpm dlx wrangler@4.173.1 deploy --config deployment/wrangler-APP.jsonc
 with APP replaced by the editor name.
 
-For Email, Inventory, Focus, Money, Notes, Home & Errands, Motivation, Schedule and School, Cloudflare Pages
+For Email, Inventory, Focus, Money, Notes, Home & Errands, Motivation, Schedule, Sites and School, Cloudflare Pages
 project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
 `dist` using the following build command.
 
 ```sh
-mkdir -p dist && cp -R email-pages inventory-pages focus-pages money-pages notes-pages errands-pages motivation-pages schedule-pages school-pages dist/
+mkdir -p dist && cp -R email-pages inventory-pages focus-pages money-pages notes-pages errands-pages motivation-pages schedule-pages sites-pages school-pages dist/
 ```
 
 Each existing Cloudflare domain serves its folder through the Pages worker in
@@ -83,6 +84,11 @@ Mix (-3) gives one person two or more of them. To add another, use -5 or lower, 
 `platformAdmin_` in `apps-script/PlatformAdmin.js` (including the lowest level that the
 `platform-admin-role` action accepts), and `specialties`, `mySpecialties`, `roleName` and
 `levelPermissions` in `docs/admin.js`. Mix then offers it without further changes.
+
+## Sites
+
+People make public web pages in Sites. The pages are stored and shown by a separate Worker at
+`pages.charlesmaus.com`. See `sites/README.md` for its safety rules and release order.
 
 ## Layout manager
 

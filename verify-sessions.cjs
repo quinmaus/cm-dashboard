@@ -725,6 +725,14 @@ assert.equal(call({ app: "email", token: mailSession, action: "account" }).email
 assert.match(call({ app: "email", token: mailSession, action: "list" }).error, /Invalid Email/);
 assert.deepEqual(admin("access", { email: mailUser, banned: false, apps: [], emailInvited: false }), {});
 assert.match(call({ app: "email", token: mailSession, action: "account" }).error, /invite-only/);
+const sitesUser = "sites-user@example.com";
+assert.match(signIn(sitesUser, "sites").error, /invite-only/);
+assert.deepEqual(admin("access", { email: sitesUser, banned: false, apps: [], sitesInvited: true }), {});
+const sitesToken = signIn(sitesUser, "sites").token;
+assert.deepEqual(call({ app: "sites", token: sitesToken, action: "account" }), { email: sitesUser, owner: false });
+assert.equal(call({ app: "sites", token: signIn("owner@example.com", "sites").token, action: "account" }).owner, true);
+assert.match(call({ app: "sites", token: sitesToken, action: "list" }).error, /Invalid Sites/);
+assert.match(call({ app: "money", token: sitesToken, action: "account" }).error, /Sign in/);
 const motivationEmail = "motivation-user@example.com";
 assert.match(signIn(motivationEmail, "motivation").error, /invite-only/);
 assert.deepEqual(admin("access", { email: motivationEmail, banned: false, apps: [], motivationInvited: true }), {});
@@ -924,7 +932,7 @@ for (const app of ["cal","checklist","messaging","schedule","email","motivation"
 for (const action of ["planning-list","everyday-list","spaces-list","files-grant","list"]) {
   assert.match(uninvitedAction(action).error, /invite-only/);
 }
-assert.equal(uninvitedAction("invite-request-list").requests.length, 17);
+assert.equal(uninvitedAction("invite-request-list").requests.length, 18);
 assert.deepEqual(uninvitedAction("invite-request-create", {app:"cal"}), {status:"pending"});
 assert.deepEqual(admin("invite-request", {email:uninvitedEmail,app:"cal",decision:"approve"}), {});
 assert.equal(uninvitedAction("theme-get").appAccess.cal,true);
@@ -1210,8 +1218,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","email","motivation","inventory","focus","home","money","planning","school","document","spreadsheet","presentation"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","email","motivation","inventory","focus","home","money","planning","school","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","email","motivation","sites","inventory","focus","home","money","planning","school","document","spreadsheet","presentation"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","email","motivation","sites","inventory","focus","home","money","planning","school","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
 assert.equal(admin("layout-save",{layout:fullDesign}).error,undefined);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
 // Phones have their own design, and each one can be as long as a single design used to be.

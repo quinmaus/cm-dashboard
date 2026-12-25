@@ -5,7 +5,7 @@
 window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
   const links = { today: "Today", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
-    email: "Email", motivation: "Motivation", inventory: "Home Inventory", focus: "Focus", home: "Home & Errands", money: "Money",
+    email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", focus: "Focus", home: "Home & Errands", money: "Money",
     planning: "Notes", school: "School", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
   const addLink = "Quick Add";
   const moreLink = "More";
@@ -80,6 +80,9 @@ window.cmLayout = (() => {
       { id: "tasks", title: "Tasks", within: ".task-columns", blocks: [
         { id: "store", title: "Task store", find: ".task-columns > :has(#store)", fixed: true },
         { id: "active", title: "In progress", find: ".task-columns > :has(#active)", fixed: true }] }],
+    sites: [{ id: "page", title: "Page list", within: "#library", blocks: [
+      { id: "mine", title: "Your pages", find: "#mine", fixed: true },
+      { id: "all", title: "Everyone’s published pages (owner only)", find: "#all", fixed: true }] }],
     inventory: [],
     focus: [
       { id: "page", title: "Page", within: "#workspace", blocks: [
@@ -130,6 +133,8 @@ window.cmLayout = (() => {
       { id: "count", title: "Messages loaded at a time", normal: "15", choices: { 10: "10", 15: "15", 25: "25" } }],
     motivation: [
       { id: "minutes", title: "Suggested time for a task", normal: "none", choices: { 15: "15 minutes", 30: "30 minutes", 60: "1 hour", 120: "2 hours", none: "None" } }],
+    sites: [
+      { id: "color", title: "New pages start in", normal: "green", choices: { green: "Green", blue: "Blue", purple: "Purple", pink: "Pink", red: "Red", orange: "Orange", gray: "Gray" } }],
     inventory: [
       { id: "order", title: "Item order", normal: "name", choices: { name: "Name", location: "Location", category: "Category" } }],
     focus: [
@@ -722,7 +727,7 @@ window.cmLayout = (() => {
     const requestFeedback = document.getElementById("invite-request-feedback");
     const requestNotice = document.getElementById("invite-request-notice");
     const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
-      files: "Files", email: "Email", motivation: "Motivation", planning: "Notes & Routines", school: "School",
+      files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", school: "School",
       money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", focus: "Focus", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
     let appRequests = [];
     let openedFromLink = false;
