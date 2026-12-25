@@ -1,0 +1,49 @@
+// Runs the real storage service against the real Apps Script code. Run npm ci in auth first, then node storage/test.mjs.
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+import assert from 'node:assert/strict';
+const root = fileURLToPath(new URL('..', import.meta.url));
+process.chdir(root);
+const require = createRequire(root + 'auth/package.json');
+const {Miniflare, Response: Reply} = require('miniflare');
+const {context, records, storageCalls} = require('../verify-sessions.cjs');
+let asked = 0;
+const mf = new Miniflare({modules: true, scriptPath: 'storage/worker.js', compatibilityDate: '2026-01-01',
+  bindings: {SESSION_API: 'https://script.google.com/macros/s/test/exec'},
+  durableObjects: {STORES: {className: 'Store', useSQLite: true}},
+  outboundService: async request => { asked++; return Reply.json(context.doPost({postData: {contents: await request.text()}})); }});
+const key = () => records.get('storage.key');
+const send = (body, headers = {}, options = {}) => mf.dispatchFetch('https://storage.charlesmaus.com/', {method: 'POST',
+  headers: {Authorization: 'Bearer ' + key(), ...headers}, body: typeof body === 'string' ? body : JSON.stringify(body), ...options});
+const values = async body => { const reply = await send(body); assert.equal(reply.status, 200); return (await reply.json()).values; };
+try {
+  // Only the backend's own key works, and only from a server.
+  assert.equal((await send({get: ['a.b']}, {Authorization: ''})).status, 403);
+  assert.equal(asked, 0);
+  assert.equal((await send({get: ['a.b']}, {Authorization: 'Bearer ' + '0'.repeat(64)})).status, 403);
+  assert.equal(asked, 1);
+  await new Promise(resolve => setTimeout(resolve, 2100));
+  assert.deepEqual(await values({get: ['a.b']}), {});
+  assert.equal(asked, 2);
+  assert.equal((await send({}, {Origin: 'https://login.charlesmaus.com'})).status, 403);
+  assert.equal((await send({}, {}, {method: 'GET', body: undefined})).status, 403);
+  // Everything the backend's own tests did gets the same answers here.
+  assert.ok(storageCalls.length > 5);
+  for (const {payload, values: expected} of storageCalls) assert.deepEqual(await values(payload), expected);
+  assert.equal(asked, 2);
+  // Several changes happen together or not at all, and a read sees the write just before it.
+  await values({set: {'app.one.a': '1', 'app.one.b': 'é', 'app.two.a': '3', 'other.a': '4'}});
+  assert.deepEqual(await values({list: ['app.one.', 'app.two.']}), {'app.one.a': '1', 'app.one.b': 'é', 'app.two.a': '3'});
+  assert.deepEqual(await values({removePrefix: ['app.one.'], set: {'app.one.c': '5'}, list: ['app.']}), {'app.one.c': '5', 'app.two.a': '3'});
+  for (const bad of [{set: {'app.x': '9', 'bad key': '1'}}, {set: {'app.x': '9', 'app.y': 1}}, {set: {'app.x': '9'}, removePrefix: ['app']}, {set: {'app.x': 'x'.repeat(1000001)}}, {list: ['']}, 'junk'])
+    assert.equal((await send(bad)).status, 400, JSON.stringify(bad).slice(0, 60));
+  assert.deepEqual(await values({get: ['app.x', 'other.a']}), {'other.a': '4'});
+  assert.equal((await values({set: {'app.long': 'x'.repeat(1000000)}, get: ['app.long']}))['app.long'].length, 1000000);
+  // A new key takes over once the backend confirms it, and the old one stops working.
+  const old = key();
+  records.set('storage.key', 'ab'.repeat(32));
+  await new Promise(resolve => setTimeout(resolve, 2100));
+  assert.deepEqual(await values({get: ['other.a']}), {'other.a': '4'});
+  assert.equal((await send({}, {Authorization: 'Bearer ' + old})).status, 403);
+  console.log('Passed: the storage service trusts only the backend, saves all or nothing, and matches the backend tests.');
+} finally { await mf.dispose(); }

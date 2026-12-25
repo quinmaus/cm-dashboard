@@ -20,7 +20,7 @@ const context = vm.createContext({
   isChecklistApi_: () => true,
   Session: { getEffectiveUser: () => ({ getEmail: () => "owner@example.com" }) },
   PropertiesService: { getScriptProperties: () => properties(records), getUserProperties: () => properties(legacy) },
-  CacheService: { getScriptCache: () => ({ get: key => cache.get(key), put: (key, value) => cache.set(key, value) }) },
+  CacheService: { getScriptCache: () => ({ get: key => cache.get(key), put: (key, value) => cache.set(key, value), remove: key => cache.delete(key) }) },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   Utilities: {
     formatDate: (date, timeZone, pattern) => {
@@ -42,9 +42,23 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Recipes.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Focus.js", "Sessions.js"]) {
+for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Recipes.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Focus.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
+// Stands in for the storage service (storage/worker.js). storage/test.mjs repeats these calls on the real one.
+const cloud = new Map(), storageCalls = [];
+let storageDown = false, webFetch;
+Object.defineProperty(context, "UrlFetchApp", { configurable: true, set: value => { webFetch = value; }, get: () => ({ fetch(url, options) {
+  if (url !== "https://storage.charlesmaus.com/") return webFetch.fetch(url, options);
+  if (storageDown) throw new Error("Address unavailable");
+  assert.match(options.headers.Authorization, /^Bearer [a-f0-9]{64}$/);
+  const { get = [], list = [], set = {}, remove = [], removePrefix = [] } = JSON.parse(options.payload);
+  for (const key of [...cloud.keys()]) if (remove.includes(key) || removePrefix.some(prefix => key.startsWith(prefix))) cloud.delete(key);
+  for (const [key, value] of Object.entries(set)) cloud.set(key, value);
+  const values = Object.fromEntries([...cloud].filter(([key]) => get.includes(key) || list.some(prefix => key.startsWith(prefix))));
+  storageCalls.push({ payload: options.payload, values });
+  return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ values }) };
+} }) });
 const verifier = crypto.randomBytes(32).toString("hex");
 const state = crypto.createHash("sha256").update(verifier).digest("hex");
 const fixtureApps = ["cal", "checklist", "messaging", "schedule", "files", "planning", "money", "spaces", "home", "recipes"];
@@ -866,6 +880,24 @@ assert.equal(capacity("list").tasks.length,50);
 assert.equal(capacity("list").goals.daily,15);
 assert.match(capacity("create",{id:crypto.randomUUID(),title:"One too many",points:2}).error,/50 tasks/);
 assert.equal(capacity("remove",{id:legacyTask.id}).tasks.length,49);
+// The storage service holds bulkier records. Only this backend's own key is confirmed.
+const cloudStore = context.cloudStore_();
+cloudStore.setProperties({ "test.one.a": "1", "test.one.b": "2", "test.two.a": "3" });
+assert.equal(cloudStore.getProperty("test.one.a"), "1");
+assert.equal(cloudStore.getProperty("test.none"), null);
+assert.deepEqual({ ...cloudStore.getProperties("test.one.", "test.two.") }, { "test.one.a": "1", "test.one.b": "2", "test.two.a": "3" });
+cloudStore.update({ removePrefix: ["test.one."], remove: ["test.two.a"], set: { "test.one.c": "4" } });
+assert.deepEqual({ ...cloudStore.getProperties("test.") }, { "test.one.c": "4" });
+cloudStore.deleteProperty("test.one.c");
+assert.equal(cloud.size, 0);
+storageDown = true;
+assert.throws(() => cloudStore.getProperties("test."), /can’t be reached/);
+storageDown = false;
+const confirmKey = key => call({app:"login",action:"storage-confirm",value:{hash:crypto.createHash("sha256").update(key).digest("hex")}});
+assert.deepEqual(confirmKey(records.get("storage.key")),{confirmed:true});
+assert.deepEqual(confirmKey("0".repeat(64)),{confirmed:false});
+assert.deepEqual(call({app:"login",action:"storage-confirm"}),{confirmed:false});
+console.log("Passed: the storage service calls, outages and key confirmation.");
 const inventoryEmail = "inventory-user@example.com";
 assert.match(signIn(inventoryEmail,"inventory",false).error,/invite-only/);
 admin("invites",{email:inventoryEmail,inventoryInvited:true,filesInvited:true,homeInvited:true});
@@ -1501,6 +1533,30 @@ assert.deepEqual([false, true].map(phone => device(phone, "spaces-list").prefere
 device(false, "everyday-preferences", { showBillTitles: true });
 assert.deepEqual([false, true].map(phone => device(phone, "everyday-list").preferences.showBillTitles), [true, false]);
 console.log("Passed: separate phone and computer settings for apps, restrictions, availability and preferences.");
+// When the store that every app shares is full, people can still sign in, use what they have and sign out,
+// and the owner can still open Administration to make room.
+const fullEmail = "full-store@example.com";
+const beforeFull = signIn(fullEmail, "checklist").token;
+const realSet = Map.prototype.set.bind(records);
+const size = () => [...records].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
+const limit = size();
+records.set = (key, value) => {
+  if (value.length > (records.get(key)?.length ?? -key.length) && size() + value.length - (records.get(key)?.length ?? -key.length) > limit) throw new Error("You have exceeded the property storage quota.");
+  return realSet(key, value);
+};
+const fullTicket = context.issueTicket_(fullEmail, "checklist", state);
+const duringFull = call({ token: fullTicket, action: "exchange", verifier }).token;
+assert.ok(duringFull);
+for (const token of [beforeFull, duringFull, duringFull]) assert.ok(Array.isArray(call({ token, action: "list" }).tasks));
+assert.match(call({ token: duringFull, action: "add", value: "x".repeat(150) }).error, /quota/);
+assert.equal(call({ token: duringFull, action: "signout" }).error, undefined);
+assert.match(call({ token: duringFull, action: "list" }).error, /Sign in/);
+assert.ok(call({ token: beforeFull, action: "list" }).tasks);
+const fullOwner = signIn("owner@example.com", "login").token;
+const fullList = call({ app: "login", token: fullOwner, action: "platform-admin-list" });
+assert.ok(fullList.storage.used > 1000 && fullList.storage.limit === 500000);
+delete records.set;
+console.log("Passed: signing in, signing out and Administration still work when the shared store is full.");
 // Shared sign-in service (auth/worker.js): signed requests only, no wider access than a normal sign-in.
 const authKey = crypto.randomBytes(32).toString("hex");
 const assertion = (claims, key = authKey) => {
@@ -1560,4 +1616,4 @@ sharedPolicy({ banned: false });
 console.log("Passed: shared sign-in service requests, Google permissions per app, sign-out everywhere, and blocked accounts.");
 
 // auth/test.mjs drives this backend from a browser.
-module.exports = { context, records, authKey };
+module.exports = { context, records, authKey, cloud, storageCalls };
