@@ -42,7 +42,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Sessions.js"]) {
+for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Focus.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 const verifier = crypto.randomBytes(32).toString("hex");
@@ -784,7 +784,7 @@ for (const app of ["cal","checklist","messaging","schedule","email","motivation"
 for (const action of ["planning-list","everyday-list","spaces-list","files-grant","list"]) {
   assert.match(uninvitedAction(action).error, /invite-only/);
 }
-assert.equal(uninvitedAction("invite-request-list").requests.length, 15);
+assert.equal(uninvitedAction("invite-request-list").requests.length, 16);
 assert.deepEqual(uninvitedAction("invite-request-create", {app:"cal"}), {status:"pending"});
 assert.deepEqual(admin("invite-request", {email:uninvitedEmail,app:"cal",decision:"approve"}), {});
 assert.equal(uninvitedAction("theme-get").appAccess.cal,true);
@@ -1052,8 +1052,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","email","motivation","inventory","focus","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","email","motivation","inventory","focus","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
 assert.equal(admin("layout-save",{layout:fullDesign}).error,undefined);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
 // Phones have their own design, and each one can be as long as a single design used to be.
@@ -1205,6 +1205,110 @@ for (const folder of fs.readdirSync(".").filter(name => fs.existsSync(name + "/a
     assert.equal(fs.readFileSync(folder + "/" + file, "utf8"), fs.readFileSync("docs/" + file, "utf8"), "Copy docs/" + file + " to " + folder);
   }
 }
+// Focus: the timer is kept on the server, and finished time counts toward a class, a task or a name.
+const focusEmail = "focus-user@example.com";
+assert.match(signIn(focusEmail, "focus", false).error, /invite-only/);
+admin("invites", { email: focusEmail, focusInvited: true, checklistInvited: true });
+const focusToken = signIn(focusEmail, "focus", false).token;
+const focus = (action, value) => call({ app: "focus", token: focusToken, action: "focus-" + action, value });
+const focusRecord = "focus." + context.emailDigest_(focusEmail);
+const readFocus = () => JSON.parse(records.get(focusRecord));
+const rewindFocus = minutes => {
+  const saved = readFocus();
+  saved.timer.start -= minutes * 60000;
+  if (saved.timer.pausedAt) saved.timer.pausedAt -= minutes * 60000;
+  records.set(focusRecord, JSON.stringify(saved));
+};
+assert.equal(call({ app: "focus", token: focusToken, action: "account" }).email, focusEmail);
+assert.deepEqual(focus("list").sources, []);
+assert.equal(records.has(focusRecord), false);
+const focusTask = { id: crypto.randomUUID(), title: "Essay outline", done: false };
+records.set(context.checklistKey_(focusEmail), JSON.stringify([focusTask, { id: crypto.randomUUID(), title: "Done", done: true }]));
+assert.deepEqual(focus("list").sources, [{ kind: "task", id: focusTask.id, title: "Essay outline" }]);
+for (const minutes of [0, 1.5, 241, "25", undefined]) assert.match(focus("start", { id: crypto.randomUUID(), minutes }).error, /minutes/);
+assert.match(focus("start", { id: "x", minutes: 25 }).error, /again/);
+assert.match(focus("start", { id: crypto.randomUUID(), minutes: 25, target: { kind: "task", id: "gone" } }).error, /no longer available/);
+assert.match(focus("start", { id: crypto.randomUUID(), minutes: 25, target: { kind: "class", id: "gone" } }).error, /no longer available/);
+const firstFocus = { id: crypto.randomUUID(), minutes: 25, target: { kind: "task", id: focusTask.id } };
+assert.equal(focus("start", firstFocus).timer.minutes, 25);
+assert.equal(focus("start", firstFocus).error, undefined);
+assert.match(focus("start", { id: crypto.randomUUID(), minutes: 25 }).error, /already running/);
+// Paused time doesn't count.
+focus("pause", { id: firstFocus.id });
+rewindFocus(10);
+const pausedFocus = readFocus();
+pausedFocus.timer.start -= 7 * 60000;
+records.set(focusRecord, JSON.stringify(pausedFocus));
+assert.equal(focus("list").timer.id, firstFocus.id);
+focus("resume", { id: firstFocus.id });
+const finishedFocus = focus("finish", { id: firstFocus.id });
+assert.deepEqual(finishedFocus.ended, { minutes: 7, title: "Essay outline" });
+assert.equal(finishedFocus.timer, null);
+assert.equal(finishedFocus.days[finishedFocus.today], 7);
+assert.equal(focus("finish", { id: firstFocus.id }).ended, undefined);
+// A timer that ran out while nothing was open is logged once, at its full length.
+const lateFocus = { id: crypto.randomUUID(), minutes: 30, target: { kind: "other", title: " Reading " } };
+focus("start", lateFocus);
+rewindFocus(45);
+const lateResult = focus("list");
+assert.deepEqual(lateResult.ended, { minutes: 30, title: "Reading", complete: true });
+assert.equal(focus("list").ended, undefined);
+assert.equal(focus("list").sessions.length, 2);
+// Breaks and discarded sessions aren't logged.
+const restFocus = crypto.randomUUID();
+focus("start", { id: restFocus, minutes: 5, rest: true });
+rewindFocus(6);
+assert.deepEqual(focus("list").ended, { rest: true, minutes: 5, complete: true });
+const discardedFocus = crypto.randomUUID();
+focus("start", { id: discardedFocus, minutes: 25 });
+rewindFocus(9);
+assert.equal(focus("cancel", { id: discardedFocus }).sessions.length, 2);
+// Time added by hand, then corrected and deleted. A finished task keeps its name.
+const focusToday = focus("list").today;
+for (const day of ["2020-01-01", context.planningShift_(focusToday, 1), "nope"]) assert.match(focus("add", { id: crypto.randomUUID(), day, minutes: 10 }).error, /last 60 days/);
+const addedFocus = { id: crypto.randomUUID(), day: context.planningShift_(focusToday, -1), minutes: 40, target: { kind: "task", id: focusTask.id } };
+assert.equal(focus("add", addedFocus).days[addedFocus.day], 40);
+assert.equal(focus("add", addedFocus).days[addedFocus.day], 40);
+records.set(context.checklistKey_(focusEmail), JSON.stringify([]));
+const editedFocus = focus("edit", { id: addedFocus.id, minutes: 20, target: addedFocus.target });
+assert.equal(editedFocus.days[addedFocus.day], 20);
+assert.equal(editedFocus.targets.find(target => target.kind === "task").minutes, 27);
+assert.equal(focus("edit", { id: addedFocus.id, minutes: 20, target: { kind: "other", title: "READING" } }).targets.find(target => target.id === "reading").minutes, 50);
+assert.equal(focus("delete", { id: addedFocus.id }).days[addedFocus.day], undefined);
+assert.match(focus("delete", { id: addedFocus.id }).error, /no longer listed/);
+assert.match(focus("goal", { goal: 0 }).error, /goal/);
+assert.equal(focus("goal", { goal: 90 }).goal, 90);
+// Classes come from School, for people who can use it.
+const schoolListed = vm.runInContext('Object.hasOwn(PLATFORM_INVITABLE, "school")', context);
+if (!schoolListed) vm.runInContext('PLATFORM_INVITABLE.school = "schoolInvited"', context);
+const realClasses = context.schoolClasses_;
+context.schoolClasses_ = () => [{ id: "bio", title: "Biology" }];
+assert.deepEqual(focus("list").sources, []);
+const schoolAccount = JSON.parse(records.get(context.platformUserKey_(focusEmail)));
+records.set(context.platformUserKey_(focusEmail), JSON.stringify({ ...schoolAccount, schoolInvited: true }));
+assert.deepEqual(focus("list").sources, [{ kind: "class", id: "bio", title: "Biology" }]);
+assert.equal(focus("add", { id: crypto.randomUUID(), day: focusToday, minutes: 10, target: { kind: "class", id: "bio" } }).targets.at(-1).title, "Biology");
+records.set(context.platformUserKey_(focusEmail), JSON.stringify(schoolAccount));
+context.schoolClasses_ = realClasses;
+if (!schoolListed) vm.runInContext('delete PLATFORM_INVITABLE.school', context);
+// A heavy user stays small, and totals keep counting sessions that are no longer listed.
+const beforeMany = Object.values(focus("list").days).reduce((sum, minutes) => sum + minutes, 0);
+for (let index = 0; index < 90; index++) {
+  const result = focus("add", { id: crypto.randomUUID(), day: context.planningShift_(focusToday, -(index % 50)), minutes: 10,
+    target: { kind: "other", title: "学".repeat(70) + index % 30 } });
+  assert.equal(result.error, undefined);
+}
+const manyFocus = focus("list");
+assert.ok(Buffer.byteLength(records.get(focusRecord)) <= 6000);
+assert.ok(manyFocus.sessions.length <= 60 && manyFocus.targets.length <= 20);
+assert.ok(manyFocus.sessions.every(session => manyFocus.targets.some(target => target.key === session.target)));
+assert.equal(Object.values(manyFocus.days).reduce((sum, minutes) => sum + minutes, 0), beforeMany + 900);
+assert.match(focus("nope").error, /Invalid Focus action/);
+admin("invites", { email: focusEmail, focusInvited: false });
+assert.match(focus("list").error, /invite-only/);
+admin("delete", { email: focusEmail, confirm: focusEmail });
+assert.equal(records.has(focusRecord), false);
+console.log("Passed: Focus timer, breaks, sessions, totals, School classes, access and size limits.");
 const phoneSize = file => fs.readFileSync(file, "utf8").match(/const phone = matchMedia\((".*?")\);/)[1];
 assert.equal(phoneSize("docs/session.js"), phoneSize("docs/appearance.js"));
 // Phones and computers keep separate settings.
