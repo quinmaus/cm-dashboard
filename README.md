@@ -50,6 +50,7 @@ its existing subdomain under `charlesmaus.com`.
 | diagrams | quinmaus/cm-dashboard | diagrams-pages/ |
 | pdf | quinmaus/cm-dashboard | pdf-pages/ |
 | video | quinmaus/cm-dashboard | video-pages/ |
+| audio | quinmaus/cm-dashboard | audio-pages/ |
 
 Login, Calendar, Checklist and Messaging use GitHub Pages.
 Document, Spreadsheet and Presentation each have a Git-connected Cloudflare Pages
@@ -87,6 +88,7 @@ PDF tools works the same way: `cm-pdf` publishes `pdf-pages` at pdf.charlesmaus.
 Projects does too: `cm-projects` publishes `projects-pages` at projects.charlesmaus.com.
 So does Countdowns: `cm-countdowns` publishes `countdowns-pages` at countdowns.charlesmaus.com.
 Video does too: `cm-video` publishes `video-pages` at video.charlesmaus.com.
+So does Audio studio: `cm-audio` publishes `audio-pages` at audio.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
 And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.charlesmaus.com.
 
@@ -263,6 +265,25 @@ space and removed a day later. Browsers that can't make MP4 make WebM. `google-d
 with their licenses. The second one includes FFmpeg's AAC encoder (LGPL 2.1), for browsers without their own.
 
 Run `node verify-video.mjs`, which needs ffmpeg. Add part of a test's name to run only that one. Release
+the sign-in service (`auth/`), then the session API, then the frontends.
+
+## Audio studio
+
+`audio-pages/` records, trims and mixes sound, all in the browser. Nothing is stored in Apps Script.
+`mix.js` works out where sounds sit and mixes them. Playing (`player.js`) and saving (`engine.js`) both
+use it, so what is heard is what is saved. `clean.js` takes background noise out in a worker,
+`recorder.js` and `microphone.js` record, and `library.js` reads and saves sounds in the person's Google
+Drive and keeps mixes in the browser for thirty days. A `.cmaudio` project file holds the tracks and the
+sounds as they were opened. `google-drive.js` is a copy of `auth/google-drive.js`.
+
+Use in Video (`to-video.js`) opens video.charlesmaus.com with `?from=audio` and passes a WAV from tab to
+tab with `postMessage`. Video sends `cm-audio-ready` until it gets `cm-audio`, then answers `cm-audio-done`
+or `cm-audio-error`. Change both apps together.
+
+`audio-pages/vendor/` holds unchanged copies of mediabunny and @mediabunny/mp3-encoder 1.66.8 (MPL 2.0),
+with their licenses. The second one includes the LAME MP3 encoder (LGPL).
+
+Run `node verify-audio.mjs`, which needs ffmpeg. Add part of a test's name to run only that one. Release
 the sign-in service (`auth/`), then the session API, then the frontends.
 
 ## Diagrams

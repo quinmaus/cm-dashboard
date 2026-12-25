@@ -1301,6 +1301,17 @@ assert.equal(call({app:"video",token:videoToken,action:"account"}).email,videoUs
 assert.match(call({app:"video",token:videoToken,action:"share-invite",value:{emails:["x@example.com"]}}).error,/Invalid Video/);
 admin("invites",{email:videoUser,videoInvited:false});
 assert.match(call({app:"video",token:videoToken,action:"account"}).error,/invite-only/);
+// So does Audio studio.
+const audioUser = "audio-user@example.com";
+const audioHub = signIn(audioUser,"login",false).token;
+const audioApp = () => call({app:"login",token:audioHub,action:"app-session",value:{target:"audio"}});
+assert.match(audioApp().error,/invite-only/);
+assert.deepEqual(admin("invites",{email:audioUser,audioInvited:true}),{});
+const audioToken = audioApp().token;
+assert.equal(call({app:"audio",token:audioToken,action:"account"}).email,audioUser);
+assert.match(call({app:"audio",token:audioToken,action:"share-invite",value:{emails:["x@example.com"]}}).error,/Invalid Audio/);
+admin("invites",{email:audioUser,audioInvited:false});
+assert.match(call({app:"audio",token:audioToken,action:"account"}).error,/invite-only/);
 const asker = "asked-first@example.com";
 const askerToken = signIn(asker,"login",false).token;
 const ask = app => call({app:"login",token:askerToken,action:"invite-request-create",value:{app}});
@@ -1582,8 +1593,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","video","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","video","diagrams","citations"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","video","audio","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","video","audio","diagrams","citations"].map(id=>[id,everyApp]))};
 fullDesign.menu.brand = '"A": "light":';
 assert.deepEqual(admin("layout-save",{layout:fullDesign}).layout,fullDesign);
 // Only a design too long for one property is stored with short setting names.
