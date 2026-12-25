@@ -1,5 +1,5 @@
-const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "files", "email", "motivation",
-  "planning", "projects", "money", "spaces", "home", "inventory", "focus", "document", "spreadsheet", "presentation", "search"];
+const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "forms", "files", "email", "motivation", "sites",
+  "planning", "flashcards", "projects", "money", "spaces", "home", "inventory", "focus", "document", "spreadsheet", "presentation", "search"];
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
 const PLATFORM_AUDIT_PREFIX = "platform.audit.";
@@ -660,6 +660,11 @@ function platformStorage_(records) {
 
 function platformDeletePrivateData_(store, email) {
   const normalized = email.toLowerCase();
+  // Records in the storage service go first, so if it can't be reached, nothing is half deleted.
+  // Boards shared with a Group Space stay with the space.
+  const records = store.getProperties();
+  const boards = projectBoards_(records).filter(board => board.owner === normalized && !board.space);
+  cloudStore_().update({ removePrefix: [flashcardsPrefix_(normalized), ...boards.map(board => projectCardPrefix_(board.id))] });
   const addresses = [...new Set([email, normalized])];
   const exact = addresses.flatMap(address => [checklistKey_(address), checklistActivityKey_(address), inboxKey_(address),
     "messaging.session." + emailDigest_(address), "preferences." + emailDigest_(address), "preferences." + emailDigest_(address) + ".phone"]);
@@ -671,9 +676,7 @@ function platformDeletePrivateData_(store, email) {
   exact.push(...Object.keys(PLATFORM_INVITABLE).map(app => platformRequestKey_(email, app)));
   prefixes.push(inventoryPrefix_(email));
   prefixes.push(planningPrefix_(normalized), everydayPrefix_(normalized));
-  const records = store.getProperties();
-  // Boards shared with a Group Space stay with the space.
-  projectRemove_(store, projectBoards_(records).filter(board => board.owner === normalized && !board.space));
+  exact.push(...boards.map(board => projectKey_(board.id)));
   for (const [key, json] of Object.entries(records)) {
     if (exact.includes(key) || prefixes.some(prefix => key.startsWith(prefix))) store.deleteProperty(key);
     else if (key.startsWith("calendar.invite.")) {

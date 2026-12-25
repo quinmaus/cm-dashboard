@@ -77,10 +77,9 @@ function projectInvite_(store, actor, space, emails = [space.owner, ...space.mem
 }
 
 // Cards go first, so a board is never lost while its cards remain.
-function projectRemove_(store, boards) {
-  if (!boards.length) return;
-  cloudStore_().update({ removePrefix: boards.map(board => projectCardPrefix_(board.id)) });
-  for (const board of boards) store.deleteProperty(projectKey_(board.id));
+function projectRemove_(store, board) {
+  cloudStore_().update({ removePrefix: [projectCardPrefix_(board.id)] });
+  store.deleteProperty(projectKey_(board.id));
 }
 
 // The creator and the space's owner can change or delete a board.
@@ -197,7 +196,7 @@ function projectRequest_(claims, action, value) {
     const board = open(records);
     if (action === "projects-board-delete") {
       if (!projectManage_(records, board, email)) throw new Error("Only the project's creator or the space's owner can delete it.");
-      projectRemove_(store, [board]);
+      projectRemove_(store, board);
       return {};
     }
     if (!scheduleId_(input.cardId)) throw new Error("Choose a card.");

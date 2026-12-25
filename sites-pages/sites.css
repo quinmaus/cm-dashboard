@@ -1,0 +1,99 @@
+.sites { max-width: 90rem; width: 100%; margin: 0 auto; padding: clamp(1rem, 3vw, 2.5rem); }
+.sites h1 { margin: .35em 0; }
+.sites h2 { margin: 0; }
+#status:empty, #templates-status:empty, #sharing-status:empty { display: none; }
+.sites-heading, .sites-row, .sites-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.sites-heading, .sites-toolbar, #mine > .sites-row, .sites-preview > .sites-row { justify-content: space-between; }
+.sites .card { min-width: 0; padding: 1rem 1.15rem; }
+#library { display: grid; gap: 1rem; }
+.sites-list { list-style: none; margin: .9rem 0 0; padding: 0; }
+.sites-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; padding-block: .8rem; border-top: 1px solid var(--line); }
+.sites-list li > div:first-child { min-width: 0; flex: 1 1 16rem; overflow-wrap: anywhere; }
+.sites-list p { margin: .1rem 0; font-size: .92rem; }
+.sites-link { min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); font-size: 1.08rem; text-align: start; text-decoration: underline; text-underline-offset: .2em; }
+.sites button.sites-link:hover:not(:disabled) { background: none; }
+
+/* Editing gets the whole width, so the title and appearance choice step aside. */
+[data-editing] :is(.sites-heading, .sites > .cm-appearance) { display: none; }
+.sites-toolbar { position: sticky; top: 0; z-index: 5; margin-bottom: 1rem; padding-block: .6rem; background: var(--page); border-bottom: 1px solid var(--line); }
+.sites-toolbar p { flex: 1 1 12rem; margin: 0; font-size: .92rem; }
+.sites-views { display: none; gap: .4rem; margin-bottom: .8rem; }
+.sites [aria-pressed="true"] { border-color: var(--accent); background: var(--soft); color: var(--accent); }
+.sites-columns { display: grid; grid-template-columns: minmax(20rem, 5fr) minmax(0, 7fr); align-items: start; gap: 1.5rem; }
+.sites-edit { display: grid; gap: .8rem; min-width: 0; }
+.sites-edit > h2 { margin-top: .5rem; }
+.sites-edit summary { display: flex; align-items: center; gap: .6rem; min-height: 2rem; list-style: none; }
+.sites-edit summary::-webkit-details-marker { display: none; }
+.sites-edit summary::before { content: ""; flex: none; width: .45rem; height: .45rem; border: solid currentColor; border-width: 0 2px 2px 0; rotate: -45deg; }
+.sites-edit [open] > summary::before { rotate: 45deg; }
+.sites-edit summary strong { flex: none; }
+.sites-about { min-width: 0; overflow: hidden; color: var(--muted); font-size: .92rem; text-overflow: ellipsis; white-space: nowrap; }
+#sections { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
+#sections > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; padding-block: .6rem; }
+.sites-move { display: flex; gap: .25rem; }
+.sites [data-step] { min-width: 2.4rem; min-height: 2.2rem; padding: .1rem .4rem; }
+/* An open section uses the space under its own move buttons too. */
+#sections details[open] { grid-column: 1 / -1; grid-row: 1; }
+#sections li:has(> details[open]) .sites-move { grid-column: 2; grid-row: 1; align-self: start; z-index: 1; }
+#sections details[open] > summary { padding-inline-end: 5.6rem; }
+.sites-fields { display: grid; gap: .85rem; margin-top: .9rem; }
+.sites-field { display: grid; gap: .3rem; min-width: 0; }
+.sites-field label, .sites-label { font-weight: 600; }
+.sites-field textarea { resize: vertical; }
+.sites small:empty { display: none; }
+.sites small.wrong { color: #a4282c; }
+[data-theme="dark"] .sites small.wrong { color: #ffaaaa; }
+.sites-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .7rem; }
+.sites-choices label, .sites-add label { display: grid; gap: .3rem; font-weight: 600; }
+.sites-add { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; }
+.sites-add label { flex: 1 1 12rem; }
+.sites-items { min-width: 0; margin: 0; padding: .8rem; border: 1px solid var(--line); border-radius: .7rem; }
+.sites-items legend { padding-inline: .3rem; font-weight: 600; }
+.sites-items ol { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.sites-items li { display: grid; gap: .6rem; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.sites-items > button { margin-top: .8rem; }
+.sites-image { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.sites-image img { width: 5rem; height: 3.75rem; border-radius: .4rem; background: var(--soft); object-fit: cover; }
+.sites-image p { flex: 1 1 100%; margin: 0; }
+.sites-image p:empty { display: none; }
+.sites .sites-file { display: inline-flex; align-items: center; min-height: 2.65rem; padding: .42rem .75rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--surface); font-weight: 650; cursor: pointer; }
+.sites-file:hover { border-color: var(--accent); background: var(--soft); }
+.sites-file:focus-within { outline: 2px solid var(--focus); outline-offset: 3px; }
+.sites .visually-hidden { position: absolute; width: 1px; height: 1px; min-height: 0; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sites-preview { position: sticky; top: 4.75rem; display: grid; gap: .6rem; min-width: 0; }
+#preview { display: block; width: 100%; height: calc(100dvh - 9.5rem); min-height: 24rem; border: 1px solid var(--line); border-radius: .8rem; background: #fff; }
+#preview.phone { width: 24.4rem; max-width: 100%; margin-inline: auto; }
+.sites dialog { width: min(36rem, calc(100vw - 2rem)); padding: 1.4rem; }
+#template-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .6rem; margin-block: 1rem; }
+.sites-template { display: grid; gap: .2rem; padding: .8rem; text-align: start; }
+.sites-template span { color: var(--muted); font-weight: 400; font-size: .92rem; }
+#sharing-form { display: grid; gap: .9rem; }
+#sharing-form p { margin: 0; overflow-wrap: anywhere; }
+#sharing-form > label:not(.sites-check) { display: grid; gap: .3rem; font-weight: 600; }
+.sites-address { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; font-weight: 400; }
+.sites-address input { flex: 1 1 10rem; }
+.sites-check { display: flex; align-items: center; gap: .5rem; }
+
+@media (max-width: 64rem) {
+  .sites-views { display: flex; }
+  .sites-views button { flex: 1; }
+  .sites-columns { grid-template-columns: minmax(0, 1fr); }
+  .sites-columns[data-showing="edit"] .sites-preview, .sites-columns[data-showing="preview"] .sites-edit { display: none; }
+  .sites-preview { position: static; }
+}
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .sites { padding: .5rem 1rem 2rem; }
+  .sites h1 { margin: .4rem 0; }
+  .sites-toolbar { top: var(--bar); z-index: 10; gap: .4rem; }
+  .sites-toolbar p { order: 3; flex-basis: 100%; }
+  #back { margin-inline-end: auto; }
+  #widths { display: none; }
+  #preview, #preview.phone { width: 100%; height: calc(100dvh - 15rem); }
+  .sites-list li > .sites-row { width: 100%; }
+  .sites-list li > .sites-row button, .sites-list li > button { flex: 1; }
+  .sites [data-step] { min-width: 2.75rem; min-height: 2.75rem; }
+  #sections details[open] > summary { padding-inline-end: 6.3rem; }
+  .sites-edit summary { min-height: 2.75rem; }
+}
