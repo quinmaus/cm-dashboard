@@ -19,6 +19,7 @@ let saving = false;
 let tasks = [];
 let money = [];
 let planning = [];
+let school = [];
 
 function monthShift(day, count) {
   const first = date(day.slice(0, 7) + "-01");
@@ -50,7 +51,7 @@ function render() {
     const targetDay = day;
     const count = events.filter(event => overlaps(event, day)).length +
       tasks.filter(task => task.due === day).length +
-      [...money, ...planning].filter(entry => entry.day === day).length;
+      [...money, ...planning, ...school].filter(entry => entry.day === day).length;
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.day = day;
@@ -134,6 +135,16 @@ function render() {
     item.append(anchor);
     agenda.append(item);
   }
+  for (const work of school) {
+    if (!wholePeriod && work.day !== selected) continue;
+    if (wholePeriod && monthView && work.day.slice(0, 7) !== selected.slice(0, 7)) continue;
+    const item = document.createElement("li");
+    const anchor = document.createElement("a");
+    anchor.href = "https://school.charlesmaus.com/?" + new URLSearchParams({ class: work.classId, work: work.id });
+    anchor.textContent = (work.done ? "Finished · " : "") + work.className + " · " + work.title + " · " + short(work.day);
+    item.append(anchor);
+    agenda.append(item);
+  }
   byId("agenda-empty").hidden = !ready || agenda.children.length > 0;
   byId("agenda-empty").textContent = wholePeriod ? "Nothing scheduled in this period." : "Nothing scheduled on this day.";
 }
@@ -145,6 +156,7 @@ async function refresh() {
   tasks = [];
   money = [];
   planning = [];
+  school = [];
   byId("retry").hidden = true;
   status.textContent = "Loading events…";
   render();
@@ -155,8 +167,9 @@ async function refresh() {
     tasks = response.tasks || [];
     money = response.money || [];
     planning = response.planning || [];
+    school = response.school || [];
     ready = true;
-    status.textContent = "";
+    status.textContent = response.school === null ? "School work can’t be shown right now." : "";
     render();
   } catch (error) {
     if (request !== requestNumber) return;

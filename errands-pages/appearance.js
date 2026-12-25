@@ -5,13 +5,13 @@
 window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
   const links = { today: "Today", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
-    email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", focus: "Focus", home: "Home & Errands", money: "Money",
-    planning: "Notes", flashcards: "Flashcards", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", diagrams: "Diagrams", citations: "Citations" };
+    email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", cars: "Car care", focus: "Focus", countdowns: "Countdowns", home: "Home & Errands", recipes: "Recipes", money: "Money",
+    planning: "Notes", school: "School", flashcards: "Flashcards", projects: "Projects", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", video: "Video", diagrams: "Diagrams", citations: "Citations" };
   const addLink = "Quick Add";
   const moreLink = "More";
   const suiteLink = "Suite";
   // The apps under Suite in the original design.
-  const suiteApps = ["document", "spreadsheet", "presentation", "pdf"];
+  const suiteApps = ["document", "spreadsheet", "presentation", "pdf", "video"];
   const fonts = {
     system: 'system-ui, -apple-system, "Segoe UI", sans-serif',
     humanist: 'Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", sans-serif',
@@ -40,6 +40,8 @@ window.cmLayout = (() => {
         { id: "tasks", title: "Tasks", find: '[aria-labelledby="today-tasks-title"]' },
         { id: "waiting", title: "Waiting on me", find: '[aria-labelledby="today-waiting-title"]' }] },
       { id: "extras", title: "Below the Today cards", within: "#today", blocks: [
+        { id: "countdowns", title: "Countdowns", find: "#countdowns-today" },
+        { id: "school", title: "School work", find: "#school-today" },
         { id: "reminders", title: "Reminders and routines", find: "#planning-today" },
         { id: "everyday", title: "Bills, maintenance and errands", find: "#everyday-today" },
         { id: "soon", title: "Coming soon", find: "#today > details" }] },
@@ -89,6 +91,10 @@ window.cmLayout = (() => {
       { id: "mine", title: "Your pages", find: "#mine", fixed: true },
       { id: "all", title: "Everyone’s published pages (owner only)", find: "#all", fixed: true }] }],
     inventory: [],
+    cars: [{ id: "page", title: "Page", within: "#blocks", blocks: [
+      { id: "reminders", title: "Coming up", find: '[data-block="reminders"]' },
+      { id: "costs", title: "Costs and mileage", find: '[data-block="costs"]' },
+      { id: "log", title: "Gas and service log", find: '[data-block="log"]', fixed: true }] }],
     focus: [
       { id: "page", title: "Page", within: "#workspace", blocks: [
         { id: "timer", title: "Timer", find: ".focus-timer", fixed: true },
@@ -97,10 +103,19 @@ window.cmLayout = (() => {
       { id: "progress", title: "Goal and time spent", within: ".focus-progress", blocks: [
         { id: "week", title: "Today and the last 7 days", find: ".focus-week" },
         { id: "totals", title: "Time by class or task", find: ".focus-totals" }] }],
+    countdowns: [{ id: "page", title: "Page", within: "#workspace", blocks: [
+      { id: "coming", title: "Coming up", find: ".countdowns-coming", fixed: true },
+      { id: "due", title: "Due dates", find: ".countdowns-due" },
+      { id: "past", title: "Past", find: ".countdowns-past" }] }],
     home: [{ id: "page", title: "Page", within: "#items", blocks: [
       { id: "meal", title: "Meal plan", find: '[data-block="meal"]' },
       { id: "maintenance", title: "Maintenance", find: '[data-block="maintenance"]' },
-      { id: "errand", title: "Errands by place", find: '[data-block="errand"]' }] }],
+      { id: "errand", title: "Errands by place", find: '[data-block="errand"]' },
+      { id: "shopping", title: "Shopping list", find: '[data-block="shopping"]' }] }],
+    recipes: [{ id: "page", title: "Page", within: "#workspace", blocks: [
+      { id: "plan", title: "Meal plan", find: "#plan" },
+      { id: "recipes", title: "Recipes", find: "#recipes", fixed: true },
+      { id: "shopping", title: "Shopping list", find: "#shopping" }] }],
     money: [{ id: "page", title: "Page", within: "#items", blocks: [
       { id: "bills", title: "Upcoming bills and renewals", find: '[data-block="bills"]' },
       { id: "paid", title: "Paid", find: '[data-block="paid"]' },
@@ -109,6 +124,10 @@ window.cmLayout = (() => {
     planning: [{ id: "page", title: "Page", within: "#workspace", blocks: [
       { id: "due", title: "Needs attention", find: ".notes-due" },
       { id: "lists", title: "Notes, reminders, routines and checklists", find: ".notes-tabs, .notes-panel", fixed: true }] }],
+    school: [{ id: "page", title: "Page", within: "#blocks", blocks: [
+      { id: "work", title: "Work", find: '[data-block="work"]', fixed: true },
+      { id: "today", title: "Today’s classes", find: '[data-block="today"]' },
+      { id: "classes", title: "Classes and grades", find: '[data-block="classes"]', fixed: true }] }],
     games: [{ id: "page", title: "Page", within: "#hub", blocks: [
       { id: "open", title: "Your group games", find: "#open-games", fixed: true },
       { id: "solo", title: "Play solo", find: "#solo-games" },
@@ -117,10 +136,16 @@ window.cmLayout = (() => {
     flashcards: [{ id: "page", title: "Page", within: "#library", blocks: [
       { id: "due", title: "Ready to study", find: ".cards-due" },
       { id: "decks", title: "Your decks", find: ".cards-decks", fixed: true }] }],
+    projects: [{ id: "page", title: "Project list", within: "#project-list", blocks: [
+      { id: "personal", title: "Your private projects", find: '[data-block="personal"]' },
+      { id: "shared", title: "Shared projects", find: '[data-block="shared"]' }] }],
     document: [], spreadsheet: [], presentation: [],
     pdf: [{ id: "page", title: "Page", within: "#home", blocks: [
       { id: "start", title: "What do you want to do?", find: "#start-pdf", fixed: true },
       { id: "saved", title: "Your PDFs", find: "#saved-pdfs", fixed: true }] }],
+    video: [{ id: "page", title: "Page", within: "#home", blocks: [
+      { id: "start", title: "What do you want to do?", find: "#start-video", fixed: true },
+      { id: "saved", title: "Your videos", find: "#saved-videos", fixed: true }] }],
     diagrams: [{ id: "page", title: "Page", within: "#gallery", blocks: [
       { id: "start", title: "Start a diagram", find: "#new-diagram", fixed: true },
       { id: "saved", title: "Your diagrams", find: "#saved-diagrams", fixed: true }] }],
@@ -158,27 +183,45 @@ window.cmLayout = (() => {
       { id: "color", title: "New pages start in", normal: "green", choices: { green: "Green", blue: "Blue", purple: "Purple", pink: "Pink", red: "Red", orange: "Orange", gray: "Gray" } }],
     inventory: [
       { id: "order", title: "Item order", normal: "name", choices: { name: "Name", location: "Location", category: "Category" } }],
+    cars: [
+      { id: "money", title: "“Add to Money” starts", normal: "on", choices: { on: "On", off: "Off" } },
+      { id: "period", title: "Costs cover", normal: "year", choices: { year: "This year", twelve: "The past 12 months", all: "All time" } }],
     focus: [
       { id: "minutes", title: "Timer starts at", normal: "25", choices: { 15: "15 minutes", 25: "25 minutes", 45: "45 minutes", 60: "1 hour" } },
       { id: "rest", title: "Breaks last", normal: "5", choices: { 5: "5 minutes", 10: "10 minutes", 15: "15 minutes" } }],
+    countdowns: [
+      { id: "lead", title: "New countdowns show on Today", normal: "30", choices: { 7: "7 days before", 30: "30 days before", 90: "90 days before", 366: "Always" } }],
     home: [
       { id: "priority", title: "New errands are", normal: "normal", choices: { high: "High priority", normal: "Normal priority", low: "Low priority" } },
       { id: "every", title: "New maintenance repeats every", normal: "90", choices: { 30: "30 days", 90: "90 days", 180: "180 days", 365: "365 days" } }],
+    recipes: [
+      { id: "slot", title: "New meals are", normal: "dinner", choices: { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" } },
+      { id: "servings", title: "New recipes serve", normal: "4", choices: { 1: "1", 2: "2", 4: "4", 6: "6", 8: "8" } },
+      { id: "order", title: "Recipe order", normal: "name", choices: { name: "Name", time: "Quickest first" } }],
     money: [
       { id: "frequency", title: "New bills repeat", normal: "monthly", choices: { once: "Once", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" } },
       { id: "lead", title: "New bill reminders", normal: "0", choices: { 0: "On the due date", 1: "1 day before", 3: "3 days before", 7: "7 days before" } }],
     planning: [
       { id: "tab", title: "Opens on", normal: "note", choices: { note: "Notes", reminder: "Reminders", routine: "Routines", checklist: "Checklists" } },
       { id: "every", title: "New routines repeat every", normal: "7", choices: { 1: "Day", 7: "7 days", 14: "14 days", 30: "30 days" } }],
+    school: [
+      { id: "kind", title: "New work is", normal: "homework", choices: { homework: "Homework", reading: "Reading", quiz: "A quiz", test: "A test", project: "A project" } },
+      { id: "grades", title: "Grades show", normal: "percent", choices: { percent: "Percent", letter: "Percent and letter", hidden: "Nothing" } },
+      { id: "done", title: "Finished work starts", normal: "hidden", choices: { hidden: "Hidden", shown: "Shown" } }],
     games: [
       { id: "level", title: "Solo games start at", normal: "easy", choices: { easy: "Easy", medium: "Medium", hard: "Hard" } }],
     flashcards: [
       { id: "round", title: "Cards in a round", normal: "20", choices: { 10: "10", 20: "20", 50: "50", all: "All" } },
       { id: "side", title: "Studying shows first", normal: "front", choices: { front: "The front", back: "The back" } },
       { id: "quiz", title: "Quizzes start as", normal: "choice", choices: { choice: "Multiple choice", typed: "Typed answers" } }],
+    projects: [
+      { id: "columns", title: "New projects start with", normal: "three", choices: { three: "To do, In progress, Done", two: "To do, Done" } }],
     document: [], spreadsheet: [], presentation: [],
     pdf: [
       { id: "ink", title: "Ink to start with", normal: "black", choices: { black: "Black", blue: "Blue" } }],
+    video: [
+      { id: "size", title: "Finished videos are", normal: "same", choices: { same: "The original size", 1080: "1080p at most", 720: "720p at most" } },
+      { id: "look", title: "New captions look", normal: "box", choices: { box: "White on a dark box", outline: "White with an outline", yellow: "Yellow with an outline" } }],
     diagrams: [
       { id: "line", title: "New arrows are", normal: "elbow", choices: { elbow: "Square corners", curve: "Curved", straight: "Straight" } },
       { id: "snap", title: "Line shapes up while moving them", normal: "on", choices: { on: "On", off: "Off" } }],
@@ -608,17 +651,21 @@ window.cmLayout = (() => {
 
 // Confetti for good moments. Apps call cmConfetti.rain(), and the requests in “moments” below do it by themselves.
 window.cmConfetti = (() => {
-  // Remembers the choice, so it's right before the account loads and for guests in Games.
+  // Each app remembers the choice, so it's right before the account loads.
   const key = "cm-apps.confetti";
   const colors = ["#e8505b", "#f9a826", "#ffd23f", "#2fb380", "#3a86ff", "#9b5de5", "#ff70a6"];
   const still = matchMedia("(prefers-reduced-motion: reduce)");
-  let on = true;
-  try { on = localStorage.getItem(key) !== "off"; } catch { /* It starts on. */ }
-  let canvas, pieces = [];
+  let on, waiting = false, canvas, pieces = [];
+  try { on = { on: true, off: false }[localStorage.getItem(key)]; } catch { /* The account has it. */ }
 
   function rain() {
+    // The first time someone opens an app, wait for their account's choice. Guests in Games don't have one.
+    if (on === undefined && sessionStorage.getItem("cm-apps.session")) {
+      waiting = true;
+      return;
+    }
     // One shower at a time, so checking off a whole list doesn't bury the page.
-    if (!on || still.matches || document.hidden || canvas) return;
+    if (on === false || still.matches || document.hidden || canvas) return;
     canvas = document.createElement("canvas");
     canvas.className = "site-confetti";
     canvas.setAttribute("aria-hidden", "true");
@@ -675,9 +722,11 @@ window.cmConfetti = (() => {
     canvas = null;
   }
 
-  return { rain, still, get on() { return on; }, set on(value) {
+  return { rain, still, get on() { return on !== false; }, set on(value) {
     on = value;
     if (!on) stop();
+    else if (waiting) rain();
+    waiting = false;
     try { localStorage.setItem(key, on ? "on" : "off"); } catch { /* The account still has it. */ }
   } };
 })();
@@ -688,7 +737,8 @@ window.cmConfetti = (() => {
   const ticked = sent => sent.done;
   const moments = {
     complete: () => true, "planning-complete": () => true, "everyday-complete": () => true, "motivation-complete": () => true,
-    "everyday-pay": () => true, "poll-confirm": () => true, "spaces-task-status": ticked, "planning-template-status": ticked
+    "everyday-pay": () => true, "poll-confirm": () => true, "spaces-task-status": ticked, "planning-template-status": ticked,
+    "school-work-done": ticked
   };
   const request = cmSession.request;
   cmSession.request = async (action, value) => {
@@ -953,8 +1003,8 @@ window.cmConfetti = (() => {
     const requestFeedback = document.getElementById("invite-request-feedback");
     const requestNotice = document.getElementById("invite-request-notice");
     const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
-      files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", flashcards: "Flashcards",
-      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", focus: "Focus", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", diagrams: "Diagrams", citations: "Citations" };
+      files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", school: "School", flashcards: "Flashcards", projects: "Projects",
+      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", recipes: "Recipes & Meals", inventory: "Home Inventory", cars: "Car care", focus: "Focus", countdowns: "Countdowns", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", video: "Video", diagrams: "Diagrams", citations: "Citations" };
     let appRequests = [];
     let openedFromLink = false;
     function showRejectionNotice() {

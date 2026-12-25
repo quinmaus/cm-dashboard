@@ -1,7 +1,7 @@
 "use strict";
 
 // Home & Errands lives at errands.charlesmaus.com and Money at money.charlesmaus.com.
-// Today still lists upcoming bills, meals, maintenance and errands that open there.
+// Today still lists upcoming bills, meals, maintenance and errands that open there, and car maintenance from Car care.
 const errandsApp = "https://errands.charlesmaus.com/";
 
 // Forward old Home & Errands links, such as #home-errands-ID or ?maintenance=ID#home-errands.
@@ -21,24 +21,38 @@ window.openEveryday = () => {
     return anchor;
   }
 
-  const itemLink = item => item.type === "bill"
+  const itemLink = (item, recipes) => item.type === "bill"
     ? "https://money.charlesmaus.com/?" + new URLSearchParams({ item: item.id, month: item.day.slice(0, 7) })
+    : item.type === "meal" && recipes ? "https://recipes.charlesmaus.com/?" + new URLSearchParams({ meal: item.id })
     : errandsApp + "?" + new URLSearchParams({ item: item.id, ...(item.type === "meal" ? { week: cmCalendar.week(item.day) } : {}) });
 
-  function render({ items, today, preferences }) {
+  const carNote = item => item.car + " · " + (item.overdue ? "Overdue" : item.left !== null && item.left <= 300
+    ? "In " + item.left.toLocaleString("en-US") + (item.left === 1 ? " mile" : " miles") : cmHomeItem.day(item.day));
+
+  function render({ items, today, preferences, recipes }, cars) {
     list.replaceChildren();
     const soon = cmCalendar.shift(today, 4);
     const dated = items.filter(item => ["bill", "maintenance", "errand", "meal"].includes(item.type) && !item.done &&
+      (item.type !== "meal" || item.day >= today) &&
       (item.type === "bill" ? cmCalendar.shift(item.day, -item.lead) <= soon : item.day <= soon));
+    dated.push(...cars.map(item => ({ ...item, type: "car" })));
     for (const item of dated.sort((a, b) => a.day.localeCompare(b.day))) {
       const row = document.createElement("li");
+      if (item.type === "car") {
+        row.append(link("https://cars.charlesmaus.com/?" + new URLSearchParams({ car: item.carId, reminder: item.id }), item.title),
+          cmHomeItem.note(carNote(item)));
+        list.append(row);
+        continue;
+      }
       const title = item.type === "bill" && !preferences.showBillTitles ? "Bill reminder" : item.title;
-      row.append(link(itemLink(item), title), cmHomeItem.note(labels[item.type] + " · " + cmHomeItem.day(item.day)));
+      row.append(link(itemLink(item, recipes), title), cmHomeItem.note(labels[item.type] + " · " + cmHomeItem.day(item.day)));
       if (item.link) row.append(" · ", link("https://checklist.charlesmaus.com/?" +
         new URLSearchParams({ task: item.link.id }), "Open linked task"));
       list.append(row);
     }
   }
 
-  cmSession.request("everyday-list").then(render).catch(() => {});
+  // Without access to one of these, the other still shows.
+  Promise.all([cmSession.request("everyday-list").catch(() => ({ items: [], today: cmCalendar.today(), preferences: {} })),
+    cmSession.request("cars-due").catch(() => ({ items: [] }))]).then(([everyday, cars]) => render(everyday, cars.items));
 };

@@ -7,8 +7,8 @@ const LAYOUT_PHONE_KEY = "platform.layout.phone";
 const LAYOUT_PHONE_PREVIOUS_KEY = "platform.layout.phone.previous";
 // Script Properties hold at most 9 KB per value.
 const LAYOUT_LIMIT = 8800;
-const LAYOUT_LINKS = ["today", "cal", "checklist", "messaging", "schedule", "forms", "email", "motivation", "sites", "inventory", "focus",
-  "home", "money", "planning", "flashcards", "games", "document", "spreadsheet", "presentation", "pdf", "diagrams", "citations"];
+const LAYOUT_LINKS = ["today", "cal", "checklist", "messaging", "schedule", "forms", "email", "motivation", "sites", "inventory", "cars", "focus", "countdowns",
+  "home", "recipes", "money", "planning", "school", "flashcards", "projects", "games", "document", "spreadsheet", "presentation", "pdf", "video", "diagrams", "citations"];
 const LAYOUT_PAGES = ["login", ...LAYOUT_LINKS.slice(1)];
 const LAYOUT_FONTS = ["system", "humanist", "classic", "rounded", "serif", "oldstyle", "slab", "mono"];
 const LAYOUT_CHOICES = { font: LAYOUT_FONTS, headings: LAYOUT_FONTS, size: ["small", "normal", "large", "larger"],
@@ -18,10 +18,28 @@ const LAYOUT_CHOICES = { font: LAYOUT_FONTS, headings: LAYOUT_FONTS, size: ["sma
 const LAYOUT_SECTION = /^(suite|more|s[0-9]{1,3})$/;
 const LAYOUT_SECTIONS_LIMIT = 12;
 const LAYOUT_COLORS = ["accent", "page", "surface", "ink"];
+// A design over the limit is stored with one capital letter for each of these setting names, by position.
+// Capitals are safe, because no setting name has any. Add new ones at the end.
+const LAYOUT_SHORT = ["light", "dark", ...LAYOUT_COLORS, ...Object.keys(LAYOUT_CHOICES)];
 
 function layoutRead_(store = PropertiesService.getScriptProperties()) {
   const phone = store.getProperty(LAYOUT_PHONE_KEY);
-  return { ...JSON.parse(store.getProperty(LAYOUT_KEY) || "{}"), ...(phone && { phone: JSON.parse(phone) }) };
+  return { ...layoutUnpack_(store.getProperty(LAYOUT_KEY) || "{}"), ...(phone && { phone: layoutUnpack_(phone) }) };
+}
+
+// JSON escapes quotes inside text, so these patterns only match setting names.
+function layoutPack_(layout) {
+  let text = JSON.stringify(layout);
+  if (text.length > LAYOUT_LIMIT) {
+    text = text.replace(/"([a-z]+)":/g, (match, name) =>
+      LAYOUT_SHORT.includes(name) ? '"' + String.fromCharCode(65 + LAYOUT_SHORT.indexOf(name)) + '":' : match);
+  }
+  if (text.length > LAYOUT_LIMIT) throw new Error("This design has too many separate settings to save. Reset some apps to match every app.");
+  return text;
+}
+
+function layoutUnpack_(text) {
+  return JSON.parse(text.replace(/"([A-Z])":/g, (match, letter) => '"' + LAYOUT_SHORT[letter.charCodeAt(0) - 65] + '":'));
 }
 
 function layoutList_(value, allowed) {
@@ -84,7 +102,7 @@ function layoutLook_(value) {
 
 function layoutValidate_(value) {
   const block = id => typeof id === "string" && /^[a-z]{1,20}$/.test(id);
-  const layout = layoutObject_(value, {
+  return layoutObject_(value, {
     menu: menu => layoutObject_(menu, {
       // Sections are in the order too, by id.
       order: item => layoutList_(item, id => LAYOUT_LINKS.includes(id) || (typeof id === "string" && LAYOUT_SECTION.test(id))),
@@ -112,8 +130,6 @@ function layoutValidate_(value) {
       order: item => layoutObject_(item, layoutReaders_(Object.keys(item || {}).filter(block), ids => layoutList_(ids, block)))
     })))
   });
-  if (JSON.stringify(layout).length > LAYOUT_LIMIT) throw new Error("This design has too many separate settings to save. Reset some apps to match every app.");
-  return layout;
 }
 
 // The caller holds the script lock and has checked that the actor may change the design.
@@ -125,8 +141,8 @@ function layoutAdmin_(store, actor, action, value) {
   if (action === "platform-admin-layout-save") {
     if (!value.layout || typeof value.layout !== "object" || Array.isArray(value.layout)) throw new Error("The layout is invalid.");
     const { phone, ...computer } = value.layout;
-    next = JSON.stringify(layoutValidate_(computer));
-    nextPhone = phone === undefined ? "" : JSON.stringify(layoutValidate_(phone));
+    next = layoutPack_(layoutValidate_(computer));
+    nextPhone = phone === undefined ? "" : layoutPack_(layoutValidate_(phone));
   } else if (action === "platform-admin-layout-undo") {
     if (!previous) throw new Error("There is no earlier design to go back to.");
     next = previous;
@@ -159,7 +175,7 @@ function layoutAppAdmin_(store, actor, action, value) {
       next.menu = { ...next.menu, names };
       next.apps = { ...next.apps, [app]: settings.page || {} };
       // JSON drops a name that isn't set.
-      return JSON.stringify(layoutValidate_(JSON.parse(JSON.stringify(next))));
+      return layoutPack_(layoutValidate_(JSON.parse(JSON.stringify(next))));
     };
     const next = change(computer, value.computer);
     const nextPhone = change(phone || computer, value.phone);

@@ -1,0 +1,71 @@
+.projects { width: 100%; max-width: 100rem; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem); }
+.projects-heading { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; justify-content: space-between; }
+.projects h1 { margin: .35em 0; }
+.projects:has(#board-view:not([hidden])) > .projects-heading { display: none; }
+.projects label { display: grid; gap: .3rem; min-width: 0; }
+#status:empty, #card-status:empty, #project-status:empty { display: none; }
+
+/* Every project */
+#project-list { display: grid; gap: 1.5rem; margin-top: 1.5rem; }
+#project-list h2 { margin: 0 0 .65rem; }
+#project-list ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: .85rem; margin: 0; padding: 0; list-style: none; }
+#project-list a { display: grid; gap: .3rem; height: 100%; padding: 1.1rem; color: var(--ink); text-decoration: none; }
+#project-list a:hover { border-color: var(--accent); }
+#project-list strong { overflow-wrap: anywhere; font-size: 1.05rem; }
+#project-list small { overflow-wrap: anywhere; }
+.projects .late { color: #b3261e; font-weight: 600; }
+[data-theme="dark"] .projects .late { color: #ffaaaa; }
+
+/* One project */
+#board-title { margin: .4rem 0 0; font: 400 clamp(1.7rem, 4vw, 2.6rem)/1.1 var(--display); overflow-wrap: anywhere; }
+#board-sharing { margin: .3rem 0 0; }
+#columns { display: flex; align-items: flex-start; gap: .85rem; margin-top: 1.25rem; padding-bottom: 1rem; overflow-x: auto; }
+.column { flex: 1 0 16rem; max-width: 26rem; padding: .75rem; background: var(--soft); border: 1px solid var(--line); border-radius: var(--radius); }
+.column h3 { display: flex; justify-content: space-between; gap: .5rem; margin: .1rem .25rem .65rem; overflow-wrap: anywhere; }
+.column h3 span { color: var(--muted); font-weight: 400; }
+.column ul { display: grid; gap: .6rem; min-height: 3rem; margin: 0 0 .6rem; padding: 0; list-style: none; }
+.column .empty { padding: .6rem .25rem; color: var(--muted); }
+.column > button { width: 100%; }
+.project-card { padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: .75rem; }
+.project-card[draggable="true"] { cursor: grab; }
+.project-card.dragging { opacity: .45; }
+.project-card.highlight { outline: 2px solid var(--focus); outline-offset: 2px; }
+.project-card .face { display: grid; gap: .3rem; padding: .7rem .8rem; border-radius: inherit; }
+.project-card .face:hover { background: var(--soft); }
+.project-card strong { overflow-wrap: anywhere; }
+.project-card small { overflow-wrap: anywhere; font-weight: 400; }
+.project-card.finished strong { color: var(--muted); font-weight: 500; }
+.drop-line { height: .25rem; background: var(--accent); border-radius: 1rem; }
+/* Fingers scroll instead of dragging, so touch screens get a menu on each card. */
+.project-card .move { display: none; }
+@media (pointer: coarse) {
+  .project-card .move { display: flex; align-items: center; gap: .5rem; padding: 0 .8rem .7rem; color: var(--muted); }
+  .project-card .move select { flex: 1; min-width: 0; }
+}
+
+/* Forms */
+#card-editor, #project-editor { width: min(38rem, calc(100% - 2rem)); }
+#card-form, #project-form { display: grid; gap: .85rem; }
+#card-form h2, #project-form h2, #project-form p { margin: 0; }
+.projects fieldset { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; min-width: 0; margin: 0; border: 1px solid var(--line); border-radius: .6rem; }
+.projects fieldset > button { justify-self: start; }
+.projects-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
+.projects-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.projects .danger { margin-inline-start: auto; color: #b3261e; }
+[data-theme="dark"] .projects .danger { color: #ffaaaa; }
+#card-steps, #project-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+#card-steps:empty { display: none; }
+.projects-row { display: flex; align-items: center; gap: .5rem; }
+.projects-row input:not([type="checkbox"]) { flex: 1; min-width: 0; }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .projects { padding-block: .5rem 2rem; }
+  .projects h1 { margin: .4rem 0; }
+  #new-project { width: 100%; }
+  #all-projects { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  #columns { margin-inline: -1rem; padding-inline: 1rem; scroll-padding-inline: 1rem; scroll-snap-type: x mandatory; }
+  .column { flex: 0 0 min(85%, 22rem); scroll-snap-align: start; }
+  .projects-actions > button { flex: 1; }
+  .projects .danger { flex: 1 1 100%; margin: 0; }
+}

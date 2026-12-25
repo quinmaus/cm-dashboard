@@ -64,7 +64,9 @@ cmSession.load().then(async session => {
   window.openToday?.();
   window.openSpaces?.();
   window.openPlanning?.();
+  window.openSchool?.();
   window.openEveryday?.();
+  window.openCountdowns?.();
   window.openFiles?.();
   window.openCalendarPreview?.();
   window.openMessaging();

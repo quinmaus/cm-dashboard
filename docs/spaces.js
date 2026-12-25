@@ -16,6 +16,7 @@ window.openSpaces = () => {
   let searchActive = false;
   let spaceDraft = crypto.randomUUID();
   const schedule = "https://schedule.charlesmaus.com/";
+  const projects = "https://projects.charlesmaus.com/";
 
   function element(tag, content) {
     const node = document.createElement(tag);
@@ -96,6 +97,11 @@ window.openSpaces = () => {
         const anchor = spaceLink(task.space, task.id);
         anchor.textContent = task.title + " · " + task.space.title;
         listItem(waiting, "Assigned task · ", anchor);
+      }
+    }
+    if (overview.preferences.assignments) {
+      for (const card of overview.cards || []) {
+        listItem(waiting, "Assigned card · ", link(projects, { project: card.project.id, card: card.id }, card.title), cmHomeItem.note(card.project.title));
       }
     }
     if (overview.preferences.polls) {
@@ -219,7 +225,15 @@ window.openSpaces = () => {
       } else row.append(button("Create guest invitation", () => change("spaces-guest-create", { pollId: poll.id })));
     }
     if (!space.polls.length) listItem(plans, "No shared polls or confirmed events yet.");
-    section.append(plans, element("h4", "Space conversation"));
+    section.append(plans);
+    // The backend leaves this out for people who can't use Projects.
+    if (space.projects) {
+      const boards = element("ul");
+      for (const project of space.projects) listItem(boards, link(projects, { project: project.id }, project.title));
+      if (!space.projects.length) listItem(boards, "No shared projects yet.");
+      section.append(element("h4", "Shared projects"), link(projects, { space: space.id }, "Create shared project"), boards);
+    }
+    section.append(element("h4", "Space conversation"));
     const messageDraft = crypto.randomUUID();
     section.append(smallForm([["body", "text", "Message for space members", true, 400]], "Post to space",
       values => change("spaces-message", { ...values, messageId: messageDraft })));
@@ -366,10 +380,16 @@ window.openSpaces = () => {
       let result;
       if (item.type === "Poll" || (item.type === "Event" && item.spaceId)) {
         result = link(schedule, { poll: item.id }, item.title);
+      } else if (item.type === "Project") {
+        result = link(projects, { project: item.id }, item.title);
+      } else if (item.type === "Card") {
+        result = link(projects, { project: item.projectId, card: item.id }, item.title);
       } else if (item.type === "Note") {
         result = item.spaceId ? link("/", { space: item.spaceId, note: item.id }, item.title)
           : link("https://notes.charlesmaus.com/", { item: item.id }, item.title);
         if (item.spaceId) result.hash = "spaces";
+      } else if (item.type === "School") {
+        result = link("https://school.charlesmaus.com/", { class: item.classId, work: item.id }, item.title);
       } else if (item.type === "Message" && item.spaceId) {
         result = link("/", { space: item.spaceId, message: item.id }, item.title);
         result.hash = "spaces";
