@@ -1,0 +1,50 @@
+.citations { max-width: 64rem; width: 100%; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+.citations h1 { margin: .35em 0; }
+.cite-heading, .cite-bar, .cite-filters, .cite-actions, .cite-projects { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.cite-heading, .cite-bar { justify-content: space-between; }
+.citations label { display: grid; gap: .3rem; min-width: 0; }
+.citations label.cite-check { display: flex; align-items: center; gap: .4rem; }
+.citations .card { min-width: 0; padding: 1rem 1.25rem; margin-block: 1rem; }
+.citations .card h2 { margin: 0; font-size: 1.15rem; }
+#add-form { display: flex; flex-wrap: wrap; gap: .6rem; align-items: end; margin-top: .75rem; }
+#add-form label { flex: 1 1 18rem; }
+.cite-hint { font-size: .88rem; margin-block: .6rem 0; }
+.cite-filters { align-items: end; margin-top: .75rem; }
+.cite-search { flex: 1 1 12rem; }
+.cite-projects { margin-top: .6rem; }
+.cite-projects button { min-height: 2.1rem; padding: .2rem .7rem; font-size: .9rem; }
+.cite-list { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: .9rem; }
+.cite-list > li { border-top: 1px solid var(--line); padding-top: .9rem; }
+.cite-list > .cite-empty { color: var(--muted); }
+.cite-kind { color: var(--muted); font-size: .85rem; }
+.cite-entry { color: var(--ink); margin: .2rem 0 .5rem; padding-inline-start: 2rem; text-indent: -2rem; line-height: 1.6; }
+.cite-notes { margin: 0 0 .5rem; padding-inline-start: .75rem; border-inline-start: 3px solid var(--line); white-space: pre-wrap; font-size: .92rem; }
+.cite-list .cite-actions :is(button, a) { min-height: 2.1rem; padding: .2rem .7rem; font-size: .9rem; }
+.cite-list .cite-actions a { display: inline-flex; align-items: center; }
+#editor { width: min(44rem, calc(100% - 2rem)); }
+#project-editor { width: min(28rem, calc(100% - 2rem)); }
+.citations dialog h2 { margin-top: 0; }
+#editor-form, #project-form { display: grid; gap: .85rem; }
+.citations dialog p { margin: 0; }
+.citations fieldset { display: grid; gap: .5rem; min-width: 0; margin: 0; border: 1px solid var(--line); border-radius: .6rem; }
+.citations .cite-date { grid-template-columns: 1fr 1.6fr 1fr; }
+.cite-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .85rem; }
+.citations :is(input:not([type="checkbox"]), select, textarea) { width: 100%; }
+.cite-person { display: flex; gap: .5rem; }
+.cite-person input { flex: 1 1 0; }
+.cite-remove { flex: none; width: 2.65rem; padding: 0; font-size: 1.2rem; }
+.cite-preview { padding: .75rem 1rem; border-radius: .6rem; background: var(--soft); }
+.cite-preview p { color: var(--ink); overflow-wrap: anywhere; }
+.cite-delete { margin-left: auto; }
+.citations [role="status"]:empty, #editor-note:empty, #project-text:empty { display: none; }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .citations { padding-block: .5rem 2rem; }
+  .citations h1 { margin: .4rem 0; }
+  #add-form button { flex: 1 1 0; }
+  .cite-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cite-search { grid-column: 1 / -1; }
+  .cite-entry { padding-inline-start: 1.25rem; text-indent: -1.25rem; }
+  .cite-list .cite-actions :is(button, a), .cite-projects button { min-height: 2.75rem; }
+}

@@ -69,6 +69,10 @@
 .sites-template span { color: var(--muted); font-weight: 400; font-size: .92rem; }
 #sharing-form { display: grid; gap: .9rem; }
 #sharing-form p { margin: 0; overflow-wrap: anywhere; }
+#password-field:not([hidden]), #people-field:not([hidden]) { display: grid; gap: .3rem; }
+#password-field label, #people-field > label, #page-levels legend { font-weight: 600; }
+#page-levels { margin: .5rem 0 0; padding: 0; border: 0; min-width: 0; }
+#page-levels div { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0 .75rem; margin: .3rem 0; }
 #sharing-form > label:not(.sites-check) { display: grid; gap: .3rem; font-weight: 600; }
 .sites-address { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; font-weight: 400; }
 .sites-address input { flex: 1 1 10rem; }

@@ -11,6 +11,17 @@ them and shows the published ones at `pages.charlesmaus.com/address`.
   Apps Script session API checks (its answer is kept for up to 100 seconds).
 - Drafts and their pictures are private. Publishing copies the draft. Pictures are public only while
   a published page shows them, though a browser may keep one for up to 5 minutes.
+- A page can need a password. Visitors get a plain form that shows nothing about the page, and a cookie
+  that opens it for 7 days or until the password changes. The page, its pictures and its link preview all
+  need it. Only a salted PBKDF2 hash is stored. Ten wrong tries in 10 minutes stop one visitor, and 200
+  stop everyone on that page. That form is the only one allowed on this address.
+- A page can be shared with certain people, by Google address, and the owner of CM Apps can also share
+  one with administrator levels. The visitor signs in at `signin.charlesmaus.com/visit`, which sends them
+  back with a ticket for the browser that asked. A CM Apps sign-in is used if there is one; otherwise
+  Google is asked, no account is made, and the visit lasts a day. Through the `SIGNIN` service binding the
+  Worker asks which levels the visitor holds and whether they are blocked, and keeps the answer for 5
+  minutes. If that can't be checked, the page stays shut. Each level counts alone, a mix counts as each of
+  its levels, and the person who made the page can always open it.
 - Taking a page down keeps its address reserved for that person. Deleting it frees the address.
 - The owner of CM Apps sees every published page in Sites and can take one down. Banning or deleting
   an account doesn't take its pages down, so do that there too.
@@ -31,3 +42,7 @@ its form from that list.
 ## Tests
 
 `npm ci` and `npm test` here, with Playwright installed. It runs the real Worker, Apps Script code and app.
+
+For a later change, publish what it touches in this order: the session API, `auth/`, this Worker, then main.
+An older Worker ignores sharing it doesn't know, so the page would be public while its owner thinks it is
+protected. For the same reason, don't roll this Worker back to a version from before passwords.

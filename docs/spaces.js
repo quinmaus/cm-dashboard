@@ -24,6 +24,21 @@ window.openSpaces = () => {
     return node;
   }
 
+  // Invitations to a game are posted here as messages, so their links open.
+  function messageText(body) {
+    const text = element("p");
+    for (const part of body.split(/(https:\/\/games\.charlesmaus\.com\/\?live=[a-f0-9-]{36})/)) {
+      if (!part.startsWith("https://games.")) {
+        text.append(part);
+        continue;
+      }
+      const open = element("a", "Open the game");
+      open.href = part;
+      text.append(open);
+    }
+    return text;
+  }
+
   function listItem(list, ...contents) {
     const row = element("li");
     row.append(...contents);
@@ -224,7 +239,7 @@ window.openSpaces = () => {
       values => change("spaces-message", { ...values, messageId: messageDraft })));
     const messages = element("ul");
     for (const message of space.messages) {
-      const row = listItem(messages, element("strong", message.from), element("p", message.body));
+      const row = listItem(messages, element("strong", message.from), messageText(message.body));
       row.dataset.message = message.id;
     }
     if (!space.messages.length) listItem(messages, "No messages yet.");

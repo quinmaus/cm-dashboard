@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" data-app="diagrams">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="referrer" content="no-referrer">
+  <title>Diagrams | CM Apps</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css?v=scroll">
+  <link rel="stylesheet" href="diagrams.css?v=diagrams">
+  <script src="config.js" defer></script>
+  <script src="session.js?v=devices" defer></script>
+  <script src="appearance.js?v=projects" defer></script>
+  <script type="module" src="diagrams.js?v=diagrams"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Today</a>
+        <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
+  <main class="diagrams">
+    <header class="gallery-heading">
+      <h1>Diagrams</h1>
+      <button type="button" id="sign-out" hidden>Sign out</button>
+    </header>
+    <button type="button" id="sign-in" hidden>Sign in with Google</button>
+    <p id="status" role="status"></p>
+    <div id="gallery" hidden>
+      <section class="card" id="new-diagram" aria-labelledby="new-heading">
+        <h2 id="new-heading">Start a diagram</h2>
+        <div class="starts" id="starts"></div>
+      </section>
+      <section class="card" id="saved-diagrams" aria-labelledby="saved-heading">
+        <div class="saved-bar">
+          <h2 id="saved-heading">Your diagrams</h2>
+          <label>Search <input id="search" type="search" maxlength="100" placeholder="Name" autocomplete="off"></label>
+        </div>
+        <p id="gallery-status" role="status"></p>
+        <button type="button" class="primary" id="connect" hidden>Connect Google Drive</button>
+        <ul id="files" class="files"></ul>
+      </section>
+    </div>
+    <section id="editor" aria-label="Diagram" hidden>
+      <div class="editor-top">
+        <button type="button" id="back" title="All diagrams" aria-label="All diagrams">←</button>
+        <input id="title" maxlength="120" aria-label="Diagram name" autocomplete="off" spellcheck="false">
+        <span id="save-state" role="status"></span>
+        <button type="button" id="save-connect" hidden>Connect Google Drive</button>
+        <button type="button" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+        <button type="button" id="redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
+        <details id="use">
+          <summary class="button-like">Picture</summary>
+          <div class="use-menu">
+            <button type="button" id="copy-picture">Copy picture</button>
+            <button type="button" id="download-png">Download PNG</button>
+            <button type="button" id="download-svg">Download SVG</button>
+            <p>In Document or Presentation, choose Insert diagram to add this one.</p>
+          </div>
+        </details>
+      </div>
+      <p id="editor-status" role="alert" hidden></p>
+      <div class="editor-body">
+        <div id="shapes" class="shapes" role="toolbar" aria-label="Add a shape"></div>
+        <div id="canvas" class="canvas" tabindex="0" role="application" aria-label="Diagram canvas" aria-describedby="canvas-help">
+          <svg id="page" aria-hidden="true"><g id="view"><g id="drawing"></g><g id="marks"></g></g></svg>
+          <textarea id="words" rows="1" aria-label="Text" hidden></textarea>
+          <p id="hint"></p>
+          <div id="options" class="options" role="toolbar" aria-label="Options for the selection" hidden></div>
+          <div class="zoom" role="group" aria-label="Zoom">
+            <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+            <button type="button" id="zoom-fit" title="Fit the whole diagram">Fit</button>
+            <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+          </div>
+        </div>
+      </div>
+      <p id="canvas-help" class="spoken"></p>
+      <p id="announce" class="spoken" aria-live="polite"></p>
+    </section>
+  </main>
+</body>
+</html>

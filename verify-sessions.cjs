@@ -43,7 +43,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Projects.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Flashcards.js", "Forms.js", "Focus.js", "Sessions.js"]) {
+for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Projects.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Flashcards.js", "Forms.js", "Focus.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 // Stands in for the storage service (storage/worker.js). storage/test.mjs repeats these calls on the real one.
@@ -974,6 +974,29 @@ for (const app of ["document", "spreadsheet", "presentation"]) {
   admin("invites", {email:shareUser, [app + "Invited"]:false});
   assert.match(share("late@example.com").error, /invite-only/);
 }
+// Citations is invite-only, uses Drive, and never shares files.
+const citer = "citations-user@example.com";
+const citerHub = signIn(citer,"login",false).token;
+const citations = () => call({app:"login",token:citerHub,action:"app-session",value:{target:"citations"}});
+assert.match(citations().error,/invite-only/);
+assert.deepEqual(admin("invites",{email:citer,citationsInvited:true}),{});
+const citerToken = citations().token;
+assert.equal(call({app:"citations",token:citerToken,action:"account"}).email,citer);
+assert.match(call({app:"citations",token:citerToken,action:"share-invite",value:{emails:["x@example.com"]}}).error,/Invalid Citations/);
+assert.match(call({app:"document",token:citerToken,action:"account"}).error,/Sign in/);
+admin("invites",{email:citer,citationsInvited:false});
+assert.match(call({app:"citations",token:citerToken,action:"account"}).error,/invite-only/);
+// PDF tools is invite-only too, uses Drive, and never shares files.
+const pdfUser = "pdf-user@example.com";
+const pdfHub = signIn(pdfUser,"login",false).token;
+const pdfTools = () => call({app:"login",token:pdfHub,action:"app-session",value:{target:"pdf"}});
+assert.match(pdfTools().error,/invite-only/);
+assert.deepEqual(admin("invites",{email:pdfUser,pdfInvited:true}),{});
+const pdfToken = pdfTools().token;
+assert.equal(call({app:"pdf",token:pdfToken,action:"account"}).email,pdfUser);
+assert.match(call({app:"pdf",token:pdfToken,action:"share-invite",value:{emails:["x@example.com"]}}).error,/Invalid Pdf/);
+admin("invites",{email:pdfUser,pdfInvited:false});
+assert.match(call({app:"pdf",token:pdfToken,action:"account"}).error,/invite-only/);
 const asker = "asked-first@example.com";
 const askerToken = signIn(asker,"login",false).token;
 const ask = app => call({app:"login",token:askerToken,action:"invite-request-create",value:{app}});
@@ -1002,12 +1025,12 @@ assert.match(signIn(decliner,"cal",false).error,/invite-only/);
 // Links work for people whose email was never added.
 let liveStatus = 204, liveChecks = 0;
 context.UrlFetchApp = { fetch(url) {
-  assert.match(url, /^https:\/\/live\.charlesmaus\.com\/(document|spreadsheet|presentation)\/[a-f0-9-]{36}$/);
+  assert.match(url, /^https:\/\/(live\.charlesmaus\.com\/(document|spreadsheet|presentation)|play\.charlesmaus\.com\/room)\/[a-f0-9-]{36}$/);
   liveChecks++;
   return { getResponseCode: () => liveStatus };
 } };
 const live = crypto.randomUUID();
-for (const target of ["document", "spreadsheet", "presentation"]) {
+for (const target of ["document", "spreadsheet", "presentation", "games"]) {
   const visitor = "link-" + target + "@example.com";
   const token = signIn(visitor,"login",false).token;
   const open = value => call({app:"login",token,action:"share-link",value:{target,live,...value}});
@@ -1027,6 +1050,23 @@ for (const target of ["document", "spreadsheet", "presentation"]) {
   admin("invites", {email:visitor,[target + "Invited"]:false});
   assert.match(open().error, /invite-only/);
 }
+// Games can post an invitation to the person's own Group Spaces, and nothing else.
+const gamer = "games-user@example.com";
+admin("invites", {email:gamer,gamesInvited:true,spacesInvited:true});
+const gamerToken = signIn(gamer,"games",false).token;
+const games = (action, value) => call({app:"games",token:gamerToken,action,value});
+assert.equal(games("account").email, gamer);
+const gameSpace = crypto.randomUUID();
+assert.equal(call({app:"login",token:signIn(gamer,"login",false).token,action:"spaces-create",value:{id:gameSpace,title:"Game night"}}).title, "Game night");
+assert.deepEqual(games("spaces-list").spaces, [{id:gameSpace,title:"Game night"}]);
+const gameLink = "Come play with me: https://games.charlesmaus.com/?live=" + live;
+assert.equal(games("spaces-message",{id:gameSpace,messageId:crypto.randomUUID(),body:gameLink}).messages[0].body, gameLink);
+assert.match(games("spaces-remove-member",{id:gameSpace,email:"x@example.com"}).error, /Invalid Games/);
+assert.match(games("list").error, /Invalid Games/);
+admin("invites", {email:gamer,spacesInvited:false});
+assert.match(games("spaces-list").error, /invite-only/);
+admin("invites", {email:gamer,gamesInvited:false});
+assert.match(games("account").error, /invite-only/);
 const linkInvite = cal("calendar-invite-add",{eventId:hostEvent.id,email:"link-owner@example.com"},calHost).invites.find(invite=>invite.email==="link-owner@example.com");
 const openCalendarLink = (email, invite) => call({app:"cal",token:context.issueTicket_(email,"cal",state),action:"exchange",verifier,value:{invite}});
 assert.match(openCalendarLink("link-guest@example.com", crypto.randomUUID()).error, /invite-only/);
@@ -1238,8 +1278,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","home","money","planning","flashcards", "projects","document","spreadsheet","presentation"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","home","money","planning","flashcards", "projects","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","home","money","planning","flashcards","projects","games","document","spreadsheet","presentation","pdf","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","home","money","planning","flashcards","projects","games","document","spreadsheet","presentation","pdf","diagrams","citations"].map(id=>[id,everyApp]))};
 assert.equal(admin("layout-save",{layout:fullDesign}).error,undefined);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
 // Phones have their own design, and each one can be as long as a single design used to be.
@@ -1251,6 +1291,17 @@ assert.deepEqual(admin("layout-undo").layout,{menu:{mark:"A"},phone:{}});
 const more = {menu:{more:["money","today"],names:{more:"Other apps"}}};
 assert.deepEqual(admin("layout-save",{layout:more}).layout,more);
 for (const bad of [["add"],["files"],["money","money"],"money"]) assert.ok(admin("layout-save",{layout:{menu:{more:bad}}}).error,JSON.stringify(bad));
+// An empty Suite list is kept, because without one the apps use the original Suite.
+for (const suite of [["document","money"],[]]) assert.deepEqual(admin("layout-save",{layout:{menu:{suite,names:{suite:"Office"}}}}).layout,{menu:{suite,names:{suite:"Office"}}});
+for (const bad of [["add"],["files"],["money","money"],"money"]) assert.ok(admin("layout-save",{layout:{menu:{suite:bad}}}).error,JSON.stringify(bad));
+const ownSections = {menu:{order:["s1","money","today","more","cal"],sections:[{id:"s1",name:"School",items:["money"]},{id:"more",name:"More",items:[]}]}};
+assert.deepEqual(admin("layout-save",{layout:ownSections}).layout,ownSections);
+assert.deepEqual(admin("layout-save",{layout:{menu:{sections:[]}}}).layout,{menu:{sections:[]}});
+const section = {id:"s1",name:"School",items:["money"]};
+for (const bad of [{},[null],[{...section,id:"cal"}],[{...section,name:" "}],[{...section,name:"x".repeat(31)}],[{...section,items:["add"]}],[{id:"s1",name:"A"}],
+  [section,{...section,items:[]}],[section,{...section,id:"s2"}],Array.from({length:13},(_,index)=>({id:"s"+index,name:"A",items:[]}))]) {
+  assert.ok(admin("layout-save",{layout:{menu:{sections:bad}}}).error,JSON.stringify(bad));
+}
 for (const phone of [null,[],{css:"x"},{phone:{}}]) assert.ok(admin("layout-save",{layout:{phone}}).error,JSON.stringify(phone));
 assert.deepEqual(admin("layout-save",{layout:{}}),{layout:{},canUndo:true});
 assert.ok(admin("audit").entries.some(entry=>entry.action==="Published a new design"));
@@ -1386,6 +1437,45 @@ admin("delete",{email:announcedEmail,confirm:announcedEmail});
 assert.equal(seenKeys().length,0);
 assert.ok(admin("audit").entries.some(entry=>entry.action==="Turned off an announcement"));
 console.log("Passed: announcements, banners until turned off, and popups until acknowledged on any app.");
+// Suggestions: sent from any app by anyone signed in, and sorted in Administration.
+{
+  const before = new Map(records);
+  const sender = "suggester@example.com";
+  const token = signIn(sender, "cal").token;
+  const homeToken = signIn("uninvited@example.com", "login", false).token;
+  const send = (value, app = "cal", as = token, phone) => call({ app, token: as, action: "suggestion-send", value, phone });
+  const idea = { kind: "idea", app: "cal", text: " Show moons\r\non dates " };
+  assert.match(send(idea, "cal", null).error, /Sign in/);
+  for (const bad of [undefined, {}, { ...idea, kind: "x" }, { ...idea, app: "x" }, { ...idea, text: " " }, { ...idea, text: "x".repeat(501) }]) {
+    assert.ok(send(bad).error, JSON.stringify(bad));
+  }
+  assert.deepEqual(send(idea), {});
+  assert.deepEqual(send({ kind: "problem", app: "other", text: "It broke" }, "login", homeToken, true), {});
+  const listed = () => admin("list").suggestions;
+  const first = listed().find(item => item.email === sender), second = listed().find(item => item !== first && item.email !== sender);
+  assert.equal(listed().length, 2);
+  assert.deepEqual([first.text, first.status, first.phone, second.kind, second.app, second.phone], ["Show moons\non dates", "new", undefined, "problem", "other", true]);
+  assert.deepEqual(admin("suggestion-status", { id: first.id, status: "planned" }), {});
+  assert.equal(listed().find(({ id }) => id === first.id).status, "planned");
+  assert.ok(admin("suggestion-status", { id: first.id, status: "x" }).error);
+  for (const id of [undefined, "x"]) assert.match(admin("suggestion-status", { id, status: "done" }).error, /already been deleted/);
+  assert.deepEqual(admin("suggestion-delete", { id: second.id }), {});
+  assert.deepEqual(listed().map(({ id }) => id), [first.id]);
+  for (let count = 0; count < 10; count++) assert.deepEqual(send(idea), {});
+  assert.match(send(idea).error, /waiting to be read/);
+  // A full box makes room by dropping the oldest finished one, and never one that's still open.
+  for (let count = listed().length; count < 100; count++) context.suggestionSend_("person" + count + "@example.com", idea);
+  assert.match(send(idea, "login", homeToken).error, /full/);
+  admin("suggestion-status", { id: first.id, status: "done" });
+  assert.deepEqual(send(idea, "login", homeToken), {});
+  assert.equal(listed().length, 100);
+  assert.ok(!listed().some(({ id }) => id === first.id));
+  admin("delete", { email: sender, confirm: sender });
+  assert.ok(!listed().some(({ email }) => email === sender));
+  records.clear();
+  for (const [key, value] of before) records.set(key, value);
+}
+console.log("Passed: suggestions from any app, sorting, limits and deletion.");
 // What each level can do, as Quin set it on 2026-12-24. Columns: Levels 1 to 4, Invitation reviewer,
 // Layout manager, App administrator (for Money only).
 {
@@ -1397,6 +1487,7 @@ console.log("Passed: announcements, banners until turned off, and popups until a
   const live = kind => admin("list").announcements.find(item => item.kind === kind).id;
   const request = status => records.set(context.platformRequestKey_(target, "money"), JSON.stringify({ email: target, app: "money", note: "", at: new Date().toISOString(), status, previouslyRejected: status === "declined" }));
   const role = (email, value) => assert.deepEqual(admin("role", { email, ...value }), {});
+  const suggest = () => { if (!admin("list").suggestions.length) context.suggestionSend_(target, { kind: "idea", app: "cal", text: "Hi" }); };
   const permissions = [
     ["see accounts", "YYYYNNN", as => Boolean(as("list").accounts)],
     ["restrict apps", "YYYYNNN", as => ok(as("access", access({ apps: ["cal"] })))],
@@ -1435,6 +1526,9 @@ console.log("Passed: announcements, banners until turned off, and popups until a
     ["change Level 1 to 2", "NNNYNNN", as => ok(as("role", { email: target, level: 2 })), () => role(target, { level: 1 })],
     ...[3, 4].map(level => ["give " + level, "NNNNNNN", as => ok(as("role", { email: target, level }))]),
     ...[3, 4].map(level => ["remove " + level, "NNNNNNN", as => ok(as("role", { email: senior, level: 0 })), () => role(senior, { level })]),
+    ["see suggestions", "NNNYNNN", as => Boolean(as("list").suggestions)],
+    ["sort a suggestion", "NNNYNNN", as => ok(as("suggestion-status", { id: admin("list").suggestions[0].id, status: "done" })), suggest],
+    ["delete a suggestion", "NNNYNNN", as => ok(as("suggestion-delete", { id: admin("list").suggestions[0].id })), suggest],
     ["see the log", "NNNYNNN", as => ok(as("audit"))],
     ["see exported logs", "NNNYNNN", as => ok(as("audit-exports"))]
   ];
@@ -1467,6 +1561,8 @@ for (const folder of fs.readdirSync(".").filter(name => fs.existsSync(name + "/a
     assert.equal(fs.readFileSync(folder + "/" + file, "utf8"), fs.readFileSync("docs/" + file, "utf8"), "Copy docs/" + file + " to " + folder);
   }
 }
+assert.equal(fs.readFileSync("diagrams-pages/google-drive.js", "utf8"), fs.readFileSync("auth/google-drive.js", "utf8"), "Copy auth/google-drive.js to diagrams-pages");
+assert.equal(fs.readFileSync("pdf-pages/google-drive.js", "utf8"), fs.readFileSync("auth/google-drive.js", "utf8"), "Copy auth/google-drive.js to pdf-pages");
 // Focus: the timer is kept on the server, and finished time counts toward a class, a task or a name.
 const focusEmail = "focus-user@example.com";
 assert.match(signIn(focusEmail, "focus", false).error, /invite-only/);
@@ -1714,6 +1810,15 @@ sharedPolicy({ calInvited: true, messagingInvited: true, checklistInvited: true 
 assert.equal(auth("auth-needs", { email: sharedUser.toLowerCase() }).needs.join(), "calendar,send");
 sharedPolicy({ documentInvited: true, emailInvited: true });
 assert.equal(auth("auth-needs", { email: sharedUser }).needs.join(), "drive,calendar,mail,send");
+// Diagrams saves to Google Drive too.
+sharedPolicy({ documentInvited: false, diagramsInvited: true });
+assert.equal(auth("auth-needs", { email: sharedUser }).needs.join(), "drive,calendar,mail,send");
+const diagramsSession = auth("auth-session", { email: sharedUser.toLowerCase(), app: "diagrams", parent: "diagrams-browser", until: Date.now() + 86400000 });
+const diagramsApp = action => call({ app: "diagrams", token: diagramsSession.token, action, value: {} });
+assert.equal(diagramsApp("account").email.toLowerCase(), sharedUser.toLowerCase());
+for (const action of ["list", "share-invite", "planning-list"]) assert.match(diagramsApp(action).error, /Invalid Diagrams action/);
+sharedPolicy({ documentInvited: true, diagramsInvited: false });
+assert.match(diagramsApp("account").error, /invite-only/);
 const until = Date.now() + 86400000;
 const sharedSession = (app, parent = "browser-one") => auth("auth-session", { email: sharedUser.toLowerCase(), app, parent, until });
 assert.equal(sharedSession("checklist").email, sharedUser);
@@ -1737,7 +1842,22 @@ const partyGuest = "party-guest@example.com";
 assert.equal(auth("auth-needs", { email: partyGuest }).needs.length, 0);
 assert.equal(auth("auth-needs", { email: partyGuest, invite: partyInvites[0].id }).needs.join(), "calendar");
 assert.equal(auth("auth-session", { email: partyGuest, app: "cal", parent: "browser", until }).email, partyGuest);
+// Sites asks which levels a visitor holds. It works for people without an account, and doesn't make one.
+const visitorLevels = email => auth("auth-visitor", { email });
+assert.deepEqual(visitorLevels("no-account@example.com"), { blocked: false, levels: [] });
+assert.equal(records.has(context.platformUserKey_("no-account@example.com")), false);
+for (const [change, levels] of [[{ adminLevel: 0 }, []], [{ adminLevel: 3 }, [3]], [{ adminLevel: -2 }, [-2]], [{ adminLevel: -3, mix: [-4, -1] }, [-1, -4]]]) {
+  sharedPolicy(change);
+  assert.deepEqual(visitorLevels(sharedUser.toLowerCase()), { blocked: false, levels });
+}
+sharedPolicy({ deleted: true });
+assert.deepEqual(visitorLevels(sharedUser).levels, []);
+sharedPolicy({ deleted: undefined, adminLevel: 0, mix: undefined });
+assert.match(call({ app: "login", action: "auth-visitor", value: {} }).error, /Sign in/);
+// Every level has a name, including any specialty added later.
+assert.ok(context.platformLevelList_().every(({ name }) => name));
 sharedPolicy({ banned: true });
+assert.deepEqual(visitorLevels(sharedUser), { blocked: true, levels: [] });
 assert.match(sharedSession("checklist").error, /blocked/);
 assert.match(auth("auth-needs", { email: sharedUser }).error, /blocked/);
 sharedPolicy({ banned: false });
