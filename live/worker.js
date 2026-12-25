@@ -5,6 +5,11 @@ const api='https://script.google.com/macros/s/AKfycbzHj6mff2HxpQTSHO4qmQvIqGlRCO
 export default {
   fetch(req,env){
     const path=new URL(req.url).pathname;
+    if(/^\/remote\/[a-f0-9]{64}$/.test(path)){
+      if(req.headers.get('Origin')!=='https://presentation.charlesmaus.com'||req.headers.get('Upgrade')!=='websocket')
+        return new Response('CM Apps remote',{status:403});
+      return env.REMOTES.get(env.REMOTES.idFromName(path)).fetch(req);
+    }
     const match=/^\/(document|spreadsheet|presentation)\/[a-f0-9-]{36}$/.exec(path);
     // The session API asks whether a file exists before its link grants the app.
     const check=match&&req.method==='GET'&&!req.headers.has('Upgrade')&&!req.headers.has('Origin');
@@ -118,4 +123,88 @@ export class Room extends DurableObject {
       send(s,{ack:true});
     }catch{ s.close(4002,'Could not verify or sync this session') }
   }
+}
+
+// CM Apps decides who someone is. An error with busy set means it didn't answer, which says nothing about them.
+async function verify(token){
+  let account;
+  for(let tries=0;!account&&tries<3;tries++){
+    if(tries)await new Promise(r=>setTimeout(r,600*tries));
+    try{
+      const response=await fetch(api,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({app:'presentation',action:'account',token})});
+      account=await response.json();
+    }catch{ /* Google sometimes answers with an error page. */ }
+  }
+  if(!account)throw Object.assign(Error('CM Apps did not answer'),{busy:true});
+  if(account.error||!account.email)throw Error('Sign in to CM Apps again');
+  return account.email.toLowerCase();
+}
+const hash=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join('');
+// Pages check in every four minutes, so losing access ends a connection within ten.
+const CHECKED=10*60000;
+
+// Passes messages between one person's slideshow and their phone. The address is the hash of their
+// email, and only their own sign-in opens it. Slides and notes are never stored.
+export class Remote extends DurableObject {
+  constructor(ctx,env){
+    super(ctx,env);
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
+  }
+  open(role){
+    return this.ctx.getWebSockets().filter(s=>{
+      const a=s.deserializeAttachment();
+      if(a.until<Date.now()){s.close(4001,'Check in again');return false}
+      return s.readyState===1&&(role?a.role===role:true);
+    });
+  }
+  fetch(req){
+    const waiting=this.open().filter(s=>!s.deserializeAttachment().role);
+    if(waiting.length>=20)return new Response(null,{status:429});
+    const [client,s]=Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(s);
+    s.serializeAttachment({room:new URL(req.url).pathname.split('/')[2],until:Date.now()+30000});
+    return new Response(null,{status:101,webSocket:client});
+  }
+  // The slideshow that started last has the remote.
+  show(){
+    return this.open('show').sort((a,b)=>b.deserializeAttachment().since-a.deserializeAttachment().since)[0];
+  }
+  tell(){
+    const show=this.show(),phones=this.open('phone');
+    for(const s of this.open('show'))send(s,{phones:s===show?phones.length:0});
+    for(const s of phones)send(s,{show:!!show});
+  }
+  async webSocketMessage(s,raw){
+    try{
+      const a=s.deserializeAttachment();
+      if(a.until<Date.now())return s.close(4001,'Check in again');
+      if(typeof raw!=='string'||raw.length>900000)throw Error();
+      if(!a.role||raw.startsWith('{"token"')){
+        const {token,role,id,since}=JSON.parse(raw);
+        if(typeof token!=='string'||!token||token.length>4096)throw Error();
+        let email;
+        try{email=await verify(token)}
+        catch(e){
+          // Someone who is already connected stays until the next check.
+          return e.busy?a.role?undefined:s.close(4001,'Check in again'):s.close(4003,e.message);
+        }
+        if(await hash(email)!==a.room)return s.close(4003,'Sign in to CM Apps again');
+        if(s.readyState!==1)return;
+        if(a.role)return s.serializeAttachment({...a,until:Date.now()+CHECKED});
+        if(!['show','phone'].includes(role)||!/^[a-f0-9-]{36}$/.test(id))throw Error();
+        // A page that reconnects takes the place of its old connection.
+        for(const old of this.open())if(old.deserializeAttachment().id===id)old.close(4000,'Reconnected');
+        if(this.open(role).length>=8)return s.close(4003,'Too many remotes are open');
+        s.serializeAttachment({room:a.room,role,id,since:Math.min(Number(since)||0,Date.now()),until:Date.now()+CHECKED});
+        return this.tell();
+      }
+      const show=this.show();
+      if(a.role==='phone'){
+        if(raw.length>1000)throw Error();
+        show?.send(raw);
+      }else if(s===show)for(const phone of this.open('phone'))phone.send(raw);
+    }catch{ s.close(4002,'Could not use the remote. Reload to try again.') }
+  }
+  webSocketClose(s){try{s.close()}catch{ /* Already closed. */ }this.tell()}
+  webSocketError(){this.tell()}
 }

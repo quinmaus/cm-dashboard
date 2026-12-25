@@ -50,10 +50,16 @@ async function start() {
   controls.hidden = false;
   const appearance = gate.querySelector(".cm-appearance");
   if (appearance) controls.prepend(appearance);
-  const editor = await import("./main.js");
+  // The phone remote is its own small page. The live server checks its access.
+  const remote = new URLSearchParams(location.search).has("remote");
+  // Two statements, because Vite loads the wrong stylesheet when one holds both imports.
+  let editor;
+  if (remote) editor = await import("./remote.js");
+  else editor = await import("./main.js");
   gate.hidden = true;
   root.hidden = false;
   await editor.mount(verified.email.toLowerCase());
+  if (remote) return;
   const checkAccess = async () => {
     if (document.hidden || root.hidden) return;
     try { await session.request("account"); }
