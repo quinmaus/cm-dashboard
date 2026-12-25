@@ -342,6 +342,10 @@ function platformAdmin_(actor, action, value = {}) {
       if (level < needed) throw new Error("Level " + needed + " administrator access is required.");
       return announcementAdmin_(store, actor, action, value);
     }
+    if (action.startsWith("platform-admin-suggestion")) {
+      if (level < 4) throw new Error("Level 4 administrator access is required.");
+      return suggestionAdmin_(store, actor, action, value);
+    }
     if (action === "platform-admin-audit-exports") {
       if (level < 4) throw new Error("Level 4 administrator access is required.");
       return { exports: Object.entries(store.getProperties()).filter(([key]) => key.startsWith(PLATFORM_EXPORT_PREFIX))
@@ -385,6 +389,7 @@ function platformAdmin_(actor, action, value = {}) {
       store.setProperties(platformAuditEntry_(actor, "Opened user management"));
       return { owner, level, maintenance: maintenance(false), maintenancePhone: maintenance(true),
         ...(level >= 2 && { invitationRequests }), ...(level >= 3 && { announcements: announcementsRead_(store) }),
+        ...(level >= 4 && { suggestions: suggestionsRead_(records) }),
         accounts: [...accounts.values()].filter(account => !checklistIsAdmin_(account.email))
         .map(({ generation, ...account }) => ({ ...account, adminLevel: platformAccountLevel_(account),
           searchEligible: platformSearchEligible_(account.email), rejectedApps: platformRejectedApps_(records, account.email) }))
@@ -650,7 +655,7 @@ function platformDeletePrivateData_(store, email) {
   prefixes.push("motivation." + emailDigest_(normalized) + ".tasks.");
   exact.push(...Object.keys(PLATFORM_INVITABLE).map(app => platformRequestKey_(email, app)));
   prefixes.push(inventoryPrefix_(email));
-  prefixes.push(planningPrefix_(normalized), everydayPrefix_(normalized));
+  prefixes.push(planningPrefix_(normalized), everydayPrefix_(normalized), suggestionPrefix_(normalized));
   const records = store.getProperties();
   for (const [key, json] of Object.entries(records)) {
     if (exact.includes(key) || prefixes.some(prefix => key.startsWith(prefix))) store.deleteProperty(key);

@@ -42,7 +42,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Sessions.js"]) {
+for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 const verifier = crypto.randomBytes(32).toString("hex");
@@ -1202,6 +1202,45 @@ admin("delete",{email:announcedEmail,confirm:announcedEmail});
 assert.equal(seenKeys().length,0);
 assert.ok(admin("audit").entries.some(entry=>entry.action==="Turned off an announcement"));
 console.log("Passed: announcements, banners until turned off, and popups until acknowledged on any app.");
+// Suggestions: sent from any app by anyone signed in, and sorted in Administration.
+{
+  const before = new Map(records);
+  const sender = "suggester@example.com";
+  const token = signIn(sender, "cal").token;
+  const homeToken = signIn("uninvited@example.com", "login", false).token;
+  const send = (value, app = "cal", as = token, phone) => call({ app, token: as, action: "suggestion-send", value, phone });
+  const idea = { kind: "idea", app: "cal", text: " Show moons\r\non dates " };
+  assert.match(send(idea, "cal", null).error, /Sign in/);
+  for (const bad of [undefined, {}, { ...idea, kind: "x" }, { ...idea, app: "x" }, { ...idea, text: " " }, { ...idea, text: "x".repeat(501) }]) {
+    assert.ok(send(bad).error, JSON.stringify(bad));
+  }
+  assert.deepEqual(send(idea), {});
+  assert.deepEqual(send({ kind: "problem", app: "other", text: "It broke" }, "login", homeToken, true), {});
+  const listed = () => admin("list").suggestions;
+  const first = listed().find(item => item.email === sender), second = listed().find(item => item !== first && item.email !== sender);
+  assert.equal(listed().length, 2);
+  assert.deepEqual([first.text, first.status, first.phone, second.kind, second.app, second.phone], ["Show moons\non dates", "new", undefined, "problem", "other", true]);
+  assert.deepEqual(admin("suggestion-status", { id: first.id, status: "planned" }), {});
+  assert.equal(listed().find(({ id }) => id === first.id).status, "planned");
+  assert.ok(admin("suggestion-status", { id: first.id, status: "x" }).error);
+  for (const id of [undefined, "x"]) assert.match(admin("suggestion-status", { id, status: "done" }).error, /already been deleted/);
+  assert.deepEqual(admin("suggestion-delete", { id: second.id }), {});
+  assert.deepEqual(listed().map(({ id }) => id), [first.id]);
+  for (let count = 0; count < 10; count++) assert.deepEqual(send(idea), {});
+  assert.match(send(idea).error, /waiting to be read/);
+  // A full box makes room by dropping the oldest finished one, and never one that's still open.
+  for (let count = listed().length; count < 100; count++) context.suggestionSend_("person" + count + "@example.com", idea);
+  assert.match(send(idea, "login", homeToken).error, /full/);
+  admin("suggestion-status", { id: first.id, status: "done" });
+  assert.deepEqual(send(idea, "login", homeToken), {});
+  assert.equal(listed().length, 100);
+  assert.ok(!listed().some(({ id }) => id === first.id));
+  admin("delete", { email: sender, confirm: sender });
+  assert.ok(!listed().some(({ email }) => email === sender));
+  records.clear();
+  for (const [key, value] of before) records.set(key, value);
+}
+console.log("Passed: suggestions from any app, sorting, limits and deletion.");
 // What each level can do, as Quin set it on 2026-12-24. Columns: Levels 1 to 4, Invitation reviewer,
 // Layout manager, App administrator (for Money only).
 {
@@ -1213,6 +1252,7 @@ console.log("Passed: announcements, banners until turned off, and popups until a
   const live = kind => admin("list").announcements.find(item => item.kind === kind).id;
   const request = status => records.set(context.platformRequestKey_(target, "money"), JSON.stringify({ email: target, app: "money", note: "", at: new Date().toISOString(), status, previouslyRejected: status === "declined" }));
   const role = (email, value) => assert.deepEqual(admin("role", { email, ...value }), {});
+  const suggest = () => { if (!admin("list").suggestions.length) context.suggestionSend_(target, { kind: "idea", app: "cal", text: "Hi" }); };
   const permissions = [
     ["see accounts", "YYYYNNN", as => Boolean(as("list").accounts)],
     ["restrict apps", "YYYYNNN", as => ok(as("access", access({ apps: ["cal"] })))],
@@ -1251,6 +1291,9 @@ console.log("Passed: announcements, banners until turned off, and popups until a
     ["change Level 1 to 2", "NNNYNNN", as => ok(as("role", { email: target, level: 2 })), () => role(target, { level: 1 })],
     ...[3, 4].map(level => ["give " + level, "NNNNNNN", as => ok(as("role", { email: target, level }))]),
     ...[3, 4].map(level => ["remove " + level, "NNNNNNN", as => ok(as("role", { email: senior, level: 0 })), () => role(senior, { level })]),
+    ["see suggestions", "NNNYNNN", as => Boolean(as("list").suggestions)],
+    ["sort a suggestion", "NNNYNNN", as => ok(as("suggestion-status", { id: admin("list").suggestions[0].id, status: "done" })), suggest],
+    ["delete a suggestion", "NNNYNNN", as => ok(as("suggestion-delete", { id: admin("list").suggestions[0].id })), suggest],
     ["see the log", "NNNYNNN", as => ok(as("audit"))],
     ["see exported logs", "NNNYNNN", as => ok(as("audit-exports"))]
   ];

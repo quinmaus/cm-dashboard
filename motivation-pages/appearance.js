@@ -592,6 +592,65 @@ window.cmLayout = (() => {
     popup.showModal();
   }
 
+  // Ideas and problems for the people who run CM Apps, who sort them in Administration. The form stays
+  // on the page once it's opened, so closing it keeps what was typed.
+  let suggestion;
+  function openSuggestion() {
+    if (!suggestion) {
+      suggestion = document.createElement("dialog");
+      suggestion.className = "site-popup site-suggestion";
+      suggestion.setAttribute("aria-labelledby", "site-suggestion-title");
+      suggestion.innerHTML = `<form>
+        <h2 id="site-suggestion-title">Send a suggestion</h2>
+        <fieldset><legend>What is it?</legend>
+          <label><input type="radio" name="kind" value="idea" required checked> An idea</label>
+          <label><input type="radio" name="kind" value="problem"> Something isn’t working</label></fieldset>
+        <label>Which app? <select name="app" required></select></label>
+        <label>Tell us about it <textarea name="text" rows="5" maxlength="500" required></textarea></label>
+        <small>Your email address is sent with it.</small>
+        <p role="status"></p>
+        <div class="site-popup-actions"><button class="primary">Send</button> <button type="button">Close</button></div>
+      </form>`;
+      const form = suggestion.firstElementChild;
+      const feedback = form.querySelector("[role=status]");
+      const [send, close] = form.querySelectorAll("button");
+      close.onclick = () => suggestion.close();
+      form.oninput = () => { feedback.textContent = ""; };
+      form.onsubmit = async event => {
+        event.preventDefault();
+        const { kind, app, text } = form.elements;
+        send.disabled = true;
+        feedback.textContent = "Sending…";
+        try {
+          await cmSession.request("suggestion-send", { kind: kind.value, app: app.value, text: text.value });
+          text.value = "";
+          feedback.textContent = "Thank you! Your suggestion was sent.";
+        } catch (error) {
+          feedback.textContent = error.message;
+        } finally {
+          send.disabled = false;
+        }
+      };
+      document.body.append(suggestion);
+    }
+    const { app } = suggestion.firstElementChild.elements;
+    const here = document.documentElement.dataset.app || "login";
+    const chosen = app.value || here;
+    // The apps in this person's menu, by the names it shows, then the parts of the homepage.
+    const names = new Map([...document.querySelectorAll("[data-app-link]:not([data-layout-hidden])")]
+      .map(link => [link.dataset.appLink === "today" ? "login" : link.dataset.appLink, link.textContent]));
+    if (!names.has(here)) names.set(here, cmLayout.links[here === "login" ? "today" : here]);
+    for (const [part, title] of Object.entries({ files: "Files", spaces: "Group Spaces", search: "Search" })) {
+      if (window.cmAppAccess?.[part]) names.set(part, title);
+    }
+    names.set("other", "Something else");
+    app.replaceChildren(...[...names].map(([value, title]) => new Option(title, value)));
+    app.value = names.has(chosen) ? chosen : here;
+    suggestion.querySelector("[role=status]").textContent = "";
+    cmLayout.openMenu(false);
+    suggestion.showModal();
+  }
+
   function renderNavigation(result) {
     if (result?.layout) cmLayout.update(result.layout);
     updateBanners(result?.banners);
@@ -631,6 +690,16 @@ window.cmLayout = (() => {
       account.textContent = accountEmail;
       // On phones the Appearance choice is in the menu too, above these.
       (navigation.querySelector(".cm-appearance") || quickAdd).after(account, signOut);
+    }
+    // Sending one needs this app's session, which someone who is only signed in elsewhere doesn't have.
+    const signOut = navigation.querySelector(".site-sign-out");
+    if (signOut && accountEmail && !navigation.querySelector(".site-suggest")) {
+      const suggest = document.createElement("button");
+      suggest.type = "button";
+      suggest.className = "site-suggest";
+      suggest.textContent = "Send a suggestion";
+      suggest.onclick = openSuggestion;
+      signOut.before(suggest);
     }
     cmLayout.arrangeMenu();
   }

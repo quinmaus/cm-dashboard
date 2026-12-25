@@ -32,8 +32,8 @@
 [data-theme="dark"][data-app="schedule"] td { background: var(--soft); }
 [data-theme="dark"] #delete-account:not(:disabled) { color: #ffaaaa; }
 
-/* Matches the Quick Add link above it. */
-.site-links .site-sign-out {
+/* These match the Quick Add link above them. */
+.site-links :is(.site-suggest, .site-sign-out) {
   min-height: 2.4rem;
   padding: .2rem .65rem;
   border-radius: .5rem;
@@ -41,12 +41,12 @@
   font-size: .9rem;
   text-align: start;
 }
-.site-links .site-sign-out:hover:not(:disabled) { color: var(--accent); }
+.site-links :is(.site-suggest, .site-sign-out):hover:not(:disabled) { color: var(--accent); }
 @media (max-width: 36rem) {
-  .site-links .site-sign-out { padding-inline: .42rem; font-size: .83rem; }
+  .site-links :is(.site-suggest, .site-sign-out) { padding-inline: .42rem; font-size: .83rem; }
 }
 @media (min-width: 64rem) {
-  .site-links .site-sign-out { min-height: 2.65rem; }
+  .site-links :is(.site-suggest, .site-sign-out) { min-height: 2.65rem; }
 }
 
 /* Layout manager: when a page's two panels trade places, their column widths trade too. */
@@ -200,7 +200,7 @@
     border-radius: 0;
     box-shadow: none;
   }
-  .site-header .site-links :is(a, summary, .site-sign-out) {
+  .site-header .site-links :is(a, summary, .site-suggest, .site-sign-out) {
     width: 100%;
     min-height: 3rem;
     padding: .4rem .85rem;
@@ -213,11 +213,11 @@
   .site-header .site-links :is(a[aria-current="page"], .site-more:has([aria-current="page"]) summary) { color: var(--accent); border-color: var(--accent); }
   /* Quick Add is already in the bar. */
   .site-header .site-links .site-action { display: none; }
-  .site-links .cm-appearance, .site-links .site-account, .site-links .site-sign-out { grid-column: 1 / -1; }
+  .site-links .cm-appearance, .site-links .site-account, .site-links .site-suggest, .site-links .site-sign-out { grid-column: 1 / -1; }
   .site-links .cm-appearance { margin: .35rem 0 0; }
   .site-links .cm-appearance label { display: flex; flex: 1; align-items: center; justify-content: space-between; font-weight: 650; }
   .site-links .site-account { display: block; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
-  .site-links .site-sign-out { text-align: center; }
+  .site-links :is(.site-suggest, .site-sign-out) { text-align: center; }
 
   /* Every app: room for fingers, and text large enough that phones don't zoom in on a box being typed in. */
   button, select, input:not([type="checkbox"], [type="radio"]), textarea { min-height: 2.75rem; font-size: max(1rem, 16px); }
@@ -294,6 +294,15 @@
 .site-popup p:empty { display: none; }
 .site-popup-message { white-space: pre-line; }
 .site-popup-message + .site-popup-message { padding-top: 1rem; border-top: 1px solid var(--line); }
+.site-suggestion form { display: block; }
+.site-suggestion fieldset { margin: 0 0 1rem; padding: 0; border: 0; }
+.site-suggestion legend { padding: 0; }
+.site-suggestion form > label { display: block; margin: 0 0 1rem; }
+.site-suggestion fieldset label { display: flex; align-items: center; gap: .5rem; padding-block: .3rem; }
+.site-suggestion input[type="radio"] { flex: none; width: 1.15rem; height: 1.15rem; min-height: 0; margin: 0; padding: 0; }
+.site-suggestion :is(select, textarea) { display: block; box-sizing: border-box; width: 100%; margin-top: .35rem; }
+.site-suggestion small { display: block; margin: 0 0 1rem; color: var(--muted); }
+.site-popup-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 @media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
   [data-app="checklist"] .site-banners { margin-block-start: .75rem; }
 }

@@ -178,6 +178,9 @@ function doPost(event) {
       } else if (action === "announcement-seen") {
         if (claims.sid && typeof isChecklistApi_ === "function" && isChecklistApi_()) checklistSession_(claims, action);
         response = announcementSeen_(claims.email, value);
+      } else if (action === "suggestion-send") {
+        if (claims.sid && typeof isChecklistApi_ === "function" && isChecklistApi_()) checklistSession_(claims, action);
+        response = suggestionSend_(claims.email, value);
       } else if (app === "login" && action.startsWith("platform-admin-")) {
         response = platformAdmin_(claims.email, action, value);
       } else if (app === "login" && action.startsWith("invite-request-")) {

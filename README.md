@@ -118,6 +118,14 @@ an app, until they acknowledge it; that is saved per account, so it covers every
 `apps-script/Announcements.js` stores them, and `docs/appearance.js` shows them, so copy that file and
 `docs/appearance.css` as above. Release the session API first, then the frontends.
 
+## Suggestion box
+
+Anyone signed in to an app sends an idea or a problem with "Send a suggestion" in its menu. The owner and
+Level 4 sort them in Administration. `apps-script/Suggestions.js` stores up to 100, one Script Property
+each, and `docs/appearance.js` has the form, so copy that file and `docs/appearance.css` as above. The
+form accepts the apps in `PLATFORM_APPS`, so a new app needs nothing more here. Release the session API
+first, then the frontends.
+
 ## Phone and computer settings
 
 Phones and computers keep separate settings: which apps are off, each person's restricted apps,
