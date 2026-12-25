@@ -130,6 +130,7 @@ function doPost(event) {
     }
     // The design and banners have nothing private in them, and signed-out pages use them too.
     if (action === "layout-get") return sessionResponse_({ layout: layoutRead_(), banners: announcementBanners_() });
+    if (app === "login" && action === "storage-confirm") return sessionResponse_(storageConfirm_(value));
     if (app === "login" && action.startsWith("auth-")) return sessionResponse_(sharedSignIn_(action, value));
     const claims = verifySession_(token, app);
     if (phone === undefined) platformPhone_ = claims.phone === true;

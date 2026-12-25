@@ -200,7 +200,14 @@ function platformExportAudit_(actor, value, store) {
   lock.waitLock(10000);
   try {
     // Save the archive link before clearing only the entries included in this sheet.
-    store.setProperty(PLATFORM_EXPORT_PREFIX + id, JSON.stringify(exported));
+    const link = () => store.setProperty(PLATFORM_EXPORT_PREFIX + id, JSON.stringify(exported));
+    try { link(); }
+    catch (error) {
+      // With the shared store full, make room with an entry that is already in the sheet.
+      if (failed.length || !keys.length) throw error;
+      for (const key of keys.splice(0, 3)) store.deleteProperty(key);
+      link();
+    }
     if (!failed.length) {
       for (const key of keys) store.deleteProperty(key);
     }
@@ -353,7 +360,7 @@ function platformAdmin_(actor, action, value = {}) {
       const keys = Object.keys(records).filter(key => key.startsWith(PLATFORM_AUDIT_PREFIX) &&
         (!value.before || key < PLATFORM_AUDIT_PREFIX + value.before)).sort().reverse();
       const entries = keys.slice(0, 30).map(key => JSON.parse(records[key]));
-      store.setProperties(platformAuditEntry_(actor, "Viewed audit log"));
+      platformLogView_(store, actor, "Viewed audit log");
       return { entries, next: keys.length > 30 ? entries[entries.length - 1].id : null };
     }
     if (action === "platform-admin-list") {
@@ -382,8 +389,8 @@ function platformAdmin_(actor, action, value = {}) {
           accounts.set(id, { ...accounts.get(id), ...policy });
         }
       }
-      store.setProperties(platformAuditEntry_(actor, "Opened user management"));
-      return { owner, level, maintenance: maintenance(false), maintenancePhone: maintenance(true),
+      platformLogView_(store, actor, "Opened user management");
+      return { owner, level, ...(owner && { storage: platformStorage_(records) }), maintenance: maintenance(false), maintenancePhone: maintenance(true),
         ...(level >= 2 && { invitationRequests }), ...(level >= 3 && { announcements: announcementsRead_(store) }),
         accounts: [...accounts.values()].filter(account => !checklistIsAdmin_(account.email))
         .map(({ generation, ...account }) => ({ ...account, adminLevel: platformAccountLevel_(account),
@@ -636,6 +643,19 @@ function platformValidateApps_(apps) {
     throw new Error("Choose valid apps.");
   }
   return [...new Set(apps)];
+}
+
+// The owner can still open Administration when the shared store is full, because exporting the activity
+// log there is how to make room. Nobody else gets in without being logged.
+function platformLogView_(store, actor, action) {
+  try { store.setProperties(platformAuditEntry_(actor, action)); }
+  catch (error) { if (!checklistIsAdmin_(actor)) throw error; }
+}
+
+// How much of the store that every app shares is in use. Google allows 500 KB.
+function platformStorage_(records) {
+  const used = Utilities.newBlob(Object.entries(records).flat().join("")).getBytes().length;
+  return { used, limit: 500000 };
 }
 
 function platformDeletePrivateData_(store, email) {

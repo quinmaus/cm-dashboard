@@ -17,7 +17,7 @@ function checklistSession_(session, action) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const account = JSON.parse(store.getProperty(key) || "null");
+    const account = checklistReadSessions_(store, key, session.sid);
     if (!account && action !== "exchange") throw new Error("Sign in again.");
     const record = account || { email: session.email, lastSignIn: now, sessions: {} };
     for (const sid of Object.keys(record.sessions)) {
@@ -39,10 +39,38 @@ function checklistSession_(session, action) {
       else if (now - current.seen < 30000) return;
       else current.seen = now;
     }
-    store.setProperty(key, JSON.stringify(record));
+    checklistSaveSessions_(store, key, record);
   } finally {
     lock.releaseLock();
   }
+}
+
+// Script Properties hold about 500 KB for every app together. If they're ever full, sign-ins are kept in
+// the cache instead, for up to six hours, so people can still get in and make room.
+function checklistReadSessions_(store, key, sid) {
+  const saved = JSON.parse(store.getProperty(key) || "null");
+  if (saved?.sessions[sid]) return saved;
+  const cached = JSON.parse(CacheService.getScriptCache().get(key) || "null");
+  if (!cached) return saved;
+  return { ...saved, ...cached, sessions: { ...saved?.sessions, ...cached.sessions } };
+}
+
+function checklistSaveSessions_(store, key, record) {
+  const cache = CacheService.getScriptCache();
+  const serialized = JSON.stringify(record);
+  try { store.setProperty(key, serialized); }
+  catch {
+    // Take ended sessions out of the stored copy too, which only makes it shorter, so signing out lasts.
+    const saved = JSON.parse(store.getProperty(key) || "null");
+    const ended = Object.keys(saved?.sessions || {}).filter(sid => !record.sessions[sid]);
+    if (ended.length) {
+      for (const sid of ended) delete saved.sessions[sid];
+      store.setProperty(key, JSON.stringify(saved));
+    }
+    cache.put(key, serialized, 21600);
+    return;
+  }
+  if (cache.get(key)) cache.remove(key);
 }
 
 // Ends every app session that came from one shared sign-in.
@@ -53,12 +81,12 @@ function checklistEndSessions_(email, parent) {
   lock.waitLock(10000);
   try {
     for (const key of [checklistActivityKey_(email), "messaging.session." + emailDigest_(email)]) {
-      const record = JSON.parse(store.getProperty(key) || "null");
+      const record = checklistReadSessions_(store, key);
       if (!record) continue;
       for (const sid of Object.keys(record.sessions)) {
         if (record.sessions[sid].parent === parent) delete record.sessions[sid];
       }
-      store.setProperty(key, JSON.stringify(record));
+      checklistSaveSessions_(store, key, record);
     }
   } finally {
     lock.releaseLock();
