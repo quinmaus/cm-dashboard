@@ -16,15 +16,16 @@
   <script src="calendar-dates.js" defer></script>
   <script src="calendar-preview.js?v=upcoming" defer></script>
   <script src="phone-home.js" defer></script>
-  <script src="card-pages.js?v=app-manager" defer></script>
+  <script src="card-pages.js?v=school" defer></script>
   <script src="today.js?v=phone-home" defer></script>
-  <script src="spaces.js?v=games" defer></script>
+  <script src="spaces.js?v=school" defer></script>
   <script src="planning.js?v=phone-home" defer></script>
+  <script src="school.js" defer></script>
   <script src="everyday.js?v=phone-home" defer></script>
   <script src="files.js?v=move-path" defer></script>
-  <script src="login.js?v=games" defer></script>
+  <script src="login.js?v=school" defer></script>
   <link rel="stylesheet" href="theme.css?v=workspace">
-  <link rel="stylesheet" href="dashboard-layout.css?v=devices">
+  <link rel="stylesheet" href="dashboard-layout.css?v=school">
   <link rel="stylesheet" href="appearance.css?v=scroll">
 </head>
 <body>
@@ -62,6 +63,11 @@
         <section aria-labelledby="today-agenda-title" data-requires-app="cal"><h2 id="today-agenda-title">Up next</h2><ul id="today-events"></ul></section>
         <section aria-labelledby="today-tasks-title" data-requires-app="checklist"><h2 id="today-tasks-title">Tasks</h2><ul id="today-tasks"></ul></section>
         <section aria-labelledby="today-waiting-title" data-requires-app="spaces"><h2 id="today-waiting-title">Waiting on me</h2><ul id="waiting"></ul></section>
+      </div>
+      <div id="school-today" data-requires-app="school" hidden>
+        <h2>School work</h2>
+        <p><a href="https://school.charlesmaus.com/">Open School</a></p>
+        <ul id="school-due"></ul>
       </div>
       <div id="planning-today" data-requires-app="planning" hidden>
         <h2>Reminders and routines</h2>
@@ -194,7 +200,7 @@
           <form id="search-form" class="workspace-form">
             <label>Search <input name="query" type="search" maxlength="100" required></label>
             <label>Scope <select name="scope"><option value="all">All accessible</option><option value="personal">Personal</option></select></label>
-            <label>App <select name="type"><option value="all">All apps</option><option>Task</option><option>Event</option><option>Message</option><option>Poll</option><option>Space</option><option>Note</option></select></label>
+            <label>App <select name="type"><option value="all">All apps</option><option>Task</option><option>Event</option><option>Message</option><option>Poll</option><option>Space</option><option>Note</option><option>School</option></select></label>
             <label>Day <input name="day" type="date"></label>
             <label>Task status <select name="status"><option value="all">Any status</option><option value="open">Open</option><option value="completed">Completed</option></select></label>
             <button>Search</button>

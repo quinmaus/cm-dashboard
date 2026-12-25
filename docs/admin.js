@@ -7,7 +7,7 @@ const roleForm = byId("administrator-form");
 const email = userForm.elements.email;
 const status = byId("admin-status");
 const apps = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms", files: "Files",
-  email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", flashcards: "Flashcards", money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands",
+  email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", school: "School", flashcards: "Flashcards", money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands",
   inventory: "Home Inventory", focus: "Focus", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", video: "Video", diagrams: "Diagrams", citations: "Citations", search: "Search" };
 let accounts = [];
 let owner = false;

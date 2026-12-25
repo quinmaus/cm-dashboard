@@ -41,6 +41,7 @@ its existing subdomain under `charlesmaus.com`.
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
 | forms | quinmaus/cm-dashboard | forms-pages/ |
+| school | quinmaus/cm-dashboard | school-pages/ |
 | sites | quinmaus/cm-dashboard | sites-pages/ |
 | diagrams | quinmaus/cm-dashboard | diagrams-pages/ |
 | pdf | quinmaus/cm-dashboard | pdf-pages/ |
@@ -55,12 +56,12 @@ Only changes to the routing code or domain configuration require running
 pnpm dlx wrangler@4.173.1 deploy --config deployment/wrangler-APP.jsonc
 with APP replaced by the editor name.
 
-For Email, Inventory, Focus, Money, Notes, Flashcards, Home & Errands, Motivation, Schedule, Forms, Sites, Diagrams and Citations, Cloudflare Pages
+For Email, Inventory, Focus, Money, Notes, Flashcards, Home & Errands, Motivation, Schedule, Forms, Sites, Diagrams, Citations and School, Cloudflare Pages
 project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
 `dist` using the following build command.
 
 ```sh
-mkdir -p dist && cp -R email-pages inventory-pages focus-pages money-pages notes-pages flashcards-pages errands-pages motivation-pages schedule-pages forms-pages sites-pages diagrams-pages citations-pages dist/
+mkdir -p dist && cp -R email-pages inventory-pages focus-pages money-pages notes-pages flashcards-pages errands-pages motivation-pages schedule-pages forms-pages sites-pages diagrams-pages citations-pages school-pages dist/
 ```
 
 Each existing Cloudflare domain serves its folder through the Pages worker in
@@ -268,6 +269,17 @@ Add and a Menu button. The app links, Appearance and Sign out open below it. The
 set tap sizes for every app, and each app's own stylesheet ends with its phone layout. Keep
 the phone size in those stylesheets the same as `phone` in `docs/appearance.js`. Document
 has its own phone menu in `document-pages/phone.jsx`, which borrows the same links.
+
+## School
+
+`school-pages/` holds classes, dated work, reading schedules and grades, all private to each person.
+`apps-script/School.js` keeps each class and its work in one record in the shared storage service, up to
+60 KB a class and 300 KB a person. Today, Calendar, Search and Focus read a copy cached for five minutes,
+which saving in School clears. Move from Checklist takes a task out of Checklist once School has saved it,
+so nothing is kept twice. `school-logic.js` reads pasted schedules and works out grades.
+
+Release: the storage service and the sign-in service (`auth/`), then the session API, then the frontends, including the Calendar
+repository.
 
 ## Citations
 
