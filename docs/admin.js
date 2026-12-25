@@ -6,9 +6,9 @@ const userForm = byId("user-policy");
 const roleForm = byId("administrator-form");
 const email = userForm.elements.email;
 const status = byId("admin-status");
-const apps = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", files: "Files",
-  email: "Email", motivation: "Motivation", planning: "Notes & Routines", money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands",
-  inventory: "Home Inventory", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", search: "Search" };
+const apps = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms", files: "Files",
+  email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", flashcards: "Flashcards", money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands",
+  inventory: "Home Inventory", focus: "Focus", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", search: "Search" };
 let accounts = [];
 let owner = false;
 let reviewer = false;
@@ -359,6 +359,13 @@ async function refresh() {
   showPermissions(role);
   maintenance = { computer: data.maintenance, phone: data.maintenancePhone ?? data.maintenance };
   accounts = data.accounts || [];
+  const storageUsed = byId("storage-used");
+  storageUsed.hidden = !data.storage;
+  if (data.storage) {
+    const percent = Math.round(data.storage.used / data.storage.limit * 100);
+    storageUsed.textContent = "Shared storage: " + Math.round(data.storage.used / 1000) + " of " + data.storage.limit / 1000 + " KB used (" + percent + "%)." +
+      (percent >= 80 ? " It’s nearly full, and apps can’t save once it is. Export the activity log to make room." : "");
+  }
   // Only Level 3 and higher get these, and only Level 4 and higher can write them.
   byId("announcement-form").hidden = level < 4;
   if (data.announcements) showAnnouncements(data.announcements);

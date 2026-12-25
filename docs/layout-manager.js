@@ -512,7 +512,7 @@ window.cmDesigner = (() => {
       if (attempt !== opening) return;
       receive(result);
       byId("layout-workspace").hidden = false;
-      if (!frame.src) frame.src = "layout-preview.html?v=more";
+      if (!frame.src) frame.src = "layout-preview.html?v=flashcards";
       fitPreview();
       status.textContent = "";
     } catch (error) {

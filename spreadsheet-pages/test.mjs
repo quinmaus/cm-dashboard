@@ -139,5 +139,9 @@ version='8';await click('Google Drive');await click('Update original');
 await page.getByText(/original changed/).waitFor();assert.equal(updates,0);
 version='7';await click('Google Drive');await click('Update original');await page.locator('#panel').getByRole('button',{name:'Close'}).click();assert.equal(updates,1);
 await click('Google Drive');await click('Save as new Google Sheet');await page.locator('#panel').getByRole('button',{name:'Close'}).click();assert.equal(creates,1);
+// Forms links to the sheet with a form's answers.
+await page.goto((process.argv[2]||"https://spreadsheet.charlesmaus.com/")+"?sheet=example");
+await page.waitForFunction(()=>document.querySelector('#title')?.value==='Test Google Sheet');
+assert.equal(new URL(page.url()).search,'');
 console.log('Spreadsheet import, export, local recovery, mock Drive and conflicts passed');
 } finally {await browser.close()}
