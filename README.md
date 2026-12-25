@@ -7,7 +7,7 @@ unpacked and choose the `chrome-extension` folder. Pin CM Apps Quick Add
 from the Extensions menu. Keep the folder in place while installed.
 
 Click the green plus to open the existing Quick Add form. Keep a signed-in
-Today tab open to reuse its session, or sign in in the new window. Click
+Apps tab open to reuse its session, or sign in in the new window. Click
 again to return to a draft or start another entry after saving. If Chrome
 blocks the popup, the form opens in the signed-in dashboard tab.
 
@@ -151,6 +151,23 @@ has Suite and More, from `menu.suite` (or `suiteApps` in `docs/appearance.js`), 
 until an app the person can see is in it.
 
 Publish the session API first, then the frontends. Older frontends ignore the design.
+
+## Launcher and side bar
+
+The homepage is a launcher (`docs/launcher.js`): a tile for every app the person can open, built from the
+menu, and a search box. An app's description, extra search words and icon are in `docs/launcher-apps.js`;
+add a new app there. Apps the design hides from the menu are still in the launcher.
+`docs/home-windows.js` opens Today, Files, Group Spaces and Search over the page, from `#today`, `#files`,
+`#spaces` and `#search`. Each loads the first time it opens.
+
+Each person can choose which apps are on their own side bar, separately for phones and computers. The
+Script Property `sidebar.` plus a digest of their address holds the list, `theme-save` saves it, and
+`theme-get` returns it as `sidebar`, or null while they use the design's menu. Names, order and sections
+always come from the design. An app added later is only in the launcher for someone who has chosen.
+
+Run `node verify-sessions.cjs` and, after `npm ci` in `document-pages`, `node auth/launcher-test.mjs`.
+Release the session API first, then the frontends, including the Calendar, Checklist and Messaging
+repositories (Messaging also has a copy of `docs/login.js`).
 
 ## App manager
 

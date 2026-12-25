@@ -9,7 +9,7 @@ window.cmDesigner = (() => {
   const frame = byId("layout-frame");
   const controls = byId("layout-controls");
   const everyApp = "";
-  const pageNames = { login: "Today", ...cmLayout.links };
+  const pageNames = { login: "Homepage", ...cmLayout.links };
   delete pageNames.today;
   const colorNames = { accent: "Buttons and links", page: "Page background", surface: "Panels and menu", ink: "Text" };
   const choices = {
@@ -405,7 +405,7 @@ window.cmDesigner = (() => {
 
   function sectionControls() {
     const nodes = single ? [] : [choiceField("Page", Object.fromEntries(Object.entries(pageNames).filter(([id]) => id !== "login")),
-      page === "login" ? "" : page, "Today", value => { selectPage(value || "login"); draw(); })];
+      page === "login" ? "" : page, "Homepage", value => { selectPage(value || "login"); draw(); })];
     const groups = cmLayout.sectionsFor(design(), page);
     if (!groups.length) {
       nodes.push(el("p", { textContent: pageNames[page] + " has one main area, so there are no sections to arrange. You can still change its look and its place in the menu." }));
@@ -580,7 +580,7 @@ window.cmDesigner = (() => {
       if (attempt !== opening) return;
       receive(result);
       byId("layout-workspace").hidden = false;
-      if (!frame.src) frame.src = "layout-preview.html?v=cars";
+      if (!frame.src) frame.src = "layout-preview.html?v=launcher";
       fitPreview();
       status.textContent = "";
     } catch (error) {

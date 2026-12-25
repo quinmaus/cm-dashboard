@@ -132,6 +132,22 @@ function layoutValidate_(value) {
   });
 }
 
+// The apps each person chose for their own side bar, or null while they use the design's menu.
+// Names, order and sections always come from the design.
+const SIDEBAR_STANDARD = "standard";
+const sidebarKey_ = email => "sidebar." + emailDigest_(email.toLowerCase());
+
+function sidebarRead_(store, email) {
+  const saved = deviceRead_(store, sidebarKey_(email));
+  return !saved || saved === SIDEBAR_STANDARD ? null : JSON.parse(saved);
+}
+
+function sidebarSave_(store, email, value) {
+  const apps = value === null ? SIDEBAR_STANDARD
+    : JSON.stringify(layoutList_(value, id => id !== "today" && LAYOUT_LINKS.includes(id)));
+  deviceSave_(store, sidebarKey_(email), apps, SIDEBAR_STANDARD);
+}
+
 // The caller holds the script lock and has checked that the actor may change the design.
 function layoutAdmin_(store, actor, action, value) {
   const previous = store.getProperty(LAYOUT_PREVIOUS_KEY);

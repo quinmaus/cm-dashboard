@@ -1,0 +1,104 @@
+/* The homepage: the launcher, and the windows it opens over the page. */
+#launcher, .home-cards { grid-column: 1 / -1; min-width: 0; }
+.launcher-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; }
+.launcher-head h1 { font-size: clamp(2.3rem, 5vw, 3.4rem); }
+.launcher-head .cm-appearance { margin: .5rem 0 0; }
+.launcher-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-inline-start: auto; }
+#launcher-search { margin-block: 1.1rem .4rem; }
+#launcher-search input { display: block; width: 100%; min-height: 3.1rem; padding-inline: 1.1rem; border-radius: 1rem; font-size: 1.1rem; }
+#launcher h2 { margin: 1.4rem 0 .65rem; font-size: 1rem; }
+#launcher-apps > :first-child > .launcher-tiles:first-child { margin-top: 1rem; }
+.launcher-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr)); gap: .65rem; }
+.launcher-tile {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: .8rem;
+  min-height: 4.25rem;
+  padding: .65rem .85rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: .9rem;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.launcher-tile:hover { color: var(--ink); border-color: var(--accent); background: var(--soft); }
+.launcher-icon {
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  color: var(--accent);
+  background: var(--soft);
+  border-radius: .75rem;
+  font-size: 1.2rem;
+  font-weight: 750;
+}
+.launcher-tile:hover .launcher-icon { background: var(--surface); }
+.launcher-icon svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.launcher-name { align-self: end; font-weight: 650; line-height: 1.3; }
+.launcher-name:last-child { grid-row: 1 / span 2; align-self: center; }
+.launcher-tile small { align-self: start; font-size: .85rem; line-height: 1.35; }
+/* Enter opens the first result. */
+#launcher-results .launcher-tile:first-child { border-color: var(--accent); }
+#launcher-results { margin-top: 1rem; }
+.launcher-deeper { margin-top: .65rem; text-align: start; overflow-wrap: anywhere; }
+#launcher :is(#launcher-count, #capture-result):empty { display: none; }
+
+/* Signed in, the menu has the account's controls. The card is still here for signing in and for problems. */
+.home-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 27rem)); align-items: start; gap: .85rem; }
+.home-cards .card { padding: clamp(.85rem, 1.4vw, 1.2rem); }
+.is-signed-in .account-card:not(:has(#status:not([hidden]))) { display: none; }
+
+.home-window {
+  width: min(78rem, calc(100% - 2rem));
+  max-width: none;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0 1rem 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--page);
+}
+:is(#files-window, #spaces-window, #search-window) { width: min(48rem, calc(100% - 2rem)); }
+.home-window-close { position: sticky; top: .75rem; z-index: 2; display: block; margin: .75rem 0 .75rem auto; box-shadow: var(--shadow); }
+.home-window .dashboard-columns { margin-top: .85rem; }
+.home-window-lost { display: none; }
+.home-window > .card[style*="none"] ~ .home-window-lost { display: block; }
+html:has(.home-window[open]) { overflow: hidden; }
+
+#sidebar-window { width: min(44rem, calc(100% - 2rem)); padding: 0; background: var(--surface); }
+#sidebar-form { padding: 1.5rem 1.5rem 0; }
+#sidebar-form h2 { margin: 0; font-size: 1.4rem; }
+#sidebar-apps fieldset { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: .1rem .75rem; margin: 0 0 1rem; padding: 0; border: 0; }
+#sidebar-apps legend { margin-bottom: .25rem; padding: 0; font-weight: 700; }
+#sidebar-apps label { display: flex; align-items: center; gap: .6rem; min-height: 2.4rem; }
+#sidebar-apps input { flex: none; width: 1.15rem; height: 1.15rem; margin: 0; }
+.sidebar-actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: .5rem; padding-block: 1rem 1.25rem; background: var(--surface); border-block-start: 1px solid var(--line); }
+#sidebar-status { flex: 1 0 100%; margin: 0; }
+#sidebar-status:empty { display: none; }
+
+@media (min-width: 52rem) {
+  .dashboard-work { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .launcher-head h1 { font-size: 2.1rem; }
+  #launcher-search { margin-block: .85rem .25rem; }
+  .launcher-tiles { grid-template-columns: repeat(auto-fill, minmax(5.9rem, 1fr)); gap: .6rem; }
+  .launcher-tile { grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: center; gap: .4rem; min-height: 6.25rem; padding: .75rem .25rem .6rem; text-align: center; hyphens: auto; }
+  .launcher-icon { grid-row: auto; width: 2.9rem; height: 2.9rem; }
+  .launcher-name, .launcher-name:last-child { grid-row: auto; align-self: start; font-size: .84rem; line-height: 1.25; }
+  .launcher-tile small:not(.launcher-restricted) { display: none; }
+  .launcher-tile small { font-size: .75rem; }
+  .launcher-deeper { width: 100%; }
+  .home-window:not(#sidebar-window) { width: 100%; max-height: none; height: 100%; padding: 0 1rem calc(1.5rem + env(safe-area-inset-bottom)); border: 0; border-radius: 0; }
+  #sidebar-form { padding: 1.1rem 1.1rem 0; }
+  #sidebar-apps fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #sidebar-apps label { min-height: 2.75rem; }
+  #sidebar-apps input { width: 1.35rem; height: 1.35rem; }
+}

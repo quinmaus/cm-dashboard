@@ -101,7 +101,7 @@ function sharedSignIn_(action, value) {
     ].filter(Boolean) };
   }
   if (action === "auth-visitor") return platformVisitor_(store, email);
-  if (action === "auth-access") return platformAppAccess_(email);
+  if (action === "auth-access") return { ...platformAppAccess_(email), sidebar: sidebarRead_(store, email) };
   if (action === "auth-session") {
     if (!["login", "checklist", "messaging", "schedule", "forms", "cal", "email", "motivation", "sites", "inventory", "cars", "focus", "countdowns", "money", "home", "recipes", "planning", "school", "flashcards", "projects", "games", "document", "spreadsheet", "presentation", "pdf", "video", "diagrams", "citations"].includes(claims.app) || !claims.parent) throw new Error("Invalid application.");
     if (claims.app === "cal" && claims.invite) calendarLinkSignIn_(email, claims.invite);
@@ -175,6 +175,8 @@ function doPost(event) {
         if (action === "theme-save" && value?.confetti !== undefined) {
           if (typeof value.confetti !== "boolean") throw new Error("Choose whether to show confetti.");
           deviceSave_(store, confettiKey, value.confetti ? "on" : "off", "on");
+        } else if (action === "theme-save" && value?.sidebar !== undefined) {
+          sidebarSave_(store, claims.email, value.sidebar);
         } else if (action === "theme-save") {
           if (!["light", "dark"].includes(value?.theme)) throw new Error("Choose light or dark mode.");
           deviceSave_(store, key, value.theme, "light");
@@ -183,6 +185,7 @@ function doPost(event) {
         const emailAvailable = appAccess.email;
         const motivationAvailable = appAccess.motivation;
         response = { theme: deviceRead_(store, key) || "light", confetti: deviceRead_(store, confettiKey) !== "off", emailAvailable, motivationAvailable, appAccess, appVisibility,
+          sidebar: sidebarRead_(store, claims.email),
           layout: layoutRead_(), banners: announcementBanners_(store), popups: announcementPopups_(store, claims.email) };
       } else if (action === "announcement-seen") {
         if (claims.sid && typeof isChecklistApi_ === "function" && isChecklistApi_()) checklistSession_(claims, action);

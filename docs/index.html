@@ -5,240 +5,288 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="Sign in to CM Apps with your Google account.">
-  <title>Today | CM Apps</title>
+  <title>CM Apps</title>
   <link rel="stylesheet" href="styles.css?v=sidebar-alignment">
   <script src="config.js?v=gmail-send" defer></script>
   <script src="session.js?v=devices" defer></script>
-  <script src="appearance.js?v=confetti" defer></script>
-  <script src="checklist.js?v=admin1" defer></script>
+  <script src="appearance.js?v=launcher" defer></script>
+  <script src="checklist.js?v=launcher" defer></script>
   <script src="gmail.js?v=one-sign-in" defer></script>
   <script src="messaging.js?v=app-manager" defer></script>
   <script src="calendar-dates.js" defer></script>
   <script src="calendar-preview.js?v=upcoming" defer></script>
-  <script src="phone-home.js" defer></script>
+  <script src="home-windows.js?v=launcher" defer></script>
+  <script src="phone-home.js?v=launcher" defer></script>
   <script src="card-pages.js?v=school" defer></script>
-  <script src="today.js?v=phone-home" defer></script>
-  <script src="spaces.js?v=projects" defer></script>
+  <script src="today.js?v=launcher" defer></script>
+  <script src="spaces.js?v=launcher" defer></script>
   <script src="planning.js?v=phone-home" defer></script>
   <script src="school.js" defer></script>
   <script src="everyday.js?v=cars" defer></script>
   <script src="countdown-dates.js" defer></script>
   <script src="countdowns.js" defer></script>
-  <script src="files.js?v=move-path" defer></script>
-  <script src="login.js?v=countdowns" defer></script>
+  <script src="files.js?v=launcher" defer></script>
+  <script src="launcher-apps.js?v=launcher" defer></script>
+  <script src="launcher.js?v=launcher" defer></script>
+  <script src="login.js?v=launcher" defer></script>
   <link rel="stylesheet" href="theme.css?v=workspace">
-  <link rel="stylesheet" href="dashboard-layout.css?v=countdowns">
-  <link rel="stylesheet" href="appearance.css?v=confetti">
+  <link rel="stylesheet" href="dashboard-layout.css?v=launcher">
+  <link rel="stylesheet" href="launcher.css?v=launcher">
+  <link rel="stylesheet" href="appearance.css?v=launcher">
 </head>
 <body>
   <header class="site-header">
     <div class="site-header-inner">
       <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
       <nav class="site-links" aria-label="CM Apps">
-        <a href="https://login.charlesmaus.com/" aria-current="page">Today</a>
+        <a href="https://login.charlesmaus.com/" aria-current="page">Apps</a>
 
         <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
       </nav>
     </div>
   </header>
   <main class="login">
-    <nav class="app-nav" aria-label="Dashboard tools">
-      <a href="#search" id="search-nav" data-requires-app="search" hidden>Search</a>
-      <details>
-        <summary>More</summary>
-        <a href="#spaces" id="spaces-nav" data-requires-app="spaces" hidden>Group Spaces</a>
-        <a href="#files" id="files-nav" data-requires-app="files" hidden>Files</a>
-      </details>
-    </nav>
-    <section class="card today" id="today" aria-labelledby="today-heading" hidden>
-      <div class="today-head">
-        <div><p id="today-date"></p><h1 id="today-heading"><select id="today-day" aria-label="Agenda day"><option value="0">Today</option><option value="1">Tomorrow</option></select></h1></div>
-        <div class="today-actions">
-          <label>Items per card <select id="today-limit"><option>3</option><option>5</option><option>10</option><option value="all">All</option></select></label>
-          <button id="quick-add" type="button">Quick Add</button>
+    <section id="launcher" aria-labelledby="launcher-heading" hidden>
+      <div class="launcher-head">
+        <h1 id="launcher-heading">Apps</h1>
+        <div class="launcher-actions">
+          <button type="button" class="primary" id="open-today">Today</button>
+          <button type="button" id="edit-sidebar">Edit side bar</button>
         </div>
       </div>
+      <form id="launcher-search" role="search">
+        <input type="search" name="query" aria-label="Search apps" placeholder="Search apps" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </form>
       <p id="capture-result" role="status"></p>
-      <p id="today-status" role="status"></p>
-      <button type="button" id="today-reload" hidden>Retry</button>
-      <div class="today-grid">
-        <section aria-labelledby="today-agenda-title" data-requires-app="cal"><h2 id="today-agenda-title">Up next</h2><ul id="today-events"></ul></section>
-        <section aria-labelledby="today-tasks-title" data-requires-app="checklist"><h2 id="today-tasks-title">Tasks</h2><ul id="today-tasks"></ul></section>
-        <section aria-labelledby="today-waiting-title" data-requires-app="spaces"><h2 id="today-waiting-title">Waiting on me</h2><ul id="waiting"></ul></section>
-      </div>
-      <div id="countdowns-today" data-requires-app="countdowns" hidden>
-        <h2><a href="https://countdowns.charlesmaus.com/">Countdowns</a></h2>
-        <ul id="countdowns-soon"></ul>
-      </div>
-      <div id="school-today" data-requires-app="school" hidden>
-        <h2>School work</h2>
-        <p><a href="https://school.charlesmaus.com/">Open School</a></p>
-        <ul id="school-due"></ul>
-      </div>
-      <div id="planning-today" data-requires-app="planning" hidden>
-        <h2>Reminders and routines</h2>
-        <p><a href="https://notes.charlesmaus.com/">Open Notes &amp; Routines</a></p>
-        <ul id="planning-due"></ul>
-      </div>
-      <ul id="everyday-today" aria-label="Bills, maintenance and errands"></ul>
-      <details><summary>Coming soon</summary><ul id="today-soon"></ul></details>
-      <dialog id="capture">
-        <form id="capture-form">
-          <h2>Quick Add</h2>
-          <label>Type <select name="kind"><option value="task">Task</option><option value="event">Event</option><option value="note">Note</option><option value="reminder">Reminder</option></select></label>
-          <label>Title <input name="title" maxlength="160" required></label>
-          <label id="capture-date-field"><span id="capture-date-label">Due date</span> <input type="date" name="day"></label>
-          <label id="capture-note" hidden>Note <textarea name="body" maxlength="650"></textarea></label>
-          <div id="capture-times" hidden>
-            <label>Start time (Mountain) <input name="start" type="time" value="09:00"></label>
-            <label>End time (Mountain) <input name="end" type="time" value="10:00"></label>
-          </div>
-          <p id="capture-status" role="status"></p>
-          <button>Save</button>
-          <button id="capture-close" type="button">Close</button>
-        </form>
-      </dialog>
+      <div id="launcher-apps"></div>
+      <section id="launcher-more" aria-labelledby="launcher-more-heading" hidden>
+        <h2 id="launcher-more-heading">Tools</h2>
+        <div class="launcher-tiles" id="launcher-tools">
+          <a href="#files" id="files-nav" data-tool="files" data-requires-app="files" hidden>Files</a>
+          <a href="#spaces" id="spaces-nav" data-tool="spaces" data-requires-app="spaces" hidden>Group Spaces</a>
+          <a href="#search" id="search-nav" data-tool="search" data-requires-app="search" hidden>Search</a>
+          <a href="/admin.html" id="platform-admin-link" data-tool="admin" hidden>Administration</a>
+        </div>
+      </section>
+      <div id="launcher-results" hidden></div>
+      <p id="launcher-count" role="status"></p>
     </section>
-    <div class="dashboard-columns">
-      <aside class="card-stack dashboard-side" aria-label="Account, files, and personal tools">
-        <section class="card account-card" aria-labelledby="heading">
-          <h1 id="heading">Sign in</h1>
-          <p id="account">Use your Google account to sign in to CM Apps.</p>
-          <button class="button" id="sign-in" type="button" hidden>Continue with Google</button>
-          <button class="button" id="sign-out" type="button" hidden>Sign out of CM Apps</button>
-          <a href="/admin.html" id="platform-admin-link" hidden>Administration</a>
-          <p class="status" id="status" role="status" hidden></p>
-        </section>
-        <section class="card" id="invite-request-card" aria-labelledby="invite-request-heading" hidden>
-          <h2 id="invite-request-heading">Request an invitation</h2>
-          <form id="invite-request-form">
-            <label>App <select name="app" required></select></label>
-            <p id="invite-request-notice" role="status"></p>
-            <label>Message for the approver (optional) <textarea name="note" maxlength="500" rows="3"></textarea></label>
-            <button class="primary">Submit</button>
+    <div class="home-cards">
+      <section class="card account-card" aria-labelledby="heading">
+        <h1 id="heading">Sign in</h1>
+        <p id="account">Use your Google account to sign in to CM Apps.</p>
+        <button class="button" id="sign-in" type="button" hidden>Continue with Google</button>
+        <button class="button" id="sign-out" type="button" hidden>Sign out of CM Apps</button>
+        <p class="status" id="status" role="status" hidden></p>
+      </section>
+      <section class="card" id="invite-request-card" aria-labelledby="invite-request-heading" hidden>
+        <h2 id="invite-request-heading">Request an invitation</h2>
+        <form id="invite-request-form">
+          <label>App <select name="app" required></select></label>
+          <p id="invite-request-notice" role="status"></p>
+          <label>Message for the approver (optional) <textarea name="note" maxlength="500" rows="3"></textarea></label>
+          <button class="primary">Submit</button>
+        </form>
+        <p id="invite-request-feedback" role="status"></p>
+      </section>
+    </div>
+    <dialog class="home-window" id="today-window" aria-label="Today">
+      <button type="button" class="home-window-close">Close</button>
+      <section class="card today" id="today" aria-labelledby="today-heading" hidden>
+        <div class="today-head">
+          <div><p id="today-date"></p><h1 id="today-heading"><select id="today-day" aria-label="Agenda day"><option value="0">Today</option><option value="1">Tomorrow</option></select></h1></div>
+          <div class="today-actions">
+            <label>Items per card <select id="today-limit"><option>3</option><option>5</option><option>10</option><option value="all">All</option></select></label>
+            <button id="quick-add" type="button">Quick Add</button>
+          </div>
+        </div>
+        <p id="today-status" role="status"></p>
+        <button type="button" id="today-reload" hidden>Retry</button>
+        <div class="today-grid">
+          <section aria-labelledby="today-agenda-title" data-requires-app="cal"><h2 id="today-agenda-title">Up next</h2><ul id="today-events"></ul></section>
+          <section aria-labelledby="today-tasks-title" data-requires-app="checklist"><h2 id="today-tasks-title">Tasks</h2><ul id="today-tasks"></ul></section>
+          <section aria-labelledby="today-waiting-title" data-requires-app="spaces"><h2 id="today-waiting-title">Waiting on me</h2><ul id="waiting"></ul></section>
+        </div>
+        <div id="countdowns-today" data-requires-app="countdowns" hidden>
+          <h2><a href="https://countdowns.charlesmaus.com/">Countdowns</a></h2>
+          <ul id="countdowns-soon"></ul>
+        </div>
+        <div id="school-today" data-requires-app="school" hidden>
+          <h2>School work</h2>
+          <p><a href="https://school.charlesmaus.com/">Open School</a></p>
+          <ul id="school-due"></ul>
+        </div>
+        <div id="planning-today" data-requires-app="planning" hidden>
+          <h2>Reminders and routines</h2>
+          <p><a href="https://notes.charlesmaus.com/">Open Notes &amp; Routines</a></p>
+          <ul id="planning-due"></ul>
+        </div>
+        <ul id="everyday-today" aria-label="Bills, maintenance and errands"></ul>
+        <details><summary>Coming soon</summary><ul id="today-soon"></ul></details>
+      </section>
+      <div class="dashboard-columns">
+        <div class="dashboard-work">
+          <section class="card workspace-panel" id="motivation-card" hidden>
+            <h2>Motivation</h2>
+            <ul id="motivation-claimed"></ul>
+            <p id="motivation-preview-status" role="status"></p>
+            <a href="https://motivation.charlesmaus.com/">Open Motivation</a>
+          </section>
+          <section class="card dashboard-week" id="calendar-preview" data-requires-app="cal" aria-labelledby="calendar-preview-heading" hidden>
+            <h2 id="calendar-preview-heading">Personal calendar · This week</h2>
+            <p id="calendar-preview-range"></p>
+            <p id="calendar-preview-status" role="status"></p>
+            <ul id="calendar-preview-events"></ul>
+            <button id="calendar-preview-reload" type="button" hidden>Reload events</button>
+            <p><a href="https://cal.charlesmaus.com/">Open my calendar</a></p>
+          </section>
+          <section class="card dashboard-inbox" aria-labelledby="messaging-heading" data-requires-app="messaging">
+            <h2 id="messaging-heading">Personal messages</h2>
+            <p><a href="https://messaging.charlesmaus.com/">Open Messaging</a></p>
+            <div id="messaging" hidden></div>
+          </section>
+          <section class="card dashboard-schedule" aria-labelledby="schedule-heading" data-requires-app="schedule">
+            <h2 id="schedule-heading">Group scheduling</h2>
+            <p><a href="https://schedule.charlesmaus.com/">Open CM Schedule</a></p>
+          </section>
+          <section class="card" id="checklist" data-requires-app="checklist" aria-labelledby="checklist-heading" hidden>
+            <h2 id="checklist-heading">Personal checklist</h2>
+            <form id="add-task">
+              <input id="task-title" type="text" aria-label="New task" placeholder="What needs doing?" maxlength="160" required disabled>
+              <button id="add-button" disabled>Add task</button>
+            </form>
+            <p id="checklist-status" role="status">Loading your checklist…</p>
+            <button id="reload" type="button" hidden>Reload checklist</button>
+            <ul id="tasks"></ul>
+            <div id="removal-panel" hidden>
+              <h3>Removed tasks</h3>
+              <ul id="removals"></ul>
+            </div>
+          </section>
+        </div>
+      </div>
+    </dialog>
+    <dialog class="home-window" id="files-window" aria-label="Files">
+      <button type="button" class="home-window-close">Close</button>
+      <section class="card" id="files" data-requires-app="files" aria-labelledby="files-heading" hidden>
+        <h2 id="files-heading">Files</h2>
+        <p id="files-account">Charles Cloud</p>
+        <p><a href="https://files.charlesmaus.com/" target="_blank" rel="noopener noreferrer">Open Charles Cloud</a></p>
+        <p id="files-status" role="status"></p>
+        <form id="files-connect" class="workspace-form" hidden>
+          <label>Seafile account API token <input name="token" type="password" autocomplete="off" maxlength="256" required></label>
+          <button>Verify account</button>
+          <button id="files-confirm" type="button" hidden>Connect this account</button>
+        </form>
+        <button id="files-disconnect" type="button" hidden>Disconnect</button>
+        <div id="files-browser" hidden>
+          <label>Library <select id="files-library"></select></label>
+          <form id="files-navigate" class="files-location">
+            <input type="text" aria-label="Folder path" id="files-path" value="/" maxlength="2048" autocapitalize="off" autocomplete="off" spellcheck="false">
+            <button type="submit">Go</button>
           </form>
-          <p id="invite-request-feedback" role="status"></p>
-        </section>
-        <section class="card" id="files" data-requires-app="files" aria-labelledby="files-heading" hidden>
-          <h2 id="files-heading">Files</h2>
-          <p id="files-account">Charles Cloud</p>
-          <p><a href="https://files.charlesmaus.com/" target="_blank" rel="noopener noreferrer">Open Charles Cloud</a></p>
-          <p id="files-status" role="status"></p>
-          <form id="files-connect" class="workspace-form" hidden>
-            <label>Seafile account API token <input name="token" type="password" autocomplete="off" maxlength="256" required></label>
-            <button>Verify account</button>
-            <button id="files-confirm" type="button" hidden>Connect this account</button>
-          </form>
-          <button id="files-disconnect" type="button" hidden>Disconnect</button>
-          <div id="files-browser" hidden>
-            <label>Library <select id="files-library"></select></label>
-            <form id="files-navigate" class="files-location">
-              <input type="text" aria-label="Folder path" id="files-path" value="/" maxlength="2048" autocapitalize="off" autocomplete="off" spellcheck="false">
+          <dialog id="files-move" aria-labelledby="files-move-heading">
+            <h3 id="files-move-heading">Move item</h3>
+            <label>Destination library <select id="files-destination-library"></select></label>
+            <form id="files-browse" class="files-location">
+              <input aria-label="Destination folder path" id="files-destination" maxlength="2048" autocapitalize="off" autocomplete="off" spellcheck="false">
               <button type="submit">Go</button>
             </form>
-            <dialog id="files-move" aria-labelledby="files-move-heading">
-              <h3 id="files-move-heading">Move item</h3>
-              <label>Destination library <select id="files-destination-library"></select></label>
-              <form id="files-browse" class="files-location">
-                <input aria-label="Destination folder path" id="files-destination" maxlength="2048" autocapitalize="off" autocomplete="off" spellcheck="false">
-                <button type="submit">Go</button>
-              </form>
-              <button id="files-parent" type="button">Up one folder</button>
-              <div id="files-choices"></div>
-              <p id="files-move-status" role="status"></p>
-              <button type="button" id="files-cancel">Cancel</button>
-              <button type="button" class="button" id="files-submit">Move here</button>
-            </dialog>
-            <button id="files-up" type="button">Up one folder</button>
-            <button id="files-refresh" type="button">Refresh</button>
-            <form id="files-create" class="workspace-form" hidden>
-              <label>Folder name <input name="name" maxlength="255" required></label>
-              <button>Create folder</button>
-            </form>
-            <form id="files-upload" class="workspace-form" hidden>
-              <label>File <input type="file" name="file" required></label>
-              <button>Upload</button>
-            </form>
-            <ul id="files-entries" tabindex="0" aria-label="Files and folders"></ul>
-          </div>
-        </section>
-      </aside>
-      <div class="dashboard-work">
-        <section class="card workspace-panel" id="motivation-card" hidden>
-          <h2>Motivation</h2>
-          <ul id="motivation-claimed"></ul>
-          <p id="motivation-preview-status" role="status"></p>
-          <a href="https://motivation.charlesmaus.com/">Open Motivation</a>
-        </section>
-        <section class="card dashboard-week" id="calendar-preview" data-requires-app="cal" aria-labelledby="calendar-preview-heading" hidden>
-          <h2 id="calendar-preview-heading">Personal calendar · This week</h2>
-          <p id="calendar-preview-range"></p>
-          <p id="calendar-preview-status" role="status"></p>
-          <ul id="calendar-preview-events"></ul>
-          <button id="calendar-preview-reload" type="button" hidden>Reload events</button>
-          <p><a href="https://cal.charlesmaus.com/">Open my calendar</a></p>
-        </section>
-        <section class="card dashboard-inbox" aria-labelledby="messaging-heading" data-requires-app="messaging">
-          <h2 id="messaging-heading">Personal messages</h2>
-          <p><a href="https://messaging.charlesmaus.com/">Open Messaging</a></p>
-          <div id="messaging" hidden></div>
-        </section>
-        <section class="card dashboard-schedule" aria-labelledby="schedule-heading" data-requires-app="schedule">
-          <h2 id="schedule-heading">Group scheduling</h2>
-          <p><a href="https://schedule.charlesmaus.com/">Open CM Schedule</a></p>
-        </section>
-        <section class="card" id="checklist" data-requires-app="checklist" aria-labelledby="checklist-heading" hidden>
-          <h2 id="checklist-heading">Personal checklist</h2>
-          <form id="add-task">
-            <input id="task-title" type="text" aria-label="New task" placeholder="What needs doing?" maxlength="160" required disabled>
-            <button id="add-button" disabled>Add task</button>
+            <button id="files-parent" type="button">Up one folder</button>
+            <div id="files-choices"></div>
+            <p id="files-move-status" role="status"></p>
+            <button type="button" id="files-cancel">Cancel</button>
+            <button type="button" class="button" id="files-submit">Move here</button>
+          </dialog>
+          <button id="files-up" type="button">Up one folder</button>
+          <button id="files-refresh" type="button">Refresh</button>
+          <form id="files-create" class="workspace-form" hidden>
+            <label>Folder name <input name="name" maxlength="255" required></label>
+            <button>Create folder</button>
           </form>
-          <p id="checklist-status" role="status">Loading your checklist…</p>
-          <button id="reload" type="button" hidden>Reload checklist</button>
-          <ul id="tasks"></ul>
-          <div id="removal-panel" hidden>
-            <h3>Removed tasks</h3>
-            <ul id="removals"></ul>
-          </div>
-        </section>
-        <section class="card workspace-panel" id="search" data-requires-app="search" aria-labelledby="search-heading" hidden>
-          <h2 id="search-heading">Search CM Apps</h2>
-          <form id="search-form" class="workspace-form">
-            <label>Search <input name="query" type="search" maxlength="100" required></label>
-            <label>Scope <select name="scope"><option value="all">All accessible</option><option value="personal">Personal</option></select></label>
-            <label>App <select name="type"><option value="all">All apps</option><option>Task</option><option>Event</option><option>Message</option><option>Poll</option><option>Space</option><option>Note</option><option>School</option><option>Project</option><option>Card</option></select></label>
-            <label>Day <input name="day" type="date"></label>
-            <label>Task status <select name="status"><option value="all">Any status</option><option value="open">Open</option><option value="completed">Completed</option></select></label>
-            <button>Search</button>
+          <form id="files-upload" class="workspace-form" hidden>
+            <label>File <input type="file" name="file" required></label>
+            <button>Upload</button>
           </form>
-          <p id="search-status" role="status"></p>
-          <ul id="search-results"></ul>
-        </section>
-        <section class="card workspace-panel" id="spaces" data-requires-app="spaces" aria-labelledby="spaces-heading" hidden>
-          <h2 id="spaces-heading">Group Spaces</h2>
-          <form id="new-space" class="workspace-form">
-            <label>Space name <input name="title" maxlength="100" required></label>
-            <button>Create space</button>
+          <ul id="files-entries" tabindex="0" aria-label="Files and folders"></ul>
+        </div>
+      </section>
+      <p class="home-window-lost">You don’t have access to this.</p>
+    </dialog>
+    <dialog class="home-window" id="spaces-window" aria-label="Group Spaces">
+      <button type="button" class="home-window-close">Close</button>
+      <section class="card workspace-panel" id="spaces" data-requires-app="spaces" aria-labelledby="spaces-heading" hidden>
+        <h2 id="spaces-heading">Group Spaces</h2>
+        <form id="new-space" class="workspace-form">
+          <label>Space name <input name="title" maxlength="100" required></label>
+          <button>Create space</button>
+        </form>
+        <p id="spaces-status" role="status"></p>
+        <ul id="space-list"></ul>
+        <div id="space-details"></div>
+        <h3 id="space-invites-heading">Invitations</h3>
+        <ul id="space-invites" aria-labelledby="space-invites-heading"></ul>
+        <details>
+          <summary>Notification preferences</summary>
+          <form id="notification-preferences">
+            <label><input type="checkbox" name="invitations"> Show invitations in Today</label>
+            <label><input type="checkbox" name="assignments"> Show assignments in Today</label>
+            <label><input type="checkbox" name="polls"> Show unanswered shared polls in Today</label>
+            <small>Phones and computers each keep their own choices.</small>
+            <button>Save preferences</button>
           </form>
-          <p id="spaces-status" role="status"></p>
-          <ul id="space-list"></ul>
-          <div id="space-details"></div>
-          <h3 id="space-invites-heading">Invitations</h3>
-          <ul id="space-invites" aria-labelledby="space-invites-heading"></ul>
-          <details>
-            <summary>Notification preferences</summary>
-            <form id="notification-preferences">
-              <label><input type="checkbox" name="invitations"> Show invitations in Today</label>
-              <label><input type="checkbox" name="assignments"> Show assignments in Today</label>
-              <label><input type="checkbox" name="polls"> Show unanswered shared polls in Today</label>
-              <small>Phones and computers each keep their own choices.</small>
-              <button>Save preferences</button>
-            </form>
-            <p id="preferences-status" role="status"></p>
-          </details>
-        </section>
-      </div>
-    </div>
+          <p id="preferences-status" role="status"></p>
+        </details>
+      </section>
+      <p class="home-window-lost">You don’t have access to this.</p>
+    </dialog>
+    <dialog class="home-window" id="search-window" aria-label="Search">
+      <button type="button" class="home-window-close">Close</button>
+      <section class="card workspace-panel" id="search" data-requires-app="search" aria-labelledby="search-heading" hidden>
+        <h2 id="search-heading">Search CM Apps</h2>
+        <form id="search-form" class="workspace-form">
+          <label>Search <input name="query" type="search" maxlength="100" required></label>
+          <label>Scope <select name="scope"><option value="all">All accessible</option><option value="personal">Personal</option></select></label>
+          <label>App <select name="type"><option value="all">All apps</option><option>Task</option><option>Event</option><option>Message</option><option>Poll</option><option>Space</option><option>Note</option><option>School</option><option>Project</option><option>Card</option></select></label>
+          <label>Day <input name="day" type="date"></label>
+          <label>Task status <select name="status"><option value="all">Any status</option><option value="open">Open</option><option value="completed">Completed</option></select></label>
+          <button>Search</button>
+        </form>
+        <p id="search-status" role="status"></p>
+        <ul id="search-results"></ul>
+      </section>
+      <p class="home-window-lost">You don’t have access to this.</p>
+    </dialog>
+    <dialog class="home-window" id="sidebar-window" aria-labelledby="sidebar-heading">
+      <form id="sidebar-form">
+        <h2 id="sidebar-heading">Edit side bar</h2>
+        <p>Check the apps you want there. Every app stays here on the Apps page. Phones and computers each keep their own choice.</p>
+        <p><button type="button" id="sidebar-all">Check all</button> <button type="button" id="sidebar-none">Clear all</button></p>
+        <div id="sidebar-apps"></div>
+        <div class="sidebar-actions">
+          <p id="sidebar-status" role="status"></p>
+          <button class="primary">Save</button>
+          <button type="button" id="sidebar-standard">Use the standard menu</button>
+          <button type="button" class="home-window-cancel">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="capture">
+      <form id="capture-form">
+        <h2>Quick Add</h2>
+        <label>Type <select name="kind"><option value="task">Task</option><option value="event">Event</option><option value="note">Note</option><option value="reminder">Reminder</option></select></label>
+        <label>Title <input name="title" maxlength="160" required></label>
+        <label id="capture-date-field"><span id="capture-date-label">Due date</span> <input type="date" name="day"></label>
+        <label id="capture-note" hidden>Note <textarea name="body" maxlength="650"></textarea></label>
+        <div id="capture-times" hidden>
+          <label>Start time (Mountain) <input name="start" type="time" value="09:00"></label>
+          <label>End time (Mountain) <input name="end" type="time" value="10:00"></label>
+        </div>
+        <p id="capture-status" role="status"></p>
+        <button>Save</button>
+        <button id="capture-close" type="button">Close</button>
+      </form>
+    </dialog>
     <footer class="dashboard-footer"><a href="privacy.html">Privacy</a></footer>
   </main>
 </body>

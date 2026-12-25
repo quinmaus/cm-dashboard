@@ -265,7 +265,7 @@ try {
   const phoneHome = await signIn(phone, "owner@example.com");
   await phoneHome.locator('[data-app-link="email"]').waitFor({state: "attached"});
   assert.equal(await phoneHome.locator('[data-app-link="document"]').count(), 0);
-  await phoneHome.getByRole("button", {name: "Menu"}).click();
+  await phoneHome.getByRole("button", {name: "Menu", exact: true}).click();
   if (process.env.SHOTS) await phoneHome.screenshot({path: process.env.SHOTS + "/phone-menu.png"});
   for (const name of ["document", "schedule"]) {
     const page = await open(phone, site(name));
@@ -273,26 +273,28 @@ try {
     assert.equal(await page.locator("#sign-in").isVisible(), false);
     if (process.env.SHOTS) await page.screenshot({path: process.env.SHOTS + "/phone-" + name + ".png"});
   }
-  // Notification preferences are separate too. The Group Spaces card starts folded on phones.
-  await phoneHome.evaluate(() => { location.hash = "#spaces"; });
+  // Notification preferences are separate too. Group Spaces opens over the homepage.
   await phoneHome.keyboard.press("Escape");
+  await phoneHome.evaluate(() => { location.hash = "#spaces"; });
   await phoneHome.getByText("Notification preferences").click();
   const polls = phoneHome.locator("#notification-preferences [name=polls]");
   await polls.uncheck();
   await phoneHome.getByRole("button", {name: "Save preferences"}).click();
   await phoneHome.getByText("Preferences saved.").waitFor();
   if (process.env.SHOTS) await phoneHome.locator("#spaces").screenshot({path: process.env.SHOTS + "/phone-spaces.png"});
+  await phoneHome.locator("#spaces-window .home-window-close").click();
   // Appearance on the phone leaves the computer alone, and the closed app didn't sign the phone out.
-  await phoneHome.getByRole("button", {name: "Menu"}).click();
+  await phoneHome.getByRole("button", {name: "Menu", exact: true}).click();
   await phoneHome.getByLabel("Appearance").selectOption("dark");
   await phoneHome.locator('html[data-theme="dark"]').waitFor();
   await phoneHome.reload();
   await phoneHome.locator('html[data-theme="dark"]').waitFor();
-  const computerHome = await open(computer, site("login"));
+  const computerHome = await open(computer, site("login") + "#spaces");
+  await computerHome.locator("#notification-preferences [name=polls]:checked").waitFor({state: "attached"});
+  await computerHome.locator("#spaces-window .home-window-close").click();
   await computerHome.locator(".site-links summary", {hasText: "Suite"}).click();
   await computerHome.locator('[data-app-link="document"]').waitFor();
   assert.equal(await computerHome.locator("html").getAttribute("data-theme"), "light");
-  await computerHome.locator("#notification-preferences [name=polls]:checked").waitFor({state: "attached"});
   await (await open(computer, site("document"))).locator("#root").waitFor();
   // One person's restrictions, and all of CM Apps, on phones only.
   await adminPage.locator("#admin-action").selectOption("user-accounts");

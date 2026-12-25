@@ -14,3 +14,4 @@ html { overflow-y: auto; }
 .preview-file { min-height: 30rem; padding: 2rem; background: #e9ecea; }
 .preview-file div { max-width: 40rem; min-height: 26rem; margin: auto; padding: 3rem; background: #fff; color: #222; font-family: Calibri, Carlito, sans-serif; }
 @media (max-width: 40rem) { .preview-file div { padding: 1.5rem; } }
+.today .preview-today { margin: 0; font: 400 clamp(2rem, 4vw, 3rem)/1.1 var(--display); }

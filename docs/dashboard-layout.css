@@ -5,31 +5,7 @@
   gap: .85rem;
 }
 
-.app-nav {
-  grid-column: 1 / -1;
-  flex-direction: row;
-  justify-content: flex-end;
-  align-items: flex-start;
-  gap: .35rem;
-}
-.app-nav a, .app-nav summary {
-  color: var(--accent);
-  padding: .4rem .65rem;
-  border-radius: .5rem;
-  font-size: .9rem;
-  font-weight: 650;
-}
-.app-nav a { text-decoration: none; }
-.app-nav a:hover, .app-nav summary:hover { background: var(--soft); }
-.app-nav details { position: relative; }
-.app-nav details[open] {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
-  border-radius: .65rem;
-}
-.app-nav details a { padding-inline: .75rem; }
-body:not(.is-signed-in) :is(.app-nav, .dashboard-inbox, .dashboard-schedule) { display: none; }
+body:not(.is-signed-in) :is(.dashboard-inbox, .dashboard-schedule) { display: none; }
 
 .today {
   grid-column: 1 / -1;
@@ -52,7 +28,6 @@ body:not(.is-signed-in) :is(.app-nav, .dashboard-inbox, .dashboard-schedule) { d
 .dashboard-columns, .dashboard-work { display: grid; gap: .85rem; min-width: 0; align-self: start; }
 .dashboard-columns { grid-column: 1 / -1; }
 .dashboard-footer { grid-column: 1 / -1; font-size: .85rem; }
-.dashboard-side { gap: .85rem; }
 .dashboard-columns .card { padding: clamp(.85rem, 1.4vw, 1.2rem); }
 .today-grid section {
   min-width: 0;
@@ -131,7 +106,6 @@ body:not(.is-signed-in) :is(.app-nav, .dashboard-inbox, .dashboard-schedule) { d
   .login { grid-template-columns: minmax(0, 1fr); }
   .today { grid-column: 1 / -1; }
   .today-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
-  .dashboard-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: start; }
 }
 
 #today-day {
@@ -175,8 +149,6 @@ body:not(.is-signed-in) :is(.app-nav, .dashboard-inbox, .dashboard-schedule) { d
 /* Phones. The size matches "phone" in appearance.js. */
 @media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
   .login { padding: .9rem 1rem 2rem; gap: .75rem; }
-  /* The menu bar and the folded cards below cover these links. */
-  .app-nav { display: none; }
 
   /* Today: a plain page of cards. A design's own background would leave a box around them. */
   .today { display: flex; flex-direction: column; gap: .75rem; padding: 0; border: 0; box-shadow: none; background: none !important; }
@@ -186,7 +158,6 @@ body:not(.is-signed-in) :is(.app-nav, .dashboard-inbox, .dashboard-schedule) { d
   .today-head h1 { font-size: 2.1rem; }
   #today-date { color: var(--muted); font-weight: 600; }
   .today-actions { order: 1; justify-content: flex-end; font-size: .9rem; }
-  body:has(.site-quick-add:not([hidden])) #quick-add { display: none; }
   .today-grid { gap: .75rem; }
   .today-grid section, #countdowns-today, #planning-today, #school-today, #everyday-today, .today > details, .preview-extra {
     padding: .85rem 1rem;
@@ -233,7 +204,7 @@ body:not(.is-signed-in) :is(.app-nav, .dashboard-inbox, .dashboard-schedule) { d
   .today .card-pager button { min-width: 2.75rem; }
 
   /* The other cards fold down to their titles. */
-  .dashboard-columns, .dashboard-work, .dashboard-side { gap: .5rem; }
+  .dashboard-columns, .dashboard-work { gap: .5rem; }
   .is-signed-in .dashboard-columns .card { position: relative; padding: 0 1rem; border-radius: 1rem; box-shadow: none; }
   .is-signed-in .dashboard-columns .card > :is(h1, h2):first-child {
     display: flex;

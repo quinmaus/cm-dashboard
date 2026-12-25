@@ -31,7 +31,7 @@ window.cmHomeItem = {
   day: day => cmLayout.phone.matches ? cmCalendar.format(day, { weekday: "short", month: "short", day: "numeric" }) : day
 };
 
-// On phones the cards below Today start folded, and a tap on the title opens one.
+// On phones the cards below the Today cards start folded, and a tap on the title opens one.
 (() => {
   const params = new URLSearchParams(location.search);
   const cards = document.querySelectorAll(".dashboard-columns .card");
@@ -58,8 +58,7 @@ window.cmHomeItem = {
     heading.after(toggle);
     open(card, false);
   }
-  if (params.has("message")) open(document.querySelector(".dashboard-inbox"));
-  if (params.has("space")) open(document.getElementById("spaces"));
+  if ((params.has("message") && !params.has("space")) || params.has("sharePoll")) open(document.querySelector(".dashboard-inbox"));
   openTarget(location.hash);
   document.addEventListener("click", event => {
     const link = event.target.closest('a[href^="#"]');

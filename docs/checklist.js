@@ -105,11 +105,10 @@
     if (title.value.trim()) save("add", title.value, title);
   });
   reload.addEventListener("click", loadTasks);
-  window.reloadChecklist = loadTasks;
   window.openChecklist = () => {
     panel.hidden = false;
+    window.reloadChecklist = loadTasks;
     loadTasks();
-    setInterval(() => cmSession.request("ping").catch(() => {}), 60000);
   };
   })();
 
