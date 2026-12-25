@@ -101,6 +101,14 @@ To add a choice, add it to `settings` in `docs/appearance.js`, copy that file as
 in the app with `cmLayout.setting(id)`, or `cmLayout.follow(id, run)` to also apply it when a new
 choice arrives. Release in the same order as Layout manager.
 
+## Announcements
+
+The owner sends announcements in Administration, up to five at once. A banner shows at the top of
+every app, signed in or not, until it's turned off. A popup shows when a signed-in person next opens
+an app, until they acknowledge it; that is saved per account, so it covers every app and device.
+`apps-script/Announcements.js` stores them, and `docs/appearance.js` shows them, so copy that file and
+`docs/appearance.css` as above. Release the session API first, then the frontends.
+
 ## Phone and computer settings
 
 Phones and computers keep separate settings: which apps are off, each person's restricted apps,

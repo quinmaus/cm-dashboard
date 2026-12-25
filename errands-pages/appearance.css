@@ -184,3 +184,46 @@
   border-inline-start: 4px solid var(--accent);
   border-radius: .6rem;
 }
+
+/* The owner's announcements: banners at the top of every app, and a popup until it's acknowledged. */
+.site-banners { grid-column: 1 / -1; display: grid; gap: .5rem; margin: 0 0 1rem; }
+/* Short pages sit in the middle of the window, which would leave the banner there too. */
+@media (min-width: 64rem) {
+  :root:not([data-app="schedule"], [data-app="messaging"]) body > main:has(> .site-banners) { margin-block: 0 auto; }
+}
+.site-banners p {
+  margin: 0;
+  padding: .75rem 1rem;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  color: var(--surface);
+  background: var(--accent);
+  border-radius: .6rem;
+  font-weight: 600;
+}
+/* The editors fill the window, so a long banner scrolls instead of covering the file. */
+:is(#document-workspace, #spreadsheet-workspace, #presentation-workspace) > .site-banners {
+  flex: none;
+  gap: 1px;
+  max-height: 6rem;
+  margin: 0;
+  overflow-y: auto;
+}
+:is(#document-workspace, #spreadsheet-workspace, #presentation-workspace) > .site-banners p { padding: .5rem 1rem; border-radius: 0; font-size: .95rem; }
+.site-popup {
+  box-sizing: border-box;
+  width: min(30rem, calc(100% - 2rem));
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 1.5rem;
+  overflow-y: auto;
+}
+.site-popup h2 { margin: 0 0 .75rem; outline: 0; }
+.site-popup p { margin: 0 0 1rem; overflow-wrap: anywhere; }
+.site-popup p:empty { display: none; }
+.site-popup-message { white-space: pre-line; }
+.site-popup-message + .site-popup-message { padding-top: 1rem; border-top: 1px solid var(--line); }
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  [data-app="checklist"] .site-banners { margin-block-start: .75rem; }
+}

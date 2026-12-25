@@ -65,6 +65,7 @@ const levelPermissions = [
     "Ban or unban accounts",
     "Delete accounts and allow deleted accounts to be created again",
     "Disable any number of apps at once",
+    "Send announcements to everyone as a banner or a popup, and turn them off",
     "Design the menu, look and page sections of every app with Layout manager",
     "Change the settings, look and page sections of any app with App manager",
     "Manage administrators at every level"] }
@@ -117,6 +118,7 @@ const actions = [
   { id: "user-accounts", title: "Manage a user account", allowed: () => level >= 1 },
   { id: "app-availability", title: "Turn apps on or off", allowed: () => level >= 2 },
   { id: "system-availability", title: "Turn all of CM Apps on or off", allowed: () => level >= 3 },
+  { id: "announcements", title: "Send an announcement", allowed: () => owner },
   { id: "layout-manager", title: "Design the apps with Layout manager", allowed: () => owner || layoutManager },
   { id: "app-manager", section: "layout-manager", title: "App manager: settings for one app", allowed: () => owner || adminApps.length > 0 },
   { id: "admin-roles", title: "Manage administrators", allowed: () => level >= 4 },
@@ -244,6 +246,29 @@ function showAccount() {
   byId("rejected-apps").textContent = "Previously rejected from " + rejected.map(app => apps[app] || app).join(", ") + ".";
 }
 
+function showAnnouncements(announcements) {
+  const rows = announcements.map(({ id, kind, text, at }) => {
+    const row = document.createElement("li");
+    const message = document.createElement("p");
+    message.textContent = text;
+    const details = document.createElement("small");
+    details.textContent = (kind === "banner" ? "Banner" : "Popup") + " · Sent " + new Date(at).toLocaleString();
+    const off = document.createElement("button");
+    off.type = "button";
+    off.textContent = "Turn off";
+    off.onclick = () => save("announcement-off", { id });
+    row.append(message, details, " ", off);
+    return row;
+  });
+  if (!rows.length) {
+    const empty = document.createElement("li");
+    empty.textContent = "No announcements are on.";
+    rows.push(empty);
+  }
+  byId("announcement-list").replaceChildren(...rows);
+  cmLayout.showBanners(announcements.filter(({ kind }) => kind === "banner"));
+}
+
 async function refresh() {
   const data = await cmSession.request("platform-admin-list");
   owner = Boolean(data.owner);
@@ -258,6 +283,8 @@ async function refresh() {
   showPermissions(role);
   maintenance = { computer: data.maintenance, phone: data.maintenancePhone ?? data.maintenance };
   accounts = data.accounts || [];
+  // Only the owner gets these.
+  if (data.announcements) showAnnouncements(data.announcements);
   const requests = data.invitationRequests || [];
   const requestList = byId("invitation-request-list");
   requestList.replaceChildren(...requests.map(request => {
@@ -358,7 +385,7 @@ async function refreshAudit(older = false) {
           pausedComputer: "Paused on computers", pausedPhone: "Paused on phones",
           restrictedComputer: "Restricted on computers", restrictedPhone: "Restricted on phones",
           banned: "Banned", emailInvited: "Email invite", motivationInvited: "Motivation invite",
-          previousLevel: "Previous level", level: "Level", mix: "Levels in the mix", adminApps: "Apps they manage", app: "App", apps: "Apps", link: "Opened a share link", cleared: "Rejections cleared" };
+          previousLevel: "Previous level", level: "Level", mix: "Levels in the mix", adminApps: "Apps they manage", app: "App", kind: "Type", message: "Message", apps: "Apps", link: "Opened a share link", cleared: "Rejections cleared" };
         detail.textContent = (labels[key] || key) + " · " + (Array.isArray(value)
           ? value.map(item => key === "mix" ? roleName(item) : apps[item] || cmDesigner.pageNames[item] || item).join(", ") || "None"
           : typeof value === "boolean" ? value ? "Yes" : "No" : key === "app" ? apps[value] || cmDesigner.pageNames[value] || value
@@ -415,6 +442,7 @@ async function save(action, data) {
     await refresh();
     if (level >= 4) await refreshAudit();
     status.textContent = "Changes saved.";
+    return true;
   } catch (error) {
     status.textContent = error.message;
   } finally {
@@ -493,6 +521,13 @@ roleForm.onsubmit = event => {
   if (window.confirm("Grant administrator access to " + address + "?")) {
     save("role", { email: address, level: nextLevel, ...(nextLevel === -3 && { mix }), ...(managed && { adminApps: managed }) });
   }
+};
+byId("announcement-form").onsubmit = async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const kind = form.elements.kind.value;
+  if (!window.confirm("Send this " + kind + " to everyone who uses CM Apps?")) return;
+  if (await save("announcement-send", { kind, text: form.elements.text.value })) form.reset();
 };
 byId("audit-reload").onclick = () => refreshAudit().catch(error => { status.textContent = error.message; });
 byId("audit-more").onclick = () => refreshAudit(true).catch(error => { status.textContent = error.message; });

@@ -42,7 +42,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Motivation.js", "Inventory.js", "Sessions.js"]) {
+for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 const verifier = crypto.randomBytes(32).toString("hex");
@@ -1140,6 +1140,55 @@ assert.deepEqual(admin("role",{email:appAdminEmail,level:1}),{});
 assert.equal(admin("list").accounts.find(account=>account.email===appAdminEmail).adminApps,undefined);
 admin("layout-save",{layout:{}});
 console.log("Passed: App manager settings for one app, and app administrators limited to their apps.");
+// Announcements: banners for everyone until turned off, popups until each person acknowledges them.
+const announcedEmail = "announced@example.com";
+const announcedLogin = signIn(announcedEmail,"login").token;
+const announcedCal = signIn(announcedEmail,"cal").token;
+const popupsFor = (token,app) => call({app,token,action:"theme-get"}).popups.map(({text})=>text);
+const announcement = (kind,text) => admin("announcement-send",{kind,text});
+assert.deepEqual(admin("list").announcements,[]);
+assert.deepEqual(call({app:"cal",action:"layout-get"}).banners,[]);
+for (const bad of [{kind:"email",text:"Hi"},{text:"Hi"},{kind:"popup"},{kind:"popup",text:"  "},{kind:"popup",text:"x".repeat(501)}]) {
+  assert.ok(admin("announcement-send",bad).error,JSON.stringify(bad));
+}
+assert.deepEqual(announcement("banner"," Closed Friday\r\nBack Monday "),{});
+assert.deepEqual(announcement("popup","New calendar"),{});
+const [bannerSent,popupSent] = admin("list").announcements;
+assert.deepEqual(call({app:"cal",action:"layout-get"}).banners,[{id:bannerSent.id,text:"Closed Friday\nBack Monday"}]);
+assert.equal(call({app:"cal",action:"layout-get"}).popups,undefined);
+assert.deepEqual(call({app:"cal",token:announcedCal,action:"theme-get"}).banners.map(({id})=>id),[bannerSent.id]);
+assert.deepEqual(popupsFor(announcedCal,"cal"),["New calendar"]);
+assert.match(call({app:"cal",action:"announcement-seen",value:{ids:[popupSent.id]}}).error,/Sign in/);
+for (const ids of [undefined,"x",Array(6).fill("x")]) assert.ok(call({app:"cal",token:announcedCal,action:"announcement-seen",value:{ids}}).error);
+assert.deepEqual(call({app:"cal",token:announcedCal,action:"announcement-seen",value:{ids:[popupSent.id,"made-up"]}}),{});
+// Acknowledged in one app covers the others and new sign-ins, but nobody else.
+assert.deepEqual(popupsFor(announcedLogin,"login"),[]);
+assert.deepEqual(popupsFor(signIn(announcedEmail,"login").token,"login"),[]);
+assert.deepEqual(popupsFor(visibilityToken,"login"),["New calendar"]);
+announcement("popup","Second");
+assert.deepEqual(popupsFor(announcedCal,"cal"),["Second"]);
+for (const token of [announcedLogin,noteToken]) for (const action of ["announcement-send","announcement-off"]) {
+  assert.ok(call({app:"login",token,action:"platform-admin-"+action,value:{kind:"banner",text:"Hi",id:bannerSent.id}}).error);
+}
+assert.match(call({app:"login",token:noteToken,action:"platform-admin-announcement-send",value:{kind:"banner",text:"Hi"}}).error,/Only the owner can send/);
+assert.match(review("announcement-send",{kind:"banner",text:"Hi"}).error,/only review/);
+assert.equal(call({app:"login",token:noteToken,action:"platform-admin-list"}).announcements,undefined);
+announcement("banner","4"); announcement("banner","5");
+assert.match(announcement("banner","6").error,/Turn one off first/);
+assert.deepEqual(admin("announcement-off",{id:bannerSent.id}),{});
+assert.match(admin("announcement-off",{id:bannerSent.id}).error,/already off/);
+for (const {id} of admin("list").announcements) admin("announcement-off",{id});
+assert.deepEqual(call({app:"cal",action:"layout-get"}).banners,[]);
+assert.deepEqual(popupsFor(visibilityToken,"login"),[]);
+for (let count = 0; count < 5; count++) assert.deepEqual(announcement("popup","\u6f22".repeat(500)),{});
+assert.ok(Buffer.byteLength(records.get("platform.announcements")) < 9000);
+for (const {id} of admin("list").announcements) admin("announcement-off",{id});
+const seenKeys = () => [...records.keys()].filter(key => key.startsWith("platform.announcements-seen."));
+assert.equal(seenKeys().length,1);
+admin("delete",{email:announcedEmail,confirm:announcedEmail});
+assert.equal(seenKeys().length,0);
+assert.ok(admin("audit").entries.some(entry=>entry.action==="Turned off an announcement"));
+console.log("Passed: owner-only announcements, banners until turned off, and popups until acknowledged on any app.");
 for (const folder of fs.readdirSync(".").filter(name => fs.existsSync(name + "/appearance.js") && name !== "docs")) {
   for (const file of ["appearance.js", "appearance.css", "session.js"]) {
     assert.equal(fs.readFileSync(folder + "/" + file, "utf8"), fs.readFileSync("docs/" + file, "utf8"), "Copy docs/" + file + " to " + folder);

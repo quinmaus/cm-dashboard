@@ -128,8 +128,8 @@ function doPost(event) {
       else platformAvailable_(app);
       return sessionResponse_(scheduleRequest_(action, value, pollClaims));
     }
-    // The design has nothing private in it, and signed-out pages use it too.
-    if (action === "layout-get") return sessionResponse_({ layout: layoutRead_() });
+    // The design and banners have nothing private in them, and signed-out pages use them too.
+    if (action === "layout-get") return sessionResponse_({ layout: layoutRead_(), banners: announcementBanners_() });
     if (app === "login" && action.startsWith("auth-")) return sessionResponse_(sharedSignIn_(action, value));
     const claims = verifySession_(token, app);
     if (phone === undefined) platformPhone_ = claims.phone === true;
@@ -174,7 +174,10 @@ function doPost(event) {
         const emailAvailable = appAccess.email;
         const motivationAvailable = appAccess.motivation;
         response = { theme: deviceRead_(store, key) || "light", emailAvailable, motivationAvailable, appAccess, appVisibility,
-          layout: layoutRead_() };
+          layout: layoutRead_(), banners: announcementBanners_(store), popups: announcementPopups_(store, claims.email) };
+      } else if (action === "announcement-seen") {
+        if (claims.sid && typeof isChecklistApi_ === "function" && isChecklistApi_()) checklistSession_(claims, action);
+        response = announcementSeen_(claims.email, value);
       } else if (app === "login" && action.startsWith("platform-admin-")) {
         response = platformAdmin_(claims.email, action, value);
       } else if (app === "login" && action.startsWith("invite-request-")) {

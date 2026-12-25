@@ -107,9 +107,15 @@ body.admin-page { display: block; }
 
 /* Phones. The size matches "phone" in appearance.js. */
 @media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
-  .admin-page main > p:first-child a, .admin-page main > a:first-child { display: inline-block; padding-block: .6rem; }
+  .admin-page main > p:first-child a, .admin-page main > a { display: inline-block; padding-block: .6rem; }
   .account-access-table { font-size: .85rem; overflow-wrap: normal; }
   .account-access-table :is(th, td) { padding-inline: .15rem; }
   #admin-controls :is(#account-apps, #paused-apps) { padding-inline: 0; border: 0; }
   #layout-manager .layout-publish > button { flex: 1 1 auto; }
 }
+
+#announcement-form textarea { display: block; width: 100%; box-sizing: border-box; margin-top: .35rem; }
+#announcements h2 { margin: 1.5rem 0 .5rem; font-size: 1.2rem; }
+#announcement-list { margin: 0; padding: 0; list-style: none; }
+#announcement-list li { padding-block: .75rem; border-top: 1px solid var(--line); }
+#announcement-list p { margin: 0 0 .35rem; white-space: pre-line; }

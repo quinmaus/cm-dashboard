@@ -168,7 +168,7 @@ window.cmLayout = (() => {
     return `${root} { --accent: ${accent}; --accent-hover: ${mix(accent, dark ? "#ffffff" : "#000000", .22)}; --focus: ${accent};
         --page: ${page}; --surface: ${surface}; --ink: ${ink}; --muted: ${mix(ink, surface, .25)}; --soft: ${soft}; --line: ${line}; }
       ${root} :is(button.primary, button.button:not(#sign-out), #quick-add, button[type="submit"], form button:not([type]),
-        #sign-in, .site-mark, .count, .slot[aria-pressed="true"], .login :is(#messaging, #checklist) button) { color: ${onAccent}; }
+        #sign-in, .site-mark, .site-banners p, .count, .slot[aria-pressed="true"], .login :is(#messaging, #checklist) button) { color: ${onAccent}; }
       ${root}[data-app="cal"] .days .outside, ${root}[data-app="schedule"] td { background-color: ${soft}; }
       ${dark ? "" : `${root} .today { background: linear-gradient(115deg, ${soft}, ${mix(soft, page, .6)}); border-color: ${line}; }
       ${root} .today details { border-color: ${line}; }`}`;
@@ -362,6 +362,26 @@ window.cmLayout = (() => {
     }
   }
 
+  // The owner's announcements to everyone, above everything else in every app.
+  function showBanners(banners) {
+    let list = document.querySelector(".site-banners");
+    if (!banners?.length) return list?.remove();
+    const place = editors.includes(currentApp) ? document.getElementById(currentApp + "-workspace") : document.querySelector("main");
+    if (!place) return;
+    if (!list) {
+      list = document.createElement("div");
+      list.className = "site-banners";
+      list.setAttribute("role", "region");
+      list.setAttribute("aria-label", "Announcements");
+      place.prepend(list);
+    }
+    list.replaceChildren(...banners.map(({ text }) => {
+      const banner = document.createElement("p");
+      banner.textContent = text;
+      return banner;
+    }));
+  }
+
   // The page title and the message at the top. The editors have no room for either.
   function arrangeText() {
     const main = document.querySelector("main");
@@ -377,7 +397,9 @@ window.cmLayout = (() => {
     if (!notice) {
       notice = document.createElement("p");
       notice.className = "app-notice";
-      main.prepend(notice);
+      const banners = main.querySelector(":scope > .site-banners");
+      if (banners) banners.after(notice);
+      else main.prepend(notice);
     }
     notice.textContent = own.notice;
   }
@@ -437,7 +459,7 @@ window.cmLayout = (() => {
   setupPhoneMenu();
   phone.addEventListener("change", () => apply(whole));
   try { apply(JSON.parse(localStorage.getItem(cacheKey) || "{}")); } catch { apply({}); }
-  return { apply, arrange, arrangeMenu, openMenu, phone, update, menuFor, sectionsFor, lookFor, palette, contrast, links, pages, fonts, colors, editors, settings, setting, follow };
+  return { apply, arrange, arrangeMenu, showBanners, openMenu, phone, update, menuFor, sectionsFor, lookFor, palette, contrast, links, pages, fonts, colors, editors, settings, setting, follow };
 })();
 
 (() => {
@@ -445,8 +467,77 @@ window.cmLayout = (() => {
   const appLinks = Object.entries(cmLayout.links).filter(([app]) => app !== "today");
   // Some apps keep their platform app id on a differently named subdomain.
   const hosts = { planning: "notes", home: "errands" };
+  // Remembers the banners, so the next page opens with them instead of moving down after it loads.
+  const bannersKey = "cm-apps.banners";
+  function updateBanners(banners) {
+    if (!banners) return;
+    try { localStorage.setItem(bannersKey, JSON.stringify(banners)); } catch { /* They still show on this page. */ }
+    cmLayout.showBanners(banners);
+  }
+  try { cmLayout.showBanners(JSON.parse(localStorage.getItem(bannersKey))); } catch { /* They show once they load. */ }
+
+  // The owner's popup announcements that this person hasn't acknowledged. They open when a page
+  // opens, not when someone comes back to a tab in the middle of something.
+  let popup;
+  let popupChecked = false;
+  function updatePopups(popups, access) {
+    // Someone with no apps is held at the invitation popup, so these wait until they have one.
+    if (!popups || !Object.values(access || {}).some(Boolean)) return;
+    // Acknowledged in another tab, or turned off.
+    if (popup?.open && !popup.ids.some(id => popups.some(item => item.id === id))) popup.close();
+    if (popupChecked) return;
+    popupChecked = true;
+    if (popups.length) showPopup(popups);
+  }
+
+  function showPopup(popups) {
+    popup = document.createElement("dialog");
+    popup.className = "site-popup";
+    popup.ids = popups.map(({ id }) => id);
+    popup.setAttribute("aria-labelledby", "site-popup-title");
+    const heading = document.createElement("h2");
+    heading.id = "site-popup-title";
+    heading.textContent = popups.length > 1 ? "Announcements" : "Announcement";
+    // Focus starts here, so pressing Enter in the middle of typing doesn't acknowledge it unread.
+    heading.tabIndex = -1;
+    heading.autofocus = true;
+    const messages = popups.map(({ text }) => {
+      const message = document.createElement("p");
+      message.className = "site-popup-message";
+      message.textContent = text;
+      return message;
+    });
+    const feedback = document.createElement("p");
+    feedback.setAttribute("role", "status");
+    const done = document.createElement("button");
+    done.type = "button";
+    done.className = "primary";
+    done.textContent = "Got it";
+    done.onclick = async () => {
+      done.disabled = true;
+      done.textContent = "Saving…";
+      feedback.textContent = "";
+      try {
+        // Wait for this, or the next app they open could show it again.
+        await cmSession.request("announcement-seen", { ids: popup.ids });
+        popup.close();
+      } catch {
+        feedback.textContent = "This couldn’t be saved, so you may see it again.";
+        done.textContent = "Close";
+        done.disabled = false;
+        done.onclick = () => popup.close();
+      }
+    };
+    popup.addEventListener("cancel", event => event.preventDefault());
+    popup.addEventListener("close", () => popup.remove());
+    popup.append(heading, ...messages, feedback, done);
+    document.body.append(popup);
+    popup.showModal();
+  }
+
   function renderNavigation(result) {
     if (result?.layout) cmLayout.update(result.layout);
+    updateBanners(result?.banners);
     const navigation = document.querySelector(".site-links");
     if (!navigation || !result?.appAccess) return;
     const visibility = result.appVisibility || result.appAccess;
@@ -492,7 +583,10 @@ window.cmLayout = (() => {
   let initialized = false;
   function loadNavigation() {
     cmSession.navigationAccess?.().then(renderNavigation).catch(() => {});
-    cmSession.request("layout-get").then(({ layout }) => cmLayout.update(layout)).catch(() => {});
+    cmSession.request("layout-get").then(({ layout, banners }) => {
+      cmLayout.update(layout);
+      updateBanners(banners);
+    }).catch(() => {});
   }
   cmSession.load = async (...args) => {
     try {
@@ -747,6 +841,7 @@ window.cmLayout = (() => {
       }
       refreshClaims(result.motivationAvailable, visibility?.motivation ?? result.motivationAvailable);
       renderNavigation(result);
+      updatePopups(result.popups, result.appAccess);
     };
     let lastAccess;
     async function sync() {

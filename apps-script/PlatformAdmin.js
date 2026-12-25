@@ -329,6 +329,10 @@ function platformAdmin_(actor, action, value = {}) {
       if (!owner && !layoutManager) throw new Error("Only the owner and layout managers can change the design.");
       return layoutAdmin_(store, actor, action, value);
     }
+    if (action.startsWith("platform-admin-announcement")) {
+      if (!owner) throw new Error("Only the owner can send announcements.");
+      return announcementAdmin_(store, actor, action, value);
+    }
     if (action === "platform-admin-audit-exports") {
       if (level < 4) throw new Error("Level 4 administrator access is required.");
       return { exports: Object.entries(store.getProperties()).filter(([key]) => key.startsWith(PLATFORM_EXPORT_PREFIX))
@@ -371,7 +375,7 @@ function platformAdmin_(actor, action, value = {}) {
       }
       store.setProperties(platformAuditEntry_(actor, "Opened user management"));
       return { owner, level, maintenance: maintenance(false), maintenancePhone: maintenance(true),
-        invitationRequests,
+        invitationRequests, ...(owner && { announcements: announcementsRead_(store) }),
         accounts: [...accounts.values()].filter(account => !checklistIsAdmin_(account.email))
         .map(({ generation, ...account }) => ({ ...account, adminLevel: platformAccountLevel_(account),
           searchEligible: platformSearchEligible_(account.email), rejectedApps: platformRejectedApps_(records, account.email) }))
@@ -630,7 +634,8 @@ function platformDeletePrivateData_(store, email) {
     "messaging.session." + emailDigest_(address), "preferences." + emailDigest_(address), "preferences." + emailDigest_(address) + ".phone"]);
   const prefixes = addresses.flatMap(address => [calendarPrefix_(address), "messaging.poll." + emailDigest_(address) + "."]);
   exact.push(...["theme.", "money-preferences."].flatMap(name =>
-    [name + emailDigest_(normalized), name + emailDigest_(normalized) + ".phone"]), "motivation." + emailDigest_(normalized));
+    [name + emailDigest_(normalized), name + emailDigest_(normalized) + ".phone"]), "motivation." + emailDigest_(normalized),
+    announcementsSeenKey_(normalized));
   prefixes.push("motivation." + emailDigest_(normalized) + ".tasks.");
   exact.push(...Object.keys(PLATFORM_INVITABLE).map(app => platformRequestKey_(email, app)));
   prefixes.push(inventoryPrefix_(email));
