@@ -4,9 +4,9 @@
 // Every app shares this file, so copy it unchanged to each *-pages folder.
 window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
-  const links = { today: "Today", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
-    email: "Email", motivation: "Motivation", inventory: "Home Inventory", home: "Home & Errands", money: "Money",
-    planning: "Notes", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", diagrams: "Diagrams" };
+  const links = { today: "Today", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
+    email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", focus: "Focus", home: "Home & Errands", money: "Money",
+    planning: "Notes", flashcards: "Flashcards", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", diagrams: "Diagrams" };
   const addLink = "Quick Add";
   const moreLink = "More";
   const fonts = {
@@ -69,6 +69,9 @@ window.cmLayout = (() => {
       { id: "vote", title: "Your availability", find: "#vote", fixed: true },
       { id: "results", title: "Group availability", find: '[aria-labelledby="results-heading"]' },
       { id: "confirm", title: "Choose a time to confirm", find: "#confirm-slot", fixed: true }] }],
+    forms: [{ id: "page", title: "Page", within: "#library", blocks: [
+      { id: "start", title: "Start a form", find: "#start", fixed: true },
+      { id: "forms", title: "Your forms", find: "#forms", fixed: true }] }],
     email: [{ id: "page", title: "Page", within: ".mail-columns", blocks: [
       { id: "list", title: "Message list", find: '[aria-label="Messages"]', fixed: true },
       { id: "reader", title: "Open message", find: "#message", fixed: true }] }],
@@ -79,7 +82,18 @@ window.cmLayout = (() => {
       { id: "tasks", title: "Tasks", within: ".task-columns", blocks: [
         { id: "store", title: "Task store", find: ".task-columns > :has(#store)", fixed: true },
         { id: "active", title: "In progress", find: ".task-columns > :has(#active)", fixed: true }] }],
+    sites: [{ id: "page", title: "Page list", within: "#library", blocks: [
+      { id: "mine", title: "Your pages", find: "#mine", fixed: true },
+      { id: "all", title: "Everyone’s published pages (owner only)", find: "#all", fixed: true }] }],
     inventory: [],
+    focus: [
+      { id: "page", title: "Page", within: "#workspace", blocks: [
+        { id: "timer", title: "Timer", find: ".focus-timer", fixed: true },
+        { id: "progress", title: "Goal and time spent", find: ".focus-progress" },
+        { id: "log", title: "Sessions", find: ".focus-log" }] },
+      { id: "progress", title: "Goal and time spent", within: ".focus-progress", blocks: [
+        { id: "week", title: "Today and the last 7 days", find: ".focus-week" },
+        { id: "totals", title: "Time by class or task", find: ".focus-totals" }] }],
     home: [{ id: "page", title: "Page", within: "#items", blocks: [
       { id: "meal", title: "Meal plan", find: '[data-block="meal"]' },
       { id: "maintenance", title: "Maintenance", find: '[data-block="maintenance"]' },
@@ -92,6 +106,9 @@ window.cmLayout = (() => {
     planning: [{ id: "page", title: "Page", within: "#workspace", blocks: [
       { id: "due", title: "Needs attention", find: ".notes-due" },
       { id: "lists", title: "Notes, reminders, routines and checklists", find: ".notes-tabs, .notes-panel", fixed: true }] }],
+    flashcards: [{ id: "page", title: "Page", within: "#library", blocks: [
+      { id: "due", title: "Ready to study", find: ".cards-due" },
+      { id: "decks", title: "Your decks", find: ".cards-decks", fixed: true }] }],
     document: [], spreadsheet: [], presentation: [],
     diagrams: [{ id: "page", title: "Page", within: "#gallery", blocks: [
       { id: "start", title: "Start a diagram", find: "#new-diagram", fixed: true },
@@ -116,12 +133,20 @@ window.cmLayout = (() => {
     schedule: [
       { id: "start", title: "New polls start at", normal: "18", choices: { 14: "7 AM", 16: "8 AM", 18: "9 AM", 20: "10 AM", 24: "Noon" } },
       { id: "end", title: "New polls end at", normal: "34", choices: { 30: "3 PM", 34: "5 PM", 36: "6 PM", 40: "8 PM", 44: "10 PM" } }],
+    forms: [
+      { id: "order", title: "Form order", normal: "changed", choices: { changed: "Last changed first", name: "Name" } },
+      { id: "answers", title: "Answers show", normal: "summary", choices: { summary: "Summary first", people: "Each person first" } }],
     email: [
       { id: "count", title: "Messages loaded at a time", normal: "15", choices: { 10: "10", 15: "15", 25: "25" } }],
     motivation: [
       { id: "minutes", title: "Suggested time for a task", normal: "none", choices: { 15: "15 minutes", 30: "30 minutes", 60: "1 hour", 120: "2 hours", none: "None" } }],
+    sites: [
+      { id: "color", title: "New pages start in", normal: "green", choices: { green: "Green", blue: "Blue", purple: "Purple", pink: "Pink", red: "Red", orange: "Orange", gray: "Gray" } }],
     inventory: [
       { id: "order", title: "Item order", normal: "name", choices: { name: "Name", location: "Location", category: "Category" } }],
+    focus: [
+      { id: "minutes", title: "Timer starts at", normal: "25", choices: { 15: "15 minutes", 25: "25 minutes", 45: "45 minutes", 60: "1 hour" } },
+      { id: "rest", title: "Breaks last", normal: "5", choices: { 5: "5 minutes", 10: "10 minutes", 15: "15 minutes" } }],
     home: [
       { id: "priority", title: "New errands are", normal: "normal", choices: { high: "High priority", normal: "Normal priority", low: "Low priority" } },
       { id: "every", title: "New maintenance repeats every", normal: "90", choices: { 30: "30 days", 90: "90 days", 180: "180 days", 365: "365 days" } }],
@@ -131,6 +156,10 @@ window.cmLayout = (() => {
     planning: [
       { id: "tab", title: "Opens on", normal: "note", choices: { note: "Notes", reminder: "Reminders", routine: "Routines", checklist: "Checklists" } },
       { id: "every", title: "New routines repeat every", normal: "7", choices: { 1: "Day", 7: "7 days", 14: "14 days", 30: "30 days" } }],
+    flashcards: [
+      { id: "round", title: "Cards in a round", normal: "20", choices: { 10: "10", 20: "20", 50: "50", all: "All" } },
+      { id: "side", title: "Studying shows first", normal: "front", choices: { front: "The front", back: "The back" } },
+      { id: "quiz", title: "Quizzes start as", normal: "choice", choices: { choice: "Multiple choice", typed: "Typed answers" } }],
     document: [], spreadsheet: [], presentation: [],
     diagrams: [
       { id: "line", title: "New arrows are", normal: "elbow", choices: { elbow: "Square corners", curve: "Curved", straight: "Straight" } },
@@ -598,6 +627,65 @@ window.cmLayout = (() => {
     popup.showModal();
   }
 
+  // Ideas and problems for the people who run CM Apps, who sort them in Administration. The form stays
+  // on the page once it's opened, so closing it keeps what was typed.
+  let suggestion;
+  function openSuggestion() {
+    if (!suggestion) {
+      suggestion = document.createElement("dialog");
+      suggestion.className = "site-popup site-suggestion";
+      suggestion.setAttribute("aria-labelledby", "site-suggestion-title");
+      suggestion.innerHTML = `<form>
+        <h2 id="site-suggestion-title">Send a suggestion</h2>
+        <fieldset><legend>What is it?</legend>
+          <label><input type="radio" name="kind" value="idea" required checked> An idea</label>
+          <label><input type="radio" name="kind" value="problem"> Something isn’t working</label></fieldset>
+        <label>Which app? <select name="app" required></select></label>
+        <label>Tell us about it <textarea name="text" rows="5" maxlength="500" required></textarea></label>
+        <small>Your email address is sent with it.</small>
+        <p role="status"></p>
+        <div class="site-popup-actions"><button class="primary">Send</button> <button type="button">Close</button></div>
+      </form>`;
+      const form = suggestion.firstElementChild;
+      const feedback = form.querySelector("[role=status]");
+      const [send, close] = form.querySelectorAll("button");
+      close.onclick = () => suggestion.close();
+      form.oninput = () => { feedback.textContent = ""; };
+      form.onsubmit = async event => {
+        event.preventDefault();
+        const { kind, app, text } = form.elements;
+        send.disabled = true;
+        feedback.textContent = "Sending…";
+        try {
+          await cmSession.request("suggestion-send", { kind: kind.value, app: app.value, text: text.value });
+          text.value = "";
+          feedback.textContent = "Thank you! Your suggestion was sent.";
+        } catch (error) {
+          feedback.textContent = error.message;
+        } finally {
+          send.disabled = false;
+        }
+      };
+      document.body.append(suggestion);
+    }
+    const { app } = suggestion.firstElementChild.elements;
+    const here = document.documentElement.dataset.app || "login";
+    const chosen = app.value || here;
+    // The apps in this person's menu, by the names it shows, then the parts of the homepage.
+    const names = new Map([...document.querySelectorAll("[data-app-link]:not([data-layout-hidden])")]
+      .map(link => [link.dataset.appLink === "today" ? "login" : link.dataset.appLink, link.textContent]));
+    if (!names.has(here)) names.set(here, cmLayout.links[here === "login" ? "today" : here]);
+    for (const [part, title] of Object.entries({ files: "Files", spaces: "Group Spaces", search: "Search" })) {
+      if (window.cmAppAccess?.[part]) names.set(part, title);
+    }
+    names.set("other", "Something else");
+    app.replaceChildren(...[...names].map(([value, title]) => new Option(title, value)));
+    app.value = names.has(chosen) ? chosen : here;
+    suggestion.querySelector("[role=status]").textContent = "";
+    cmLayout.openMenu(false);
+    suggestion.showModal();
+  }
+
   function renderNavigation(result) {
     if (result?.layout) cmLayout.update(result.layout);
     updateBanners(result?.banners);
@@ -637,6 +725,16 @@ window.cmLayout = (() => {
       account.textContent = accountEmail;
       // On phones the Appearance choice is in the menu too, above these.
       (navigation.querySelector(".cm-appearance") || quickAdd).after(account, signOut);
+    }
+    // Sending one needs this app's session, which someone who is only signed in elsewhere doesn't have.
+    const signOut = navigation.querySelector(".site-sign-out");
+    if (signOut && accountEmail && !navigation.querySelector(".site-suggest")) {
+      const suggest = document.createElement("button");
+      suggest.type = "button";
+      suggest.className = "site-suggest";
+      suggest.textContent = "Send a suggestion";
+      suggest.onclick = openSuggestion;
+      signOut.before(suggest);
     }
     cmLayout.arrangeMenu();
   }
@@ -707,9 +805,9 @@ window.cmLayout = (() => {
     const requestForm = document.getElementById("invite-request-form");
     const requestFeedback = document.getElementById("invite-request-feedback");
     const requestNotice = document.getElementById("invite-request-notice");
-    const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
-      files: "Files", email: "Email", motivation: "Motivation", planning: "Notes & Routines",
-      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", diagrams: "Diagrams" };
+    const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
+      files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", flashcards: "Flashcards",
+      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", focus: "Focus", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", diagrams: "Diagrams" };
     let appRequests = [];
     let openedFromLink = false;
     function showRejectionNotice() {

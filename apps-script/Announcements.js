@@ -1,5 +1,5 @@
-// Announcements that the owner sends to everyone from Administration. A banner stays at the top of
-// every app until the owner turns it off. A popup shows until each person acknowledges it.
+// Announcements that Level 4 administrators and the owner send to everyone from Administration. A banner stays at the top of
+// every app until someone turns it off. A popup shows until each person acknowledges it.
 const ANNOUNCEMENTS_KEY = "platform.announcements";
 const ANNOUNCEMENTS_SEEN_PREFIX = "platform.announcements-seen.";
 const ANNOUNCEMENT_KINDS = ["banner", "popup"];
@@ -43,13 +43,13 @@ function announcementSeen_(email, value) {
   return {};
 }
 
-function announcementText_(value) {
+function announcementText_(value, name = "Announcements") {
   const text = typeof value === "string" ? value.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f]/g, " ").trim() : "";
-  if (!text || text.length > ANNOUNCEMENT_LENGTH) throw new Error("Announcements must be 1 to " + ANNOUNCEMENT_LENGTH + " characters.");
+  if (!text || text.length > ANNOUNCEMENT_LENGTH) throw new Error(name + " must be 1 to " + ANNOUNCEMENT_LENGTH + " characters.");
   return text;
 }
 
-// The caller holds the script lock and has checked that the actor is the owner.
+// The caller holds the script lock and has checked the actor's level.
 function announcementAdmin_(store, actor, action, value) {
   const active = announcementsRead_(store);
   if (["platform-admin-announcement-send", "platform-admin-announcement-edit"].includes(action)) {

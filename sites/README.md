@@ -1,0 +1,33 @@
+# CM Apps Sites
+
+People make simple public web pages at `sites.charlesmaus.com` (`sites-pages/`). This Worker stores
+them and shows the published ones at `pages.charlesmaus.com/address`.
+
+- Public pages have their own address and run no scripts. A page is a list of known sections, never
+  HTML: `sites-pages/page.js` checks what is saved and escapes what is shown, for the preview and the
+  Worker. The Content Security Policy also blocks scripts, forms and frames. Keep it that way: every
+  charlesmaus.com address is related to the signed-in apps, so a page that could run code would be a risk.
+- Only `sites.charlesmaus.com` can call `/api`. Each request carries the Sites session, which the
+  Apps Script session API checks (its answer is kept for up to 100 seconds).
+- Drafts and their pictures are private. Publishing copies the draft. Pictures are public only while
+  a published page shows them, though a browser may keep one for up to 5 minutes.
+- Taking a page down keeps its address reserved for that person. Deleting it frees the address.
+- The owner of CM Apps sees every published page in Sites and can take one down. Banning or deleting
+  an account doesn't take its pages down, so do that there too.
+- Everything is in one Durable Object. Limits: 20 pages per person, 40 sections and 30 pictures per
+  page. Pictures are shrunk in the browser, which also removes where and when they were taken.
+
+To add a kind of section, add it to `SECTIONS` and `DRAW` in `sites-pages/page.js`. The editor builds
+its form from that list.
+
+## Release order
+
+1. This Worker: `npx wrangler deploy --config sites/wrangler.jsonc`. It creates `pages.charlesmaus.com`.
+   A later change to `sites-pages/page.js` needs this again as well as a push.
+2. The sign-in service (`auth/`), then both Apps Script deployments.
+3. The `cm-sites` Pages project and `sites.charlesmaus.com`, with `sites-pages` in the build command.
+4. Push to main, and copy `appearance.js` to the cal, checklist and messaging repositories.
+
+## Tests
+
+`npm ci` and `npm test` here, with Playwright installed. It runs the real Worker, Apps Script code and app.

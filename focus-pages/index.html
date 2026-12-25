@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en" data-app="focus">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Focus | CM Apps</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css?v=suggestions">
+  <link rel="stylesheet" href="focus.css">
+  <script src="config.js" defer></script>
+  <script src="session.js?v=devices" defer></script>
+  <script src="appearance.js?v=diagrams" defer></script>
+  <script src="focus.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Today</a>
+        <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
+  <main class="focus">
+    <header class="focus-heading">
+      <h1>Focus</h1>
+      <button type="button" id="sign-out" hidden>Sign out</button>
+    </header>
+    <button type="button" id="sign-in" hidden>Sign in with Google</button>
+    <p id="status" role="status"></p>
+    <div id="workspace" hidden>
+      <section class="card focus-panel focus-timer" aria-labelledby="timer-heading">
+        <h2 id="timer-heading">Timer</h2>
+        <p id="ended" role="status"></p>
+        <div id="after" class="focus-actions" hidden>
+          <button type="button" class="primary" id="take-break"></button>
+          <button type="button" id="skip-break">Skip the break</button>
+        </div>
+        <form id="setup">
+          <label class="focus-wide">What are you working on? <select name="target"></select></label>
+          <label class="focus-wide" id="setup-other" hidden>Name <input name="title" maxlength="80" placeholder="Optional"></label>
+          <fieldset>
+            <legend>How long?</legend>
+            <div class="focus-lengths">
+              <label><input type="radio" name="duration" value="15"> 15 min</label>
+              <label><input type="radio" name="duration" value="25"> 25 min</label>
+              <label><input type="radio" name="duration" value="45"> 45 min</label>
+              <label><input type="radio" name="duration" value="60"> 1 hour</label>
+              <label><input type="radio" name="duration" value="custom"> Other</label>
+            </div>
+          </fieldset>
+          <label id="setup-custom" hidden>Minutes <input name="minutes" type="number" min="1" max="240" value="30" required disabled></label>
+          <button class="primary focus-start">Start</button>
+        </form>
+        <div id="running" hidden>
+          <p id="running-target"></p>
+          <div class="focus-clock">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle cx="60" cy="60" r="54"></circle>
+              <circle id="ring" cx="60" cy="60" r="54" pathLength="100"></circle>
+            </svg>
+            <strong id="clock" role="timer" aria-live="off"></strong>
+          </div>
+          <div class="focus-actions">
+            <button type="button" class="primary" id="pause"></button>
+            <button type="button" id="finish"></button>
+            <button type="button" id="cancel">Discard</button>
+          </div>
+        </div>
+        <label class="focus-check"><input type="checkbox" id="sound"> Play a sound when time is up</label>
+      </section>
+      <div class="focus-progress">
+        <section class="card focus-panel focus-week" aria-labelledby="week-heading">
+          <h2 id="week-heading">Today</h2>
+          <p class="focus-today"><strong id="today-total"></strong> <span id="today-goal"></span></p>
+          <progress id="goal-progress" aria-label="Progress toward today’s goal"></progress>
+          <h3>Last 7 days</h3>
+          <ul id="week" class="focus-chart"></ul>
+          <p id="week-total"></p>
+          <details>
+            <summary>Change daily goal</summary>
+            <form id="goal" class="focus-actions">
+              <label>Minutes a day <input name="goal" type="number" min="5" max="960" required></label>
+              <button>Save goal</button>
+            </form>
+          </details>
+        </section>
+        <section class="card focus-panel focus-totals" aria-labelledby="totals-heading">
+          <h2 id="totals-heading">Time by class or task</h2>
+          <ul id="totals"></ul>
+        </section>
+      </div>
+      <section class="card focus-panel focus-log" aria-labelledby="log-heading">
+        <div class="focus-log-heading">
+          <h2 id="log-heading">Sessions</h2>
+          <button type="button" id="add">Add time</button>
+        </div>
+        <ul id="sessions"></ul>
+        <button type="button" id="more" hidden>Show more</button>
+      </section>
+    </div>
+    <dialog id="editor" aria-labelledby="editor-heading">
+      <form id="editor-form">
+        <h2 id="editor-heading"></h2>
+        <label>Class or task <select name="target"></select></label>
+        <label id="editor-other">Name <input name="title" maxlength="80" placeholder="Optional"></label>
+        <label id="editor-day">Day <input name="day" type="date" required></label>
+        <label>Minutes <input name="minutes" type="number" min="1" max="240" required></label>
+        <p id="editor-status" role="status"></p>
+        <div class="focus-actions">
+          <button class="primary">Save</button>
+          <button type="button" id="editor-cancel">Cancel</button>
+          <button type="button" id="editor-delete" class="focus-delete">Delete</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+</body>
+</html>

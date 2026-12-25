@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en" data-app="forms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Forms | CM Apps</title>
+  <script>
+    // People answering a form see no sidebar. Set this before the page is drawn.
+    if (new URLSearchParams(location.search).has("form")) document.documentElement.classList.add("answer-page");
+  </script>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css?v=suggestions">
+  <link rel="stylesheet" href="forms.css?v=1">
+  <script src="config.js" defer></script>
+  <script src="session.js?v=devices" defer></script>
+  <script src="appearance.js?v=diagrams" defer></script>
+  <script src="answer.js?v=1" defer></script>
+  <script src="forms.js?v=1" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Today</a>
+        <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
+  <main class="forms">
+    <section id="home">
+      <header class="forms-heading">
+        <h1>Forms</h1>
+        <button type="button" id="sign-out" hidden>Sign out</button>
+      </header>
+      <button type="button" id="sign-in" hidden>Sign in with Google</button>
+      <p id="status" role="status"></p>
+      <div id="library" hidden>
+        <section class="card" id="start" aria-labelledby="start-heading">
+          <h2 id="start-heading">Start a form</h2>
+          <div class="forms-kinds" id="kinds"></div>
+        </section>
+        <section class="card" id="forms" aria-labelledby="forms-heading">
+          <h2 id="forms-heading">Your forms</h2>
+          <ul id="form-list" class="forms-list"></ul>
+        </section>
+      </div>
+    </section>
+    <section id="editor" hidden aria-labelledby="editor-title">
+      <p><a href="./" id="back">← All forms</a></p>
+      <header class="forms-heading">
+        <h2 id="editor-title" tabindex="-1"></h2>
+        <span id="editor-state" class="forms-badge"></span>
+      </header>
+      <div class="forms-actions" id="editor-actions"></div>
+      <p id="editor-status" role="status"></p>
+      <div class="forms-tabs" role="tablist" aria-label="Parts of this form">
+        <button type="button" role="tab" id="tab-questions" aria-controls="panel" data-tab="questions">Questions</button>
+        <button type="button" role="tab" id="tab-settings" aria-controls="panel" data-tab="settings">Settings</button>
+        <button type="button" role="tab" id="tab-answers" aria-controls="panel" data-tab="answers">Answers</button>
+      </div>
+      <div id="panel" role="tabpanel"></div>
+    </section>
+    <section id="answer" hidden></section>
+    <dialog id="dialog" aria-labelledby="dialog-heading"></dialog>
+  </main>
+</body>
+</html>

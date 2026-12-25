@@ -33,9 +33,13 @@ its existing subdomain under `charlesmaus.com`.
 | inventory | quinmaus/cm-dashboard | inventory-pages/ |
 | money | quinmaus/cm-dashboard | money-pages/ |
 | notes | quinmaus/cm-dashboard | notes-pages/ |
+| flashcards | quinmaus/cm-dashboard | flashcards-pages/ |
 | errands | quinmaus/cm-dashboard | errands-pages/ |
+| focus | quinmaus/cm-dashboard | focus-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
+| forms | quinmaus/cm-dashboard | forms-pages/ |
+| sites | quinmaus/cm-dashboard | sites-pages/ |
 | diagrams | quinmaus/cm-dashboard | diagrams-pages/ |
 
 Login, Calendar, Checklist and Messaging use GitHub Pages.
@@ -47,12 +51,12 @@ Only changes to the routing code or domain configuration require running
 pnpm dlx wrangler@4.173.1 deploy --config deployment/wrangler-APP.jsonc
 with APP replaced by the editor name.
 
-For Email, Inventory, Money, Notes, Home & Errands, Motivation, Schedule and Diagrams, Cloudflare Pages
+For Email, Inventory, Focus, Money, Notes, Flashcards, Home & Errands, Motivation, Schedule, Forms, Sites and Diagrams, Cloudflare Pages
 project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
 `dist` using the following build command.
 
 ```sh
-mkdir -p dist && cp -R email-pages inventory-pages money-pages notes-pages errands-pages motivation-pages schedule-pages diagrams-pages dist/
+mkdir -p dist && cp -R email-pages inventory-pages focus-pages money-pages notes-pages flashcards-pages errands-pages motivation-pages schedule-pages forms-pages sites-pages diagrams-pages dist/
 ```
 
 Each existing Cloudflare domain serves its folder through the Pages worker in
@@ -68,6 +72,12 @@ and an authenticated Wrangler session to run
 Verify the preview, then repeat with `-Branch main`. The Files gateway
 and Apps Script backend have separate release processes.
 
+## Administrator permissions
+
+`platformAdmin_` in `apps-script/PlatformAdmin.js` decides what each level can do, `docs/admin.js`
+shows only what the level allows, and `levelPermissions` there describes it. The permissions table
+in `verify-sessions.cjs` checks every level against every action, so change all three together.
+
 ## Administrator specialty levels
 
 Specialty levels are the ones outside Levels 1 to 4: Invitation reviewer (-1), Layout
@@ -77,9 +87,30 @@ Mix (-3) gives one person two or more of them. To add another, use -5 or lower, 
 `platform-admin-role` action accepts), and `specialties`, `mySpecialties`, `roleName` and
 `levelPermissions` in `docs/admin.js`. Mix then offers it without further changes.
 
+## Sites
+
+People make public web pages in Sites. The pages are stored and shown by a separate Worker at
+`pages.charlesmaus.com`. See `sites/README.md` for its safety rules and release order.
+
+## Forms
+
+People with the Forms invitation build surveys, sign-ups and quizzes at forms.charlesmaus.com. Anyone
+with a form's link can answer it without an account. Forms and answers live in their own Worker,
+`forms/` (cm-forms-api at forms-api.charlesmaus.com), because Apps Script has 500 KB for every app.
+Each form is one Durable Object, so two people can't take the same last spot. Apps Script only
+confirms who is signed in, and whether a form's owner may still use Forms (`apps-script/Forms.js`).
+Turning Forms off, or taking it away from the owner, closes their forms to the public within a
+minute. Deleting an account erases its forms within a day. "One answer per person" goes by browser.
+Answers can be saved to a Google Sheet, which Spreadsheet opens from `?sheet=<id>`.
+
+Release: the Worker (`npx wrangler deploy --config forms/wrangler.jsonc`), the sign-in service
+(`auth/`), the session API, then the frontends. A new site also needs the cm-forms Pages project
+with its router, the domain, and `forms-pages` in the build command above. Test with `npm ci` and
+`npm test` in `forms/`.
+
 ## Layout manager
 
-The owner, or anyone with the Layout manager level or a mix that includes it, designs the apps in Administration: menu, look and page sections. Publishing
+The owner, Level 4, or anyone with the Layout manager level or a mix that includes it, designs the apps in Administration: menu, look and page sections. Publishing
 stores the design in the Apps Script property `platform.layout` (`apps-script/Layout.js`),
 with the phone design in `platform.layout.phone` (phones use the computer design until one is
 published), and every app applies it through `cmLayout` in `docs/appearance.js`. Copy
@@ -94,7 +125,7 @@ Publish the session API first, then the frontends. Older frontends ignore the de
 
 ## App manager
 
-The owner changes one app at a time in Administration, and App administrators do the same for
+The owner and Level 4 change one app at a time in Administration, and App administrators do the same for
 their apps only. App manager shares its editor (`docs/layout-manager.js`) and storage with Layout
 manager: an app's page title (`heading`), message (`notice`) and choices (`options`) sit beside its
 look and sections, and its name is in `menu.names`. Saving merges that one app into the published
@@ -107,11 +138,52 @@ choice arrives. Release in the same order as Layout manager.
 
 ## Announcements
 
-The owner sends announcements in Administration, up to five at once. A banner shows at the top of
+The owner and Level 4 send and edit announcements in Administration, up to five at once, and Level 3 can turn them off. A banner shows at the top of
 every app, signed in or not, until it's turned off. Editing one keeps its id, so a popup doesn't return for people who acknowledged it. A popup shows when a signed-in person next opens
 an app, until they acknowledge it; that is saved per account, so it covers every app and device.
 `apps-script/Announcements.js` stores them, and `docs/appearance.js` shows them, so copy that file and
 `docs/appearance.css` as above. Release the session API first, then the frontends.
+
+## Suggestion box
+
+Anyone signed in to an app sends an idea or a problem with "Send a suggestion" in its menu. The owner and
+Level 4 sort them in Administration. `apps-script/Suggestions.js` stores up to 100, one Script Property
+each, and `docs/appearance.js` has the form, so copy that file and `docs/appearance.css` as above. The
+form accepts the apps in `PLATFORM_APPS`, so a new app needs nothing more here. Release the session API
+first, then the frontends.
+
+## Shared storage
+
+Script Properties hold about 500 KB for every app together, 9 KB per value. Apps with bulkier records
+use the storage service in `storage/` instead, a Cloudflare Worker at storage.charlesmaus.com.
+Only the session API calls it, through `cloudStore_()` in `apps-script/Storage.js`, after its own
+access checks. It works like `getScriptProperties()`, except that `getProperties` needs prefixes, and
+`update` changes several records together or not at all. A value can be up to 1 MB. Start keys with the
+app's name and a dot, and add the app's prefix to the `cloudStore_` line in
+`platformDeletePrivateData_`. Pages that only include another app's records, such as Today, should
+catch errors from it and leave those records out.
+
+The session API makes its own key (`storage.key` in Script Properties). The service asks the session
+API to confirm a key it hasn't seen, so there is nothing to copy by hand.
+
+If Script Properties are ever full, sign-ins are kept in the cache for up to six hours, and the owner
+can still open Administration and export the activity log to make room. The owner sees how full they
+are under CM Apps availability.
+
+Run `node verify-sessions.cjs` and, after `npm ci` in `auth`, `node storage/test.mjs`. Release with
+`npx wrangler deploy --config storage/wrangler.jsonc` before the session API.
+
+## Flashcards
+
+`apps-script/Flashcards.js` keeps each account's decks in the storage service (see Shared storage),
+up to 40 decks of 200 cards. Study results wait in the browser
+until they are saved. `flashcards-pages/make-cards.js` turns text, notes, Word files and Google Docs
+into cards in the browser; Google Docs use `docs/picker.html` and the drive.file permission, which
+is only asked for when someone picks a Doc.
+
+Run `node verify-sessions.cjs` and `node auth/flashcards-test.mjs`. Release the sign-in and
+storage services (`auth/` and `storage/`), then the session API, then the frontends, including the Calendar, Checklist and Messaging
+repositories.
 
 ## Phone and computer settings
 

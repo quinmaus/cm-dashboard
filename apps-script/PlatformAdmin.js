@@ -1,5 +1,5 @@
-const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "files", "email", "motivation",
-  "planning", "money", "spaces", "home", "inventory", "document", "spreadsheet", "presentation", "diagrams", "search"];
+const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "forms", "files", "email", "motivation", "sites",
+  "planning", "flashcards", "money", "spaces", "home", "inventory", "focus", "document", "spreadsheet", "presentation", "diagrams", "search"];
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
 const PLATFORM_AUDIT_PREFIX = "platform.audit.";
@@ -200,7 +200,14 @@ function platformExportAudit_(actor, value, store) {
   lock.waitLock(10000);
   try {
     // Save the archive link before clearing only the entries included in this sheet.
-    store.setProperty(PLATFORM_EXPORT_PREFIX + id, JSON.stringify(exported));
+    const link = () => store.setProperty(PLATFORM_EXPORT_PREFIX + id, JSON.stringify(exported));
+    try { link(); }
+    catch (error) {
+      // With the shared store full, make room with an entry that is already in the sheet.
+      if (failed.length || !keys.length) throw error;
+      for (const key of keys.splice(0, 3)) store.deleteProperty(key);
+      link();
+    }
     if (!failed.length) {
       for (const key of keys) store.deleteProperty(key);
     }
@@ -320,11 +327,11 @@ function platformAdmin_(actor, action, value = {}) {
       return { ...(layoutManager && { layoutManager }), ...(adminApps.length && { adminApps }) };
     }
     if (appManager) {
-      if (!owner && !adminApps.includes(value.app)) throw new Error("Only the owner and this app’s administrators can change its settings.");
+      if (level < 4 && !adminApps.includes(value.app)) throw new Error("Only Level 4 and this app’s administrators can change its settings.");
       return layoutAppAdmin_(store, actor, action, value);
     }
     if (action === "platform-admin-maintenance") {
-      if (level < 3) throw new Error("Level 3 administrator access is required.");
+      if (level < 4) throw new Error("Level 4 administrator access is required.");
       if (typeof value.disabled !== "boolean") throw new Error("Choose a valid system status.");
       if (![undefined, "computer", "phone"].includes(value.device)) throw new Error("Choose computers or phones.");
       const next = phone => String(value.device === (phone ? "computer" : "phone") ? maintenance(phone) : value.disabled);
@@ -334,12 +341,17 @@ function platformAdmin_(actor, action, value = {}) {
       return {};
     }
     if (action.startsWith("platform-admin-layout")) {
-      if (!owner && !layoutManager) throw new Error("Only the owner and layout managers can change the design.");
+      if (level < 4 && !layoutManager) throw new Error("Only Level 4 and layout managers can change the design.");
       return layoutAdmin_(store, actor, action, value);
     }
     if (action.startsWith("platform-admin-announcement")) {
-      if (!owner) throw new Error("Only the owner can send announcements.");
+      const needed = action === "platform-admin-announcement-off" ? 3 : 4;
+      if (level < needed) throw new Error("Level " + needed + " administrator access is required.");
       return announcementAdmin_(store, actor, action, value);
+    }
+    if (action.startsWith("platform-admin-suggestion")) {
+      if (level < 4) throw new Error("Level 4 administrator access is required.");
+      return suggestionAdmin_(store, actor, action, value);
     }
     if (action === "platform-admin-audit-exports") {
       if (level < 4) throw new Error("Level 4 administrator access is required.");
@@ -352,7 +364,7 @@ function platformAdmin_(actor, action, value = {}) {
       const keys = Object.keys(records).filter(key => key.startsWith(PLATFORM_AUDIT_PREFIX) &&
         (!value.before || key < PLATFORM_AUDIT_PREFIX + value.before)).sort().reverse();
       const entries = keys.slice(0, 30).map(key => JSON.parse(records[key]));
-      store.setProperties(platformAuditEntry_(actor, "Viewed audit log"));
+      platformLogView_(store, actor, "Viewed audit log");
       return { entries, next: keys.length > 30 ? entries[entries.length - 1].id : null };
     }
     if (action === "platform-admin-list") {
@@ -381,9 +393,10 @@ function platformAdmin_(actor, action, value = {}) {
           accounts.set(id, { ...accounts.get(id), ...policy });
         }
       }
-      store.setProperties(platformAuditEntry_(actor, "Opened user management"));
-      return { owner, level, maintenance: maintenance(false), maintenancePhone: maintenance(true),
-        invitationRequests, ...(owner && { announcements: announcementsRead_(store) }),
+      platformLogView_(store, actor, "Opened user management");
+      return { owner, level, ...(owner && { storage: platformStorage_(records) }), maintenance: maintenance(false), maintenancePhone: maintenance(true),
+        ...(level >= 2 && { invitationRequests }), ...(level >= 3 && { announcements: announcementsRead_(store) }),
+        ...(level >= 4 && { suggestions: suggestionsRead_(records) }),
         accounts: [...accounts.values()].filter(account => !checklistIsAdmin_(account.email))
         .map(({ generation, ...account }) => ({ ...account, adminLevel: platformAccountLevel_(account),
           searchEligible: platformSearchEligible_(account.email), rejectedApps: platformRejectedApps_(records, account.email) }))
@@ -398,9 +411,9 @@ function platformAdmin_(actor, action, value = {}) {
       // An Administration page left open from before phones had their own list sends only one.
       const pausedPhone = value.phoneApps !== undefined ? platformValidateApps_(value.phoneApps)
         : store.getProperty(PLATFORM_PAUSED_KEY + ".phone") ? previousPhone : null;
-      // The owner can turn off more, and other administrators can save around those.
+      // Level 3 and higher can turn off more, and Level 2 can save around those.
       const tooMany = (next, before) => next.length > 2 && next.some(app => !before.includes(app));
-      if (!owner && (tooMany(paused, previous) || tooMany(pausedPhone || [], previousPhone))) {
+      if (level < 3 && (tooMany(paused, previous) || tooMany(pausedPhone || [], previousPhone))) {
         throw new Error("You can disable up to two apps at a time on computers, and up to two on phones.");
       }
       store.setProperties({ [PLATFORM_PAUSED_KEY]: JSON.stringify(paused),
@@ -430,6 +443,7 @@ function platformAdmin_(actor, action, value = {}) {
     if (email.toLowerCase() === actor.toLowerCase()) {
       throw new Error("You can’t manage your own account in Administration.");
     }
+    if (level === 1 && targetLevel !== 0) throw new Error("Level 1 administrators can’t manage other administrators.");
     if (!owner && !reviewer && targetLevel >= level) {
       throw new Error("You can only manage administrator accounts below your level.");
     }
@@ -438,8 +452,9 @@ function platformAdmin_(actor, action, value = {}) {
       if (!Number.isInteger(nextLevel) || nextLevel < PLATFORM_APP_ADMINISTRATOR || nextLevel > 4) {
         throw new Error("Choose a valid administrator role.");
       }
-      if (!owner && (targetLevel !== 0 || level < 4 || nextLevel < 1 || nextLevel > 2)) {
-        throw new Error("Only the owner can change roles or grant levels above 2.");
+      if (level < 4) throw new Error("Level 4 administrator access is required.");
+      if (!owner && (targetLevel > 2 || nextLevel > 2)) {
+        throw new Error("Only the owner can give, change or remove Level 3 or 4.");
       }
       if (nextLevel && (account.banned || account.deleted)) throw new Error("Choose an active account.");
       const mix = nextLevel === PLATFORM_MIX ? platformMix_(value.mix) : undefined;
@@ -483,7 +498,7 @@ function platformAdmin_(actor, action, value = {}) {
     } else if (action === "platform-admin-access") {
       if (account.deleted) throw new Error("This account has been deleted.");
       if (typeof value.banned !== "boolean") throw new Error("Choose an account status.");
-      if (!owner && value.banned !== Boolean(account.banned)) throw new Error("Only the owner can ban or unban users.");
+      if (level < 4 && value.banned !== Boolean(account.banned)) throw new Error("Level 4 administrator access is required to ban or unban users.");
       const invites = platformUpdateInvites_(account, value, level);
       account.restricted = platformValidateApps_(value.apps);
       if (value.phoneApps !== undefined) account.restrictedPhone = platformValidateApps_(value.phoneApps);
@@ -635,19 +650,34 @@ function platformValidateApps_(apps) {
   return [...new Set(apps)];
 }
 
+// The owner can still open Administration when the shared store is full, because exporting the activity
+// log there is how to make room. Nobody else gets in without being logged.
+function platformLogView_(store, actor, action) {
+  try { store.setProperties(platformAuditEntry_(actor, action)); }
+  catch (error) { if (!checklistIsAdmin_(actor)) throw error; }
+}
+
+// How much of the store that every app shares is in use. Google allows 500 KB.
+function platformStorage_(records) {
+  const used = Utilities.newBlob(Object.entries(records).flat().join("")).getBytes().length;
+  return { used, limit: 500000 };
+}
+
 function platformDeletePrivateData_(store, email) {
   const normalized = email.toLowerCase();
+  // Records in the storage service go first, so if it can't be reached, nothing is half deleted.
+  cloudStore_().update({ removePrefix: [flashcardsPrefix_(normalized)] });
   const addresses = [...new Set([email, normalized])];
   const exact = addresses.flatMap(address => [checklistKey_(address), checklistActivityKey_(address), inboxKey_(address),
     "messaging.session." + emailDigest_(address), "preferences." + emailDigest_(address), "preferences." + emailDigest_(address) + ".phone"]);
   const prefixes = addresses.flatMap(address => [calendarPrefix_(address), "messaging.poll." + emailDigest_(address) + "."]);
   exact.push(...["theme.", "money-preferences."].flatMap(name =>
     [name + emailDigest_(normalized), name + emailDigest_(normalized) + ".phone"]), "motivation." + emailDigest_(normalized),
-    announcementsSeenKey_(normalized));
+    announcementsSeenKey_(normalized), focusKey_(normalized));
   prefixes.push("motivation." + emailDigest_(normalized) + ".tasks.");
   exact.push(...Object.keys(PLATFORM_INVITABLE).map(app => platformRequestKey_(email, app)));
   prefixes.push(inventoryPrefix_(email));
-  prefixes.push(planningPrefix_(normalized), everydayPrefix_(normalized));
+  prefixes.push(planningPrefix_(normalized), everydayPrefix_(normalized), suggestionPrefix_(normalized));
   const records = store.getProperties();
   for (const [key, json] of Object.entries(records)) {
     if (exact.includes(key) || prefixes.some(prefix => key.startsWith(prefix))) store.deleteProperty(key);

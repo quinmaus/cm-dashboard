@@ -213,6 +213,12 @@ export async function mount(email){
   ui(root);
   graphs=charts({host:by('charts'),book:()=>book,changed:()=>changed(),report});
   api=engine();graphs.setup(api);await open();
+  // Forms links here with the Google Sheet that holds a form's answers.
+  const sheet=new URLSearchParams(location.search).get('sheet');
+  if(sheet){
+    history.replaceState(null,'',location.pathname);
+    run(async()=>{if(await drive.resume())await openGoogle(sheet);else await driveMenu()})();
+  }
   addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
       e.preventDefault();e.stopPropagation();run(async()=>{await finish();await save()})();
