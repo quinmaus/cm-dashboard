@@ -42,7 +42,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Sessions.js"]) {
+for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Forms.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 const verifier = crypto.randomBytes(32).toString("hex");
@@ -784,7 +784,7 @@ for (const app of ["cal","checklist","messaging","schedule","email","motivation"
 for (const action of ["planning-list","everyday-list","spaces-list","files-grant","list"]) {
   assert.match(uninvitedAction(action).error, /invite-only/);
 }
-assert.equal(uninvitedAction("invite-request-list").requests.length, 15);
+assert.equal(uninvitedAction("invite-request-list").requests.length, 16);
 assert.deepEqual(uninvitedAction("invite-request-create", {app:"cal"}), {status:"pending"});
 assert.deepEqual(admin("invite-request", {email:uninvitedEmail,app:"cal",decision:"approve"}), {});
 assert.equal(uninvitedAction("theme-get").appAccess.cal,true);
@@ -1052,8 +1052,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
 assert.equal(admin("layout-save",{layout:fullDesign}).error,undefined);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
 // Phones have their own design, and each one can be as long as a single design used to be.
@@ -1273,6 +1273,28 @@ assert.deepEqual([false, true].map(phone => device(phone, "spaces-list").prefere
 device(false, "everyday-preferences", { showBillTitles: true });
 assert.deepEqual([false, true].map(phone => device(phone, "everyday-list").preferences.showBillTitles), [true, false]);
 console.log("Passed: separate phone and computer settings for apps, restrictions, availability and preferences.");
+// Forms keeps forms and answers in its own service (forms/worker.js) and asks here who may use it.
+const formOwner = "form-owner@example.com";
+assert.match(signIn(formOwner, "forms").error, /invite-only/);
+assert.equal(admin("invites", { email: formOwner, formsInvited: true }).error, undefined);
+const formToken = signIn(formOwner, "forms").token;
+const { grant: formGrant } = call({ app: "forms", token: formToken, action: "account" });
+const formOpen = (token = formGrant, value, phone) => call({ app: "forms", token, action: "form-open", value, phone });
+assert.deepEqual(formOpen(), {});
+assert.match(formOpen(formToken).error, /Sign in/);
+for (const app of ["forms", "login", "checklist"]) assert.match(call({ app, token: formGrant, action: "account" }).error, /Sign in/);
+assert.match(call({ app: "forms", token: formToken, action: "list" }).error, /Invalid Forms/);
+assert.equal(admin("pause", { apps: ["forms"], phoneApps: [] }).error, undefined);
+assert.match(formOpen().error, /turned off on computers/);
+assert.deepEqual(formOpen(formGrant, undefined, true), {});
+admin("pause", { apps: [], phoneApps: [] });
+assert.equal(admin("invites", { email: formOwner, formsInvited: false }).error, undefined);
+assert.match(formOpen().error, /available/);
+assert.deepEqual(formOpen(formGrant, { check: true }), {});
+assert.deepEqual(admin("delete", { email: formOwner, confirm: formOwner }), {});
+assert.deepEqual(formOpen(formGrant, { check: true }), { gone: true, email: formOwner });
+console.log("Passed: Forms access for its owner, and forms that stay open while the owner is signed out.");
+
 // Shared sign-in service (auth/worker.js): signed requests only, no wider access than a normal sign-in.
 const authKey = crypto.randomBytes(32).toString("hex");
 const assertion = (claims, key = authKey) => {

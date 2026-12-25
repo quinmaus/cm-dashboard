@@ -36,6 +36,7 @@ its existing subdomain under `charlesmaus.com`.
 | errands | quinmaus/cm-dashboard | errands-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
+| forms | quinmaus/cm-dashboard | forms-pages/ |
 
 Login, Calendar, Checklist and Messaging use GitHub Pages.
 Document, Spreadsheet and Presentation each have a Git-connected Cloudflare Pages
@@ -46,12 +47,12 @@ Only changes to the routing code or domain configuration require running
 pnpm dlx wrangler@4.173.1 deploy --config deployment/wrangler-APP.jsonc
 with APP replaced by the editor name.
 
-For Email, Inventory, Money, Notes, Home & Errands, Motivation and Schedule, Cloudflare Pages
+For Email, Inventory, Money, Notes, Home & Errands, Motivation, Schedule and Forms, Cloudflare Pages
 project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
 `dist` using the following build command.
 
 ```sh
-mkdir -p dist && cp -R email-pages inventory-pages money-pages notes-pages errands-pages motivation-pages schedule-pages dist/
+mkdir -p dist && cp -R email-pages inventory-pages money-pages notes-pages errands-pages motivation-pages schedule-pages forms-pages dist/
 ```
 
 Each existing Cloudflare domain serves its folder through the Pages worker in
@@ -131,6 +132,22 @@ Add and a Menu button. The app links, Appearance and Sign out open below it. The
 set tap sizes for every app, and each app's own stylesheet ends with its phone layout. Keep
 the phone size in those stylesheets the same as `phone` in `docs/appearance.js`. Document
 has its own phone menu in `document-pages/phone.jsx`, which borrows the same links.
+
+## Forms
+
+People with the Forms invitation build surveys, sign-ups and quizzes at forms.charlesmaus.com. Anyone
+with a form's link can answer it without an account. Forms and answers live in their own Worker,
+`forms/` (cm-forms-api at forms-api.charlesmaus.com), because Apps Script has 500 KB for every app.
+Each form is one Durable Object, so two people can't take the same last spot. Apps Script only
+confirms who is signed in, and whether a form's owner may still use Forms (`apps-script/Forms.js`).
+Turning Forms off, or taking it away from the owner, closes their forms to the public within a
+minute. Deleting an account erases its forms within a day. "One answer per person" goes by browser.
+Answers can be saved to a Google Sheet, which Spreadsheet opens from `?sheet=<id>`.
+
+Release: the Worker (`npx wrangler deploy --config forms/wrangler.jsonc`), the sign-in service
+(`auth/`), the session API, then the frontends. A new site also needs the cm-forms Pages project
+with its router, the domain, and `forms-pages` in the build command above. Test with `npm ci` and
+`npm test` in `forms/`.
 
 ## Phase 2 release
 
