@@ -786,7 +786,7 @@ for (const app of ["cal","checklist","messaging","schedule","email","motivation"
 for (const action of ["planning-list","everyday-list","spaces-list","files-grant","list"]) {
   assert.match(uninvitedAction(action).error, /invite-only/);
 }
-assert.equal(uninvitedAction("invite-request-list").requests.length, 15);
+assert.equal(uninvitedAction("invite-request-list").requests.length, 16);
 assert.deepEqual(uninvitedAction("invite-request-create", {app:"cal"}), {status:"pending"});
 assert.deepEqual(admin("invite-request", {email:uninvitedEmail,app:"cal",decision:"approve"}), {});
 assert.equal(uninvitedAction("theme-get").appAccess.cal,true);
@@ -894,6 +894,18 @@ for (const app of ["document", "spreadsheet", "presentation"]) {
   admin("invites", {email:shareUser, [app + "Invited"]:false});
   assert.match(share("late@example.com").error, /invite-only/);
 }
+// Citations is invite-only, uses Drive, and never shares files.
+const citer = "citations-user@example.com";
+const citerHub = signIn(citer,"login",false).token;
+const citations = () => call({app:"login",token:citerHub,action:"app-session",value:{target:"citations"}});
+assert.match(citations().error,/invite-only/);
+assert.deepEqual(admin("invites",{email:citer,citationsInvited:true}),{});
+const citerToken = citations().token;
+assert.equal(call({app:"citations",token:citerToken,action:"account"}).email,citer);
+assert.match(call({app:"citations",token:citerToken,action:"share-invite",value:{emails:["x@example.com"]}}).error,/Invalid Citations/);
+assert.match(call({app:"document",token:citerToken,action:"account"}).error,/Sign in/);
+admin("invites",{email:citer,citationsInvited:false});
+assert.match(call({app:"citations",token:citerToken,action:"account"}).error,/invite-only/);
 const asker = "asked-first@example.com";
 const askerToken = signIn(asker,"login",false).token;
 const ask = app => call({app:"login",token:askerToken,action:"invite-request-create",value:{app}});
@@ -1054,8 +1066,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation","citations"].map(id=>[id,everyApp]))};
 assert.equal(admin("layout-save",{layout:fullDesign}).error,undefined);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
 // Phones have their own design, and each one can be as long as a single design used to be.

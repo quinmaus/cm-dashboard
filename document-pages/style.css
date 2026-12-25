@@ -118,3 +118,15 @@ html[data-phone] .docx-editor .docx-menubar__item kbd,html[data-phone] .docx-edi
   html[data-phone] .docx-toolbar__button{width:36px}
   html[data-phone] .docx-toolbar__separator{margin:0 2px}
 }
+
+.cmCite .citeFilters{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;margin-bottom:10px}
+.cmCite .citeFilters label,.cmCite .citePage{display:grid;gap:4px;font-size:13px}
+.cmCite select{padding:10px 12px;border:1px solid #b3c9c0;border-radius:8px;background:transparent;color:inherit;font:inherit;width:100%}
+.cmCite .citeList{max-height:38vh;overflow:auto;margin:10px 0}
+.cmCite .citeList label{display:flex;gap:10px;align-items:flex-start;padding:10px 4px;border-bottom:1px solid #e3ebe7;cursor:pointer;overflow-wrap:anywhere}
+.cmCite .citeList label span{min-width:0}
+.cmCite .citeList input{width:18px;height:18px;flex:none;margin:2px 0 0;accent-color:#19594a}
+.cmCite .citePage{margin-bottom:12px}
+html[data-phone] .cmCitations{right:88px}
+html[data-phone] .docx-editor div:has(>.docx-toolbar):has(.cmCitations),html[data-phone] .docx-editor:has(.cmCitations) div:has(>.docx-toolbar){padding-inline-end:132px!important}
+html[data-phone] .docx-editor:has(.cmCitations) .docx-toolbar__more-panel{inset-inline-end:-124px}

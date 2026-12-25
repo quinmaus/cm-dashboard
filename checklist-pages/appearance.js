@@ -6,7 +6,8 @@ window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
   const links = { today: "Today", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
     email: "Email", motivation: "Motivation", inventory: "Home Inventory", home: "Home & Errands", money: "Money",
-    planning: "Notes", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
+    planning: "Notes", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation",
+    citations: "Citations" };
   const addLink = "Quick Add";
   const moreLink = "More";
   const fonts = {
@@ -92,7 +93,10 @@ window.cmLayout = (() => {
     planning: [{ id: "page", title: "Page", within: "#workspace", blocks: [
       { id: "due", title: "Needs attention", find: ".notes-due" },
       { id: "lists", title: "Notes, reminders, routines and checklists", find: ".notes-tabs, .notes-panel", fixed: true }] }],
-    document: [], spreadsheet: [], presentation: []
+    document: [], spreadsheet: [], presentation: [],
+    citations: [{ id: "page", title: "Page", within: "#workspace", blocks: [
+      { id: "add", title: "Add a source", find: ".cite-add", fixed: true },
+      { id: "sources", title: "Sources", find: ".cite-sources", fixed: true }] }]
   };
   const editors = ["document", "spreadsheet", "presentation"];
   // The choices each app offers in App manager. The app reads its own with setting() or follow().
@@ -128,7 +132,9 @@ window.cmLayout = (() => {
     planning: [
       { id: "tab", title: "Opens on", normal: "note", choices: { note: "Notes", reminder: "Reminders", routine: "Routines", checklist: "Checklists" } },
       { id: "every", title: "New routines repeat every", normal: "7", choices: { 1: "Day", 7: "7 days", 14: "14 days", 30: "30 days" } }],
-    document: [], spreadsheet: [], presentation: []
+    document: [], spreadsheet: [], presentation: [],
+    citations: [
+      { id: "style", title: "Citation style to start with", normal: "apa", choices: { apa: "APA", mla: "MLA", chicago: "Chicago" } }]
   };
   const known = (table, value) => Object.hasOwn(table, value) ? table[value] : undefined;
 
@@ -703,7 +709,8 @@ window.cmLayout = (() => {
     const requestNotice = document.getElementById("invite-request-notice");
     const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
       files: "Files", email: "Email", motivation: "Motivation", planning: "Notes & Routines",
-      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
+      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation",
+      citations: "Citations" };
     let appRequests = [];
     let openedFromLink = false;
     function showRejectionNotice() {
