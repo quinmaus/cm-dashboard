@@ -220,7 +220,8 @@ function spaceSearch_(store, email, { query, scope = "all", type = "all", status
     for (const task of personalTasks) {
       add({ id: task.id, title: task.title, type: "Task", day: task.due, scope: "Personal" }, "", task.done);
     }
-    const schoolWork = platformCanUse_(email, "school") ? schoolWork_(records, email) : [];
+    let schoolWork = [];
+    try { if (platformCanUse_(email, "school")) schoolWork = schoolWork_(email); } catch { /* Search the other apps. */ }
     for (const work of schoolWork) {
       add({ id: work.id, classId: work.classId, title: work.title, type: "School", day: work.due, scope: work.className },
         work.notes + "\n" + work.className, work.done);

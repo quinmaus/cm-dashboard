@@ -20,7 +20,7 @@ const context = vm.createContext({
   isChecklistApi_: () => true,
   Session: { getEffectiveUser: () => ({ getEmail: () => "owner@example.com" }) },
   PropertiesService: { getScriptProperties: () => properties(records), getUserProperties: () => properties(legacy) },
-  CacheService: { getScriptCache: () => ({ get: key => cache.get(key), put: (key, value) => cache.set(key, value) }) },
+  CacheService: { getScriptCache: () => ({ get: key => cache.get(key), put: (key, value) => cache.set(key, value), remove: key => cache.delete(key) }) },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   Utilities: {
     formatDate: (date, timeZone, pattern) => {
@@ -33,7 +33,8 @@ const context = vm.createContext({
       return new Date(wallClock - offset);
     },
     getUuid: () => crypto.randomUUID(),
-    base64EncodeWebSafe: value => Buffer.from(value).toString("base64url"),
+    // Google's version keeps the "=" padding.
+    base64EncodeWebSafe: value => Buffer.from(value).toString("base64").replace(/\+/g, "-").replace(/\//g, "_"),
     base64DecodeWebSafe: value => Buffer.from(value, "base64url"),
     computeHmacSha256Signature: (value, key) => crypto.createHmac("sha256", key).update(value).digest(),
     DigestAlgorithm: { SHA_256: "sha256" },
@@ -42,9 +43,27 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "School.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Focus.js", "Sessions.js"]) {
+for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "School.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Focus.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
+// Stands in for the storage service (storage/worker.js). storage/test.mjs repeats these calls on the real one.
+const cloud = new Map(), storageCalls = [];
+// The same rules as isKey and isPrefix there.
+const storageKeyRule = /^[\w.@=-]{1,300}$/, storagePrefixRule = /^[a-z]+\./;
+let storageDown = false, webFetch;
+Object.defineProperty(context, "UrlFetchApp", { configurable: true, set: value => { webFetch = value; }, get: () => ({ fetch(url, options) {
+  if (url !== "https://storage.charlesmaus.com/") return webFetch.fetch(url, options);
+  if (storageDown) throw new Error("Address unavailable");
+  assert.match(options.headers.Authorization, /^Bearer [a-f0-9]{64}$/);
+  const { get = [], list = [], set = {}, remove = [], removePrefix = [] } = JSON.parse(options.payload);
+  if (![...get, ...remove, ...list, ...removePrefix, ...Object.keys(set)].every(key => storageKeyRule.test(key)) ||
+      ![...list, ...removePrefix].every(prefix => storagePrefixRule.test(prefix))) return { getResponseCode: () => 400, getContentText: () => "" };
+  for (const key of [...cloud.keys()]) if (remove.includes(key) || removePrefix.some(prefix => key.startsWith(prefix))) cloud.delete(key);
+  for (const [key, value] of Object.entries(set)) cloud.set(key, value);
+  const values = Object.fromEntries([...cloud].filter(([key]) => get.includes(key) || list.some(prefix => key.startsWith(prefix))));
+  storageCalls.push({ payload: options.payload, values });
+  return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ values }) };
+} }) });
 const verifier = crypto.randomBytes(32).toString("hex");
 const state = crypto.createHash("sha256").update(verifier).digest("hex");
 const fixtureApps = ["cal", "checklist", "messaging", "schedule", "files", "planning", "money", "spaces", "home"];
@@ -503,29 +522,55 @@ assert.match(school("import", { classId: history.classId, kind: "reading", tasks
 assert.equal(school("work-delete", { classId: history.classId, id: homework.id }).classes[0].work.length, 1);
 const code = number => String(number).padStart(10, "0");
 const reading = (start, title = "Chapter") => Array.from({ length: 60 }, (item, index) => ({ id: code(start + index), kind: "reading", title: title + " " + index, due: today }));
-assert.equal(school("work-save", { classId: history.classId, work: reading(0) }).classes[0].work.length, 61);
-assert.match(school("work-save", { classId: history.classId, work: reading(100, "x".repeat(100)) }).error, /class is full/);
-assert.equal(school("list").classes.find(item => item.id === history.classId).work.length, 61);
-let filled = 0;
-for (let failed; !failed; filled++) {
-  const classId = crypto.randomUUID();
-  school("class-save", { ...history, classId, name: "Extra " + filled });
-  failed = school("work-save", { classId, work: reading(0, "x".repeat(80)) }).error;
-  if (failed) assert.match(failed, /School is full/);
-  assert.ok(filled < 10);
+let filled;
+const big = crypto.randomUUID();
+school("class-save", { ...history, classId: big, name: "Big" });
+for (filled = 0; !filled || filled < 60; filled += 1) {
+  const reply = school("work-save", { classId: big, work: reading(filled * 60, "x".repeat(150)) });
+  if (reply.error) { assert.match(reply.error, /class is full/); break; }
 }
-records.set("test.filler", "x".repeat(400000));
-const small = school("list").classes.find(item => item.name === "Extra 0");
-assert.match(school("class-save", { ...history, classId: crypto.randomUUID() }).error, /full|storage/);
-assert.equal(school("class-delete", { classId: small.id, revision: small.revision }).deleted, small.id);
-assert.match(school("class-save", { ...history, classId: crypto.randomUUID() }).error, /almost out of storage/);
-records.delete("test.filler");
+assert.ok(filled > 4 && filled < 10);
+assert.equal(school("list").classes.find(item => item.id === big).work.length, filled * 60);
+const bigKey = context.schoolPrefix_("space-owner@example.com") + big;
+const copies = Array.from({ length: 6 }, () => crypto.randomUUID());
+context.cloudStore_().setProperties(Object.fromEntries(copies.map(id => [bigKey.replace(big, id), JSON.stringify({ ...JSON.parse(cloud.get(bigKey)), id })])));
+assert.match(school("class-save", { ...history, classId: crypto.randomUUID() }).error, /School is full/);
+for (const id of [big, ...copies]) assert.equal(school("class-delete", { classId: id, revision: school("list").classes.find(item => item.id === id).revision }).deleted, id);
+// School's records are only in the storage service, under keys it accepts even with Google's = padding.
+assert.ok(![...records.keys()].some(key => key.startsWith("school.")));
+assert.ok([...cloud.keys()].every(key => /^[\w.@-]{1,300}$/.test(key)));
+// Other apps keep working when the storage service is down, and use their copy while they have one.
+const forget = () => context.schoolForget_("space-owner@example.com");
+assert.equal(schoolHub("calendar-list", { from: today, to: today }).school.length, 1);
+storageDown = true;
+assert.equal(schoolHub("calendar-list", { from: today, to: today }).school.length, 1);
+forget();
+assert.equal(schoolHub("calendar-list", { from: today, to: today }).school, null);
+assert.equal(context.schoolClasses_(null, "space-owner@example.com").length, 0);
+assert.ok(schoolHub("spaces-search", { query: "Buy milk" }).items.length);
+assert.match(schoolHub("school-due", { to: today }).error, /can’t be reached/);
+const retryTask = { id: crypto.randomUUID(), title: "Read chapter 5", due: today };
+schoolHub("add", retryTask);
+assert.match(school("import", { classId: history.classId, kind: "reading", tasks: [retryTask.id] }).error, /can’t be reached/);
+assert.ok(schoolHub("list").tasks.some(task => task.id === retryTask.id));
+storageDown = false;
+// Moving the same task again after an interruption doesn't add it twice.
+const checklistKey = context.checklistKey_("space-owner@example.com"), checklistBefore = records.get(checklistKey);
+for (let count = 0; count < 2; count++) {
+  records.set(checklistKey, checklistBefore);
+  assert.equal(school("import", { classId: history.classId, kind: "reading", tasks: [retryTask.id] }).classes[0].work.length, 2);
+}
 // Finished classes stay in School but leave every other app.
 const historyNow = school("list").classes.find(item => item.id === history.classId);
 assert.deepEqual(school("class-save", { ...history, revision: historyNow.revision, archived: true }).error, undefined);
 assert.ok(!schoolHub("school-due", { to: today }).work.some(item => item.classId === history.classId));
-assert.ok(!context.schoolClasses_(properties(records), "space-owner@example.com").some(item => item.id === history.classId));
-assert.ok(context.schoolClasses_(properties(records), "space-owner@example.com").some(item => item.title === "Biology"));
+assert.ok(!context.schoolClasses_(null, "space-owner@example.com").some(item => item.id === history.classId));
+assert.ok(context.schoolClasses_(null, "space-owner@example.com").some(item => item.title === "Biology"));
+school("class-save", { ...biology, classId: crypto.randomUUID() }, schoolOther);
+assert.ok([...cloud.keys()].some(key => key.startsWith("school.") && !key.startsWith(context.schoolPrefix_("space-owner@example.com"))));
+assert.equal(school("list").classes.length, 2);
+context.platformDeletePrivateData_(properties(records), "school-other@example.com");
+assert.deepEqual([...cloud.keys()].filter(key => !key.startsWith(context.schoolPrefix_("space-owner@example.com"))), []);
 for (const item of school("list").classes) assert.equal(school("class-delete", { classId: item.id, revision: item.revision }).deleted, item.id);
 assert.match(school("everyday-list").error, /Unknown School|Choose a class|Invalid School/);
 assert.match(call({ app: "school", token: schoolSession, action: "everyday-list" }).error, /Invalid School/);
@@ -914,6 +959,24 @@ assert.equal(capacity("list").tasks.length,50);
 assert.equal(capacity("list").goals.daily,15);
 assert.match(capacity("create",{id:crypto.randomUUID(),title:"One too many",points:2}).error,/50 tasks/);
 assert.equal(capacity("remove",{id:legacyTask.id}).tasks.length,49);
+// The storage service holds bulkier records. Only this backend's own key is confirmed.
+const cloudStore = context.cloudStore_();
+cloudStore.setProperties({ "test.one.a": "1", "test.one.b": "2", "test.two.a": "3" });
+assert.equal(cloudStore.getProperty("test.one.a"), "1");
+assert.equal(cloudStore.getProperty("test.none"), null);
+assert.deepEqual({ ...cloudStore.getProperties("test.one.", "test.two.") }, { "test.one.a": "1", "test.one.b": "2", "test.two.a": "3" });
+cloudStore.update({ removePrefix: ["test.one."], remove: ["test.two.a"], set: { "test.one.c": "4" } });
+assert.deepEqual({ ...cloudStore.getProperties("test.") }, { "test.one.c": "4" });
+cloudStore.deleteProperty("test.one.c");
+assert.equal(cloud.size, 0);
+storageDown = true;
+assert.throws(() => cloudStore.getProperties("test."), /can’t be reached/);
+storageDown = false;
+const confirmKey = key => call({app:"login",action:"storage-confirm",value:{hash:crypto.createHash("sha256").update(key).digest("hex")}});
+assert.deepEqual(confirmKey(records.get("storage.key")),{confirmed:true});
+assert.deepEqual(confirmKey("0".repeat(64)),{confirmed:false});
+assert.deepEqual(call({app:"login",action:"storage-confirm"}),{confirmed:false});
+console.log("Passed: the storage service calls, outages and key confirmation.");
 const inventoryEmail = "inventory-user@example.com";
 assert.match(signIn(inventoryEmail,"inventory",false).error,/invite-only/);
 admin("invites",{email:inventoryEmail,inventoryInvited:true,filesInvited:true,homeInvited:true});
@@ -1548,6 +1611,30 @@ assert.deepEqual([false, true].map(phone => device(phone, "spaces-list").prefere
 device(false, "everyday-preferences", { showBillTitles: true });
 assert.deepEqual([false, true].map(phone => device(phone, "everyday-list").preferences.showBillTitles), [true, false]);
 console.log("Passed: separate phone and computer settings for apps, restrictions, availability and preferences.");
+// When the store that every app shares is full, people can still sign in, use what they have and sign out,
+// and the owner can still open Administration to make room.
+const fullEmail = "full-store@example.com";
+const beforeFull = signIn(fullEmail, "checklist").token;
+const realSet = Map.prototype.set.bind(records);
+const size = () => [...records].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
+const limit = size();
+records.set = (key, value) => {
+  if (value.length > (records.get(key)?.length ?? -key.length) && size() + value.length - (records.get(key)?.length ?? -key.length) > limit) throw new Error("You have exceeded the property storage quota.");
+  return realSet(key, value);
+};
+const fullTicket = context.issueTicket_(fullEmail, "checklist", state);
+const duringFull = call({ token: fullTicket, action: "exchange", verifier }).token;
+assert.ok(duringFull);
+for (const token of [beforeFull, duringFull, duringFull]) assert.ok(Array.isArray(call({ token, action: "list" }).tasks));
+assert.match(call({ token: duringFull, action: "add", value: "x".repeat(150) }).error, /quota/);
+assert.equal(call({ token: duringFull, action: "signout" }).error, undefined);
+assert.match(call({ token: duringFull, action: "list" }).error, /Sign in/);
+assert.ok(call({ token: beforeFull, action: "list" }).tasks);
+const fullOwner = signIn("owner@example.com", "login").token;
+const fullList = call({ app: "login", token: fullOwner, action: "platform-admin-list" });
+assert.ok(fullList.storage.used > 1000 && fullList.storage.limit === 500000);
+delete records.set;
+console.log("Passed: signing in, signing out and Administration still work when the shared store is full.");
 // Shared sign-in service (auth/worker.js): signed requests only, no wider access than a normal sign-in.
 const authKey = crypto.randomBytes(32).toString("hex");
 const assertion = (claims, key = authKey) => {
@@ -1607,4 +1694,4 @@ sharedPolicy({ banned: false });
 console.log("Passed: shared sign-in service requests, Google permissions per app, sign-out everywhere, and blocked accounts.");
 
 // auth/test.mjs drives this backend from a browser.
-module.exports = { context, records, authKey };
+module.exports = { context, records, authKey, cloud, storageCalls };

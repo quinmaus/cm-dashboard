@@ -120,6 +120,27 @@ an app, until they acknowledge it; that is saved per account, so it covers every
 `apps-script/Announcements.js` stores them, and `docs/appearance.js` shows them, so copy that file and
 `docs/appearance.css` as above. Release the session API first, then the frontends.
 
+## Shared storage
+
+Script Properties hold about 500 KB for every app together, 9 KB per value. Apps with bulkier records
+use the storage service in `storage/` instead, a Cloudflare Worker at storage.charlesmaus.com.
+Only the session API calls it, through `cloudStore_()` in `apps-script/Storage.js`, after its own
+access checks. It works like `getScriptProperties()`, except that `getProperties` needs prefixes, and
+`update` changes several records together or not at all. A value can be up to 1 MB. Start keys with the
+app's name and a dot, and add the app's prefix to the `cloudStore_` line in
+`platformDeletePrivateData_`. Pages that only include another app's records, such as Today, should
+catch errors from it and leave those records out.
+
+The session API makes its own key (`storage.key` in Script Properties). The service asks the session
+API to confirm a key it hasn't seen, so there is nothing to copy by hand.
+
+If Script Properties are ever full, sign-ins are kept in the cache for up to six hours, and the owner
+can still open Administration and export the activity log to make room. The owner sees how full they
+are under CM Apps availability.
+
+Run `node verify-sessions.cjs` and, after `npm ci` in `auth`, `node storage/test.mjs`. Release with
+`npx wrangler deploy --config storage/wrangler.jsonc` before the session API.
+
 ## Phone and computer settings
 
 Phones and computers keep separate settings: which apps are off, each person's restricted apps,
@@ -143,12 +164,12 @@ has its own phone menu in `document-pages/phone.jsx`, which borrows the same lin
 ## School
 
 `school-pages/` holds classes, dated work, reading schedules and grades, all private to each person.
-`apps-script/School.js` keeps each class and its work in one Script Properties record (8.5 KB, about 100
-items) and limits each person to 30 KB, because every app shares about 500 KB there. Today, Calendar and
-Search read work from School, and Move from Checklist takes a task out of Checklist as it adds it, so
-nothing is kept twice. `school-logic.js` reads pasted schedules and works out grades.
+`apps-script/School.js` keeps each class and its work in one record in the shared storage service, up to
+60 KB a class and 300 KB a person. Today, Calendar, Search and Focus read a copy cached for five minutes,
+which saving in School clears. Move from Checklist takes a task out of Checklist once School has saved it,
+so nothing is kept twice. `school-logic.js` reads pasted schedules and works out grades.
 
-Release: the sign-in service (`auth/`), then the session API, then the frontends, including the Calendar
+Release: the storage service and the sign-in service (`auth/`), then the session API, then the frontends, including the Calendar
 repository.
 
 ## Phase 2 release

@@ -45,5 +45,11 @@ window.openSchool = () => {
   }
 
   // Without access the section stays hidden.
-  refresh().catch(() => {});
+  refresh().catch(error => {
+    if (!window.cmAppAccess?.school) return;
+    const problem = document.createElement("li");
+    problem.textContent = error.message;
+    list.replaceChildren(problem);
+    document.getElementById("school-today").hidden = false;
+  });
 };

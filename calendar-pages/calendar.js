@@ -169,7 +169,7 @@ async function refresh() {
     planning = response.planning || [];
     school = response.school || [];
     ready = true;
-    status.textContent = "";
+    status.textContent = response.school === null ? "School work can’t be shown right now." : "";
     render();
   } catch (error) {
     if (request !== requestNumber) return;

@@ -1,13 +1,12 @@
-// Each class is one record that holds its own work, so a whole reading schedule takes one entry
-// in Script Properties, which has about 500 KB for everyone and 9 KB per value.
+// Each class is one record in the storage service (Storage.js) that holds its own work.
 const SCHOOL_KINDS = ["homework", "reading", "quiz", "test", "project", "other"];
 const SCHOOL_COLORS = ["green", "blue", "purple", "pink", "red", "orange", "gold", "gray"];
-const SCHOOL_PERSON_LIMIT = 30000;
-// Sign-in writes to the same store, so School stops growing well before the store is full.
-const SCHOOL_STORE_LIMIT = 400000;
+const SCHOOL_CLASS_LIMIT = 60000;
+const SCHOOL_PERSON_LIMIT = 300000;
+const SCHOOL_CACHE_SECONDS = 300;
 
 function schoolPrefix_(email) {
-  return "school." + emailDigest_(email.toLowerCase()) + ".";
+  return "school." + emailDigest_(email.toLowerCase()).replace(/=+$/, "") + ".";
 }
 
 function schoolBytes_(text) {
@@ -26,24 +25,42 @@ function schoolWrite_(item) {
     const row = [id, SCHOOL_KINDS.indexOf(kind), title, due, done ? 1 : 0, score, points];
     return notes ? [...row, notes] : row;
   }) });
-  if (schoolBytes_(json) > 8500) throw new Error("This class is full. Delete some of its older work, or add a second class.");
+  if (schoolBytes_(json) > SCHOOL_CLASS_LIMIT) throw new Error("This class is full. Delete some of its older work, or add a second class.");
   return json;
 }
 
-function schoolRecords_(records, email) {
+function schoolRecords_(records) {
+  return Object.values(records).map(schoolRead_).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// What other apps show from School. They load often, so this keeps a copy for a few minutes instead of
+// asking the storage service each time. Saving in School clears the copy.
+function schoolCached_(email) {
   const prefix = schoolPrefix_(email);
-  return Object.entries(records).filter(([key]) => key.startsWith(prefix)).map(([, json]) => schoolRead_(json))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const cache = CacheService.getScriptCache();
+  const copy = cache.get(prefix);
+  if (copy) return schoolRecords_(JSON.parse(copy));
+  const records = cloudStore_().getProperties(prefix);
+  // The cache holds up to 100 KB per person. Anyone with more just reads from the service.
+  try { cache.put(prefix, JSON.stringify(records), SCHOOL_CACHE_SECONDS); } catch { /* It still works without a copy. */ }
+  return schoolRecords_(records);
+}
+
+function schoolForget_(email) {
+  CacheService.getScriptCache().remove(schoolPrefix_(email));
 }
 
 // Current classes for other apps, such as Focus. The caller checks that the person can use School.
+// Without the storage service there are none, so the other app keeps working.
 function schoolClasses_(store, email) {
-  return schoolRecords_(store.getProperties(), email).filter(item => !item.archived).map(({ id, name }) => ({ id, title: name }));
+  try { return schoolCached_(email).filter(item => !item.archived).map(({ id, name }) => ({ id, title: name })); }
+  catch { return []; }
 }
 
-// Dated work from current classes, for Today, Calendar and Search. The caller checks access.
-function schoolWork_(records, email) {
-  return schoolRecords_(records, email).filter(item => !item.archived).flatMap(item => item.work.map(work =>
+// Dated work from current classes, for Today, Calendar and Search. The caller checks access, and
+// catches the error when the storage service can't be reached.
+function schoolWork_(email) {
+  return schoolCached_(email).filter(item => !item.archived).flatMap(item => item.work.map(work =>
     ({ id: work.id, classId: item.id, className: item.name, color: item.color, kind: work.kind,
       title: work.title, due: work.due, done: work.done, notes: work.notes })));
 }
@@ -98,12 +115,13 @@ function schoolRequest_(claims, action, value) {
   checklistSession_(claims, action);
   value = value || {};
   const store = PropertiesService.getScriptProperties();
+  const cloud = cloudStore_();
   const prefix = schoolPrefix_(claims.email);
   const today = planningDay_();
-  if (action === "school-list") return { classes: schoolRecords_(store.getProperties(), claims.email), today };
+  if (action === "school-list") return { classes: schoolRecords_(cloud.getProperties(prefix)), today };
   if (action === "school-due") {
     if (!scheduleDate_(value.to)) throw new Error("Choose a valid date.");
-    return { work: schoolWork_(store.getProperties(), claims.email)
+    return { work: schoolWork_(claims.email)
       .filter(item => !item.done && item.due && item.due <= value.to)
       .map(({ notes, ...item }) => item).sort((a, b) => a.due.localeCompare(b.due)), today };
   }
@@ -116,20 +134,19 @@ function schoolRequest_(claims, action, value) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const records = store.getProperties();
+    const records = cloud.getProperties(prefix);
     const read = id => records[prefix + id] ? schoolRead_(records[prefix + id]) : null;
     // Saves every change at once, so work never ends up in two places or in none.
-    const save = (items, extra = {}) => {
+    const save = items => {
       const updates = Object.fromEntries(items.map(item => [prefix + item.id, schoolWrite_(item)]));
-      const own = Object.entries({ ...records, ...updates }).filter(([key]) => key.startsWith(prefix));
-      const size = entries => entries.reduce((sum, [key, json]) => sum + key.length + schoolBytes_(json), 0);
+      const size = values => Object.values(values).reduce((sum, json) => sum + schoolBytes_(json), 0);
+      const total = size({ ...records, ...updates });
       // Someone over the limit can still make things smaller.
-      if (size(own) > size(Object.entries(records).filter(([key]) => key.startsWith(prefix)))) {
-        if (size(own) > SCHOOL_PERSON_LIMIT) throw new Error("School is full. Delete a class you no longer need to make room.");
-        const total = Object.entries({ ...records, ...updates }).reduce((sum, [key, json]) => sum + key.length + json.length, 0);
-        if (total > SCHOOL_STORE_LIMIT) throw new Error("CM Apps is almost out of storage, so School can’t save anything new right now.");
+      if (total > SCHOOL_PERSON_LIMIT && total > size(records)) {
+        throw new Error("School is full. Delete a class you no longer need to make room.");
       }
-      store.setProperties({ ...updates, ...extra });
+      cloud.setProperties(updates);
+      schoolForget_(claims.email);
       return { classes: items };
     };
     const item = read(value.classId);
@@ -143,7 +160,8 @@ function schoolRequest_(claims, action, value) {
     }
     if (action === "school-class-delete") {
       if (item && item.revision !== value.revision) throw new Error("This class changed. Refresh before deleting it.");
-      if (item) store.deleteProperty(prefix + item.id);
+      if (item) cloud.deleteProperty(prefix + item.id);
+      schoolForget_(claims.email);
       return { deleted: value.classId };
     }
     if (!item) throw new Error("This class is unavailable.");
@@ -195,7 +213,10 @@ function schoolRequest_(claims, action, value) {
         item.work.push(schoolWorkItem_({ id, kind: value.kind, title: task.title, due: task.due, done: task.done }));
       }
       checklist.tasks = checklist.tasks.filter(task => !moving.includes(task));
-      return save([item], { [key]: JSON.stringify(checklist) });
+      // Saved here first: if the second step fails, the tasks are still in Checklist to move again.
+      const saved = save([item]);
+      store.setProperty(key, JSON.stringify(checklist));
+      return saved;
     }
     throw new Error("Unknown School action.");
   } finally {
