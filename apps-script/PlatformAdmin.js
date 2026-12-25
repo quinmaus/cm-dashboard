@@ -1,5 +1,5 @@
 const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "forms", "files", "email", "motivation", "sites",
-  "planning", "flashcards", "money", "spaces", "home", "recipes", "inventory", "focus", "document", "spreadsheet", "presentation", "search"];
+  "planning", "flashcards", "money", "spaces", "home", "recipes", "inventory", "focus", "games", "document", "spreadsheet", "presentation", "pdf", "diagrams", "citations", "search"];
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
 const PLATFORM_AUDIT_PREFIX = "platform.audit.";
@@ -13,6 +13,9 @@ const PLATFORM_MIX = -3;
 // An app administrator uses App manager, for the apps in account.adminApps only.
 const PLATFORM_APP_ADMINISTRATOR = -4;
 const PLATFORM_SPECIALTIES = [PLATFORM_INVITATION_REVIEWER, PLATFORM_LAYOUT_MANAGER, PLATFORM_APP_ADMINISTRATOR];
+// The levels a page in Sites can be shared with.
+const PLATFORM_LEVEL_NAMES = { 1: "Level 1", 2: "Level 2", 3: "Level 3", 4: "Level 4", [PLATFORM_INVITATION_REVIEWER]: "Invitation reviewer",
+  [PLATFORM_LAYOUT_MANAGER]: "Layout manager", [PLATFORM_APP_ADMINISTRATOR]: "App administrator" };
 const PLATFORM_INVITABLE = Object.fromEntries(PLATFORM_APPS.filter(app => app !== "search").map(app => [app, app + "Invited"]));
 
 // Phones and computers keep separate settings. doPost sets this from what the browser reports, so it
@@ -90,6 +93,19 @@ function platformSpecialties_(store, email, level) {
   if (level !== PLATFORM_MIX) return PLATFORM_SPECIALTIES.filter(specialty => specialty === level);
   const { mix } = JSON.parse(store.getProperty(platformUserKey_(email)) || "{}");
   return PLATFORM_SPECIALTIES.filter(specialty => mix?.includes(specialty));
+}
+
+function platformLevelList_() {
+  return [1, 2, 3, 4, ...PLATFORM_SPECIALTIES].map(level => ({ level, name: PLATFORM_LEVEL_NAMES[level] }));
+}
+
+// What Sites may know about someone opening a page that is shared with certain people. They may
+// have no CM Apps account. A mix counts as each of its levels.
+function platformVisitor_(store, email) {
+  const account = JSON.parse(store.getProperty(platformUserKey_(email)) || "{}");
+  if (account.banned) return { blocked: true, levels: [] };
+  const level = platformAdminLevel_(email);
+  return { blocked: false, levels: level > 0 && level < 5 ? [level] : platformSpecialties_(store, email, level) };
 }
 
 function platformAdminApps_(store, email, specialties) {
@@ -349,6 +365,10 @@ function platformAdmin_(actor, action, value = {}) {
       if (level < needed) throw new Error("Level " + needed + " administrator access is required.");
       return announcementAdmin_(store, actor, action, value);
     }
+    if (action.startsWith("platform-admin-suggestion")) {
+      if (level < 4) throw new Error("Level 4 administrator access is required.");
+      return suggestionAdmin_(store, actor, action, value);
+    }
     if (action === "platform-admin-audit-exports") {
       if (level < 4) throw new Error("Level 4 administrator access is required.");
       return { exports: Object.entries(store.getProperties()).filter(([key]) => key.startsWith(PLATFORM_EXPORT_PREFIX))
@@ -392,6 +412,7 @@ function platformAdmin_(actor, action, value = {}) {
       platformLogView_(store, actor, "Opened user management");
       return { owner, level, ...(owner && { storage: platformStorage_(records) }), maintenance: maintenance(false), maintenancePhone: maintenance(true),
         ...(level >= 2 && { invitationRequests }), ...(level >= 3 && { announcements: announcementsRead_(store) }),
+        ...(level >= 4 && { suggestions: suggestionsRead_(records) }),
         accounts: [...accounts.values()].filter(account => !checklistIsAdmin_(account.email))
         .map(({ generation, ...account }) => ({ ...account, adminLevel: platformAccountLevel_(account),
           searchEligible: platformSearchEligible_(account.email), rejectedApps: platformRejectedApps_(records, account.email) }))
@@ -584,13 +605,13 @@ function platformShareInvite_(claims, value) {
 // exists first, so a made-up link opens nothing.
 function platformLinkInvite_(claims, value) {
   const { target, live } = value || {};
-  if (!["document", "spreadsheet", "presentation"].includes(target) || !/^[a-f0-9-]{36}$/.test(live || "")) {
+  if (!["document", "spreadsheet", "presentation", "games"].includes(target) || !/^[a-f0-9-]{36}$/.test(live || "")) {
     throw new Error("This link is invalid.");
   }
   if (platformCanUse_(claims.email, target, claims)) return {};
-  const code = UrlFetchApp.fetch("https://live.charlesmaus.com/" + target + "/" + live,
+  const code = UrlFetchApp.fetch(target === "games" ? "https://play.charlesmaus.com/room/" + live : "https://live.charlesmaus.com/" + target + "/" + live,
     { muteHttpExceptions: true, followRedirects: false }).getResponseCode();
-  if (code === 404) throw new Error("This shared file is no longer available. Ask the owner for a new link.");
+  if (code === 404) throw new Error(target === "games" ? "This game is no longer available. Ask for a new link." : "This shared file is no longer available. Ask the owner for a new link.");
   if (code !== 204) throw new Error("Could not check this link. Try again.");
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -672,7 +693,7 @@ function platformDeletePrivateData_(store, email) {
   prefixes.push("motivation." + emailDigest_(normalized) + ".tasks.");
   exact.push(...Object.keys(PLATFORM_INVITABLE).map(app => platformRequestKey_(email, app)));
   prefixes.push(inventoryPrefix_(email));
-  prefixes.push(planningPrefix_(normalized), everydayPrefix_(normalized));
+  prefixes.push(planningPrefix_(normalized), everydayPrefix_(normalized), suggestionPrefix_(normalized));
   const records = store.getProperties();
   for (const [key, json] of Object.entries(records)) {
     if (exact.includes(key) || prefixes.some(prefix => key.startsWith(prefix))) store.deleteProperty(key);

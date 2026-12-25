@@ -37,10 +37,14 @@ its existing subdomain under `charlesmaus.com`.
 | errands | quinmaus/cm-dashboard | errands-pages/ |
 | recipes | quinmaus/cm-dashboard | recipes-pages/ |
 | focus | quinmaus/cm-dashboard | focus-pages/ |
+| citations | quinmaus/cm-dashboard | citations-pages/ |
+| games | quinmaus/cm-dashboard | games-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
 | forms | quinmaus/cm-dashboard | forms-pages/ |
 | sites | quinmaus/cm-dashboard | sites-pages/ |
+| diagrams | quinmaus/cm-dashboard | diagrams-pages/ |
+| pdf | quinmaus/cm-dashboard | pdf-pages/ |
 
 Login, Calendar, Checklist and Messaging use GitHub Pages.
 Document, Spreadsheet and Presentation each have a Git-connected Cloudflare Pages
@@ -51,12 +55,12 @@ Only changes to the routing code or domain configuration require running
 pnpm dlx wrangler@4.173.1 deploy --config deployment/wrangler-APP.jsonc
 with APP replaced by the editor name.
 
-For Email, Inventory, Focus, Money, Notes, Flashcards, Home & Errands, Recipes & Meals, Motivation, Schedule, Forms and Sites, Cloudflare Pages
+For Email, Inventory, Focus, Money, Notes, Flashcards, Home & Errands, Recipes & Meals, Motivation, Schedule, Forms, Sites, Diagrams and Citations, Cloudflare Pages
 project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
 `dist` using the following build command.
 
 ```sh
-mkdir -p dist && cp -R email-pages inventory-pages focus-pages money-pages notes-pages flashcards-pages errands-pages recipes-pages motivation-pages schedule-pages forms-pages sites-pages dist/
+mkdir -p dist && cp -R email-pages inventory-pages focus-pages money-pages notes-pages flashcards-pages errands-pages recipes-pages motivation-pages schedule-pages forms-pages sites-pages diagrams-pages citations-pages dist/
 ```
 
 Each existing Cloudflare domain serves its folder through the Pages worker in
@@ -72,6 +76,15 @@ and an authenticated Wrangler session to run
 Verify the preview, then repeat with `-Branch main`. The Files gateway
 and Apps Script backend have separate release processes.
 
+Games has its own Git-connected project, `cm-games`. It has no build command and publishes
+`games-pages` as it is, at games.charlesmaus.com. Push changes to `main` to release them.
+PDF tools works the same way: `cm-pdf` publishes `pdf-pages` at pdf.charlesmaus.com.
+
+## Games
+
+`games-pages/` is the app and `play/` is its server, a separate Worker at play.charlesmaus.com that
+runs group games and keeps scores. See `play/README.md` for how it works, testing and release.
+
 ## Administrator permissions
 
 `platformAdmin_` in `apps-script/PlatformAdmin.js` decides what each level can do, `docs/admin.js`
@@ -85,7 +98,8 @@ manager (-2) and App administrator (-4, with the chosen apps in `adminApps` in t
 Mix (-3) gives one person two or more of them. To add another, use -5 or lower, then update both lists: `PLATFORM_SPECIALTIES` and the checks at the top of
 `platformAdmin_` in `apps-script/PlatformAdmin.js` (including the lowest level that the
 `platform-admin-role` action accepts), and `specialties`, `mySpecialties`, `roleName` and
-`levelPermissions` in `docs/admin.js`. Mix then offers it without further changes.
+`levelPermissions` in `docs/admin.js`, and add its name to `PLATFORM_LEVEL_NAMES` in
+`apps-script/PlatformAdmin.js`, which Sites uses for sharing. If the level has a guide page, add it to `guides` in `docs/admin.js`. Mix then offers it without further changes.
 
 ## Sites
 
@@ -118,8 +132,12 @@ published), and every app applies it through `cmLayout` in `docs/appearance.js`.
 the Calendar, Checklist and Messaging repositories. A new movable section needs an entry in
 `pages` in `docs/appearance.js`; a new app needs entries there and in `Layout.js`.
 
-`menu.more` lists the items that open from More instead of the main menu. More is hidden until
-an item the person can see is in it.
+`menu.sections` lists the menu's sections, which open a list of apps: an `id`, a `name` and `items`.
+Layout manager adds, renames, moves and removes them, so a new one needs no code. `menu.order` has the
+sections' ids and every app, and sets the order inside sections too. A design without `menu.sections`
+has Suite and More, from `menu.suite` (or `suiteApps` in `docs/appearance.js`), `menu.more` and
+`menu.names`; Suite then sits where its first app would be and More is last. A section is hidden
+until an app the person can see is in it.
 
 Publish the session API first, then the frontends. Older frontends ignore the design.
 
@@ -143,6 +161,14 @@ every app, signed in or not, until it's turned off. Editing one keeps its id, so
 an app, until they acknowledge it; that is saved per account, so it covers every app and device.
 `apps-script/Announcements.js` stores them, and `docs/appearance.js` shows them, so copy that file and
 `docs/appearance.css` as above. Release the session API first, then the frontends.
+
+## Suggestion box
+
+Anyone signed in to an app sends an idea or a problem with "Send a suggestion" in its menu. The owner and
+Level 4 sort them in Administration. `apps-script/Suggestions.js` stores up to 100, one Script Property
+each, and `docs/appearance.js` has the form, so copy that file and `docs/appearance.css` as above. The
+form accepts the apps in `PLATFORM_APPS`, so a new app needs nothing more here. Release the session API
+first, then the frontends.
 
 ## Shared storage
 
@@ -189,6 +215,34 @@ Bans, invitations, administrator levels and sign-outs always cover both.
 
 Release: the sign-in service (`auth/`), then the session API, then the frontends.
 
+## PDF tools
+
+`pdf-pages/` fills in, signs, merges and splits PDFs in the browser. Nothing is stored in Apps Script.
+`engine.js` shows PDFs with pdf.js and writes the finished file with pdf-lib, `library.js` reads and saves
+PDFs in the person's Google Drive and keeps unfinished ones in the browser for seven days, and
+`signature.js` is the signature window. A PDF with all its pages is changed in place, so its form still
+works afterward. A merged or shortened one is a new file, with form boxes drawn onto the page and nothing
+from the removed pages left inside. `google-drive.js` is a copy of `auth/google-drive.js`.
+
+`pdf-pages/vendor/` holds unchanged copies of pdfjs-dist 6.5.438 (legacy build), @cantoo/pdf-lib 2.11.1,
+fflate 0.8.4 and two handwriting fonts, with their licenses.
+
+Run `node verify-pdf.mjs`. Release the sign-in service (`auth/`), then the session API, then the frontends.
+
+## Diagrams
+
+`diagrams-pages/` draws flowcharts and mind maps. Each diagram is one SVG picture in the person's own
+Google Drive, with the editable diagram inside it (`model.js`), marked with the app property
+`cmApp=diagram` so Diagrams, Document and Presentation can list it (`library.js`). Changes wait in
+this browser until Drive has them. If a diagram also changed on another device in the meantime, both
+copies are kept. Nothing is stored in Apps Script. `google-drive.js` is a copy of `auth/google-drive.js`.
+
+Insert diagram in Document and Presentation adds a picture, using `insert.js`. Changing the diagram
+later doesn't change pictures already inserted.
+
+Run `node verify-diagrams.mjs`, and again with `--insert` after building Document and Presentation.
+Release the sign-in service (`auth/`), then the session API, then the frontends.
+
 ## Phones
 
 On phones, `docs/appearance.js` and `docs/appearance.css` turn the menu into a bar with Quick
@@ -208,6 +262,18 @@ Recipes (up to 300 each person) and shopping lists are in the shared storage ser
 meals are in Script Properties, so the meal plan still opens while the service is unavailable.
 
 Release: the storage service, the session API, then the sign-in service (`auth/`), then the frontends.
+
+## Citations
+
+`citations-pages/` keeps each person's sources in one file, `CM Citations.json`, in their own Google
+Drive, so nothing is stored in Apps Script. `library.js` reads and merges that file, `cite.js` writes
+the APA, MLA and Chicago styles, and `lookup.js` fills in details from Crossref (DOIs),
+Open Library (ISBNs) and Wikipedia's citation service (web links). Document's Citations button (`document-pages/citations.jsx`) imports
+`cite.js` and `library.js`, so a change to them also changes Document.
+
+Run `node citations-pages/test-cite.mjs`, `node citations-pages/test.mjs`, and `node test-citations.mjs`
+in `document-pages` after its build. Release the sign-in service (`auth/`) and the session API first,
+then the frontends.
 
 ## Phase 2 release
 

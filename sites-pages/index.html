@@ -6,12 +6,12 @@
   <meta name="referrer" content="no-referrer">
   <title>Sites | CM Apps</title>
   <link rel="stylesheet" href="theme.css">
-  <link rel="stylesheet" href="appearance.css?v=announcements">
-  <link rel="stylesheet" href="sites.css">
+  <link rel="stylesheet" href="appearance.css?v=recipes">
+  <link rel="stylesheet" href="sites.css?v=people">
   <script src="config.js" defer></script>
   <script src="session.js?v=devices" defer></script>
   <script src="appearance.js?v=recipes" defer></script>
-  <script src="sites.js" type="module"></script>
+  <script src="sites.js?v=people" type="module"></script>
 </head>
 <body>
   <header class="site-header">
@@ -99,6 +99,22 @@
         <h2 id="sharing-heading">Publish this page</h2>
         <p id="sharing-text"></p>
         <label>Address <span class="sites-address"><span>pages.charlesmaus.com/</span><input name="slug" maxlength="50" required autocomplete="off" autocapitalize="none" spellcheck="false"></span></label>
+        <label>Who can see it <select name="access"><option value="link">Everyone with the link</option><option value="password">Password protected</option><option value="people">Specific people</option></select></label>
+        <div id="password-field">
+          <label for="page-password">Password</label>
+          <input id="page-password" name="password" minlength="4" maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="password-hint">
+          <small id="password-hint"></small>
+        </div>
+        <div id="people-field">
+          <label for="page-people">People</label>
+          <textarea id="page-people" name="people" rows="3" autocapitalize="none" spellcheck="false" placeholder="name@example.com" aria-describedby="people-hint"></textarea>
+          <small id="people-hint">Google email addresses, one on each line. They sign in with Google to open the page, and don’t need CM Apps. They aren’t emailed, so send them the link.</small>
+          <fieldset id="page-levels" hidden>
+            <legend>Administrator levels</legend>
+            <div></div>
+            <small>Each one covers only that level. Someone with a mix counts for every level in it.</small>
+          </fieldset>
+        </div>
         <label class="sites-check"><input type="checkbox" name="search"> Let search engines such as Google show this page</label>
         <p id="sharing-link" hidden><a target="_blank" rel="noopener"></a> <button type="button" id="copy">Copy link</button></p>
         <p id="sharing-status" role="status"></p>

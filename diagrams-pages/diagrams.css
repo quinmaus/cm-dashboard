@@ -1,0 +1,128 @@
+.diagrams { width: 100%; max-width: 80rem; margin-inline: auto; padding: 1.5rem clamp(1rem, 4vw, 2.5rem) 3rem; }
+.gallery-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.diagrams h1 { margin: .5rem 0; }
+.diagrams .card { padding: clamp(1rem, 3vw, 1.75rem); margin-block-end: 1.25rem; }
+.diagrams h2 { margin: 0; }
+#status:empty, #gallery-status:empty, #hint:empty { display: none; }
+.spoken { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+
+/* The list */
+.starts, .files { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: 1rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.starts { max-width: 48rem; }
+.starts button, .files a { display: grid; gap: .15rem; width: 100%; padding: .75rem; text-align: start; }
+.starts small, .files small { font-weight: 400; }
+/* Diagrams are drawn on white paper in light and dark mode, because pictures of them are too. */
+.preview { display: grid; place-items: center; height: 8.5rem; margin-block-end: .5rem; padding: .5rem; overflow: hidden; color: #50665e; background: #fff; border: 1px solid var(--line); border-radius: .5rem; }
+.preview img { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; }
+.starts button:last-child .preview { font-size: 3rem; font-weight: 300; }
+.files li { display: grid; min-width: 0; border: 1px solid var(--line); border-radius: .8rem; }
+.files li:hover { border-color: var(--accent); }
+.files a { color: var(--ink); text-decoration: none; border-radius: .8rem; }
+.files strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-actions { display: flex; flex-wrap: wrap; gap: .4rem; padding: 0 .75rem .75rem; }
+.file-actions button { min-height: 2.2rem; padding: .2rem .7rem; font-size: .9rem; }
+.saved-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.saved-bar label { display: flex; align-items: center; gap: .5rem; }
+
+/* The drawing page fills the window */
+:root[data-editing] body { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+:root[data-editing] .site-header { max-height: 100dvh; overflow-y: auto; }
+:root[data-editing] body > main.diagrams { display: flex; flex-direction: column; height: 100%; min-height: 0; max-width: none; margin: 0; padding: 0; }
+:root[data-editing] .diagrams > :is(.gallery-heading, .cm-appearance, .app-notice, #status, #sign-in) { display: none; }
+:root[data-editing] .site-banners { max-height: 6rem; margin: 0; overflow-y: auto; }
+#editor { display: flex; flex: 1; flex-direction: column; min-height: 0; background: var(--surface); }
+.editor-top { display: flex; align-items: center; gap: .4rem; padding: .5rem .75rem; border-block-end: 1px solid var(--line); }
+.editor-top > button { flex: none; }
+.editor-top :is(#undo, #redo, #back) { min-width: 2.65rem; font-size: 1.15rem; line-height: 1; }
+#title { flex: 0 1 20rem; min-width: 6rem; font-weight: 650; border-color: transparent; background: var(--page); }
+#save-state { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--muted); font-size: .88rem; text-overflow: ellipsis; white-space: nowrap; }
+#save-state:is([data-state="failed"], [data-state="lost"]) { color: #b3261e; }
+[data-theme="dark"] #save-state:is([data-state="failed"], [data-state="lost"]) { color: #ffaaaa; }
+#editor-status { margin: 0; padding: .5rem 1rem; color: var(--ink); background: var(--soft); }
+#use { position: relative; flex: none; }
+.button-like { display: flex; align-items: center; min-height: 2.65rem; padding: .42rem .9rem; color: var(--surface); background: var(--accent); border-radius: .6rem; font-weight: 650; list-style: none; white-space: nowrap; }
+.button-like::-webkit-details-marker { display: none; }
+.use-menu { position: absolute; inset: calc(100% + .35rem) 0 auto auto; z-index: 15; display: grid; gap: .4rem; width: 15rem; padding: .75rem; background: var(--surface); border: 1px solid var(--line); border-radius: .8rem; box-shadow: 0 8px 30px #142e2730; }
+.use-menu p { margin: .25rem 0 0; font-size: .88rem; }
+.editor-body { display: flex; flex: 1; min-height: 0; }
+.shapes { display: grid; flex: none; align-content: start; gap: .15rem; width: 6.5rem; padding: .5rem; overflow-y: auto; border-inline-end: 1px solid var(--line); scrollbar-width: thin; }
+.shapes button { display: grid; justify-items: center; gap: .1rem; min-height: 0; padding: .4rem .2rem; border-color: transparent; font-size: .74rem; font-weight: 550; line-height: 1.2; touch-action: manipulation; }
+.shapes svg { width: 2.75rem; height: 1.9rem; }
+[data-theme="dark"] .shapes svg:has(g) { filter: brightness(.92); }
+.ghost { position: fixed; inset: 0 auto auto 0; z-index: 99; width: 5rem; margin: -1.7rem 0 0 -2.5rem; pointer-events: none; opacity: .8; }
+.canvas { position: relative; flex: 1; min-width: 0; overflow: hidden; background: #fff radial-gradient(circle, #cfd9d1 1px, transparent 1.4px) var(--dots-x, 0) var(--dots-y, 0) / var(--dots, 24px) var(--dots, 24px); outline: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }
+.canvas.panning { cursor: grab; }
+#page { display: block; width: 100%; height: 100%; font-family: Arial, Helvetica, sans-serif; }
+#drawing [data-node], #drawing [data-edge], #drawing [data-fold] { cursor: pointer; }
+#drawing text { pointer-events: none; }
+#marks { fill: none; stroke: #2874d0; }
+#marks > * { pointer-events: none; }
+#marks .picked-line { opacity: .3; stroke-linecap: round; }
+#marks :is(.connect, .end, .resize) { fill: #fff; pointer-events: all; cursor: crosshair; }
+#marks .connect { fill: #2874d0; stroke: #fff; }
+#marks .resize { cursor: nwse-resize; }
+#marks .guide { stroke: #d0427a; }
+#marks .lasso { fill: #2874d01a; }
+#marks .target { stroke: #2e7d5b; }
+#marks .preview { stroke-dasharray: 5 4; }
+#words { position: absolute; z-index: 3; min-width: 0; min-height: 0; max-width: none; padding: 0 2px; overflow: hidden; resize: none; color: #172b26; background: #fff; border: 0; border-radius: 3px; outline: 2px solid #2874d0; font-family: Arial, Helvetica, sans-serif; line-height: 1.3; text-align: center; user-select: text; -webkit-user-select: text; }
+#words.on-shape { background: transparent; outline: 0; }
+#hint { position: absolute; inset: auto 9rem 1rem; margin: 0; color: #50665e; text-align: center; pointer-events: none; }
+.options { position: absolute; inset: .6rem 0 auto; z-index: 4; margin-inline: auto; display: flex; align-items: center; gap: .3rem; width: max-content; max-width: calc(100% - 12px); flex-wrap: wrap; padding: .4rem; background: var(--surface); border: 1px solid var(--line); border-radius: .8rem; box-shadow: 0 4px 18px #142e2726; }
+.options :is(button, select) { min-height: 2.1rem; padding: .2rem .6rem; font-size: .88rem; }
+.options [aria-pressed="true"]:not(.colors *) { background: var(--soft); border-color: var(--accent); }
+.colors { display: flex; gap: .2rem; padding-inline: .2rem; }
+.colors button { width: 1.45rem; min-height: 1.45rem; padding: 0; border: 2px solid; border-radius: 50%; }
+.colors [aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+.zoom { position: absolute; inset: auto .75rem .75rem auto; z-index: 2; display: flex; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: .6rem; }
+.zoom button { min-width: 2.4rem; min-height: 2.3rem; padding: .2rem .6rem; border: 0; border-radius: 0; }
+
+/* Between phones and wide screens the menu is a strip across the top. */
+@media (max-width: 63.99rem) {
+  :root[data-editing] body { display: flex; flex-direction: column; }
+  :root[data-editing] .site-header { flex: none; overflow: visible; }
+  :root[data-editing] body > main.diagrams { flex: 1; height: auto; }
+}
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .diagrams { padding-block: .5rem 2rem; }
+  .starts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+  .starts button { padding: .4rem; font-size: .9rem; }
+  .starts small { display: none; }
+  .starts .preview { height: 4.5rem; padding: .25rem; }
+  .saved-bar label { width: 100%; }
+  .saved-bar input { flex: 1; }
+  .files { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+  .files a { padding: .5rem; }
+  .files .preview { height: 6.5rem; }
+  .file-actions { padding: 0 .5rem .5rem; }
+  .file-actions button { flex: 1; min-height: 2.5rem; padding: .2rem; font-size: .9rem; }
+  .editor-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: .3rem; padding: .35rem .5rem; }
+  #title { width: 100%; }
+  /* The save message gets its own thin line, so the name keeps its room. */
+  #save-state { grid-row: 2; grid-column: 1 / -1; padding-inline: .25rem; font-size: .8rem; }
+  #save-state:empty { display: none; }
+  #save-connect { grid-row: 3; grid-column: 1 / -1; }
+  .button-like { padding-inline: .7rem; }
+  .editor-body { flex-direction: column-reverse; }
+  .shapes { display: flex; width: auto; padding: .25rem .5rem calc(.25rem + env(safe-area-inset-bottom)); overflow-x: auto; border: 0; border-block-start: 1px solid var(--line); scrollbar-width: none; }
+  .shapes button { flex: none; width: 4.6rem; min-height: 3.4rem; font-size: .72rem; }
+  .options { inset: auto .4rem .4rem; margin: 0; width: auto; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .options > * { flex: none; }
+  .options :is(button, select) { min-height: 2.75rem; }
+  .colors { gap: .45rem; }
+  .colors button { width: 2rem; min-height: 2rem; }
+  .zoom { inset: .5rem .5rem auto auto; }
+  .zoom button:not(#zoom-fit) { display: none; }
+  #hint { inset: .75rem 4.5rem auto 1rem; text-align: start; font-size: .9rem; }
+}
+/* Sideways phones: the shapes go back to the side, and the CM Apps bar makes room. */
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 500px) {
+  .editor-body { flex-direction: row; }
+  .shapes { display: grid; width: 5.4rem; overflow: hidden auto; border: 0; border-inline-end: 1px solid var(--line); }
+  .editor-top { grid-template-columns: auto minmax(0, 1fr) auto auto auto auto; }
+  #save-state { grid-row: 1; grid-column: 3; }
+  :root[data-editing] .site-header { display: none; }
+}
