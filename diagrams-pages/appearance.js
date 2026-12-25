@@ -10,7 +10,7 @@ window.cmLayout = (() => {
   const addLink = "Quick Add";
   const moreLink = "More";
   const suiteLink = "Suite";
-  // The apps under Suite until the Layout manager changes them.
+  // The apps under Suite in the original design.
   const suiteApps = ["document", "spreadsheet", "presentation"];
   const fonts = {
     system: 'system-ui, -apple-system, "Segoe UI", sans-serif',
@@ -264,15 +264,29 @@ window.cmLayout = (() => {
     return "[data-layout-hidden] { display: none !important; }\n" + (editor ? `@scope (html) to (#root) { ${css} }` : css);
   }
 
+  // The menu in order. An entry with items is a section, which opens a list of the apps in it.
   function menuFor(layout) {
     const menu = layout.menu || {};
-    const order = [...new Set([...(menu.order || []), ...Object.keys(links)])].filter(id => known(links, id));
-    const suite = menu.suite || suiteApps;
+    // Without its own sections, a design has these two. Suite and More could be chosen before others could be added.
+    const sections = menu.sections || [
+      { id: "suite", name: menu.names?.suite || suiteLink, items: menu.suite || suiteApps },
+      { id: "more", name: menu.names?.more || moreLink, items: menu.more || [] }];
+    const holder = id => sections.find(section => section.items.includes(id));
+    const order = [...new Set(menu.order || [])].filter(id => known(links, id) || sections.some(section => section.id === id));
+    // Apps added to CM Apps after the design was published go after the last one in the main menu.
+    const last = menu.sections ? order.findLastIndex(id => known(links, id) && !holder(id)) + 1 : order.length;
+    order.splice(last, 0, ...Object.keys(links).filter(id => !order.includes(id)));
+    for (const section of sections) {
+      if (order.includes(section.id)) continue;
+      const first = !menu.sections && section.id === "suite" ? order.findIndex(id => holder(id) === section) : -1;
+      order.splice(first < 0 ? order.length : first, 0, section.id);
+    }
+    const app = id => ({ id, title: menu.names?.[id] || links[id], hidden: id !== "today" && Boolean(menu.hidden?.includes(id)) });
     return {
-      items: order.map(id => ({ id, title: menu.names?.[id] || links[id], hidden: id !== "today" && Boolean(menu.hidden?.includes(id)),
-        place: suite.includes(id) ? "suite" : menu.more?.includes(id) ? "more" : "main" })),
-      suite: { title: menu.names?.suite || suiteLink },
-      more: { title: menu.names?.more || moreLink },
+      entries: order.filter(id => !holder(id)).map(id => {
+        const section = sections.find(item => item.id === id);
+        return section ? { id, title: section.name, items: order.filter(item => holder(item) === section).map(app) } : app(id);
+      }),
       add: { title: menu.names?.add || addLink, hidden: Boolean(menu.hidden?.includes("add")) },
       brand: menu.brand || "CM Apps", mark: menu.mark || "CM"
     };
@@ -312,45 +326,45 @@ window.cmLayout = (() => {
     }
   }
 
-  // Suite and More, which hold the apps that the Layout manager puts under them. They open in place in
-  // a menu at the side or on a phone, and as a list over the page in a menu across the top.
-  let suite;
-  let more;
+  // The menu's sections by id. They open in place in a menu at the side or on a phone, and as a list
+  // over the page in a menu across the top.
+  const dropdowns = new Map();
   const floating = dropdown => getComputedStyle(dropdown.lastChild).position === "absolute";
   function setupDropdown() {
     const dropdown = document.createElement("details");
     dropdown.className = "site-more";
-    const title = document.createElement("summary");
     const list = document.createElement("div");
     list.className = "site-more-links";
-    dropdown.append(title, list);
-    const floats = () => floating(dropdown);
+    dropdown.append(document.createElement("summary"), list);
     dropdown.addEventListener("toggle", () => {
       list.style.translate = "";
-      if (!dropdown.open || !floats()) return;
+      if (!dropdown.open || !floating(dropdown)) return;
       const past = list.getBoundingClientRect().right + 8 - document.documentElement.clientWidth;
       if (past > 0) list.style.translate = -past + "px";
     });
-    document.addEventListener("click", event => {
-      if (dropdown.open && floats() && !dropdown.contains(event.target)) dropdown.open = false;
-    });
-    document.addEventListener("keydown", event => {
-      if (event.key !== "Escape" || !dropdown.open || !floats()) return;
-      dropdown.open = false;
-      title.focus();
-    });
     dropdown.addEventListener("focusout", event => {
-      if (event.relatedTarget && !dropdown.contains(event.relatedTarget) && floats()) dropdown.open = false;
+      if (event.relatedTarget && !dropdown.contains(event.relatedTarget) && floating(dropdown)) dropdown.open = false;
     });
-    // Otherwise the browser's Back button returns to a page with the list still over it.
-    window.addEventListener("pagehide", () => { if (floats()) dropdown.open = false; });
     return dropdown;
   }
+  const openLists = () => [...dropdowns.values()].filter(dropdown => dropdown.open && floating(dropdown));
+  document.addEventListener("click", event => {
+    for (const dropdown of openLists()) if (!dropdown.contains(event.target)) dropdown.open = false;
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    for (const dropdown of openLists()) {
+      dropdown.open = false;
+      dropdown.firstChild.focus();
+    }
+  });
+  // Otherwise the browser's Back button returns to a page with the list still over it.
+  window.addEventListener("pagehide", () => { for (const dropdown of openLists()) dropdown.open = false; });
 
   function arrangeMenu() {
     const header = document.querySelector(".site-header");
     if (!header || exempt()) return;
-    const { items, add, suite: suiteItem, more: moreItem, brand, mark } = menuFor(current);
+    const { entries, add, brand, mark } = menuFor(current);
     const markNode = header.querySelector(".site-mark");
     if (markNode) {
       markNode.textContent = mark;
@@ -362,26 +376,29 @@ window.cmLayout = (() => {
     const today = navigation.querySelector("a:not([data-app-link], .site-action)");
     if (today) today.dataset.appLink = "today";
     const action = navigation.querySelector(".site-action");
-    suite ||= setupDropdown();
-    more ||= setupDropdown();
-    const main = [];
-    const inside = { suite: [], more: [] };
-    for (const { id, title, hidden, place } of items) {
+    const show = ({ id, title, hidden }) => {
       const link = navigation.querySelector('[data-app-link="' + id + '"]');
-      if (!link) continue;
+      if (!link) return [];
       link.textContent = title;
       link.toggleAttribute("data-layout-hidden", hidden);
-      // Suite takes the place of its first app. More is always last.
-      if (place === "suite" && !inside.suite.length) main.push(suite);
-      (inside[place] || main).push(link);
-    }
-    if (!main.includes(suite)) main.push(suite);
-    for (const [dropdown, title, apps] of [[suite, suiteItem.title, inside.suite], [more, moreItem.title, inside.more]]) {
-      dropdown.firstChild.textContent = title;
+      return [link];
+    };
+    const main = entries.flatMap(entry => {
+      if (!entry.items) return show(entry);
+      if (!dropdowns.has(entry.id)) dropdowns.set(entry.id, setupDropdown());
+      const dropdown = dropdowns.get(entry.id);
+      const apps = entry.items.flatMap(show);
+      dropdown.firstChild.textContent = entry.title;
       place(dropdown.lastChild, apps, null);
       dropdown.hidden = apps.every(link => link.hasAttribute("data-layout-hidden"));
+      return [dropdown];
+    });
+    place(navigation, main, action);
+    for (const [id, dropdown] of dropdowns) {
+      if (main.includes(dropdown)) continue;
+      dropdown.remove();
+      dropdowns.delete(id);
     }
-    place(navigation, [...main, more], action);
     if (action) {
       action.textContent = add.title;
       action.toggleAttribute("data-layout-hidden", add.hidden);
@@ -405,10 +422,10 @@ window.cmLayout = (() => {
   }
 
   function openDropdowns(open) {
-    const dropdowns = [suite, more].filter(Boolean);
-    for (const dropdown of dropdowns) {
+    const all = [...dropdowns.values()];
+    for (const dropdown of all) {
       // Lists over the page would cover each other, so only one of those opens.
-      const taken = dropdowns.some(other => other !== dropdown && other.open && !other.hidden);
+      const taken = all.some(other => other !== dropdown && other.open && !other.hidden);
       dropdown.open = open && !dropdown.hidden && !(floating(dropdown) && taken);
     }
   }
@@ -574,7 +591,7 @@ window.cmLayout = (() => {
   setupPhoneMenu();
   phone.addEventListener("change", () => apply(whole));
   try { apply(JSON.parse(localStorage.getItem(cacheKey) || "{}")); } catch { apply({}); }
-  return { apply, arrange, arrangeMenu, showBanners, openMenu, openDropdowns, phone, update, menuFor, sectionsFor, lookFor, palette, contrast, links, suiteApps, pages, fonts, colors, editors, settings, setting, follow };
+  return { apply, arrange, arrangeMenu, showBanners, openMenu, openDropdowns, phone, update, menuFor, sectionsFor, lookFor, palette, contrast, links, pages, fonts, colors, editors, settings, setting, follow };
 })();
 
 (() => {

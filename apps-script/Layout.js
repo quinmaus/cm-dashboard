@@ -14,6 +14,9 @@ const LAYOUT_FONTS = ["system", "humanist", "classic", "rounded", "serif", "olds
 const LAYOUT_CHOICES = { font: LAYOUT_FONTS, headings: LAYOUT_FONTS, size: ["small", "normal", "large", "larger"],
   corners: ["square", "slight", "normal", "round"], shadow: ["none", "normal", "strong"],
   width: ["narrow", "normal", "wide", "full"] };
+// Menu sections: the two original ones, and any that are added in Layout manager.
+const LAYOUT_SECTION = /^(suite|more|s[0-9]{1,3})$/;
+const LAYOUT_SECTIONS_LIMIT = 12;
 const LAYOUT_COLORS = ["accent", "page", "surface", "ink"];
 
 function layoutRead_(store = PropertiesService.getScriptProperties()) {
@@ -22,7 +25,7 @@ function layoutRead_(store = PropertiesService.getScriptProperties()) {
 }
 
 function layoutList_(value, allowed) {
-  if (!Array.isArray(value) || value.length > 40 || new Set(value).size !== value.length || !value.every(allowed)) {
+  if (!Array.isArray(value) || value.length > 60 || new Set(value).size !== value.length || !value.every(allowed)) {
     throw new Error("The layout has an invalid list.");
   }
   return value;
@@ -57,6 +60,19 @@ function layoutChoice_(choices) {
 
 const layoutReaders_ = (keys, read) => Object.fromEntries(keys.map(key => [key, read]));
 
+function layoutSections_(value) {
+  if (!Array.isArray(value) || value.length > LAYOUT_SECTIONS_LIMIT) throw new Error("The menu can have up to " + LAYOUT_SECTIONS_LIMIT + " sections.");
+  const sections = value.map(section => {
+    const { id, name, items } = section || {};
+    if (typeof id !== "string" || !LAYOUT_SECTION.test(id)) throw new Error("The layout has an invalid menu section.");
+    return { id, name: layoutText_(30, "Section names")(name), items: layoutList_(items, item => LAYOUT_LINKS.includes(item)) };
+  });
+  // Each section has its own id, and an app is in one section at most.
+  layoutList_(sections.map(({ id }) => id), () => true);
+  layoutList_(sections.flatMap(({ items }) => items), () => true);
+  return sections;
+}
+
 function layoutLook_(value) {
   const colors = item => layoutObject_(item, layoutReaders_(LAYOUT_COLORS, color => {
     if (typeof color !== "string" || !/^#[0-9a-f]{6}$/.test(color)) throw new Error("The layout has an invalid color.");
@@ -70,9 +86,11 @@ function layoutValidate_(value) {
   const block = id => typeof id === "string" && /^[a-z]{1,20}$/.test(id);
   const layout = layoutObject_(value, {
     menu: menu => layoutObject_(menu, {
-      order: item => layoutList_(item, id => LAYOUT_LINKS.includes(id)),
+      // Sections are in the order too, by id.
+      order: item => layoutList_(item, id => LAYOUT_LINKS.includes(id) || (typeof id === "string" && LAYOUT_SECTION.test(id))),
+      sections: layoutSections_,
       hidden: item => layoutList_(item, id => id !== "today" && (id === "add" || LAYOUT_LINKS.includes(id))),
-      // The items under Suite or More instead of in the main menu. Without a Suite list, the apps use their own.
+      // Designs saved before sections could be added list the apps under Suite and More here.
       suite: item => layoutList_(item, id => LAYOUT_LINKS.includes(id)),
       more: item => layoutList_(item, id => LAYOUT_LINKS.includes(id)),
       names: item => layoutObject_(item, layoutReaders_([...LAYOUT_LINKS, "add", "suite", "more"], layoutText_(30))),

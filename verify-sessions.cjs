@@ -1162,6 +1162,14 @@ for (const bad of [["add"],["files"],["money","money"],"money"]) assert.ok(admin
 // An empty Suite list is kept, because without one the apps use the original Suite.
 for (const suite of [["document","money"],[]]) assert.deepEqual(admin("layout-save",{layout:{menu:{suite,names:{suite:"Office"}}}}).layout,{menu:{suite,names:{suite:"Office"}}});
 for (const bad of [["add"],["files"],["money","money"],"money"]) assert.ok(admin("layout-save",{layout:{menu:{suite:bad}}}).error,JSON.stringify(bad));
+const ownSections = {menu:{order:["s1","money","today","more","cal"],sections:[{id:"s1",name:"School",items:["money"]},{id:"more",name:"More",items:[]}]}};
+assert.deepEqual(admin("layout-save",{layout:ownSections}).layout,ownSections);
+assert.deepEqual(admin("layout-save",{layout:{menu:{sections:[]}}}).layout,{menu:{sections:[]}});
+const section = {id:"s1",name:"School",items:["money"]};
+for (const bad of [{},[null],[{...section,id:"cal"}],[{...section,name:" "}],[{...section,name:"x".repeat(31)}],[{...section,items:["add"]}],[{id:"s1",name:"A"}],
+  [section,{...section,items:[]}],[section,{...section,id:"s2"}],Array.from({length:13},(_,index)=>({id:"s"+index,name:"A",items:[]}))]) {
+  assert.ok(admin("layout-save",{layout:{menu:{sections:bad}}}).error,JSON.stringify(bad));
+}
 for (const phone of [null,[],{css:"x"},{phone:{}}]) assert.ok(admin("layout-save",{layout:{phone}}).error,JSON.stringify(phone));
 assert.deepEqual(admin("layout-save",{layout:{}}),{layout:{},canUndo:true});
 assert.ok(admin("audit").entries.some(entry=>entry.action==="Published a new design"));
