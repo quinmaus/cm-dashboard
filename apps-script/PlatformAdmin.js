@@ -137,13 +137,24 @@ function platformGoogleRequest_(url, token, options = {}) {
     muteHttpExceptions: true, followRedirects: false });
 }
 
+function platformRequireDriveApi_(response) {
+  const reason = JSON.parse(response.getContentText()).error?.errors?.[0]?.reason;
+  if (reason === "accessNotConfigured" || reason === "SERVICE_DISABLED") {
+    throw new Error("The Google Drive API must be enabled for CM Apps.");
+  }
+}
+
 function platformExportAudit_(actor, value, store) {
   const token = value.driveToken;
   if (typeof token !== "string" || !/^[\w.-]{20,4096}$/.test(token)) throw new Error("Authorize Google Drive to export the log.");
-  const identity = platformGoogleRequest_("https://openidconnect.googleapis.com/v1/userinfo", token);
-  if (identity.getResponseCode() !== 200) throw new Error("Google could not verify your account. Authorize Drive again.");
-  const google = JSON.parse(identity.getContentText());
-  if (google.email_verified !== true || google.email?.toLowerCase() !== actor.toLowerCase()) {
+  // The shared sign-in's Drive token carries no email permission, so ask Drive whose token it is.
+  const identity = platformGoogleRequest_("https://www.googleapis.com/drive/v3/about?fields=user", token);
+  if (identity.getResponseCode() !== 200) {
+    platformRequireDriveApi_(identity);
+    throw new Error("Google Drive could not confirm your account. Try again in a minute.");
+  }
+  const { user } = JSON.parse(identity.getContentText());
+  if (user?.emailAddress?.toLowerCase() !== actor.toLowerCase()) {
     throw new Error("Choose the Google account you use to sign in to CM Apps.");
   }
   if (platformAdminLevel_(actor) < 4) throw new Error("Level 4 administrator access is required.");
@@ -161,10 +172,7 @@ function platformExportAudit_(actor, value, store) {
         "\r\n--" + boundary + "\r\nContent-Type: text/csv; charset=UTF-8\r\n\r\n" +
         platformAuditCsv_(entries) + "\r\n--" + boundary + "--" });
   if (upload.getResponseCode() >= 300) {
-    const reason = JSON.parse(upload.getContentText()).error?.errors?.[0]?.reason;
-    if (reason === "accessNotConfigured" || reason === "SERVICE_DISABLED") {
-      throw new Error("The Google Drive API must be enabled for CM Apps.");
-    }
+    platformRequireDriveApi_(upload);
     throw new Error("Google Drive could not create the audit spreadsheet. Try authorizing Drive again.");
   }
   const { id } = JSON.parse(upload.getContentText());

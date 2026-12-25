@@ -675,7 +675,9 @@ let sharingFails = true;
 let sheetNumber = 0;
 context.UrlFetchApp = { fetch(url, options) {
   const result = body => ({ getResponseCode: () => 200, getContentText: () => JSON.stringify(body) });
-  if (url.endsWith("/userinfo")) return result({ email: driveEmail, email_verified: true });
+  // Like Google, refuse the email lookup: the shared sign-in's Drive token only covers Drive.
+  if (url.endsWith("/userinfo")) return { getResponseCode: () => 401, getContentText: () => "{}" };
+  if (url.includes("/drive/v3/about?")) return result({ user: { emailAddress: driveEmail } });
   if (url.includes("/upload/")) {
     assert.match(options.payload, /Administrator","Action","Target","Details"/);
     assert.match(options.payload, /Opened user management/);
