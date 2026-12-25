@@ -40,13 +40,24 @@ export async function picture(data){
   return cache.get(data);
 }
 export async function compress(file){
-  const bmp=await createImageBitmap(file);
-  const ratio=Math.min(1,1280/Math.max(bmp.width,bmp.height));
-  const c=document.createElement('canvas');
-  c.width=bmp.width*ratio;c.height=bmp.height*ratio;
-  c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);bmp.close();
-  const data=c.toDataURL('image/png');
-  return data.length<190000?data:c.toDataURL('image/jpeg',.79);
+  const bmp=await createImageBitmap(file),c=document.createElement('canvas'),context=c.getContext('2d',{willReadFrequently:true});
+  const draw=longest=>{
+    const ratio=Math.min(1,longest/Math.max(bmp.width,bmp.height));
+    c.width=Math.max(1,bmp.width*ratio);c.height=Math.max(1,bmp.height*ratio);
+    context.drawImage(bmp,0,0,c.width,c.height);
+    return c.toDataURL('image/png');
+  };
+  try{
+    let data=draw(1280);
+    if(data.length<190000)return data;
+    const pixels=context.getImageData(0,0,c.width,c.height).data;
+    let clear=false;
+    for(let i=3;i<pixels.length&&!clear;i+=4)clear=pixels[i]<250;
+    if(!clear)return c.toDataURL('image/jpeg',.79);
+    // JPEG would turn see-through parts black, so those pictures stay PNG and get smaller instead.
+    for(const longest of [1000,800,640,480]){if(data.length<=850000)break;data=draw(longest)}
+    return data;
+  }finally{bmp.close()}
 }
 export function font(o){return (o.italic?'italic ':'')+(o.bold?'bold ':'')+clamp(o.size,1,400)+'px '+family(o.font)}
 let shapes;

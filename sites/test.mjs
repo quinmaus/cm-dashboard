@@ -348,6 +348,26 @@ try {
   await page.getByRole("button", {name: "Remove picture"}).waitFor();
   await frame.locator(".hero img").waitFor();
   assert.equal(await frame.locator(".hero img").evaluate(async img => { await img.decode(); return img.naturalWidth; }), 1600);
+  // The same picture, from Photo editor's files in Google Drive.
+  await page.getByRole("button", {name: "Remove picture"}).click();
+  await frame.locator(".hero img").waitFor({state: "detached"});
+  const allow = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*, Authorization"};
+  await page.route("https://signin.charlesmaus.com/google", route => route.fulfill({json: {signedIn: true, token: "drive", expires: Date.now() + 3600000},
+    headers: {"Access-Control-Allow-Origin": "https://sites.charlesmaus.com", "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Headers": "Content-Type"}}));
+  const photo = {id: "photo1", name: "Party.jpg", mimeType: "image/jpeg", modifiedTime: "2026-12-25T00:00:00Z", size: "1000"};
+  await page.route("https://www.googleapis.com/**", route => {
+    const url = new URL(route.request().url());
+    if (route.request().method() === "OPTIONS") return route.fulfill({status: 204, headers: allow});
+    if (url.searchParams.get("alt")) return route.fulfill({headers: allow, contentType: "image/jpeg", body: picture});
+    return route.fulfill({headers: allow, json: url.pathname.endsWith("/files") ? {files: [photo]} : photo});
+  });
+  await page.getByRole("button", {name: "From Photo editor"}).first().click();
+  await page.locator(".insert-photo-list img").waitFor();
+  await shot(page, "insert-photo");
+  await page.getByRole("button", {name: "Party"}).click();
+  await page.locator(".insert-photo").waitFor({state: "detached"});
+  await frame.locator(".hero img").waitFor();
+  assert.equal(await frame.locator(".hero img").evaluate(async img => { await img.decode(); return img.naturalWidth; }), 1600);
   await page.getByText(/^Saved\./).waitFor();
   await shot(page, "editor");
   // Sections move, and typing straight after a save isn't lost.

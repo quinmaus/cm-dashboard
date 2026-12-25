@@ -1,4 +1,4 @@
-import {createElement,Undo2,Redo2,Type,ImagePlus,Square,Circle,Copy,Trash2,Plus,Play,ArrowUp,ArrowDown,BringToFront,SendToBack,AlignLeft,AlignCenter,AlignRight,Bold,Italic,ChevronLeft,ChevronRight,X,Palette,Download,FolderOpen,Cloud,Save,StickyNote,Maximize,EyeOff,Workflow} from 'lucide';
+import {createElement,Undo2,Redo2,Type,ImagePlus,Square,Circle,Copy,Trash2,Plus,Play,ArrowUp,ArrowDown,BringToFront,SendToBack,AlignLeft,AlignCenter,AlignRight,Bold,Italic,ChevronLeft,ChevronRight,X,Palette,Download,FolderOpen,Cloud,Save,StickyNote,Maximize,EyeOff,Workflow,Images} from 'lucide';
 import {get,set,del,keys} from 'idb-keyval';
 import {shareButton,roomId,connect} from '../live/client.js';
 import {model,updateText,Y} from './model.js';
@@ -7,6 +7,8 @@ import {retext} from './text.js';
 import {restore} from './embedded-fonts.js';
 import * as drive from './drive.js';
 import {chooseDiagram} from '../diagrams-pages/insert.js';
+import {choosePhoto} from '../photo-pages/photo-insert.js';
+import '../photo-pages/photo-insert.css';
 import * as connection from '../auth/google-drive.js';
 import './style.css';
 
@@ -375,6 +377,7 @@ function ui(host){
   bar.append(make('i'));
   btn(bar,'Text',Type,()=>{add(text('Your text',180,190,580,120,36,current().get('bg')===themes[theme][1]?themes[theme][2]:themes[theme][1]));begin()});
   btn(bar,'Image',ImagePlus,()=>$('image').click());
+  btn(bar,'Photo',Images,async()=>{const picked=await choosePhoto(connection);if(picked&&!locked)await imageFile(picked.blob)}).title='Insert a photo from Photo editor';
   btn(bar,'Diagram',Workflow,async()=>{const picked=await chooseDiagram(connection);if(picked&&!locked)await imageFile(picked.blob)}).title='Insert a diagram from the Diagrams app';
   btn(bar,'Rectangle',Square,()=>add(shape('rect',290,166,350,200,themes[theme][3])),true);
   btn(bar,'Ellipse',Circle,()=>add(shape('circle',350,140,260,260,themes[theme][4])),true);

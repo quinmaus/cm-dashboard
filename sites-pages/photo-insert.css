@@ -1,0 +1,21 @@
+.insert-photo { box-sizing: border-box; width: min(46rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 2rem); margin: auto; padding: 1.25rem; overflow-y: auto; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 1rem; font: 15px/1.5 system-ui, sans-serif; }
+.insert-photo::backdrop { background: #172b2677; }
+.insert-photo [hidden] { display: none !important; }
+.insert-photo header { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.insert-photo h2 { margin: 0 auto 0 0; font-size: 1.25rem; }
+.insert-photo :is(button, input) { min-height: 2.6rem; padding: .4rem .8rem; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: .6rem; font: inherit; }
+.insert-photo button { cursor: pointer; font-weight: 600; }
+.insert-photo button:hover { border-color: var(--accent); }
+.insert-photo .connect-drive { color: var(--surface); background: var(--accent); }
+.insert-photo p { margin: .75rem 0; }
+.insert-photo p:empty { display: none; }
+.insert-photo a { color: var(--accent); }
+.insert-photo-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: .75rem; margin-top: .75rem; }
+.insert-photo-list button { display: grid; gap: .4rem; min-width: 0; padding: .6rem; text-align: start; }
+.insert-photo-list span { display: grid; place-items: center; height: 7rem; padding: .4rem; overflow: hidden; color: #50665e; background: repeating-conic-gradient(#dfe5e0 0 25%, #fff 0 50%) 0 0 / 16px 16px; border-radius: .4rem; }
+.insert-photo-list img { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; }
+.insert-photo-list strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) {
+  .insert-photo-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .insert-photo input { font-size: 16px; }
+}

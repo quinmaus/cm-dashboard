@@ -11,14 +11,14 @@ const FLOW = "__Host-cm-flow-";
 const scopeUrl = "https://www.googleapis.com/auth/";
 // The Google permission behind each feature, and the sites that may use it.
 const NEEDS = {
-  drive: {scope: "drive.file", apps: ["document", "spreadsheet", "presentation", "pdf", "video", "diagrams", "citations", "flashcards", "forms", "login"]},
+  drive: {scope: "drive.file", apps: ["document", "spreadsheet", "presentation", "pdf", "photo", "video", "diagrams", "citations", "flashcards", "forms", "sites", "login"]},
   calendar: {scope: "calendar.events.owned", apps: ["cal"]},
   send: {scope: "gmail.send", apps: ["login", "messaging"]},
   mail: {scope: "gmail.modify", apps: ["email"]}
 };
 const hosts = {login: "login", cal: "cal", checklist: "checklist", messaging: "messaging", schedule: "schedule", forms: "forms",
   email: "email", motivation: "motivation", sites: "sites", inventory: "inventory", cars: "cars", focus: "focus", countdowns: "countdowns", money: "money", home: "errands", recipes: "recipes",
-  planning: "notes", school: "school", flashcards: "flashcards", projects: "projects", games: "games", document: "document", spreadsheet: "spreadsheet", presentation: "presentation", pdf: "pdf", video: "video", diagrams: "diagrams",
+  planning: "notes", school: "school", flashcards: "flashcards", projects: "projects", games: "games", document: "document", spreadsheet: "spreadsheet", presentation: "presentation", pdf: "pdf", photo: "photo", video: "video", diagrams: "diagrams",
   citations: "citations"};
 const origins = Object.fromEntries(Object.entries(hosts).map(([app, host]) => [app, "https://" + host + ".charlesmaus.com"]));
 

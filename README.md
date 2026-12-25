@@ -49,6 +49,7 @@ its existing subdomain under `charlesmaus.com`.
 | sites | quinmaus/cm-dashboard | sites-pages/ |
 | diagrams | quinmaus/cm-dashboard | diagrams-pages/ |
 | pdf | quinmaus/cm-dashboard | pdf-pages/ |
+| photo | quinmaus/cm-dashboard | photo-pages/ |
 | video | quinmaus/cm-dashboard | video-pages/ |
 
 Login, Calendar, Checklist and Messaging use GitHub Pages.
@@ -87,6 +88,7 @@ PDF tools works the same way: `cm-pdf` publishes `pdf-pages` at pdf.charlesmaus.
 Projects does too: `cm-projects` publishes `projects-pages` at projects.charlesmaus.com.
 So does Countdowns: `cm-countdowns` publishes `countdowns-pages` at countdowns.charlesmaus.com.
 Video does too: `cm-video` publishes `video-pages` at video.charlesmaus.com.
+Photo editor does too: `cm-photo` publishes `photo-pages` at photo.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
 And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.charlesmaus.com.
 
@@ -247,6 +249,28 @@ from the removed pages left inside. `google-drive.js` is a copy of `auth/google-
 fflate 0.8.4 and two handwriting fonts, with their licenses.
 
 Run `node verify-pdf.mjs`. Release the sign-in service (`auth/`), then the session API, then the frontends.
+
+## Photo editor
+
+`photo-pages/` crops, adjusts, writes on and cuts out photos in the browser. Nothing is stored in Apps
+Script. An edit is a list of numbers (`picture.js`), and the preview and the finished picture are drawn
+from it by the same code, so the photo itself never changes. `cutout.js` and `cutout-worker.js` find the
+subject with a neural network on the device. `keep.js` keeps edited photos in the browser for seven days,
+saved ones too, so their text and background can still be changed. Photos are marked with the app
+property `cmApp=photo` in the person's Google Drive.
+
+Insert photo in Document, Presentation and Sites adds a copy of a saved photo, using `photo-insert.js`.
+`sites-pages/` has its own copies of `photo-insert.js`, `photo-insert.css`, `photo-drive.js` and
+`google-drive.js`, because Sites has no build. Copy them again after a change.
+
+`photo-pages/vendor/` holds unchanged copies of onnxruntime-web 1.31.1 (MIT) and the Caveat font (OFL).
+`cutout-0.bin` and `cutout-1.bin` are one gzip file cut in two, because Cloudflare Pages takes at most
+25 MB per file. Inside is IS-Net general use (Apache 2.0, from the DIS project, `isnet-general-use.onnx`
+in the rembg releases) with weights rounded to 6 bits and input set to 640 × 640. When it changes, also
+change `CACHE` and `TOTAL` in `cutout-worker.js`, because browsers keep the old one.
+
+Run `node verify-photo.mjs`, and again with `--insert` after building Document and Presentation. Release
+the sign-in service (`auth/`), then the session API, then the frontends.
 
 ## Video
 

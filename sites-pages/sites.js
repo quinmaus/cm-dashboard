@@ -1,5 +1,7 @@
 import { BACKGROUNDS, COLORS, cleanPage, drawBody, drawStyles, FONTS, imagesIn, LIMITS, safeLink, SECTIONS, SLUG } from "./page.js";
 import { TEMPLATES } from "./templates.js";
+import * as connection from "./google-drive.js";
+import { choosePhoto } from "./photo-insert.js";
 
 const PUBLIC = "https://pages.charlesmaus.com";
 const byId = id => document.getElementById(id);
@@ -372,16 +374,14 @@ function imageField(field, value, update) {
       if (pictures.has(value)) thumbnail.src = pictures.get(value);
     }
   };
-  input.onchange = async () => {
-    const [file] = input.files;
-    input.value = "";
-    if (!file) return;
+
+  async function add(file) {
     const current = info.id;
     if (!value && imagesIn(page).length >= LIMITS.images) {
       feedback.textContent = "A page can have up to " + LIMITS.images + " pictures.";
       return;
     }
-    input.disabled = true;
+    input.disabled = edited.disabled = true;
     feedback.textContent = "Adding the picture…";
     try {
       const blob = await shrink(file);
@@ -394,10 +394,19 @@ function imageField(field, value, update) {
       feedback.textContent = "";
     } catch (error) {
       feedback.textContent = error.message;
-    } finally { input.disabled = false; }
+    } finally { input.disabled = edited.disabled = false; }
+  }
+  input.onchange = () => {
+    const [file] = input.files;
+    input.value = "";
+    if (file) add(file);
   };
+  const edited = button("From Photo editor", async () => {
+    const current = info.id, picked = await choosePhoto(connection);
+    if (picked && info?.id === current) add(picked.blob);
+  });
   draw();
-  box.append(thumbnail, choose, remove, feedback);
+  box.append(thumbnail, choose, edited, remove, feedback);
   return box;
 }
 
