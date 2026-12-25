@@ -80,7 +80,7 @@ window.cmCardPages = (() => {
     } catch { /* The choice still applies until the page is closed. */ }
     reset();
   };
-  for (const id of ["today-events", "today-tasks", "waiting"]) setup(document.getElementById(id));
+  for (const id of ["today-events", "today-tasks", "waiting", "school-due"]) setup(document.getElementById(id));
   // Someone's own choice wins over the one in App manager.
   if (!chosen) cmLayout.follow("items", value => { picker.value = value; reset(); }, { opening: true });
   return { reset };
