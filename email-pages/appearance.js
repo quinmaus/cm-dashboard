@@ -4,9 +4,9 @@
 // Every app shares this file, so copy it unchanged to each *-pages folder.
 window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
-  const links = { today: "Today", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
+  const links = { today: "Today", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
     email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", focus: "Focus", home: "Home & Errands", money: "Money",
-    planning: "Notes", school: "School", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
+    planning: "Notes", school: "School", flashcards: "Flashcards", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
   const addLink = "Quick Add";
   const moreLink = "More";
   const fonts = {
@@ -70,6 +70,9 @@ window.cmLayout = (() => {
       { id: "vote", title: "Your availability", find: "#vote", fixed: true },
       { id: "results", title: "Group availability", find: '[aria-labelledby="results-heading"]' },
       { id: "confirm", title: "Choose a time to confirm", find: "#confirm-slot", fixed: true }] }],
+    forms: [{ id: "page", title: "Page", within: "#library", blocks: [
+      { id: "start", title: "Start a form", find: "#start", fixed: true },
+      { id: "forms", title: "Your forms", find: "#forms", fixed: true }] }],
     email: [{ id: "page", title: "Page", within: ".mail-columns", blocks: [
       { id: "list", title: "Message list", find: '[aria-label="Messages"]', fixed: true },
       { id: "reader", title: "Open message", find: "#message", fixed: true }] }],
@@ -108,6 +111,9 @@ window.cmLayout = (() => {
       { id: "work", title: "Work", find: '[data-block="work"]', fixed: true },
       { id: "today", title: "Today’s classes", find: '[data-block="today"]' },
       { id: "classes", title: "Classes and grades", find: '[data-block="classes"]', fixed: true }] }],
+    flashcards: [{ id: "page", title: "Page", within: "#library", blocks: [
+      { id: "due", title: "Ready to study", find: ".cards-due" },
+      { id: "decks", title: "Your decks", find: ".cards-decks", fixed: true }] }],
     document: [], spreadsheet: [], presentation: []
   };
   const editors = ["document", "spreadsheet", "presentation"];
@@ -129,6 +135,9 @@ window.cmLayout = (() => {
     schedule: [
       { id: "start", title: "New polls start at", normal: "18", choices: { 14: "7 AM", 16: "8 AM", 18: "9 AM", 20: "10 AM", 24: "Noon" } },
       { id: "end", title: "New polls end at", normal: "34", choices: { 30: "3 PM", 34: "5 PM", 36: "6 PM", 40: "8 PM", 44: "10 PM" } }],
+    forms: [
+      { id: "order", title: "Form order", normal: "changed", choices: { changed: "Last changed first", name: "Name" } },
+      { id: "answers", title: "Answers show", normal: "summary", choices: { summary: "Summary first", people: "Each person first" } }],
     email: [
       { id: "count", title: "Messages loaded at a time", normal: "15", choices: { 10: "10", 15: "15", 25: "25" } }],
     motivation: [
@@ -153,6 +162,10 @@ window.cmLayout = (() => {
       { id: "kind", title: "New work is", normal: "homework", choices: { homework: "Homework", reading: "Reading", quiz: "A quiz", test: "A test", project: "A project" } },
       { id: "grades", title: "Grades show", normal: "percent", choices: { percent: "Percent", letter: "Percent and letter", hidden: "Nothing" } },
       { id: "done", title: "Finished work starts", normal: "hidden", choices: { hidden: "Hidden", shown: "Shown" } }],
+    flashcards: [
+      { id: "round", title: "Cards in a round", normal: "20", choices: { 10: "10", 20: "20", 50: "50", all: "All" } },
+      { id: "side", title: "Studying shows first", normal: "front", choices: { front: "The front", back: "The back" } },
+      { id: "quiz", title: "Quizzes start as", normal: "choice", choices: { choice: "Multiple choice", typed: "Typed answers" } }],
     document: [], spreadsheet: [], presentation: []
   };
   const known = (table, value) => Object.hasOwn(table, value) ? table[value] : undefined;
@@ -726,8 +739,8 @@ window.cmLayout = (() => {
     const requestForm = document.getElementById("invite-request-form");
     const requestFeedback = document.getElementById("invite-request-feedback");
     const requestNotice = document.getElementById("invite-request-notice");
-    const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
-      files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", school: "School",
+    const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
+      files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", school: "School", flashcards: "Flashcards",
       money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", focus: "Focus", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
     let appRequests = [];
     let openedFromLink = false;

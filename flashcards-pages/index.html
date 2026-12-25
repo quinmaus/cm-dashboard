@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en" data-app="flashcards">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Flashcards | CM Apps</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css?v=announcements">
+  <link rel="stylesheet" href="flashcards.css">
+  <script src="config.js" defer></script>
+  <script src="session.js?v=devices" defer></script>
+  <script src="appearance.js?v=school" defer></script>
+  <script src="make-cards.js" defer></script>
+  <script src="flashcards.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Today</a>
+        <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
+  <main class="cards">
+    <header class="cards-heading">
+      <h1>Flashcards</h1>
+      <button type="button" id="sign-out" hidden>Sign out</button>
+    </header>
+    <button type="button" id="sign-in" hidden>Sign in with Google</button>
+    <p id="status" role="status"></p>
+    <div id="library" hidden>
+      <section class="card cards-due" aria-labelledby="due-heading">
+        <div>
+          <h2 id="due-heading">Ready to study</h2>
+          <p id="due-text"></p>
+        </div>
+        <button type="button" class="primary" id="study-due">Study now</button>
+      </section>
+      <section class="card cards-decks" aria-labelledby="decks-heading">
+        <div class="cards-row">
+          <h2 id="decks-heading">Your decks</h2>
+          <button type="button" id="new-deck">New deck</button>
+        </div>
+        <label id="find-field" hidden>Find a deck <input id="find" type="search" maxlength="100" placeholder="Deck name or card text" autocomplete="off"></label>
+        <ul id="decks"></ul>
+      </section>
+    </div>
+    <section id="round" class="card" aria-labelledby="round-heading" hidden>
+      <div class="cards-row">
+        <h2 id="round-heading" tabindex="-1"></h2>
+        <button type="button" id="leave">Back to decks</button>
+      </div>
+      <div class="cards-row" id="round-bar">
+        <span id="progress"></span>
+        <label id="side-field">Show first <select id="side"><option value="front">Front</option><option value="back">Back</option></select></label>
+        <label id="kind-field">Answer by <select id="kind"><option value="choice">Multiple choice</option><option value="typed">Typing</option></select></label>
+      </div>
+      <progress id="meter" aria-label="Cards done" value="0" max="1"></progress>
+      <div id="stage"></div>
+    </section>
+    <dialog id="editor" aria-labelledby="editor-heading">
+      <form id="editor-form">
+        <h2 id="editor-heading"></h2>
+        <label>Deck name <input name="title" maxlength="100" required autocomplete="off"></label>
+        <details id="maker">
+          <summary>Make cards from text, a note or a document</summary>
+          <p>Paste or load text below. Each line like <b>word: meaning</b> or <b>question? answer</b> becomes a card. Two-column tables work too.</p>
+          <div class="cards-actions">
+            <button type="button" id="from-file">Word or text file</button>
+            <button type="button" id="from-google">Google Doc</button>
+            <label id="note-field" hidden><span class="visually-hidden">Note</span> <select id="from-note"><option value="">Choose a note</option></select></label>
+          </div>
+          <input type="file" id="file" accept=".docx,.txt,.csv,.tsv,.md" hidden>
+          <label>Text <textarea id="source" rows="6" maxlength="200000"></textarea></label>
+          <p id="maker-status" role="status"></p>
+          <button type="button" id="add-made" disabled>Add cards</button>
+        </details>
+        <div class="cards-row">
+          <h3 id="count"></h3>
+          <button type="button" id="add-card">Add a card</button>
+        </div>
+        <ol id="rows"></ol>
+        <div class="cards-foot">
+          <p id="editor-status" role="status"></p>
+          <div class="cards-actions">
+            <button class="primary">Save deck</button>
+            <button type="button" id="cancel">Cancel</button>
+            <button type="button" id="delete" hidden>Delete deck</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+  </main>
+</body>
+</html>
