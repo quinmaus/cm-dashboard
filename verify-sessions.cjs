@@ -42,7 +42,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Sessions.js"]) {
+for (const file of ["ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Planning.js", "Everyday.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Motivation.js", "Inventory.js", "Flashcards.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 const verifier = crypto.randomBytes(32).toString("hex");
@@ -784,7 +784,7 @@ for (const app of ["cal","checklist","messaging","schedule","email","motivation"
 for (const action of ["planning-list","everyday-list","spaces-list","files-grant","list"]) {
   assert.match(uninvitedAction(action).error, /invite-only/);
 }
-assert.equal(uninvitedAction("invite-request-list").requests.length, 15);
+assert.equal(uninvitedAction("invite-request-list").requests.length, 16);
 assert.deepEqual(uninvitedAction("invite-request-create", {app:"cal"}), {status:"pending"});
 assert.deepEqual(admin("invite-request", {email:uninvitedEmail,app:"cal",decision:"approve"}), {});
 assert.equal(uninvitedAction("theme-get").appAccess.cal,true);
@@ -819,6 +819,58 @@ assert.equal(capacity("list").tasks.length,50);
 assert.equal(capacity("list").goals.daily,15);
 assert.match(capacity("create",{id:crypto.randomUUID(),title:"One too many",points:2}).error,/50 tasks/);
 assert.equal(capacity("remove",{id:legacyTask.id}).tasks.length,49);
+const cardsEmail = "flashcards-user@example.com";
+assert.match(signIn(cardsEmail,"flashcards",false).error,/invite-only/);
+admin("invites",{email:cardsEmail,flashcardsInvited:true});
+const cardsToken = signIn(cardsEmail,"flashcards",false).token;
+const cards = (action,value) => call({app:"flashcards",token:cardsToken,action:"flashcards-"+action,value});
+const cardKeys = () => [...records.keys()].filter(key=>key.startsWith("flashcards."));
+const makeCard = (id,text) => ({id:"card"+String(id).padStart(4,"0"),front:"Front "+id,back:text || "Back "+id});
+assert.deepEqual(cards("list").decks,[]);
+assert.equal(cards("list").notes,false);
+assert.match(cards("notes").error,/invite-only/);
+const deckId = crypto.randomUUID();
+const smallDeck = {id:deckId,revision:null,title:" Spanish ",cards:[makeCard(1),makeCard(2)]};
+const savedDeck = cards("save",smallDeck).deck;
+assert.equal(savedDeck.title,"Spanish");
+assert.deepEqual(savedDeck.cards[0],{...makeCard(1),step:0,due:""});
+assert.match(cards("save",smallDeck).error,/changed somewhere else/);
+for (const bad of [{title:""},{cards:[]},{cards:[makeCard(1),makeCard(1)]},{cards:[{...makeCard(1),front:" "}]},{cards:[makeCard(1,"x".repeat(601))]},{cards:[null]},{cards:Array.from({length:201},(_,id)=>makeCard(id))}]) {
+  assert.ok(cards("save",{...smallDeck,id:crypto.randomUUID(),...bad}).error,JSON.stringify(bad).slice(0,80));
+}
+// A known card comes back tomorrow, and knowing it again today doesn't push it further away.
+const studied = cards("progress",{id:deckId,results:[["card0001",true],["card0001",true],["card0002",true],["card0002",false],["gone",true]]});
+assert.deepEqual(studied.deck.cards.map(card=>[card.step,card.due]),[[1,context.planningShift_(studied.today,1)],[0,studied.today]]);
+assert.equal(studied.deck.revision,savedDeck.revision);
+assert.match(cards("progress",{id:deckId,results:[["card0001","yes"]]}).error,/Invalid/);
+// Editing keeps what was learned. Long decks use several pages, and shrinking one clears the pages it left.
+const longCards = [{...makeCard(1),back:"New back"},...Array.from({length:149},(_,id)=>makeCard(id+10,"é".repeat(90)))];
+const longDeck = cards("save",{...smallDeck,revision:savedDeck.revision,cards:longCards}).deck;
+assert.equal(longDeck.cards[0].step,1);
+assert.equal(longDeck.cards.length,150);
+assert.ok(cardKeys().length > 4);
+for (const key of cardKeys()) assert.ok(Buffer.byteLength(records.get(key)) <= 8500);
+assert.deepEqual(cards("list").decks[0],longDeck);
+assert.match(cards("save",{...smallDeck,id:crypto.randomUUID(),cards:longCards}).error,/decks are full/);
+assert.equal(cards("progress",{id:deckId,results:longCards.map(card=>[card.id,true])}).deck.cards[149].step,1);
+const shorter = cards("save",{...smallDeck,revision:longDeck.revision}).deck;
+assert.equal(shorter.cards.length,2);
+assert.equal(cardKeys().length,2);
+// Flashcards stops growing before it could fill the storage that every app shares.
+records.set("filler","x".repeat(400000));
+assert.match(cards("save",{...smallDeck,id:crypto.randomUUID()}).error,/low on space/);
+assert.equal(cards("progress",{id:deckId,results:[["card0002",true]]}).error,undefined);
+records.delete("filler");
+const otherCards = signIn("owner@example.com","flashcards").token;
+assert.deepEqual(call({app:"flashcards",token:otherCards,action:"flashcards-list"}).decks,[]);
+assert.match(call({app:"flashcards",token:otherCards,action:"flashcards-progress",value:{id:deckId,results:[["card0001",true]]}}).error,/deleted/);
+assert.equal(call({app:"flashcards",token:cardsToken,action:"account"}).email,cardsEmail);
+assert.match(call({app:"flashcards",token:cardsToken,action:"planning-list"}).error,/Choose a deck/);
+context.platformDeletePrivateData_(properties(records),cardsEmail);
+assert.equal(cardKeys().length,0);
+admin("invites",{email:cardsEmail,flashcardsInvited:false});
+assert.match(cards("list").error,/invite-only/);
+console.log("Passed: private flashcard decks, spaced review, storage limits and account deletion.");
 const inventoryEmail = "inventory-user@example.com";
 assert.match(signIn(inventoryEmail,"inventory",false).error,/invite-only/);
 admin("invites",{email:inventoryEmail,inventoryInvited:true,filesInvited:true,homeInvited:true});
@@ -1052,8 +1104,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","flashcards","document","spreadsheet","presentation"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","email","motivation","inventory","home","money","planning","flashcards","document","spreadsheet","presentation"].map(id=>[id,everyApp]))};
 assert.equal(admin("layout-save",{layout:fullDesign}).error,undefined);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
 // Phones have their own design, and each one can be as long as a single design used to be.

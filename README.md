@@ -33,6 +33,7 @@ its existing subdomain under `charlesmaus.com`.
 | inventory | quinmaus/cm-dashboard | inventory-pages/ |
 | money | quinmaus/cm-dashboard | money-pages/ |
 | notes | quinmaus/cm-dashboard | notes-pages/ |
+| flashcards | quinmaus/cm-dashboard | flashcards-pages/ |
 | errands | quinmaus/cm-dashboard | errands-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
@@ -46,12 +47,12 @@ Only changes to the routing code or domain configuration require running
 pnpm dlx wrangler@4.173.1 deploy --config deployment/wrangler-APP.jsonc
 with APP replaced by the editor name.
 
-For Email, Inventory, Money, Notes, Home & Errands, Motivation and Schedule, Cloudflare Pages
+For Email, Inventory, Money, Notes, Flashcards, Home & Errands, Motivation and Schedule, Cloudflare Pages
 project `cm-apps-github` watches `quinmaus/cm-dashboard` and publishes
 `dist` using the following build command.
 
 ```sh
-mkdir -p dist && cp -R email-pages inventory-pages money-pages notes-pages errands-pages motivation-pages schedule-pages dist/
+mkdir -p dist && cp -R email-pages inventory-pages money-pages notes-pages flashcards-pages errands-pages motivation-pages schedule-pages dist/
 ```
 
 Each existing Cloudflare domain serves its folder through the Pages worker in
@@ -111,6 +112,19 @@ every app, signed in or not, until it's turned off. Editing one keeps its id, so
 an app, until they acknowledge it; that is saved per account, so it covers every app and device.
 `apps-script/Announcements.js` stores them, and `docs/appearance.js` shows them, so copy that file and
 `docs/appearance.css` as above. Release the session API first, then the frontends.
+
+## Flashcards
+
+`apps-script/Flashcards.js` keeps each account's decks in Script Properties, split over pages of
+up to 8 KB. That store is shared by every app and holds about 500 KB, so decks are limited to 60 KB
+per account and stop growing once the whole store passes 400 KB. Study results wait in the browser
+until they are saved. `flashcards-pages/make-cards.js` turns text, notes, Word files and Google Docs
+into cards in the browser; Google Docs use `docs/picker.html` and the drive.file permission, which
+is only asked for when someone picks a Doc.
+
+Run `node verify-sessions.cjs` and `node auth/flashcards-test.mjs`. Release the sign-in service
+(`auth/`), then the session API, then the frontends, including the Calendar, Checklist and Messaging
+repositories.
 
 ## Phone and computer settings
 

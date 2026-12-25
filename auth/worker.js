@@ -11,14 +11,14 @@ const FLOW = "__Host-cm-flow-";
 const scopeUrl = "https://www.googleapis.com/auth/";
 // The Google permission behind each feature, and the sites that may use it.
 const NEEDS = {
-  drive: {scope: "drive.file", apps: ["document", "spreadsheet", "presentation", "login"]},
+  drive: {scope: "drive.file", apps: ["document", "spreadsheet", "presentation", "flashcards", "login"]},
   calendar: {scope: "calendar.events.owned", apps: ["cal"]},
   send: {scope: "gmail.send", apps: ["login", "messaging"]},
   mail: {scope: "gmail.modify", apps: ["email"]}
 };
 const hosts = {login: "login", cal: "cal", checklist: "checklist", messaging: "messaging", schedule: "schedule",
   email: "email", motivation: "motivation", inventory: "inventory", money: "money", home: "errands",
-  planning: "notes", document: "document", spreadsheet: "spreadsheet", presentation: "presentation"};
+  planning: "notes", flashcards: "flashcards", document: "document", spreadsheet: "spreadsheet", presentation: "presentation"};
 const origins = Object.fromEntries(Object.entries(hosts).map(([app, host]) => [app, "https://" + host + ".charlesmaus.com"]));
 
 const text = new TextEncoder();

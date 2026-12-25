@@ -6,7 +6,7 @@ window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
   const links = { today: "Today", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
     email: "Email", motivation: "Motivation", inventory: "Home Inventory", home: "Home & Errands", money: "Money",
-    planning: "Notes", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
+    planning: "Notes", flashcards: "Flashcards", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
   const addLink = "Quick Add";
   const moreLink = "More";
   const fonts = {
@@ -92,6 +92,9 @@ window.cmLayout = (() => {
     planning: [{ id: "page", title: "Page", within: "#workspace", blocks: [
       { id: "due", title: "Needs attention", find: ".notes-due" },
       { id: "lists", title: "Notes, reminders, routines and checklists", find: ".notes-tabs, .notes-panel", fixed: true }] }],
+    flashcards: [{ id: "page", title: "Page", within: "#library", blocks: [
+      { id: "due", title: "Ready to study", find: ".cards-due" },
+      { id: "decks", title: "Your decks", find: ".cards-decks", fixed: true }] }],
     document: [], spreadsheet: [], presentation: []
   };
   const editors = ["document", "spreadsheet", "presentation"];
@@ -128,6 +131,10 @@ window.cmLayout = (() => {
     planning: [
       { id: "tab", title: "Opens on", normal: "note", choices: { note: "Notes", reminder: "Reminders", routine: "Routines", checklist: "Checklists" } },
       { id: "every", title: "New routines repeat every", normal: "7", choices: { 1: "Day", 7: "7 days", 14: "14 days", 30: "30 days" } }],
+    flashcards: [
+      { id: "round", title: "Cards in a round", normal: "20", choices: { 10: "10", 20: "20", 50: "50", all: "All" } },
+      { id: "side", title: "Studying shows first", normal: "front", choices: { front: "The front", back: "The back" } },
+      { id: "quiz", title: "Quizzes start as", normal: "choice", choices: { choice: "Multiple choice", typed: "Typed answers" } }],
     document: [], spreadsheet: [], presentation: []
   };
   const known = (table, value) => Object.hasOwn(table, value) ? table[value] : undefined;
@@ -702,7 +709,7 @@ window.cmLayout = (() => {
     const requestFeedback = document.getElementById("invite-request-feedback");
     const requestNotice = document.getElementById("invite-request-notice");
     const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule",
-      files: "Files", email: "Email", motivation: "Motivation", planning: "Notes & Routines",
+      files: "Files", email: "Email", motivation: "Motivation", planning: "Notes & Routines", flashcards: "Flashcards",
       money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation" };
     let appRequests = [];
     let openedFromLink = false;
