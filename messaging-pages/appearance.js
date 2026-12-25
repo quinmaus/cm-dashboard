@@ -6,12 +6,12 @@ window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
   const links = { today: "Today", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
     email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", focus: "Focus", home: "Home & Errands", money: "Money",
-    planning: "Notes", flashcards: "Flashcards", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", diagrams: "Diagrams", citations: "Citations" };
+    planning: "Notes", flashcards: "Flashcards", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", video: "Video", diagrams: "Diagrams", citations: "Citations" };
   const addLink = "Quick Add";
   const moreLink = "More";
   const suiteLink = "Suite";
   // The apps under Suite in the original design.
-  const suiteApps = ["document", "spreadsheet", "presentation", "pdf"];
+  const suiteApps = ["document", "spreadsheet", "presentation", "pdf", "video"];
   const fonts = {
     system: 'system-ui, -apple-system, "Segoe UI", sans-serif',
     humanist: 'Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", sans-serif',
@@ -121,6 +121,9 @@ window.cmLayout = (() => {
     pdf: [{ id: "page", title: "Page", within: "#home", blocks: [
       { id: "start", title: "What do you want to do?", find: "#start-pdf", fixed: true },
       { id: "saved", title: "Your PDFs", find: "#saved-pdfs", fixed: true }] }],
+    video: [{ id: "page", title: "Page", within: "#home", blocks: [
+      { id: "start", title: "What do you want to do?", find: "#start-video", fixed: true },
+      { id: "saved", title: "Your videos", find: "#saved-videos", fixed: true }] }],
     diagrams: [{ id: "page", title: "Page", within: "#gallery", blocks: [
       { id: "start", title: "Start a diagram", find: "#new-diagram", fixed: true },
       { id: "saved", title: "Your diagrams", find: "#saved-diagrams", fixed: true }] }],
@@ -179,6 +182,9 @@ window.cmLayout = (() => {
     document: [], spreadsheet: [], presentation: [],
     pdf: [
       { id: "ink", title: "Ink to start with", normal: "black", choices: { black: "Black", blue: "Blue" } }],
+    video: [
+      { id: "size", title: "Finished videos are", normal: "same", choices: { same: "The original size", 1080: "1080p at most", 720: "720p at most" } },
+      { id: "look", title: "New captions look", normal: "box", choices: { box: "White on a dark box", outline: "White with an outline", yellow: "Yellow with an outline" } }],
     diagrams: [
       { id: "line", title: "New arrows are", normal: "elbow", choices: { elbow: "Square corners", curve: "Curved", straight: "Straight" } },
       { id: "snap", title: "Line shapes up while moving them", normal: "on", choices: { on: "On", off: "Off" } }],
@@ -859,7 +865,7 @@ window.cmLayout = (() => {
     const requestNotice = document.getElementById("invite-request-notice");
     const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
       files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", flashcards: "Flashcards",
-      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", focus: "Focus", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", diagrams: "Diagrams", citations: "Citations" };
+      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", inventory: "Home Inventory", focus: "Focus", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", video: "Video", diagrams: "Diagrams", citations: "Citations" };
     let appRequests = [];
     let openedFromLink = false;
     function showRejectionNotice() {

@@ -813,7 +813,7 @@ for (const app of ["cal","checklist","messaging","schedule","email","motivation"
 for (const action of ["planning-list","everyday-list","spaces-list","files-grant","list"]) {
   assert.match(uninvitedAction(action).error, /invite-only/);
 }
-assert.equal(uninvitedAction("invite-request-list").requests.length, 23);
+assert.equal(uninvitedAction("invite-request-list").requests.length, 24);
 assert.deepEqual(uninvitedAction("invite-request-create", {app:"cal"}), {status:"pending"});
 assert.deepEqual(admin("invite-request", {email:uninvitedEmail,app:"cal",decision:"approve"}), {});
 assert.equal(uninvitedAction("theme-get").appAccess.cal,true);
@@ -997,6 +997,17 @@ assert.equal(call({app:"pdf",token:pdfToken,action:"account"}).email,pdfUser);
 assert.match(call({app:"pdf",token:pdfToken,action:"share-invite",value:{emails:["x@example.com"]}}).error,/Invalid Pdf/);
 admin("invites",{email:pdfUser,pdfInvited:false});
 assert.match(call({app:"pdf",token:pdfToken,action:"account"}).error,/invite-only/);
+// Video works the same way.
+const videoUser = "video-user@example.com";
+const videoHub = signIn(videoUser,"login",false).token;
+const videoApp = () => call({app:"login",token:videoHub,action:"app-session",value:{target:"video"}});
+assert.match(videoApp().error,/invite-only/);
+assert.deepEqual(admin("invites",{email:videoUser,videoInvited:true}),{});
+const videoToken = videoApp().token;
+assert.equal(call({app:"video",token:videoToken,action:"account"}).email,videoUser);
+assert.match(call({app:"video",token:videoToken,action:"share-invite",value:{emails:["x@example.com"]}}).error,/Invalid Video/);
+admin("invites",{email:videoUser,videoInvited:false});
+assert.match(call({app:"video",token:videoToken,action:"account"}).error,/invite-only/);
 const asker = "asked-first@example.com";
 const askerToken = signIn(asker,"login",false).token;
 const ask = app => call({app:"login",token:askerToken,action:"invite-request-create",value:{app}});
@@ -1174,8 +1185,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","home","money","planning","flashcards","games","document","spreadsheet","presentation","pdf","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","home","money","planning","flashcards","games","document","spreadsheet","presentation","pdf","diagrams","citations"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","home","money","planning","flashcards","games","document","spreadsheet","presentation","pdf","video","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","focus","home","money","planning","flashcards","games","document","spreadsheet","presentation","pdf","video","diagrams","citations"].map(id=>[id,everyApp]))};
 assert.equal(admin("layout-save",{layout:fullDesign}).error,undefined);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
 // Phones have their own design, and each one can be as long as a single design used to be.
@@ -1459,6 +1470,7 @@ for (const folder of fs.readdirSync(".").filter(name => fs.existsSync(name + "/a
 }
 assert.equal(fs.readFileSync("diagrams-pages/google-drive.js", "utf8"), fs.readFileSync("auth/google-drive.js", "utf8"), "Copy auth/google-drive.js to diagrams-pages");
 assert.equal(fs.readFileSync("pdf-pages/google-drive.js", "utf8"), fs.readFileSync("auth/google-drive.js", "utf8"), "Copy auth/google-drive.js to pdf-pages");
+assert.equal(fs.readFileSync("video-pages/google-drive.js", "utf8"), fs.readFileSync("auth/google-drive.js", "utf8"), "Copy auth/google-drive.js to video-pages");
 // Focus: the timer is kept on the server, and finished time counts toward a class, a task or a name.
 const focusEmail = "focus-user@example.com";
 assert.match(signIn(focusEmail, "focus", false).error, /invite-only/);

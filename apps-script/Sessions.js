@@ -94,7 +94,7 @@ function sharedSignIn_(action, value) {
     calendarSignInInvite_(email);
     const uses = app => platformCanUse_(email, app);
     return { needs: [
-      ["document", "spreadsheet", "presentation", "pdf", "diagrams", "citations"].some(uses) || platformAdminLevel_(email) >= 4 ? "drive" : null,
+      ["document", "spreadsheet", "presentation", "pdf", "video", "diagrams", "citations"].some(uses) || platformAdminLevel_(email) >= 4 ? "drive" : null,
       uses("cal") ? "calendar" : null,
       uses("email") ? "mail" : null,
       uses("messaging") ? "send" : null
@@ -103,7 +103,7 @@ function sharedSignIn_(action, value) {
   if (action === "auth-visitor") return platformVisitor_(store, email);
   if (action === "auth-access") return platformAppAccess_(email);
   if (action === "auth-session") {
-    if (!["login", "checklist", "messaging", "schedule", "forms", "cal", "email", "motivation", "sites", "inventory", "focus", "money", "home", "planning", "flashcards", "games", "document", "spreadsheet", "presentation", "pdf", "diagrams", "citations"].includes(claims.app) || !claims.parent) throw new Error("Invalid application.");
+    if (!["login", "checklist", "messaging", "schedule", "forms", "cal", "email", "motivation", "sites", "inventory", "focus", "money", "home", "planning", "flashcards", "games", "document", "spreadsheet", "presentation", "pdf", "video", "diagrams", "citations"].includes(claims.app) || !claims.parent) throw new Error("Invalid application.");
     if (claims.app === "cal" && claims.invite) calendarLinkSignIn_(email, claims.invite);
     return newAppSession_(email, claims.app, Math.min(claims.until, Date.now() + 8 * 60 * 60 * 1000), claims.parent);
   }
@@ -121,7 +121,7 @@ function doPost(event) {
     const limit = ["platform-admin-layout-save", "platform-admin-app-settings-save"].includes(action) ? 20480
       : { flashcards: 61440, planning: 12288 }[app] || 4096;
     if (raw.length > limit) throw new Error("Invalid request.");
-    if (!["login", "checklist", "messaging", "schedule", "forms", "cal", "email", "motivation", "sites", "inventory", "focus", "money", "home", "planning", "flashcards", "games", "document", "spreadsheet", "presentation", "pdf", "diagrams", "citations"].includes(app)) throw new Error("Invalid application.");
+    if (!["login", "checklist", "messaging", "schedule", "forms", "cal", "email", "motivation", "sites", "inventory", "focus", "money", "home", "planning", "flashcards", "games", "document", "spreadsheet", "presentation", "pdf", "video", "diagrams", "citations"].includes(app)) throw new Error("Invalid application.");
     if (typeof action !== "string") throw new Error("Invalid request.");
     if (app === "schedule" && ["poll-read", "poll-submit"].includes(action)) {
       const pollClaims = token ? verifySession_(token, app) : undefined;
@@ -198,7 +198,7 @@ function doPost(event) {
       } else if (action === "app-session") {
         const target = value?.target;
         if (app !== "login" || !claims.sid || typeof isChecklistApi_ !== "function" || !isChecklistApi_() ||
-            !["checklist", "messaging", "schedule", "forms", "cal", "email", "motivation", "sites", "inventory", "focus", "money", "home", "planning", "flashcards", "games", "document", "spreadsheet", "presentation", "pdf", "diagrams", "citations"].includes(target)) throw new Error("Invalid app session request.");
+            !["checklist", "messaging", "schedule", "forms", "cal", "email", "motivation", "sites", "inventory", "focus", "money", "home", "planning", "flashcards", "games", "document", "spreadsheet", "presentation", "pdf", "video", "diagrams", "citations"].includes(target)) throw new Error("Invalid app session request.");
         checklistSession_(claims, action);
         if (target === "presentation" && value.challenge !== undefined) {
           if (!/^[a-f0-9]{64}$/.test(value.challenge)) throw new Error("Start sign-in from Presentation again.");
@@ -283,8 +283,8 @@ function doPost(event) {
         if (!["account", "signout"].includes(action)) throw new Error("Invalid Forms action.");
         checklistSession_(claims, action);
         response = action === "account" ? { email: claims.email, grant: formsGrant_(claims.email) } : {};
-      } else if (app === "email" || app === "document" || app === "spreadsheet" || app === "presentation" || app === "pdf" || app === "diagrams" || app === "citations") {
-        const sharing = action === "share-invite" && !["email", "pdf", "diagrams", "citations"].includes(app);
+      } else if (app === "email" || app === "document" || app === "spreadsheet" || app === "presentation" || app === "pdf" || app === "video" || app === "diagrams" || app === "citations") {
+        const sharing = action === "share-invite" && !["email", "pdf", "video", "diagrams", "citations"].includes(app);
         if (!sharing && !["account", "signout"].includes(action)) throw new Error("Invalid " + app[0].toUpperCase() + app.slice(1) + " action.");
         checklistSession_(claims, action);
         response = sharing ? platformShareInvite_(claims, value) : { email: claims.email };

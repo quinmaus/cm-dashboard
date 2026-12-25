@@ -44,6 +44,7 @@ its existing subdomain under `charlesmaus.com`.
 | sites | quinmaus/cm-dashboard | sites-pages/ |
 | diagrams | quinmaus/cm-dashboard | diagrams-pages/ |
 | pdf | quinmaus/cm-dashboard | pdf-pages/ |
+| video | quinmaus/cm-dashboard | video-pages/ |
 
 Login, Calendar, Checklist and Messaging use GitHub Pages.
 Document, Spreadsheet and Presentation each have a Git-connected Cloudflare Pages
@@ -77,7 +78,8 @@ and Apps Script backend have separate release processes.
 
 Games has its own Git-connected project, `cm-games`. It has no build command and publishes
 `games-pages` as it is, at games.charlesmaus.com. Push changes to `main` to release them.
-PDF tools works the same way: `cm-pdf` publishes `pdf-pages` at pdf.charlesmaus.com.
+PDF tools works the same way: `cm-pdf` publishes `pdf-pages` at pdf.charlesmaus.com, and
+`cm-video` publishes `video-pages` at video.charlesmaus.com.
 
 ## Games
 
@@ -227,6 +229,23 @@ from the removed pages left inside. `google-drive.js` is a copy of `auth/google-
 fflate 0.8.4 and two handwriting fonts, with their licenses.
 
 Run `node verify-pdf.mjs`. Release the sign-in service (`auth/`), then the session API, then the frontends.
+
+## Video
+
+`video-pages/` trims, joins and captions videos and records the screen, all in the browser. Nothing is
+stored in Apps Script. `timeline.js` works out where clips and captions fall and draws the captions,
+`player.js` plays the clips as one video, `engine.js` opens videos and writes the finished one with
+Mediabunny, `recorder.js` records the screen, and `library.js` reads and saves videos in the person's
+Google Drive and keeps unfinished ones in the browser for seven days. A caption belongs to a moment of
+a clip, so it moves with that moment. Videos too long for memory are written to the browser's own disk
+space and removed a day later. Browsers that can't make MP4 make WebM. `google-drive.js` is a copy of
+`auth/google-drive.js`.
+
+`video-pages/vendor/` holds unchanged copies of mediabunny and @mediabunny/aac-encoder 1.66.8 (MPL 2.0),
+with their licenses. The second one includes FFmpeg's AAC encoder (LGPL 2.1), for browsers without their own.
+
+Run `node verify-video.mjs`, which needs ffmpeg. Add part of a test's name to run only that one. Release
+the sign-in service (`auth/`), then the session API, then the frontends.
 
 ## Diagrams
 
