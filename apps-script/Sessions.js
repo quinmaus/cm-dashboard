@@ -102,7 +102,7 @@ function sharedSignIn_(action, value) {
   }
   if (action === "auth-access") return platformAppAccess_(email);
   if (action === "auth-session") {
-    if (!["login", "checklist", "messaging", "schedule", "forms", "cal", "email", "motivation", "inventory", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(claims.app) || !claims.parent) throw new Error("Invalid application.");
+    if (!["login", "checklist", "messaging", "schedule", "forms", "cal", "email", "motivation", "sites", "inventory", "focus", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(claims.app) || !claims.parent) throw new Error("Invalid application.");
     if (claims.app === "cal" && claims.invite) calendarLinkSignIn_(email, claims.invite);
     return newAppSession_(email, claims.app, Math.min(claims.until, Date.now() + 8 * 60 * 60 * 1000), claims.parent);
   }
@@ -118,7 +118,7 @@ function doPost(event) {
     const { app, token, verifier, action, value, phone } = JSON.parse(raw);
     platformPhone_ = phone === true;
     if (raw.length > (app === "planning" ? 12288 : 4096) && !["platform-admin-layout-save", "platform-admin-app-settings-save"].includes(action)) throw new Error("Invalid request.");
-    if (!["login", "checklist", "messaging", "schedule", "forms", "cal", "email", "motivation", "inventory", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(app)) throw new Error("Invalid application.");
+    if (!["login", "checklist", "messaging", "schedule", "forms", "cal", "email", "motivation", "sites", "inventory", "focus", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(app)) throw new Error("Invalid application.");
     if (typeof action !== "string") throw new Error("Invalid request.");
     if (app === "schedule" && ["poll-read", "poll-submit"].includes(action)) {
       const pollClaims = token ? verifySession_(token, app) : undefined;
@@ -191,7 +191,7 @@ function doPost(event) {
       } else if (action === "app-session") {
         const target = value?.target;
         if (app !== "login" || !claims.sid || typeof isChecklistApi_ !== "function" || !isChecklistApi_() ||
-            !["checklist", "messaging", "schedule", "forms", "cal", "email", "motivation", "inventory", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(target)) throw new Error("Invalid app session request.");
+            !["checklist", "messaging", "schedule", "forms", "cal", "email", "motivation", "sites", "inventory", "focus", "money", "home", "planning", "document", "spreadsheet", "presentation"].includes(target)) throw new Error("Invalid app session request.");
         checklistSession_(claims, action);
         if (target === "presentation" && value.challenge !== undefined) {
           if (!/^[a-f0-9]{64}$/.test(value.challenge)) throw new Error("Start sign-in from Presentation again.");
@@ -218,10 +218,19 @@ function doPost(event) {
         checklistSession_(claims, action);
         response = action === "account" ? { email: claims.email } :
           action === "signout" ? {} : motivationRequest_(claims, action, value);
+      } else if (app === "sites") {
+        // Pages are stored by the Worker in sites/, which asks here who is signed in.
+        if (!["account", "signout"].includes(action)) throw new Error("Invalid Sites action.");
+        checklistSession_(claims, action);
+        response = action === "account" ? { email: claims.email, owner: checklistIsAdmin_(claims.email) } : {};
       } else if (app === "inventory") {
         checklistSession_(claims, action);
         response = action === "account" ? { email: claims.email } :
           action === "signout" ? {} : inventoryRequest_(claims, action, value);
+      } else if (app === "focus") {
+        checklistSession_(claims, action);
+        response = action === "account" ? { email: claims.email } :
+          action === "signout" ? {} : focusRequest_(claims, action, value);
       } else if (app === "money") {
         if (action === "account" || action === "signout") {
           checklistSession_(claims, action);
