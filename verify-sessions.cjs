@@ -43,7 +43,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Projects.js", "Planning.js", "School.js", "Everyday.js", "Recipes.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Cars.js", "Flashcards.js", "Forms.js", "Focus.js", "Countdowns.js", "Sessions.js"]) {
+for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Projects.js", "Planning.js", "School.js", "Everyday.js", "Recipes.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Cars.js", "Checkout.js", "Flashcards.js", "Forms.js", "Focus.js", "Countdowns.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 // Stands in for the storage service (storage/worker.js). storage/test.mjs repeats these calls on the real one.
@@ -66,7 +66,7 @@ Object.defineProperty(context, "UrlFetchApp", { configurable: true, set: value =
 } }) });
 const verifier = crypto.randomBytes(32).toString("hex");
 const state = crypto.createHash("sha256").update(verifier).digest("hex");
-const fixtureApps = ["cal", "checklist", "messaging", "schedule", "files", "planning", "money", "spaces", "home", "recipes", "cars"];
+const fixtureApps = ["cal", "checklist", "messaging", "schedule", "files", "planning", "money", "spaces", "home", "recipes", "cars", "inventory", "checkout"];
 function inviteFixture(email) {
   const key = context.platformUserKey_(email);
   const account = JSON.parse(records.get(key) || JSON.stringify({email}));
@@ -555,6 +555,89 @@ assert.equal(cloud.has(context.carPrefix_("gone@example.com") + carId), false);
 assert.ok(![...cloud.keys(), ...records.keys()].some(key => key.includes(carId)));
 assert.ok(ownerSpending().some(item => item.id === fuel.id));
 console.log("Passed: Car care reminders, log, Money link, limits and account isolation.");
+// Checkout
+{
+  const lendSession = call({ app: "login", token: ownerLogin, action: "app-session", value: { target: "checkout" } });
+  const lend = (action, value) => call({ app: "checkout", token: lendSession.token, action: action === "account" ? action : "checkout-" + action, value });
+  const day = count => context.planningShift_(today, count);
+  const dueLoans = token => call({ app: "login", token, action: "checkout-due" });
+  assert.equal(lend("account").email, "space-owner@example.com");
+  const drillId = crypto.randomUUID();
+  const loan = { itemId: drillId, title: "Drill", id: crypto.randomUUID(), who: "Sam", contact: "sam@example.com", count: 1, day: day(-10), due: day(-1), notes: "" };
+  const itemOf = (result, id) => result.items.find(item => item.id === id);
+  // Lending something new adds it, and trying again after a lost answer changes nothing.
+  const first = lend("loan-save", loan);
+  assert.deepEqual([first.items.length, itemOf(first, drillId).loans.length, itemOf(first, drillId).count], [1, 1, 1]);
+  assert.equal(itemOf(lend("loan-save", loan), drillId).revision, itemOf(first, drillId).revision);
+  assert.match(lend("loan-save", { ...loan, who: "Alex" }).error, /another device/);
+  const now = id => itemOf(lend("list"), id);
+  const drill = () => ({ ...loan, revision: now(drillId).revision });
+  assert.match(lend("loan-save", { ...drill(), id: crypto.randomUUID() }).error, /already lent out/);
+  assert.match(lend("loan-save", { ...drill(), due: day(-20) }).error, /before the day/);
+  assert.match(lend("loan-save", { ...drill(), day: day(3), due: "" }).error, /future/);
+  assert.match(lend("loan-save", { ...drill(), returned: day(-11) }).error, /return date/);
+  assert.match(lend("loan-save", { ...drill(), returned: day(2) }).error, /return date/);
+  assert.match(lend("loan-save", { ...drill(), who: " " }).error, /./);
+  assert.match(lend("loan-save", { ...drill(), count: 0 }).error, /how many/);
+  assert.match(lend("other", { id: drillId }).error, /Invalid Checkout/);
+  assert.match(lend("save", { id: "x", title: "Bad", count: 1 }).error, /valid item/);
+  assert.deepEqual(dueLoans(ownerLogin).items.map(item => [item.title, item.who, item.day, item.overdue]), [["Drill", "Sam", day(-1), true]]);
+  assert.match(call({ app: "login", token: ownerLogin, action: "checkout-list" }).error, /./);
+  // Returned, and then undone.
+  assert.equal(itemOf(lend("loan-save", { ...drill(), returned: today }), drillId).loans[0].returned, today);
+  assert.deepEqual(dueLoans(ownerLogin).items, []);
+  assert.equal(itemOf(lend("loan-save", { ...drill(), returned: "" }), drillId).loans[0].returned, undefined);
+  // Several of the same thing can be with several people.
+  const chairsId = crypto.randomUUID();
+  const chairs = { id: chairsId, title: "Folding chair", count: 6, notes: "Garage" };
+  const added = lend("save", chairs);
+  assert.equal(itemOf(lend("save", chairs), chairsId).revision, itemOf(added, chairsId).revision);
+  const seat = { itemId: chairsId, id: crypto.randomUUID(), who: "Alex", count: 4, day: today, due: day(4) };
+  const lendChairs = changes => lend("loan-save", { ...seat, revision: now(chairsId).revision, ...changes });
+  assert.equal(lendChairs({}).error, undefined);
+  assert.match(lendChairs({ id: crypto.randomUUID(), count: 3 }).error, /Only 2 of these are/);
+  assert.equal(lendChairs({ id: crypto.randomUUID(), who: "Kim", count: 2, due: day(5) }).error, undefined);
+  assert.match(lend("save", { ...chairs, count: 5, revision: now(chairsId).revision }).error, /6 of these are lent out/);
+  assert.deepEqual(dueLoans(ownerLogin).items.map(item => item.who).sort(), ["Alex", "Sam"]);
+  assert.match(lend("delete", { id: chairsId, revision: "old" }).error, /another device/);
+  // Old returned loans are forgotten, and open ones never are.
+  for (let index = 0; index < 32; index++) lendChairs({ id: crypto.randomUUID(), who: "Past " + index, count: 1, day: day(-60 + index), due: "", returned: day(-50 + index) });
+  const history = now(chairsId).loans;
+  assert.deepEqual([history.filter(item => item.returned).length, history.filter(item => !item.returned).length], [30, 2]);
+  assert.ok(!history.some(item => item.who === "Past 1") && history.some(item => item.who === "Past 31"));
+  assert.equal(itemOf(lend("loan-delete", { itemId: chairsId, id: seat.id, revision: now(chairsId).revision }), chairsId).loans.length, 31);
+  assert.equal(lend("loan-delete", { itemId: chairsId, id: seat.id, revision: "old" }).error, undefined);
+  // Names from Home Inventory are only for people who can use it.
+  records.set(context.inventoryPrefix_("space-owner@example.com") + "checkout-test", JSON.stringify({ title: "Ladder" }));
+  assert.ok(lend("list").inventory.includes("Ladder"));
+  records.delete(context.inventoryPrefix_("space-owner@example.com") + "checkout-test");
+  const guestLogin = signIn("checkout-guest@example.com", "checkout").token;
+  const guest = (action, value) => call({ app: "checkout", token: guestLogin, action: "checkout-" + action, value });
+  assert.deepEqual(guest("list").items, []);
+  assert.deepEqual(guest("delete", { id: drillId }).items, []);
+  assert.ok(now(drillId));
+  const guestKey = context.platformUserKey_("checkout-guest@example.com");
+  records.set(guestKey, JSON.stringify({ ...JSON.parse(records.get(guestKey)), checkoutInvited: false }));
+  assert.match(guest("list").error, /invite-only/);
+  storageDown = true;
+  assert.match(lend("loan-save", seat).error, /reached right now/);
+  assert.match(dueLoans(ownerLogin).error, /reached right now/);
+  storageDown = false;
+  // The limits on things and on space.
+  const prefix = context.checkoutPrefix_("space-owner@example.com");
+  for (let index = 0; index < 298; index++) cloud.set(prefix + "filler" + index, JSON.stringify({ id: "f", title: "F", count: 1, loans: [] }));
+  assert.match(lend("save", { id: crypto.randomUUID(), title: "Too many", count: 1 }).error, /up to 300/);
+  for (const key of [...cloud.keys()]) if (key.startsWith(prefix + "filler")) cloud.delete(key);
+  cloud.set(prefix + "filler", JSON.stringify({ id: "f", title: "F", count: 1, notes: "x".repeat(199000), loans: [] }));
+  assert.match(lend("save", { id: crypto.randomUUID(), title: "Big", count: 1, notes: "x".repeat(600) }).error, /Checkout is full/);
+  cloud.delete(prefix + "filler");
+  assert.ok(!itemOf(lend("delete", { id: drillId, revision: now(drillId).revision }), drillId));
+  cloud.set(context.checkoutPrefix_("gone@example.com") + drillId, "{}");
+  context.platformDeletePrivateData_(context.PropertiesService.getScriptProperties(), "Gone@example.com");
+  assert.ok(!cloud.has(context.checkoutPrefix_("gone@example.com") + drillId));
+  assert.deepEqual(lend("delete", { id: chairsId, revision: now(chairsId).revision }).items, []);
+  console.log("Passed: Checkout loans, returns, counts, limits, Today and account isolation.");
+}
 const cookSession = call({ app: "login", token: ownerLogin, action: "app-session", value: { target: "recipes" } });
 const cook = (action, value) => call({ app: "recipes", token: cookSession.token, action, value });
 assert.equal(cook("account").email, "space-owner@example.com");
@@ -1634,8 +1717,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","video","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","video","diagrams","citations"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","video","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","video","diagrams","citations"].map(id=>[id,everyApp]))};
 fullDesign.menu.brand = '"A": "light":';
 assert.deepEqual(admin("layout-save",{layout:fullDesign}).layout,fullDesign);
 // Only a design too long for one property is stored with short setting names.

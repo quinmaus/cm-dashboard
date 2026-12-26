@@ -12,6 +12,8 @@ Google Drive uses drive.file access from the CM Apps sign-in (see ../auth/README
 
 Share creates a separate live copy. Add editors by CM Apps email and send them the copied link. Each person also needs app access. Live files lists recent links on this device. Edits sync to the shared Cloudflare service. Save local copy creates a draft for Google Drive or independent editing. Image-heavy decks can exceed the collaboration service limits. See ../live/README.md.
 
+Remote runs the slideshow from a phone. On a computer the button shows a QR code for /?remote=1 (remote-qr.svg, the same for everyone). On a phone it opens that page. Present connects the slideshow to the live server, and the phone joins it when both use the same CM Apps account. The phone gets a picture of the current and next slide, the notes, the slide titles and the timer, only while it is connected. remote-show.js is the computer's side, remote.js the phone's, and remote-link.js the connection they share. If the live server can't be reached, the slideshow works as usual without the phone.
+
 ## Build and verify
 
 Run npm ci, npm run build and node test.mjs --drive in this directory. For the collaboration test, start the local fixture described in ../live/README.md and add --live. Tests use disposable Chrome profiles, simulated identities and mocked Google Drive responses. Push to main to publish through Cloudflare Pages (cm-presentation). Only router changes require pnpm dlx wrangler@4.173.1 deploy --config ../deployment/wrangler-presentation.jsonc. Deploy the CM session, shared navigation and live service changes alongside the editor. Open source license notices are at /licenses.txt.
