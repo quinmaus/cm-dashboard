@@ -6,21 +6,23 @@
   <meta name="referrer" content="no-referrer">
   <title>School | CM Apps</title>
   <link rel="stylesheet" href="theme.css">
-  <link rel="stylesheet" href="appearance.css?v=confetti">
-  <link rel="stylesheet" href="school.css">
+  <link rel="stylesheet" href="appearance.css?v=launcher">
+  <link rel="stylesheet" href="school.css?v=calculator">
   <script src="config.js" defer></script>
   <script src="session.js?v=devices" defer></script>
-  <script src="appearance.js?v=checkout" defer></script>
+  <script src="appearance.js?v=launcher" defer></script>
   <script src="calendar-dates.js" defer></script>
   <script src="school-logic.js" defer></script>
-  <script src="school.js" defer></script>
+  <script src="school-math.js" defer></script>
+  <script src="calculator.js" defer></script>
+  <script src="school.js?v=calculator" defer></script>
 </head>
 <body>
   <header class="site-header">
     <div class="site-header-inner">
       <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
       <nav class="site-links" aria-label="CM Apps">
-        <a href="https://login.charlesmaus.com/">Today</a>
+        <a href="https://login.charlesmaus.com/">Apps</a>
         <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
       </nav>
     </div>
@@ -32,10 +34,14 @@
     </header>
     <button type="button" id="sign-in" hidden>Sign in with Google</button>
     <p id="status" role="status"></p>
-    <section id="school-workspace" hidden>
-      <div class="school-actions" id="actions"></div>
-      <div class="school-grid" id="blocks"></div>
-    </section>
+    <div class="school-switch" id="views" role="group" aria-label="School pages" hidden></div>
+    <div id="classes-view">
+      <section id="school-workspace" hidden>
+        <div class="school-actions" id="actions"></div>
+        <div class="school-grid" id="blocks"></div>
+      </section>
+    </div>
+    <section id="calculator" aria-label="Calculator" hidden></section>
     <dialog id="editor" aria-labelledby="editor-heading">
       <form id="editor-form">
         <h2 id="editor-heading"></h2>

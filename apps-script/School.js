@@ -4,9 +4,15 @@ const SCHOOL_COLORS = ["green", "blue", "purple", "pink", "red", "orange", "gold
 const SCHOOL_CLASS_LIMIT = 60000;
 const SCHOOL_PERSON_LIMIT = 300000;
 const SCHOOL_CACHE_SECONDS = 300;
+const SCHOOL_FORMULA_LIMIT = 100;
 
 function schoolPrefix_(email) {
   return "school." + emailDigest_(email.toLowerCase()).replace(/=+$/, "") + ".";
+}
+
+// The calculator's saved formulas are one record, apart from the classes.
+function schoolFormulasKey_(email) {
+  return "schoolcalc." + emailDigest_(email.toLowerCase()).replace(/=+$/, "");
 }
 
 function schoolBytes_(text) {
@@ -110,10 +116,41 @@ function schoolClassItem_(value, current) {
     archived: value.archived === true, revision: Utilities.getUuid(), work: current?.work || [] };
 }
 
+function schoolFormulas_(claims, action, value) {
+  const cloud = cloudStore_();
+  const key = schoolFormulasKey_(claims.email);
+  const read = () => JSON.parse(cloud.getProperty(key) || "[]");
+  if (action === "school-formulas") return { formulas: read() };
+  if (!scheduleId_(value.id)) throw new Error("Choose a formula.");
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    let formulas = read();
+    if (action === "school-formula-save") {
+      if (value.classId && !scheduleId_(value.classId)) throw new Error("Choose a class.");
+      const item = { id: value.id, name: scheduleText_(value.name, 80), text: scheduleText_(value.text, 200),
+        note: schoolText_(value.note, 200, "Notes"), classId: value.classId || "" };
+      const index = formulas.findIndex(formula => formula.id === item.id);
+      if (index >= 0) formulas[index] = item;
+      else {
+        if (formulas.length >= SCHOOL_FORMULA_LIMIT) throw new Error("You can save up to " + SCHOOL_FORMULA_LIMIT + " formulas. Delete one to make room.");
+        formulas.push(item);
+      }
+    } else if (action === "school-formula-delete") formulas = formulas.filter(formula => formula.id !== value.id);
+    else throw new Error("Unknown School action.");
+    if (formulas.length) cloud.setProperty(key, JSON.stringify(formulas));
+    else cloud.deleteProperty(key);
+    return { formulas };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function schoolRequest_(claims, action, value) {
   if (typeof isChecklistApi_ !== "function" || !isChecklistApi_()) throw new Error("School is unavailable.");
   checklistSession_(claims, action);
   value = value || {};
+  if (action.startsWith("school-formula")) return schoolFormulas_(claims, action, value);
   const store = PropertiesService.getScriptProperties();
   const cloud = cloudStore_();
   const prefix = schoolPrefix_(claims.email);

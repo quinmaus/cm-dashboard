@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" data-app="photo">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="referrer" content="no-referrer">
+  <title>Photo editor | CM Apps</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css?v=launcher">
+  <link rel="stylesheet" href="photo.css?v=photo">
+  <script src="config.js" defer></script>
+  <script src="session.js?v=devices" defer></script>
+  <script src="appearance.js?v=launcher" defer></script>
+  <script type="module" src="photo.js?v=photo"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Apps</a>
+        <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
+  <main class="photo">
+    <header class="home-heading">
+      <h1>Photo editor</h1>
+      <button type="button" id="sign-out" hidden>Sign out</button>
+    </header>
+    <button type="button" id="sign-in" hidden>Sign in with Google</button>
+    <p id="status" role="status"></p>
+    <div id="home" hidden>
+      <section class="card" id="start-photo" aria-labelledby="start-heading">
+        <h2 id="start-heading">Open a photo</h2>
+        <div class="starts" id="starts"></div>
+        <p class="drop-hint">You can also drop a photo on this page, or paste one.</p>
+        <p id="home-status" role="status"></p>
+        <p class="private">Your photos are changed in this browser. CM Apps never stores them, and your original file stays as it is.</p>
+      </section>
+      <section class="card" id="saved-photos" aria-labelledby="saved-heading" hidden>
+        <h2 id="saved-heading">Your photos</h2>
+        <ul id="files" class="files"></ul>
+      </section>
+    </div>
+    <section id="editor" aria-label="Photo editor" hidden>
+      <div class="editor-top">
+        <button type="button" id="back" title="Close" aria-label="Close this photo">←</button>
+        <input id="title" maxlength="120" aria-label="File name" autocomplete="off" spellcheck="false">
+        <button type="button" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+        <button type="button" id="redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
+        <details id="save">
+          <summary class="button-like">Save</summary>
+          <div class="save-menu">
+            <label>Size <select id="size"></select></label>
+            <label>Type <select id="kind"><option value="jpeg">JPEG, a smaller file</option><option value="png">PNG, the best quality</option></select></label>
+            <button type="button" class="primary" id="download">Download photo</button>
+            <button type="button" id="save-drive">Save to Google Drive</button>
+            <button type="button" id="share" hidden>Share…</button>
+            <button type="button" id="copy" hidden>Copy photo</button>
+            <p id="save-note"></p>
+          </div>
+        </details>
+      </div>
+      <div class="workspace">
+        <div class="stage" id="stage">
+          <canvas id="view" aria-label="Your photo" role="img"></canvas>
+          <div id="crop-box" hidden></div>
+          <div id="text-box" tabindex="0" hidden></div>
+          <p id="editor-status" role="status" hidden></p>
+          <div class="view-tools" role="group" aria-label="View">
+            <button type="button" id="before" aria-label="Hold to see the original" title="Hold to see the original">Original</button>
+            <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+            <button type="button" id="zoom-fit" aria-label="Fit the photo to the window">Fit</button>
+            <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+          </div>
+        </div>
+        <div class="side">
+          <div id="tabs" role="tablist" aria-label="Tools"></div>
+          <div id="panel" role="tabpanel" tabindex="-1"></div>
+        </div>
+      </div>
+      <p id="announce" class="spoken" aria-live="polite"></p>
+    </section>
+    <input type="file" id="chooser" accept="image/*" hidden>
+  </main>
+
+  <dialog id="working-dialog" aria-labelledby="working-heading">
+    <h2 id="working-heading">Finding the background</h2>
+    <progress id="working-bar" max="1" aria-labelledby="working-heading"></progress>
+    <p id="working-note" role="status"></p>
+    <div class="dialog-actions"><button type="button" id="working-cancel">Cancel</button></div>
+  </dialog>
+</body>
+</html>

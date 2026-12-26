@@ -7,7 +7,9 @@
     spreadsheet: { view: "SPREADSHEETS", type: "application/vnd.google-apps.spreadsheet", title: "Choose a Google Sheet" },
     presentation: { view: "PRESENTATIONS", type: "application/vnd.google-apps.presentation", title: "Choose a Google Slides file" },
     pdf: { view: "PDFS", type: "application/pdf", title: "Choose a PDF" },
-    video: { view: "DOCS_VIDEOS", title: "Choose a video" }
+    photo: { view: "DOCS_IMAGES", title: "Choose a photo" },
+    video: { view: "DOCS_VIDEOS", title: "Choose a video" },
+    audio: { view: "DOCS", type: "audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/wave,audio/mp4,audio/x-m4a,audio/m4a,audio/aac,audio/ogg,audio/opus,audio/flac,audio/x-flac,audio/webm,audio/aiff,audio/x-aiff", title: "Choose a sound" }
   };
   const status = document.getElementById("message");
   document.getElementById("cancel").onclick = () => window.close();
@@ -30,7 +32,7 @@
       document.head.append(script);
     });
     const picker = window.google.picker;
-    // Videos come in many types, so that view has no type to narrow it to.
+    // Photos and videos come in many types, so those views have no type to narrow them to.
     const view = () => {
       const files = new picker.DocsView(picker.ViewId[kind.view]).setMode(picker.DocsViewMode.LIST);
       return kind.type ? files.setMimeTypes(kind.type) : files;

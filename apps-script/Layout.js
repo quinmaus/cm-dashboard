@@ -8,7 +8,7 @@ const LAYOUT_PHONE_PREVIOUS_KEY = "platform.layout.phone.previous";
 // Script Properties hold at most 9 KB per value.
 const LAYOUT_LIMIT = 8800;
 const LAYOUT_LINKS = ["today", "cal", "checklist", "messaging", "schedule", "forms", "email", "motivation", "sites", "inventory", "checkout", "cars", "focus", "countdowns",
-  "home", "recipes", "money", "planning", "school", "flashcards", "projects", "games", "document", "spreadsheet", "presentation", "pdf", "video", "diagrams", "citations"];
+  "home", "recipes", "money", "planning", "school", "flashcards", "projects", "games", "document", "spreadsheet", "presentation", "pdf", "photo", "video", "audio", "diagrams", "citations"];
 const LAYOUT_PAGES = ["login", ...LAYOUT_LINKS.slice(1)];
 const LAYOUT_FONTS = ["system", "humanist", "classic", "rounded", "serif", "oldstyle", "slab", "mono"];
 const LAYOUT_CHOICES = { font: LAYOUT_FONTS, headings: LAYOUT_FONTS, size: ["small", "normal", "large", "larger"],
@@ -130,6 +130,22 @@ function layoutValidate_(value) {
       order: item => layoutObject_(item, layoutReaders_(Object.keys(item || {}).filter(block), ids => layoutList_(ids, block)))
     })))
   });
+}
+
+// The apps each person chose for their own side bar, or null while they use the design's menu.
+// Names, order and sections always come from the design.
+const SIDEBAR_STANDARD = "standard";
+const sidebarKey_ = email => "sidebar." + emailDigest_(email.toLowerCase());
+
+function sidebarRead_(store, email) {
+  const saved = deviceRead_(store, sidebarKey_(email));
+  return !saved || saved === SIDEBAR_STANDARD ? null : JSON.parse(saved);
+}
+
+function sidebarSave_(store, email, value) {
+  const apps = value === null ? SIDEBAR_STANDARD
+    : JSON.stringify(layoutList_(value, id => id !== "today" && LAYOUT_LINKS.includes(id)));
+  deviceSave_(store, sidebarKey_(email), apps, SIDEBAR_STANDARD);
 }
 
 // The caller holds the script lock and has checked that the actor may change the design.

@@ -409,7 +409,7 @@ window.openSpaces = () => {
     run(event.submitter, searchItems, byId("search-status"));
   };
 
-  for (const id of ["spaces", "search", "spaces-nav", "search-nav"]) byId(id).hidden = false;
+  for (const id of ["spaces", "search"]) byId(id).hidden = false;
   if (selected && location.hash === "#spaces") byId("spaces").scrollIntoView();
   function updateAccess() {
     if (document.hidden || busy) return;

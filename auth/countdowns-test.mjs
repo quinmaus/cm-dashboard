@@ -128,7 +128,7 @@ try {
   await shot(page, "computer");
   await page.context().close();
   // Today shows what is close enough, and its links open the countdown.
-  page = await open(hub, {viewport: {width: 1280, height: 900}});
+  page = await open(hub + "#today", {viewport: {width: 1280, height: 900}});
   const soonest = page.locator("#countdowns-soon li");
   await soonest.first().waitFor();
   const shown = await soonest.locator(".countdown-title").allTextContents();
@@ -148,7 +148,7 @@ try {
   await fits(page);
   await shot(page, "phone-add");
   await page.context().close();
-  page = await open(hub, phone);
+  page = await open(hub + "#today", phone);
   await page.locator("#countdowns-soon li").first().waitFor();
   await fits(page);
   await shot(page, "today-phone", {fullPage: true});
@@ -161,7 +161,7 @@ try {
   await shot(page, "dark");
   await page.context().close();
   records.set(backend.platformUserKey_(email), JSON.stringify({...JSON.parse(records.get(backend.platformUserKey_(email))), countdownsInvited: false}));
-  page = await open(hub, {viewport: {width: 1280, height: 900}});
+  page = await open(hub + "#today", {viewport: {width: 1280, height: 900}});
   await page.locator("#today-tasks li").first().waitFor();
   await page.waitForTimeout(500);
   assert.equal(await page.locator("#countdowns-today").isVisible(), false);

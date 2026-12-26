@@ -141,7 +141,7 @@ try {
   await fits(page);
   await shot(page, "phone-lend");
 
-  page = await open(hub, {viewport: {width: 1280, height: 1000}});
+  page = await open(hub + "#today", {viewport: {width: 1280, height: 1000}});
   const loans = page.locator("#everyday-today li");
   await loans.filter({hasText: "Cordless drill"}).waitFor();
   assert.deepEqual(await loans.locator("a").allTextContents(), ["Cordless drill", "Camping tent"]);

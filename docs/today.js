@@ -15,6 +15,7 @@ window.openToday = () => {
   let draftId = crypto.randomUUID();
   let saving = false;
   let generation = 0;
+  let opened = false;
 
   function link(url, params, title) {
     const anchor = document.createElement("a");
@@ -39,6 +40,8 @@ window.openToday = () => {
   }
 
   async function refresh() {
+    // Quick Add works without Today, which loads the first time it opens.
+    if (!opened) return;
     const request = ++generation;
     const day = selectedDay();
     const isToday = day === today();
@@ -83,7 +86,6 @@ window.openToday = () => {
             complete.disabled = tomorrow.disabled = true;
             try {
               await cmSession.request(action, value);
-              window.reloadChecklist?.();
               await refresh();
               if (!row.isConnected) byId("quick-add").focus();
             } catch (error) {
@@ -134,11 +136,13 @@ window.openToday = () => {
     dialog.showModal();
     fields.title.focus();
   };
-  // The phone menu bar's Quick Add opens the form here instead of reloading the page.
-  document.querySelector(".site-quick-add")?.addEventListener("click", event => {
-    event.preventDefault();
-    byId("quick-add").click();
-  });
+  // The menu's Quick Add opens the form here instead of reloading the page.
+  for (const shortcut of document.querySelectorAll(".site-quick-add, .site-links .site-action")) {
+    shortcut.addEventListener("click", event => {
+      event.preventDefault();
+      byId("quick-add").click();
+    });
+  }
   byId("capture-close").onclick = () => dialog.close();
   dialog.addEventListener("cancel", event => { if (saving) event.preventDefault(); });
   fields.kind.onchange = setKind;
@@ -161,7 +165,9 @@ window.openToday = () => {
         : planning ? await cmSession.request("planning-save", { id: draftId, kind, title, day, body })
           : await cmSession.request("add", { id: draftId, title, due: day });
       const task = result.tasks?.find(item => item.id === draftId);
-      byId("capture-result").replaceChildren("Saved. ", creatingEvent
+      const saved = byId("capture-result");
+      (byId("today-window").open ? status : byId("launcher-apps")).before(saved);
+      saved.replaceChildren("Saved. ", creatingEvent
         ? eventLink(result.event, day) : planning
           ? link("https://notes.charlesmaus.com/", { item: result.item.id }, result.item.title) : taskLink(task));
       form.reset();
@@ -169,7 +175,6 @@ window.openToday = () => {
       draftId = crypto.randomUUID();
       byId("capture-status").textContent = "";
       dialog.close();
-      window.reloadChecklist?.();
       if (planning) window.refreshPlanning?.();
       refresh();
     } catch (error) {
@@ -190,5 +195,8 @@ window.openToday = () => {
   fields.day.value = today();
   byId("today").hidden = false;
   if (new URLSearchParams(location.search).get("add") === "1") byId("quick-add").click();
-  refresh();
+  cmWindows.first(["today"], () => {
+    opened = true;
+    refresh();
+  });
 };

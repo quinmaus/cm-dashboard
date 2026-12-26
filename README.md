@@ -7,7 +7,7 @@ unpacked and choose the `chrome-extension` folder. Pin CM Apps Quick Add
 from the Extensions menu. Keep the folder in place while installed.
 
 Click the green plus to open the existing Quick Add form. Keep a signed-in
-Today tab open to reuse its session, or sign in in the new window. Click
+Apps tab open to reuse its session, or sign in in the new window. Click
 again to return to a draft or start another entry after saving. If Chrome
 blocks the popup, the form opens in the signed-in dashboard tab.
 
@@ -50,7 +50,9 @@ its existing subdomain under `charlesmaus.com`.
 | sites | quinmaus/cm-dashboard | sites-pages/ |
 | diagrams | quinmaus/cm-dashboard | diagrams-pages/ |
 | pdf | quinmaus/cm-dashboard | pdf-pages/ |
+| photo | quinmaus/cm-dashboard | photo-pages/ |
 | video | quinmaus/cm-dashboard | video-pages/ |
+| audio | quinmaus/cm-dashboard | audio-pages/ |
 
 Login, Calendar, Checklist and Messaging use GitHub Pages.
 Document, Spreadsheet and Presentation each have a Git-connected Cloudflare Pages
@@ -88,6 +90,8 @@ PDF tools works the same way: `cm-pdf` publishes `pdf-pages` at pdf.charlesmaus.
 Projects does too: `cm-projects` publishes `projects-pages` at projects.charlesmaus.com.
 So does Countdowns: `cm-countdowns` publishes `countdowns-pages` at countdowns.charlesmaus.com.
 Video does too: `cm-video` publishes `video-pages` at video.charlesmaus.com.
+Photo editor does too: `cm-photo` publishes `photo-pages` at photo.charlesmaus.com.
+So does Audio studio: `cm-audio` publishes `audio-pages` at audio.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
 Checkout does too: `cm-checkout` publishes `checkout-pages` at checkout.charlesmaus.com.
 And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.charlesmaus.com.
@@ -153,6 +157,23 @@ has Suite and More, from `menu.suite` (or `suiteApps` in `docs/appearance.js`), 
 until an app the person can see is in it.
 
 Publish the session API first, then the frontends. Older frontends ignore the design.
+
+## Launcher and side bar
+
+The homepage is a launcher (`docs/launcher.js`): a tile for every app the person can open, built from the
+menu, and a search box. An app's description, extra search words and icon are in `docs/launcher-apps.js`;
+add a new app there. Apps the design hides from the menu are still in the launcher.
+`docs/home-windows.js` opens Today, Files, Group Spaces and Search over the page, from `#today`, `#files`,
+`#spaces` and `#search`. Each loads the first time it opens.
+
+Each person can choose which apps are on their own side bar, separately for phones and computers. The
+Script Property `sidebar.` plus a digest of their address holds the list, `theme-save` saves it, and
+`theme-get` returns it as `sidebar`, or null while they use the design's menu. Names, order and sections
+always come from the design. An app added later is only in the launcher for someone who has chosen.
+
+Run `node verify-sessions.cjs` and, after `npm ci` in `document-pages`, `node auth/launcher-test.mjs`.
+Release the session API first, then the frontends, including the Calendar, Checklist and Messaging
+repositories (Messaging also has a copy of `docs/login.js`).
 
 ## App manager
 
@@ -250,6 +271,28 @@ fflate 0.8.4 and two handwriting fonts, with their licenses.
 
 Run `node verify-pdf.mjs`. Release the sign-in service (`auth/`), then the session API, then the frontends.
 
+## Photo editor
+
+`photo-pages/` crops, adjusts, writes on and cuts out photos in the browser. Nothing is stored in Apps
+Script. An edit is a list of numbers (`picture.js`), and the preview and the finished picture are drawn
+from it by the same code, so the photo itself never changes. `cutout.js` and `cutout-worker.js` find the
+subject with a neural network on the device. `keep.js` keeps edited photos in the browser for seven days,
+saved ones too, so their text and background can still be changed. Photos are marked with the app
+property `cmApp=photo` in the person's Google Drive.
+
+Insert photo in Document, Presentation and Sites adds a copy of a saved photo, using `photo-insert.js`.
+`sites-pages/` has its own copies of `photo-insert.js`, `photo-insert.css`, `photo-drive.js` and
+`google-drive.js`, because Sites has no build. Copy them again after a change.
+
+`photo-pages/vendor/` holds unchanged copies of onnxruntime-web 1.31.1 (MIT) and the Caveat font (OFL).
+`cutout-0.bin` and `cutout-1.bin` are one gzip file cut in two, because Cloudflare Pages takes at most
+25 MB per file. Inside is IS-Net general use (Apache 2.0, from the DIS project, `isnet-general-use.onnx`
+in the rembg releases) with weights rounded to 6 bits and input set to 640 × 640. When it changes, also
+change `CACHE` and `TOTAL` in `cutout-worker.js`, because browsers keep the old one.
+
+Run `node verify-photo.mjs`, and again with `--insert` after building Document and Presentation. Release
+the sign-in service (`auth/`), then the session API, then the frontends.
+
 ## Video
 
 `video-pages/` is a video editor and recorder that works entirely in the browser. Nothing is stored in Apps
@@ -278,6 +321,25 @@ with their licenses. The second one includes FFmpeg's AAC encoder (LGPL 2.1), fo
 Run `node verify-video.mjs`, which needs ffmpeg. Add part of a test's name to run only that one. `SHOTS=folder`
 saves pictures, and `SEED=number` changes the random edits. Changes in `video-pages/` alone need only the
 frontends. Otherwise release the sign-in service (`auth/`), then the session API, then the frontends.
+
+## Audio studio
+
+`audio-pages/` records, trims and mixes sound, all in the browser. Nothing is stored in Apps Script.
+`mix.js` works out where sounds sit and mixes them. Playing (`player.js`) and saving (`engine.js`) both
+use it, so what is heard is what is saved. `clean.js` takes background noise out in a worker,
+`recorder.js` and `microphone.js` record, and `library.js` reads and saves sounds in the person's Google
+Drive and keeps mixes in the browser for thirty days. A `.cmaudio` project file holds the tracks and the
+sounds as they were opened. `google-drive.js` is a copy of `auth/google-drive.js`.
+
+Use in Video (`to-video.js`) opens video.charlesmaus.com with `?from=audio` and passes a WAV from tab to
+tab with `postMessage`. Video sends `cm-audio-ready` until it gets `cm-audio`, then answers `cm-audio-done`
+or `cm-audio-error`. Change both apps together.
+
+`audio-pages/vendor/` holds unchanged copies of mediabunny and @mediabunny/mp3-encoder 1.66.8 (MPL 2.0),
+with their licenses. The second one includes the LAME MP3 encoder (LGPL).
+
+Run `node verify-audio.mjs`, which needs ffmpeg. Add part of a test's name to run only that one. Release
+the sign-in service (`auth/`), then the session API, then the frontends.
 
 ## Diagrams
 
@@ -344,6 +406,10 @@ Release: the storage service, the session API, then the sign-in service (`auth/`
 60 KB a class and 300 KB a person. Today, Calendar, Search and Focus read a copy cached for five minutes,
 which saving in School clears. Move from Checklist takes a task out of Checklist once School has saved it,
 so nothing is kept twice. `school-logic.js` reads pasted schedules and works out grades.
+
+`calculator.js` is School's calculator: solving, graphs, unit conversion and formulas. `school-math.js` reads
+what is typed with its own parser, never as code, and holds the units and the common formulas. Each person's
+own formulas (up to 100) are one record in the shared storage service. Recent answers and graphs stay in the browser.
 
 Release: the storage service and the sign-in service (`auth/`), then the session API, then the frontends, including the Calendar
 repository.

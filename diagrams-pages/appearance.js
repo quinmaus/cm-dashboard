@@ -4,14 +4,14 @@
 // Every app shares this file, so copy it unchanged to each *-pages folder.
 window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
-  const links = { today: "Today", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
+  const links = { today: "Apps", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
     email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", checkout: "Checkout", cars: "Car care", focus: "Focus", countdowns: "Countdowns", home: "Home & Errands", recipes: "Recipes", money: "Money",
-    planning: "Notes", school: "School", flashcards: "Flashcards", projects: "Projects", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", video: "Video", diagrams: "Diagrams", citations: "Citations" };
+    planning: "Notes", school: "School", flashcards: "Flashcards", projects: "Projects", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", photo: "Photo editor", video: "Video", audio: "Audio studio", diagrams: "Diagrams", citations: "Citations" };
   const addLink = "Quick Add";
   const moreLink = "More";
   const suiteLink = "Suite";
   // The apps under Suite in the original design.
-  const suiteApps = ["document", "spreadsheet", "presentation", "pdf", "video"];
+  const suiteApps = ["document", "spreadsheet", "presentation", "pdf", "photo", "video", "audio"];
   const fonts = {
     system: 'system-ui, -apple-system, "Segoe UI", sans-serif',
     humanist: 'Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", sans-serif',
@@ -35,6 +35,11 @@ window.cmLayout = (() => {
   // trade places. A fixed section can move but can't be hidden, because the app needs it.
   const pages = {
     login: [
+      { id: "tools", title: "Tools on the Apps page", within: "#launcher-tools", blocks: [
+        { id: "files", title: "Files", find: "#files-nav" },
+        { id: "spaces", title: "Group Spaces", find: "#spaces-nav" },
+        { id: "search", title: "Search", find: "#search-nav" },
+        { id: "admin", title: "Administration", find: "#platform-admin-link", fixed: true }] },
       { id: "cards", title: "Today cards", within: ".today-grid", blocks: [
         { id: "agenda", title: "Up next", find: '[aria-labelledby="today-agenda-title"]' },
         { id: "tasks", title: "Tasks", find: '[aria-labelledby="today-tasks-title"]' },
@@ -44,19 +49,7 @@ window.cmLayout = (() => {
         { id: "school", title: "School work", find: "#school-today" },
         { id: "reminders", title: "Reminders and routines", find: "#planning-today" },
         { id: "everyday", title: "Bills, maintenance and errands", find: "#everyday-today" },
-        { id: "soon", title: "Coming soon", find: "#today > details" }] },
-      { id: "left", title: "Left column", zone: "columns", within: ".dashboard-side", blocks: [
-        { id: "account", title: "Account", find: ".account-card", fixed: true },
-        { id: "invite", title: "Request an invitation", find: "#invite-request-card", fixed: true },
-        { id: "files", title: "Files", find: "#files", link: "#files-nav" }] },
-      { id: "right", title: "Right column", zone: "columns", within: ".dashboard-work", blocks: [
-        { id: "motivation", title: "Motivation", find: "#motivation-card" },
-        { id: "week", title: "Personal calendar", find: "#calendar-preview" },
-        { id: "messages", title: "Personal messages", find: ".dashboard-inbox" },
-        { id: "schedule", title: "Group scheduling", find: ".dashboard-schedule" },
-        { id: "checklist", title: "Personal checklist", find: "#checklist" },
-        { id: "search", title: "Search", find: "#search", link: "#search-nav" },
-        { id: "spaces", title: "Group Spaces", find: "#spaces", link: "#spaces-nav" }] }],
+        { id: "soon", title: "Coming soon", find: "#today > details" }] }],
     cal: [
       { id: "page", title: "Page", within: "main", blocks: [
         { id: "invitations", title: "Event invitations", find: "#calendar-invitations" },
@@ -147,9 +140,15 @@ window.cmLayout = (() => {
     pdf: [{ id: "page", title: "Page", within: "#home", blocks: [
       { id: "start", title: "What do you want to do?", find: "#start-pdf", fixed: true },
       { id: "saved", title: "Your PDFs", find: "#saved-pdfs", fixed: true }] }],
+    photo: [{ id: "page", title: "Page", within: "#home", blocks: [
+      { id: "start", title: "Open a photo", find: "#start-photo", fixed: true },
+      { id: "saved", title: "Your photos", find: "#saved-photos", fixed: true }] }],
     video: [{ id: "page", title: "Page", within: "#home", blocks: [
       { id: "start", title: "What do you want to do?", find: "#start-video", fixed: true },
       { id: "saved", title: "Your videos", find: "#saved-videos", fixed: true }] }],
+    audio: [{ id: "page", title: "Page", within: "#home", blocks: [
+      { id: "start", title: "What do you want to do?", find: "#start-audio", fixed: true },
+      { id: "saved", title: "Your sounds", find: "#saved-audio", fixed: true }] }],
     diagrams: [{ id: "page", title: "Page", within: "#gallery", blocks: [
       { id: "start", title: "Start a diagram", find: "#new-diagram", fixed: true },
       { id: "saved", title: "Your diagrams", find: "#saved-diagrams", fixed: true }] }],
@@ -226,9 +225,15 @@ window.cmLayout = (() => {
     document: [], spreadsheet: [], presentation: [],
     pdf: [
       { id: "ink", title: "Ink to start with", normal: "black", choices: { black: "Black", blue: "Blue" } }],
+    photo: [
+      { id: "size", title: "Finished photos are", normal: "same", choices: { same: "Full size", 1920: "Medium, 1920 pixels at most", 1280: "Small, 1280 pixels at most" } },
+      { id: "words", title: "New text looks", normal: "shadow", choices: { shadow: "With a shadow", plain: "Plain", outline: "With an outline", box: "On a box" } }],
     video: [
       { id: "size", title: "Finished videos are", normal: "same", choices: { same: "The original size", 1080: "1080p at most", 720: "720p at most" } },
       { id: "look", title: "New captions look", normal: "box", choices: { box: "White on a dark box", outline: "White with an outline", yellow: "Yellow with an outline" } }],
+    audio: [
+      { id: "format", title: "Finished sounds are", normal: "mp3", choices: { mp3: "MP3, smaller", wav: "WAV, best quality" } },
+      { id: "recording", title: "Recordings start as", normal: "voice", choices: { voice: "Talking", music: "Singing or music" } }],
     diagrams: [
       { id: "line", title: "New arrows are", normal: "elbow", choices: { elbow: "Square corners", curve: "Curved", straight: "Straight" } },
       { id: "snap", title: "Line shapes up while moving them", normal: "on", choices: { on: "On", off: "Off" } }],
@@ -376,6 +381,7 @@ window.cmLayout = (() => {
   const phone = matchMedia("(max-width: 640px), (pointer: coarse) and (max-height: 500px)");
   let whole = {};
   let current = {};
+  let chosen = null;
   let currentApp = document.documentElement.dataset.app || "login";
   // The Administration page keeps the original design, so no design can make it unusable.
   const exempt = () => document.body.classList.contains("admin-page");
@@ -442,7 +448,8 @@ window.cmLayout = (() => {
       const link = navigation.querySelector('[data-app-link="' + id + '"]');
       if (!link) return [];
       link.textContent = title;
-      link.toggleAttribute("data-layout-hidden", hidden);
+      // Someone's own choice wins over the design's.
+      link.toggleAttribute("data-layout-hidden", chosen && id !== "today" ? !chosen.includes(id) : hidden);
       return [link];
     };
     const main = entries.flatMap(entry => {
@@ -471,8 +478,17 @@ window.cmLayout = (() => {
       if (action.href) shortcut.href = action.href;
       shortcut.hidden = action.hidden || add.hidden;
     }
-    // Someone who is signed out has nowhere to go but Today, which the logo already opens.
-    if (menuButton) menuButton.hidden = navigation.querySelectorAll("a:not(.site-action, [data-layout-hidden])").length < 2;
+    // Someone who is signed out has nowhere to go but the homepage, which the logo already opens.
+    if (menuButton) menuButton.hidden = !navigation.querySelector(".site-sign-out") &&
+      navigation.querySelectorAll("a:not(.site-action, [data-layout-hidden])").length < 2;
+    window.cmLauncher?.render();
+  }
+
+  // The apps this person picked for their own side bar, or null while they use the design's menu.
+  function sidebar(apps) {
+    if (apps === undefined) return chosen;
+    chosen = apps;
+    arrangeMenu();
   }
 
   // Phones show a slim bar with Quick Add and a Menu button. The links open below it as a panel.
@@ -534,7 +550,7 @@ window.cmLayout = (() => {
       for (const block of group.blocks) {
         for (const node of document.querySelectorAll(block.find)) {
           // The popup for people with no apps borrows the invitation form.
-          if (node.closest("dialog")) continue;
+          if (node.closest("#no-apps-dialog")) continue;
           node.toggleAttribute("data-layout-hidden", block.hidden);
           nodes.push(node);
         }
@@ -581,7 +597,7 @@ window.cmLayout = (() => {
     const main = document.querySelector("main");
     if (exempt() || !main || editors.includes(currentApp)) return;
     const own = current.apps?.[currentApp] || {};
-    const heading = main.querySelector(currentApp === "login" ? ".today-head h1" : "h1");
+    const heading = main.querySelector("h1");
     if (heading && (own.heading || heading.dataset.original)) {
       heading.dataset.original ||= heading.textContent;
       heading.textContent = own.heading || heading.dataset.original;
@@ -653,7 +669,7 @@ window.cmLayout = (() => {
   setupPhoneMenu();
   phone.addEventListener("change", () => apply(whole));
   try { apply(JSON.parse(localStorage.getItem(cacheKey) || "{}")); } catch { apply({}); }
-  return { apply, arrange, arrangeMenu, showBanners, openMenu, openDropdowns, phone, update, menuFor, sectionsFor, lookFor, palette, contrast, links, pages, fonts, colors, editors, settings, setting, follow };
+  return { apply, arrange, arrangeMenu, sidebar, menu: () => menuFor(current), position: () => current.menu?.position, showBanners, openMenu, openDropdowns, phone, update, menuFor, sectionsFor, lookFor, palette, contrast, links, pages, fonts, colors, editors, settings, setting, follow };
 })();
 
 // Confetti for good moments. Apps call cmConfetti.rain(), and the requests in “moments” below do it by themselves.
@@ -868,8 +884,8 @@ window.cmConfetti = (() => {
     const { app } = suggestion.firstElementChild.elements;
     const here = document.documentElement.dataset.app || "login";
     const chosen = app.value || here;
-    // The apps in this person's menu, by the names it shows, then the parts of the homepage.
-    const names = new Map([...document.querySelectorAll("[data-app-link]:not([data-layout-hidden])")]
+    // The apps this person can open, by the names the menu shows, then the parts of the homepage.
+    const names = new Map([...document.querySelectorAll("[data-app-link]")]
       .map(link => [link.dataset.appLink === "today" ? "login" : link.dataset.appLink, link.textContent]));
     if (!names.has(here)) names.set(here, cmLayout.links[here === "login" ? "today" : here]);
     for (const [part, title] of Object.entries({ files: "Files", spaces: "Group Spaces", search: "Search" })) {
@@ -888,6 +904,7 @@ window.cmConfetti = (() => {
     updateBanners(result?.banners);
     const navigation = document.querySelector(".site-links");
     if (!navigation || !result?.appAccess) return;
+    if (result.sidebar !== undefined) cmLayout.sidebar(result.sidebar);
     const visibility = result.appVisibility || result.appAccess;
     const quickAdd = navigation.querySelector(".site-action");
     for (const [app, title] of appLinks) {
@@ -1011,7 +1028,7 @@ window.cmConfetti = (() => {
     const requestNotice = document.getElementById("invite-request-notice");
     const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
       files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", school: "School", flashcards: "Flashcards", projects: "Projects",
-      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", recipes: "Recipes & Meals", inventory: "Home Inventory", checkout: "Checkout", cars: "Car care", focus: "Focus", countdowns: "Countdowns", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", video: "Video", diagrams: "Diagrams", citations: "Citations" };
+      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", recipes: "Recipes & Meals", inventory: "Home Inventory", checkout: "Checkout", cars: "Car care", focus: "Focus", countdowns: "Countdowns", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", photo: "Photo editor", video: "Video", audio: "Audio studio", diagrams: "Diagrams", citations: "Citations" };
     let appRequests = [];
     let openedFromLink = false;
     function showRejectionNotice() {
@@ -1115,41 +1132,6 @@ window.cmConfetti = (() => {
       requestCard.hidden = false;
       if (!gate.open) gate.showModal();
     }
-    let previewTimer;
-    let previewRequest = 0;
-    async function refreshClaims(available, visible = available) {
-      const card = document.getElementById("motivation-card");
-      if (!card) return;
-      const request = ++previewRequest;
-      clearTimeout(previewTimer);
-      const list = document.getElementById("motivation-claimed");
-      const status = document.getElementById("motivation-preview-status");
-      card.hidden = !visible;
-      if (!available) {
-        list.replaceChildren();
-        status.textContent = visible ? "Temporarily restricted." : "";
-        return;
-      }
-      try {
-        const { tasks, now } = await cmSession.request("motivation-list");
-        if (request !== previewRequest) return;
-        const claimed = tasks.filter(task => task.claim).sort((a, b) => a.claim.until - b.claim.until);
-        list.replaceChildren(...claimed.map(task => {
-          const row = document.createElement("li");
-          row.textContent = task.title + " · " + task.points + " points · Due " +
-            new Date(task.claim.until).toLocaleString(undefined, {
-              timeZone: "America/Denver", dateStyle: "medium", timeStyle: "short"
-            }) + " MT";
-          return row;
-        }));
-        status.textContent = claimed.length ? "" : "No tasks currently claimed.";
-        if (claimed.length) previewTimer = setTimeout(() => refreshClaims(true), Math.max(500, claimed[0].claim.until - now));
-      } catch {
-        if (request !== previewRequest) return;
-        list.replaceChildren();
-        status.textContent = "Could not load claimed tasks.";
-      }
-    }
     const apply = result => {
       theme = result.theme;
       document.documentElement.dataset.theme = theme;
@@ -1205,7 +1187,6 @@ window.cmConfetti = (() => {
           window.refreshToday?.();
         }
       }
-      refreshClaims(result.motivationAvailable, visibility?.motivation ?? result.motivationAvailable);
       renderNavigation(result);
       updatePopups(result.popups, result.appAccess);
     };

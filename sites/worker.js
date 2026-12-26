@@ -1,17 +1,23 @@
 // Public pages made in the Sites app, at pages.charlesmaus.com. This is a separate address from
 // every signed-in app, and its pages run no scripts, so a page can't reach anyone's sign-in.
 import {DurableObject} from "cloudflare:workers";
-import {cleanPage, drawBody, drawStyles, escapeHtml, imagesIn, SLUG} from "../sites-pages/page.js";
+import {cleanPage, COLORS, drawBody, drawStyles, escapeHtml, imagesIn, safeLink, SLUG} from "../sites-pages/page.js";
 
 const EDITOR = "https://sites.charlesmaus.com";
 const UUID = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const RESERVED = ["api", "image", "robots", "favicon", "admin", "login", "signin", "account", "www"];
-const PAGES = 20, DAY = 86400000;
+const PAGES = 20, CODES = 50, DAY = 86400000;
 const PAGE_SIZE = 200000, IMAGE_SIZE = 1000000;
 // How long a browser keeps a protected page open, how long an answer about a visitor is kept, and how many wrong passwords are allowed in 10
 // minutes: for one visitor, and for everyone together on one page.
 const PEOPLE = 100, CHECKED = 300000;
 const UNLOCKED = 7 * DAY, TRIES = 10, TRIES_ALL = 200, TRY_TIME = 600000;
+// Programs that open links by themselves, such as link previews in messages. They don't count as scans.
+const ROBOTS = /bot\b|crawl|spider|preview|facebookexternalhit|whatsapp|slurp/i;
+// QR code addresses leave out look-alikes, and vowels so they don't spell words.
+const LETTERS = "bcdghjkmnpqrstvwxyz23456789";
+// Scans are counted by the day in Mountain time, like the rest of CM Apps.
+const dayOf = time => new Intl.DateTimeFormat("en-CA", {timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit"}).format(time);
 const library = env => env.LIBRARY.get(env.LIBRARY.idFromName("library"));
 
 function html(title, body, {status = 200, head = "", styles = "", index = false, form = "'none'", cache = "no-cache"} = {}) {
@@ -77,7 +83,12 @@ export default {
       if (request.method === "GET" && pathname === "/signin/done") return await finishSignIn(request, env);
       if (request.method === "POST" && SLUG.test(slug)) return await unlock(request, env, slug);
       if (!["GET", "HEAD"].includes(request.method)) return new Response(null, {status: 405, headers: {Allow: "GET, HEAD"}});
-      if (pathname === "/robots.txt") return new Response("User-agent: *\nAllow: /\nDisallow: /api\n");
+      if (pathname === "/robots.txt") return new Response("User-agent: *\nAllow: /\nDisallow: /api\nDisallow: /q/\n");
+      const code = /^\/q\/([a-z0-9]{8})\/?$/i.exec(pathname);
+      if (code) {
+        const to = await library(env).scan(code[1].toLowerCase(), request.method === "GET" && !ROBOTS.test(request.headers.get("User-Agent")) && !/prefetch/i.test(request.headers.get("Sec-Purpose")));
+        return to ? go(to) : missing();
+      }
       const image = /^\/image\/([a-f0-9-]{36})$/.exec(pathname);
       if (image) {
         const found = await library(env).image(image[1], request.headers.get("Cookie"));
@@ -191,6 +202,10 @@ export class Library extends DurableObject {
     for (const name of ["lock", "share"]) if (!columns.includes(name)) this.sql.exec("ALTER TABLE sites ADD COLUMN " + name + " TEXT");
     this.sql.exec("CREATE TABLE IF NOT EXISTS keys (name TEXT PRIMARY KEY, value TEXT NOT NULL)");
     this.sql.exec("INSERT OR IGNORE INTO keys VALUES ('visitors', ?)", hex(crypto.getRandomValues(new Uint8Array(32))));
+    // QR codes. Only the number of scans is kept, never who scanned.
+    this.sql.exec("CREATE TABLE IF NOT EXISTS codes (id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, link TEXT, site TEXT, color TEXT NOT NULL, blocked INTEGER NOT NULL DEFAULT 0, added INTEGER NOT NULL, total INTEGER NOT NULL DEFAULT 0, last INTEGER)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS makers ON codes (owner)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS scans (code TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (code, day))");
     this.accounts = new Map();
     this.tries = new Map();
     this.visitors = new Map();
@@ -273,6 +288,24 @@ export class Library extends DurableObject {
     return {type: found.type, data: found.data, locked: accessOf(found) !== "link"};
   }
 
+  // Where a QR code leads now, or null.
+  scan(id, count) {
+    const code = this.row("SELECT codes.link, codes.site, sites.slug, sites.live IS NOT NULL AND sites.blocked=0 AS live FROM codes LEFT JOIN sites ON sites.id=codes.site WHERE codes.id=? AND codes.blocked=0", id);
+    const to = code && (code.site ? code.live ? "/" + code.slug : null : code.link);
+    if (!to) return null;
+    if (count) this.ctx.storage.transactionSync(() => {
+      const now = Date.now();
+      this.sql.exec("UPDATE codes SET total=total+1, last=? WHERE id=?", now, id);
+      this.sql.exec("DELETE FROM scans WHERE code=? AND day<?", id, dayOf(now - 29 * DAY));
+      this.sql.exec("INSERT INTO scans VALUES (?,?,1) ON CONFLICT DO UPDATE SET count=count+1", id, dayOf(now));
+    });
+    return to;
+  }
+  codes({email}) {
+    return this.sql.exec("SELECT id, name, link, site, color, blocked, total, last, (SELECT ifnull(sum(count), 0) FROM scans WHERE code=codes.id AND day>=?) AS month FROM codes WHERE owner=? ORDER BY added DESC, id",
+      dayOf(Date.now() - 29 * DAY), email).toArray().map(code => ({...code, blocked: Boolean(code.blocked)}));
+  }
+
   // ---- Editor ----
   // The CM Apps session API decides who is signed in and may use Sites. Its answer is kept for a short time.
   async account(token) {
@@ -305,6 +338,9 @@ export class Library extends DurableObject {
   }
   mine({email}, id) {
     return typeof id === "string" && this.row("SELECT * FROM sites WHERE id=? AND owner=?", id, email) || refuse("This page is no longer available.");
+  }
+  myCode({email}, id) {
+    return typeof id === "string" && this.row("SELECT id FROM codes WHERE id=? AND owner=?", id, email) || refuse("This QR code is no longer available.");
   }
   // Removes pictures that neither the draft nor the published page uses. New ones get a day, because
   // they arrive before the draft that shows them is saved.
@@ -430,7 +466,47 @@ const ACTIONS = {
     for (let at = 0; at < bytes.length; at += 32768) binary += String.fromCharCode(...bytes.subarray(at, at + 32768));
     return {type: found.type, data: btoa(binary)};
   },
+  // ---- QR codes ----
+  "code-list"(account) { return {codes: this.codes(account)}; },
+  "code-save"(account, {id, name, link, site, color}) {
+    if (typeof name !== "string" || !name.trim() || name.length > 80) refuse("Give this QR code a name of up to 80 characters.");
+    if (typeof color !== "string" || !Object.hasOwn(COLORS, color)) refuse("Choose a color.");
+    let to = null;
+    if (site) this.mine(account, site);
+    else {
+      to = typeof link === "string" && link.length <= 2000 ? safeLink(link) : "";
+      if (!/^https?:/.test(to)) refuse("Enter a web address, such as example.com/menu.");
+      // One code leading to another could go around forever.
+      const {hostname, pathname} = new URL(to);
+      if (hostname === "pages.charlesmaus.com" && /^\/+q(\/|$)/i.test(pathname)) refuse("This link belongs to a QR code. Use the address it leads to instead.");
+    }
+    if (id === undefined) {
+      if (this.row("SELECT count(*) AS total FROM codes WHERE owner=?", account.email).total >= CODES) refuse("You can have up to " + CODES + " QR codes. Delete one first.");
+      do id = Array.from(crypto.getRandomValues(new Uint8Array(8)), byte => LETTERS[byte % LETTERS.length]).join("");
+      while (this.row("SELECT id FROM codes WHERE id=?", id));
+      this.sql.exec("INSERT INTO codes (id, owner, name, link, site, color, added) VALUES (?,?,?,?,?,?,?)", id, account.email, name.trim(), to, site || null, color, Date.now());
+    } else {
+      this.myCode(account, id);
+      this.sql.exec("UPDATE codes SET name=?, link=?, site=?, color=? WHERE id=?", name.trim(), to, site || null, color, id);
+    }
+    return {id, codes: this.codes(account)};
+  },
+  "code-delete"(account, {id}) {
+    this.myCode(account, id);
+    this.sql.exec("DELETE FROM scans WHERE code=?", id);
+    this.sql.exec("DELETE FROM codes WHERE id=?", id);
+    return {codes: this.codes(account)};
+  },
   // ---- The owner of CM Apps ----
+  "all-codes"() {
+    return {codes: this.sql.exec("SELECT codes.id, codes.owner AS email, codes.name, codes.link, codes.blocked, codes.total, sites.slug, sites.live IS NOT NULL AND sites.blocked=0 AS live FROM codes LEFT JOIN sites ON sites.id=codes.site ORDER BY codes.added DESC, codes.id").toArray()
+      .map(({link, slug, live, ...code}) => ({...code, blocked: Boolean(code.blocked), target: link || (live ? "pages.charlesmaus.com/" + slug : null)}))};
+  },
+  "all-code-block"(account, {id, blocked}) {
+    if (typeof blocked !== "boolean") refuse("Choose a QR code.");
+    this.sql.exec("UPDATE codes SET blocked=? WHERE id=?", blocked ? 1 : 0, String(id));
+    return ACTIONS["all-codes"].call(this);
+  },
   "all-list"() {
     return {pages: this.sql.exec("SELECT * FROM sites WHERE live IS NOT NULL OR blocked=1 ORDER BY published DESC").toArray()
       .map(site => ({id: site.id, email: site.owner, title: JSON.parse(site.live || site.draft).title, slug: site.slug, blocked: Boolean(site.blocked), access: accessOf(site), published: site.published}))};
