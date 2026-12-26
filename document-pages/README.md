@@ -57,10 +57,9 @@ credentials belong in this directory.
 ## Phones and the home screen
 
 phone.jsx turns on the phone layout for small screens and fits the text to the
-screen width. public/assets holds the app manifest, icons and sw.js, which keeps
-only the program files on the device, never documents or account data. They sit
-in assets because the router Worker only serves that folder; _headers lets sw.js
-cover the whole site.
+screen width. public/assets holds the app manifest and icons. The build adds
+sw.js there (see ../offline/README.md). They sit in assets because the router
+Worker only serves that folder; _headers lets sw.js cover the whole site.
 
 ## Deployment and tests
 

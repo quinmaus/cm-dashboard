@@ -298,6 +298,11 @@ set tap sizes for every app, and each app's own stylesheet ends with its phone l
 the phone size in those stylesheets the same as `phone` in `docs/appearance.js`. Document
 has its own phone menu in `document-pages/phone.jsx`, which borrows the same links.
 
+## Offline mode
+
+Document, Presentation and Spreadsheet open and save without internet, and send waiting files to
+Google Drive afterwards. See `offline/README.md`. Other apps still need internet.
+
 ## Confetti
 
 `cmConfetti` in `docs/appearance.js` rains confetti over any app when something good happens. Requests

@@ -45,7 +45,7 @@ const server = createServer({key: readFileSync(temp + "/key"), cert: readFileSyn
   }
   if (url.hostname === "script.google.com") {
     if (net.refused) return json({error: net.refused});
-    return json(net.signedIn ? {email, theme: "light", appAccess: {[app]: true}} : {error: "Sign in again."});
+    return json(net.signedIn ? {email, theme: "dark", appAccess: {[app]: true}} : {error: "Sign in again."});
   }
   if (url.hostname === "www.googleapis.com") {
     if (!url.pathname.startsWith("/upload/")) return json(url.pathname.endsWith("/files") ? {files: []} : file(url.pathname.split("/").pop(), "Drive file"));
@@ -60,7 +60,7 @@ const server = createServer({key: readFileSync(temp + "/key"), cert: readFileSyn
   // A pretend new release: only the page and sw.js differ.
   if (net.release && url.pathname === "/") content = content.toString().replace("</body>", net.release + "</body>");
   if (net.release && url.pathname === "/assets/sw.js") content = content.toString().replace(/VERSION = "\w+"/, 'VERSION = "newer"');
-  res.writeHead(200, {"Content-Type": found && types[path.split(".").pop()] || "text/html", "Content-Security-Policy": csp, "Cache-Control": "no-cache", "Service-Worker-Allowed": "/"});
+  res.writeHead(200, {"Content-Type": found ? types[path.split(".").pop()] || "application/octet-stream" : "text/html", "Content-Security-Policy": csp, "Cache-Control": "no-cache", "Service-Worker-Allowed": "/"});
   res.end(content);
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -189,6 +189,7 @@ try {
   page = await open();
   await editor.ready(page);
   assert(await isAway(page));
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark", "keeps the Appearance choice");
   await editor.reopen(page, "Online draft", "Written online");
   assert.match(await stateText(page), /saved on this device/i);
   await editor.fresh(page);
@@ -237,6 +238,7 @@ try {
     // Linked files sync by themselves: one open, one closed since.
     await connect(false);
     await until(() => isAway(page), "noticed the drop");
+    await page.locator(".docx-page").first().click({position: {x: 300, y: 130}});
     await page.keyboard.press("Control+End");
     await page.keyboard.type(" and closed later");
     await page.getByText("Offline — saved on this device, syncs to Google Drive later").waitFor();
@@ -248,6 +250,13 @@ try {
     await until(() => uploads.length === 4, "linked file sent");
     assert(uploads[3].method === "PATCH" && editor.has(uploads[3], "and closed later"));
     await page.waitForTimeout(1500);
+    // Online, leaving a draft right after typing still syncs it.
+    await editor.reopen(page, "", "and closed later");
+    await page.locator(".docx-page").first().click({position: {x: 300, y: 130}});
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type(" then left");
+    await editor.fresh(page);
+    await until(() => uploads.some(upload => upload.method === "PATCH" && editor.has(upload, "then left")), "left draft sent");
     console.log("Linked Google Doc caught up after being closed");
   } else {
     // An original that changed in the meantime is never overwritten.

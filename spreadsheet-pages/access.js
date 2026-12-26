@@ -58,7 +58,7 @@ async function start() {
   }
   const email = account ? account.email.toLowerCase() : saved;
   if (account) connection.remember(email);
-  else connection.setOffline(true);
+  else connection.openOffline();
   document.getElementById("account-email").textContent = email;
   controls.hidden = false;
   const placeAppearance = () => {

@@ -11,3 +11,7 @@ Google Drive uses drive.file access from the CM Apps sign-in (see ../auth/README
 ## Deployment
 
 From spreadsheet-pages run npm ci, npm run build and node test.mjs with Chrome installed. The browser test uses mocked accounts and Drive responses. Push to main to publish through Cloudflare Pages (cm-spreadsheet). Only router changes require pnpm dlx wrangler@4.173.1 deploy --config ../deployment/wrangler-spreadsheet.jsonc. Publish docs/picker.* alongside this app. Licenses are bundled at /licenses.txt.
+
+## Offline
+
+The app opens and saves drafts without internet. See ../offline/README.md.

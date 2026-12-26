@@ -146,6 +146,13 @@ try {
   // New tabs open signed in, with Drive and Calendar ready.
   const doc = await open(main, site("document"));
   await doc.locator(".saveState").waitFor({timeout: 30000});
+  // Document may open offline while this browser stays signed in.
+  const mayOpenOffline = () => doc.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem("cm-offline.account") || "{}");
+    return Boolean(saved.device) && document.cookie.includes("cm-device=" + saved.device);
+  });
+  assert.equal(await mayOpenOffline(), true);
+  assert(!(await doc.evaluate(() => document.cookie)).includes(email.split("@")[0]));
   google.refused = 1;
   await doc.getByRole("button", {name: "Google Drive", exact: true}).click();
   await doc.getByText("Bearer access:drive.file").waitFor();
@@ -172,6 +179,7 @@ try {
   await mail.locator("#logout").click();
   await mail.locator("#sign-in").waitFor();
   await list.waitForTimeout(500);
+  assert.equal(await mayOpenOffline(), false);
   assert.match(await list.evaluate(() => cmSession.request("list").catch(error => error.message)), /Sign in/);
   await cal.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await cal.locator("#sign-in").waitFor();

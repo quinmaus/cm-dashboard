@@ -31,6 +31,7 @@ function Modal({title, close, children, busy}) {
 }
 
 const syncDelay = 4000;
+const notSaved = "Not saved — download a copy";
 const syncLabels = {
   syncing: "Syncing to Google Drive…",
   synced: "Synced to Google Drive",
@@ -117,7 +118,7 @@ function App(){
     return ()=>{ clearInterval(tick); forgetConnection(); removeEventListener("beforeunload",warn); removeEventListener("keydown",save,true); document.removeEventListener("visibilitychange",flush); };
   },[]);
   function changeDoc(value) { current.current=value; setDoc(value); }
-  function storageError(){report("Not saved — download a copy");}
+  function storageError(){report(notSaved);}
   // Linked to a Google Doc, or waiting for the internet to create one.
   const waiting = () => linkedSync() || Boolean(current.current.queued);
   const linkedSync = () => Boolean(current.current.drive && current.current.autoSync === true);
@@ -283,6 +284,7 @@ function App(){
   async function switchTo(item, {saved=false}={}){
     await persist();
     clearTimeout(syncTimer.current); syncTimer.current=null;
+    const left=current.current;
     // Another tab may be sending this draft to Google Drive. Wait, then use its result.
     const held=holdDraft(item.key);
     if(saved){ await held; item=await get(item.key,drafts) || item; }
@@ -295,6 +297,8 @@ function App(){
     report(item.stamp ? "Saved on this device" : item.drive ? "Opened from Google Drive" : "On this device");
     close();
     if(item.queued && !offline()) catchUpDrive();
+    // Edits made just before leaving a linked draft still reach its Google Doc.
+    else if(left.key!==item.key && left.unsynced && left.autoSync && drive.connected()) held.then(()=>catchUp([left.key], sendDraft)).catch(()=>{});
     if(item.drive && item.stamp && item.autoSync===true) checkDrive(item).catch(e=>{ if(!(e instanceof drive.NeedsConnection)) fail(e.message); });
   }
   async function library(){
@@ -387,7 +391,7 @@ function App(){
   }
 
   const syncOn = Boolean(doc.drive && doc.autoSync === true);
-  const label = away && sync!=="offline" ? "Offline — " + status.charAt(0).toLowerCase() + status.slice(1) : doc.drive && !syncOn ? status + " · Drive sync off" : (sync && syncLabels[sync]) || status;
+  const label = status===notSaved ? status : away && sync!=="offline" ? "Offline — " + status.charAt(0).toLowerCase() + status.slice(1) : doc.drive && !syncOn ? status + " · Drive sync off" : (sync && syncLabels[sync]) || status;
   const titles={library:"Documents",drive:"Google Drive",conflict:"Sync conflict",opened:"Opened from Google Drive",menu:"Menu"};
   return <>
     <nav className="cmNav" aria-label="Document controls">

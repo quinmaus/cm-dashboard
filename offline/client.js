@@ -5,7 +5,7 @@ import "./offline.css";
 
 const service = "https://signin.charlesmaus.com";
 const app = document.documentElement.dataset.app;
-const accountKey = "cm-offline.account", signOutKey = "cm-offline.sign-out";
+const accountKey = "cm-offline.account", signOutKey = "cm-offline.sign-out", themeKey = "cm-offline.theme";
 const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const write = (key, value) => {
   try { value ? localStorage.setItem(key, JSON.stringify(value)) : localStorage.removeItem(key); } catch {}
@@ -105,6 +105,15 @@ export function setOffline(value) {
   for (const listener of listeners) listener(value);
 }
 
+// The Appearance choice comes from the account, so keep the last one for opening offline.
+export function openOffline() {
+  const theme = read(themeKey);
+  if (theme) document.documentElement.dataset.theme ||= theme;
+  setOffline(true);
+}
+new MutationObserver(() => write(themeKey, document.documentElement.dataset.theme))
+  .observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+
 let note, hide;
 export function notice(text) {
   note ||= document.body.appendChild(Object.assign(document.createElement("div"), {id: "offline-notice"}));
@@ -158,16 +167,18 @@ export async function keepFiles() {
 // ---- Drafts waiting for Google Drive ----
 // The tab with a draft open sends that draft itself, so other tabs leave it alone.
 const lockName = key => "cm-draft:" + key;
-let release = () => {};
+let release = () => {}, released;
 // Waits while another tab is sending this draft, but not for longer than 10 seconds.
 export async function holdDraft(key) {
   release();
   if (!navigator.locks) return;
+  // Resolves once the previous draft is free for catchUp().
+  const free = released;
   const closed = new Promise(resolve => { release = resolve; });
   const held = new Promise(resolve => {
-    navigator.locks.request(lockName(key), {mode: "shared"}, () => { resolve(); return closed; }).catch(resolve);
+    released = navigator.locks.request(lockName(key), {mode: "shared"}, () => { resolve(); return closed; }).catch(resolve);
   });
-  await Promise.race([held, wait(10000)]);
+  await Promise.race([Promise.all([free, held]), wait(10000)]);
 }
 // Sends every waiting draft that no tab has open. `send(key)` resolves with
 // the title once sent, or null when there was nothing to send.

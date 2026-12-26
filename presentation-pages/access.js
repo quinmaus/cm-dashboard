@@ -35,10 +35,13 @@ document.getElementById("sign-out").onclick = async () => {
 async function start() {
   const saved = connection.remembered();
   const {account, access, denied, offline} = saved ? await connection.verifyOrGiveUp() : await connection.verify();
-  if (offline && (roomId || !saved && !access)) {
+  // The phone remote is its own small page.
+  const remote = new URLSearchParams(location.search).has("remote");
+  if (offline && (roomId || remote || !saved && !access)) {
     if (navigator.onLine) throw Error("Could not reach CM Apps. Check your connection and try again.");
     signIn.hidden = true;
-    status.textContent = !roomId ? "You’re offline. Connect to the internet to open Presentation."
+    status.textContent = remote ? "You’re offline. The phone remote needs the internet, and opens once you’re back online."
+      : !roomId ? "You’re offline. Connect to the internet to open Presentation."
       : "You’re offline. Shared live files need the internet, and this one opens once you’re back online.";
     if (roomId && saved) status.after(Object.assign(document.createElement("a"), {href: "/", textContent: "Open my files"}));
     addEventListener("online", () => location.reload());
@@ -59,7 +62,7 @@ async function start() {
   }
   const email = account ? account.email.toLowerCase() : saved;
   if (account) connection.remember(email);
-  else connection.setOffline(true);
+  else connection.openOffline();
   document.getElementById("account-email").textContent = email;
   controls.hidden = false;
   const placeAppearance = () => {
@@ -67,10 +70,15 @@ async function start() {
     if (appearance) controls.prepend(appearance);
   };
   placeAppearance();
-  const editor = await import("./main.js");
+  // Two statements, because Vite loads the wrong stylesheet when one holds both imports.
+  let editor;
+  if (remote) editor = await import("./remote.js");
+  else editor = await import("./main.js");
   gate.hidden = true;
   root.hidden = false;
   await editor.mount(email);
+  // The live server checks the remote's access.
+  if (remote) return;
   connection.watch(email, {
     verified: placeAppearance,
     async denied({denied: reason, reload}) {
