@@ -6,7 +6,7 @@ html { overflow-y: auto; }
 .preview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: .85rem; margin-block: .85rem; }
 .preview-grid.single { grid-template-columns: minmax(0, 1fr); }
 .preview-grid .card { padding: 1.1rem; }
-.preview-grid h2, .dashboard-columns h2, .today-grid h2, .preview-extra h2 { margin-top: 0; }
+.preview-grid h2, .today-grid h2, .preview-extra h2 { margin-top: 0; }
 .preview-extra { margin-block: .75rem; }
 .preview-extra p { margin: 0; }
 .preview-intro { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-block: 1rem; }
@@ -14,3 +14,4 @@ html { overflow-y: auto; }
 .preview-file { min-height: 30rem; padding: 2rem; background: #e9ecea; }
 .preview-file div { max-width: 40rem; min-height: 26rem; margin: auto; padding: 3rem; background: #fff; color: #222; font-family: Calibri, Carlito, sans-serif; }
 @media (max-width: 40rem) { .preview-file div { padding: 1.5rem; } }
+.today .preview-today { margin: 0; font: 400 clamp(2rem, 4vw, 3rem)/1.1 var(--display); }

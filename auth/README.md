@@ -8,6 +8,8 @@ same time, so Drive, Calendar and Gmail need no separate connection.
   app ends the shared sign-in and every app session that came from it.
 - Each site asks the service for its own CM Apps session, which the Apps
   Script API issues for up to 8 hours and the site renews by itself.
+- A second cookie, `cm-device`, lets the three editors open without internet while the browser is
+  signed in. It holds a code for the account and can't sign anyone in (see `offline/README.md`).
 - Google refresh tokens are encrypted (AES-GCM) in one Durable Object per
   account, and erased after 180 days without use. Sites receive access tokens
   for their own permission only, for about an hour.

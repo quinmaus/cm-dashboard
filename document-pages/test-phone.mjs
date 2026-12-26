@@ -5,7 +5,7 @@ import {unzipSync, strFromU8} from "fflate";
 import assert from "node:assert/strict";
 import {mockSignIn} from "../auth/mock.mjs";
 const browser = await chromium.launch({channel: "chrome", headless: true});
-const types = {js: "text/javascript", css: "text/css", svg: "image/svg+xml", png: "image/png", webmanifest: "application/manifest+json", wasm: "application/wasm"};
+const types = {html: "text/html", js: "text/javascript", css: "text/css", svg: "image/svg+xml", png: "image/png", webmanifest: "application/manifest+json", wasm: "application/wasm"};
 let page;
 try {
   const context = await browser.newContext({...devices["Pixel 7"], acceptDownloads: true});
@@ -18,7 +18,7 @@ try {
     served.push(path);
     // Cloudflare Pages answers a missing file with the home page.
     const found = existsSync(file);
-    return route.fulfill({body: readFileSync(found ? file : "dist/index.html"), contentType: found && types[file.split(".").pop()] || "text/html",
+    return route.fulfill({body: readFileSync(found ? file : "dist/index.html"), contentType: found ? types[file.split(".").pop()] || "application/octet-stream" : "text/html",
       headers: {"Content-Security-Policy": csp, ...(path === "/assets/sw.js" && {"Service-Worker-Allowed": "/"})}});
   });
   page = await context.newPage();
@@ -95,12 +95,12 @@ try {
   const manifest = JSON.parse(readFileSync("dist/assets/app.webmanifest", "utf8"));
   for (const icon of manifest.icons) assert(existsSync("dist" + icon.src));
   await page.evaluate(() => navigator.serviceWorker.ready);
-  await page.waitForTimeout(1500);
+  await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === "activated");
   await page.reload();
   await page.locator(".cmChecklist button:enabled").first().waitFor();
-  const kept = await page.evaluate(async () => (await (await caches.open("cm-document-files")).keys()).map(r => new URL(r.url).pathname));
+  const kept = await page.evaluate(async () => (await (await caches.open("cm-offline-files")).keys()).map(r => new URL(r.url).pathname));
   assert(kept.includes("/") && kept.some(p => p.endsWith(".js")));
-  assert(kept.every(p => p === "/" || /^\/assets\/.+-[\w-]{8}\.\w+$/.test(p)), "only program files are stored");
+  assert(kept.every(p => p === "/" || /^\/(assets\/.+|mark\.svg)$/.test(p)), "only program files are stored");
   served.length = 0;
   await page.reload();
   await page.locator(".cmChecklist button:enabled").first().waitFor();

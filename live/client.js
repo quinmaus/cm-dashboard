@@ -1,3 +1,4 @@
+import {offline} from '../offline/client.js';
 import './live.css';
 
 const app=document.documentElement.dataset.app;
@@ -23,6 +24,7 @@ export function shareButton(container,prepare){
     }
   }catch{}
   btn.onclick=async()=>{
+    if(offline())return alert('You’re offline. Live sharing needs the internet.');
     if(!confirm(app==='document'
       ? 'Create a live copy of this document? People you add can edit it together in Document. Your original stays on this device.'
       : app==='presentation' ? 'Create a live copy of this presentation? People you add can edit it together in Presentation. Your original stays on this device.'

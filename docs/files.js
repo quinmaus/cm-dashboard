@@ -310,7 +310,6 @@ window.openFiles = () => {
   };
 
   const nav = byId("files-nav");
-  nav.hidden = false;
   byId("files").hidden = false;
   function open() {
     if (initialized) return;

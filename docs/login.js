@@ -58,16 +58,10 @@ cmSession.load().then(async session => {
   if (adminLink) {
     cmSession.request("account").then(account => {
       adminLink.hidden = !account.platformAdmin;
+      window.cmLauncher?.render();
     }).catch(showError);
   }
-  window.openChecklist?.();
-  window.openToday?.();
-  window.openSpaces?.();
-  window.openPlanning?.();
-  window.openSchool?.();
-  window.openEveryday?.();
-  window.openCountdowns?.();
-  window.openFiles?.();
-  window.openCalendarPreview?.();
-  window.openMessaging();
+  // The homepage has more than messages. Messages uses this file too.
+  if (window.openHome) window.openHome(session);
+  else window.openMessaging();
 }).catch(showError);

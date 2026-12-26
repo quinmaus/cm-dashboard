@@ -2,9 +2,9 @@
 
 // Draws a sample page for the Layout manager, using the same styles and code as the real apps.
 window.showPreview = (() => {
-  const titles = { login: "Today", cal: "My calendar", checklist: "My checklist", messaging: "Messaging",
+  const titles = { login: "Apps", cal: "My calendar", checklist: "My checklist", messaging: "Messaging",
     schedule: "Find a time together", forms: "Forms", email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", checkout: "Checkout", cars: "Car care", focus: "Focus", countdowns: "Countdowns",
-    home: "Home & Errands", recipes: "Recipes & Meals", money: "Money", planning: "Notes & Routines", school: "School", flashcards: "Flashcards", projects: "Projects", pdf: "PDF tools", video: "Video", diagrams: "Diagrams", citations: "Citations", games: "Games" };
+    home: "Home & Errands", recipes: "Recipes & Meals", money: "Money", planning: "Notes & Routines", school: "School", flashcards: "Flashcards", projects: "Projects", pdf: "PDF tools", photo: "Photo editor", video: "Video", audio: "Audio studio", diagrams: "Diagrams", citations: "Citations", games: "Games" };
   const page = document.getElementById("page");
   const navigation = document.querySelector(".site-links");
   document.addEventListener("submit", event => event.preventDefault());
@@ -29,9 +29,18 @@ window.showPreview = (() => {
 
   const visible = group => group.blocks.filter(block => !block.hidden);
 
-  function today(groups) {
-    const [cards, extras, left, right] = groups;
-    const head = el("div", "today-head", el("div", "", Object.assign(el("p", "", "Thursday, January 1"), { id: "today-date" }), el("h1", "", "Today")),
+  // The homepage's apps, with Today below them. On the real page Today opens over the apps.
+  function home(layout, groups) {
+    const [tools, cards, extras] = groups;
+    const tile = ({ title }) => el("a", "launcher-tile", el("span", "launcher-icon", title[0]), el("span", "launcher-name", title));
+    const { entries } = cmLayout.menuFor(layout);
+    const list = [{ items: entries.filter(entry => !entry.items && entry.id !== "today") }, ...entries.filter(entry => entry.items?.length),
+      { title: "Tools", items: visible(tools) }].filter(({ items }) => items.length);
+    const search = Object.assign(el("div", "", Object.assign(el("input"), { type: "search", placeholder: "Search apps", readOnly: true })), { id: "launcher-search" });
+    const apps = el("section", "", el("div", "launcher-head", el("h1", "", "Apps"), el("div", "launcher-actions", button("Today", true))), search,
+      ...list.map(({ title, items }) => el("section", "", ...(title ? [el("h2", "", title)] : []), el("div", "launcher-tiles", ...items.map(tile)))));
+    apps.id = "launcher";
+    const head = el("div", "today-head", el("div", "", Object.assign(el("p", "", "Thursday, January 1"), { id: "today-date" }), el("h2", "preview-today", "Today")),
       el("div", "today-actions", Object.assign(button("Quick Add", true), { id: "quick-add" })));
     const panel = el("section", "card today", head);
     if (visible(cards).length) {
@@ -40,12 +49,7 @@ window.showPreview = (() => {
       panel.append(grid);
     }
     panel.append(...visible(extras).map(block => el("div", "preview-extra", el("h2", "", block.title), el("p", "", "Example item"))));
-    const columns = el("div", "dashboard-columns");
-    for (const [group, name] of [[left, "dashboard-side"], [right, "dashboard-work"]]) {
-      if (visible(group).length) columns.append(el("div", name, ...visible(group).map(block => card(block))));
-    }
-    if (columns.children.length === 1) columns.style.gridTemplateColumns = "minmax(0, 1fr)";
-    page.replaceChildren(panel, columns);
+    page.replaceChildren(apps, panel);
   }
 
   function ordinary(app, groups) {
@@ -87,7 +91,7 @@ window.showPreview = (() => {
     page.style.padding = isEditor ? "0" : "";
     page.style.maxWidth = isEditor ? "none" : "";
     const groups = cmLayout.sectionsFor(layout, app);
-    if (app === "login") today(groups);
+    if (app === "login") home(layout, groups);
     else if (isEditor) editor(app);
     else ordinary(app, groups);
     cmLayout.apply(layout, app);

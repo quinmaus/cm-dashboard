@@ -52,8 +52,7 @@
 }
 
 /* Layout manager: when a page's two panels trade places, their column widths trade too. */
-.dashboard-columns:has(> [data-layout-empty]) { grid-template-columns: minmax(0, 1fr); }
-:is(.today-grid, .dashboard-side, .dashboard-work)[data-layout-empty] { display: none; }
+.today-grid[data-layout-empty] { display: none; }
 @media (min-width: 52rem) {
   .today-grid:has(> [data-layout-hidden]) { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
 }

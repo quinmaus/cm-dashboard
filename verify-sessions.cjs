@@ -1012,6 +1012,18 @@ assert.equal(confetti(themeLogin).confetti, false);
 assert.equal(confetti(themeLogin).theme, "dark");
 assert.equal(confetti(platformOwner).confetti, true);
 assert.match(confetti(themeLogin, "yes").error, /confetti/);
+const sidebar = (token, value, phone) => call({app:"login", token, action:value === undefined ? "theme-get" : "theme-save", value:value === undefined ? undefined : {sidebar:value}, phone});
+assert.equal(sidebar(themeLogin).sidebar, null);
+assert.deepEqual(sidebar(themeLogin, ["cal","money"]).sidebar, ["cal","money"]);
+assert.deepEqual(call({app:"cal", token:themeCal, action:"theme-get"}).sidebar, ["cal","money"]);
+assert.equal(sidebar(themeLogin, undefined, true).sidebar, null, "Phones and computers keep their own side bar");
+assert.deepEqual(sidebar(themeLogin, [], true).sidebar, []);
+assert.deepEqual(sidebar(themeLogin).sidebar, ["cal","money"]);
+assert.equal(sidebar(themeLogin, null).sidebar, null);
+assert.deepEqual(sidebar(themeLogin, undefined, true).sidebar, []);
+assert.equal(sidebar(themeLogin).theme, "dark");
+assert.equal(sidebar(platformOwner).sidebar, null);
+for (const bad of [["today"],["files"],["cal","cal"],"cal",{cal:true},[1]]) assert.ok(sidebar(themeLogin, bad).error, JSON.stringify(bad));
 const mailUser = "mail-user@example.com";
 const ownerMailSession = signIn("owner@example.com", "email").token;
 assert.equal(call({ app: "email", token: ownerMailSession, action: "account" }).email, "owner@example.com");
@@ -1427,6 +1439,17 @@ assert.equal(call({app:"pdf",token:pdfToken,action:"account"}).email,pdfUser);
 assert.match(call({app:"pdf",token:pdfToken,action:"share-invite",value:{emails:["x@example.com"]}}).error,/Invalid Pdf/);
 admin("invites",{email:pdfUser,pdfInvited:false});
 assert.match(call({app:"pdf",token:pdfToken,action:"account"}).error,/invite-only/);
+// Photo editor works the same way.
+const photoUser = "photo-user@example.com";
+const photoHub = signIn(photoUser,"login",false).token;
+const photoApp = () => call({app:"login",token:photoHub,action:"app-session",value:{target:"photo"}});
+assert.match(photoApp().error,/invite-only/);
+assert.deepEqual(admin("invites",{email:photoUser,photoInvited:true}),{});
+const photoToken = photoApp().token;
+assert.equal(call({app:"photo",token:photoToken,action:"account"}).email,photoUser);
+assert.match(call({app:"photo",token:photoToken,action:"share-invite",value:{emails:["x@example.com"]}}).error,/Invalid Photo/);
+admin("invites",{email:photoUser,photoInvited:false});
+assert.match(call({app:"photo",token:photoToken,action:"account"}).error,/invite-only/);
 // Video works the same way.
 const videoUser = "video-user@example.com";
 const videoHub = signIn(videoUser,"login",false).token;
@@ -1438,6 +1461,17 @@ assert.equal(call({app:"video",token:videoToken,action:"account"}).email,videoUs
 assert.match(call({app:"video",token:videoToken,action:"share-invite",value:{emails:["x@example.com"]}}).error,/Invalid Video/);
 admin("invites",{email:videoUser,videoInvited:false});
 assert.match(call({app:"video",token:videoToken,action:"account"}).error,/invite-only/);
+// So does Audio studio.
+const audioUser = "audio-user@example.com";
+const audioHub = signIn(audioUser,"login",false).token;
+const audioApp = () => call({app:"login",token:audioHub,action:"app-session",value:{target:"audio"}});
+assert.match(audioApp().error,/invite-only/);
+assert.deepEqual(admin("invites",{email:audioUser,audioInvited:true}),{});
+const audioToken = audioApp().token;
+assert.equal(call({app:"audio",token:audioToken,action:"account"}).email,audioUser);
+assert.match(call({app:"audio",token:audioToken,action:"share-invite",value:{emails:["x@example.com"]}}).error,/Invalid Audio/);
+admin("invites",{email:audioUser,audioInvited:false});
+assert.match(call({app:"audio",token:audioToken,action:"account"}).error,/invite-only/);
 const asker = "asked-first@example.com";
 const askerToken = signIn(asker,"login",false).token;
 const ask = app => call({app:"login",token:askerToken,action:"invite-request-create",value:{app}});
@@ -1719,8 +1753,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","video","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","video","diagrams","citations"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","photo","video","audio","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","photo","video","audio","diagrams","citations"].map(id=>[id,everyApp]))};
 fullDesign.menu.brand = '"A": "light":';
 assert.deepEqual(admin("layout-save",{layout:fullDesign}).layout,fullDesign);
 // Only a design too long for one property is stored with short setting names.

@@ -5,12 +5,13 @@ import {engine} from './engine.js';
 import {parse, excel, flat} from './formats.js';
 import {charts} from './charts.js';
 import * as drive from './drive.js';
-import {set,get,del,keys} from 'idb-keyval';
+import {catchUp,holdDraft,notice,offline,onConnection} from '../offline/client.js';
+import {set,get,del,keys,update} from 'idb-keyval';
 import './style.css';
 
 const root=document.getElementById('root');
 const by=id=>document.getElementById(id);
-let api,book,graphs,linked,prefix,key,timer,stop,shared,live,locked=false,dirty=false,revision=0;
+let api,book,graphs,linked,queued,prefix,key,timer,stop,shared,live,locked=false,dirty=false,revision=0;
 const title=()=>((shared?shared.getMap('meta').get('title'):by('title').value)||'').trim()||'Untitled spreadsheet';
 function report(err){
   by('problem').hidden=false;
@@ -61,8 +62,11 @@ async function save(){
   const current=revision;
   const data=book.save();
   data.name=title();
+  const id=key,item={title:title(),data,linked,queued,charts:graphs.list,time:Date.now()};
   try{
-    await set(key,{title:title(),data,linked,charts:graphs.list,time:Date.now()});
+    // A closed file has no charts on screen, so one waiting for Google Drive keeps their pictures.
+    if(queued)item.pictures=await graphs.pictures();
+    await set(id,item);
     if(current===revision){
       dirty=false;
       by('state').textContent='Saved on this device';
@@ -80,15 +84,20 @@ async function open(item={},id){
   await finish();
   if(locked)return;
   by('panel').close();
+  const next=id||prefix+crypto.randomUUID();
+  // Another tab may be sending this file to Google Drive. Wait, then use its result.
+  const held=holdDraft(next);
+  if(id){await held;item=await get(id)||item;if(locked)return}
   if(book)api.disposeUnit(book.getId());
-  key=id||prefix+crypto.randomUUID();
-  linked=item.linked;
+  key=next;
+  linked=item.linked;queued=item.queued;
   by('title').value=item.title||'Untitled spreadsheet';
   by('state').textContent=id?'Saved on this device':'On this device';
   book=api.createWorkbook({...item.data,id:crypto.randomUUID(),name:title()});
   graphs.load(item.charts);
   book.onCommandExecuted(cmd=>{if(cmd.type===2){graphs.command(cmd);changed();graphs.refresh()}});
   if(item.data&&!id)changed();
+  if(queued&&!offline())sendWaiting();
 }
 async function drafts(){
   await finish();
@@ -121,6 +130,40 @@ function exportsMenu(){
   info('Export the active sheet with its current values.');
   for(const [type,label] of [['csv','CSV'],['pdf','PDF'],['md','Markdown']])row(button(label,()=>exportFile(type)));
 }
+// ---- Saving to Google Drive once the internet is back ----
+// queued is 'copy' for a new Google Sheet or 'original' to replace the linked one.
+async function queue(value){
+  await finish();queued=value;await save();await driveMenu();
+}
+async function send(id){
+  const item=id===key?{title:title(),data:book.save(),pictures:await graphs.pictures(),linked,queued}:await get(id);
+  if(!item?.queued)return null;
+  const done=value=>{
+    if(id===key){queued=undefined;if(value)linked=value;return save()}
+    return update(id,saved=>saved&&{...saved,queued:undefined,pictures:undefined,linked:value||saved.linked});
+  };
+  try{
+    const bytes=await excel(item.data,item.pictures);
+    await done(await drive.publish(bytes,item.title,item.queued==='original'?item.linked:null));
+  }catch(e){
+    // Trying again can't help when the original was changed, so ask for a copy instead.
+    if(!e.conflict)throw Error('“'+item.title+'” is still waiting for Google Drive. '+(e.message||''));
+    await done();
+    throw Error('“'+item.title+'” wasn’t saved to Google Drive because the original changed or is read-only. Open it and save a new copy.');
+  }
+  return item.title;
+}
+let sending;
+function sendWaiting(){
+  return sending||=(async()=>{
+    const waiting=[];
+    for(const id of (await keys()).filter(k=>typeof k==='string'&&k.startsWith(prefix)))if(id!==key&&(await get(id))?.queued)waiting.push(id);
+    if(!queued&&!waiting.length||locked)return;
+    if(!await drive.resume())return notice('Connect Google Drive to send the files that are waiting.');
+    if(queued)try{notice('“'+await send(key)+'” was sent to Google Drive.')}catch(e){if(!offline())notice(e.message)}
+    await catchUp(waiting,send);
+  })().catch(()=>{}).finally(()=>{sending=null});
+}
 async function publish(replace){
   if(replace&&!confirm('Replace the original Google Sheet? Charts, comments, protected ranges and unsupported formatting or formulas may be lost. Save a new copy to preserve the original.'))return;
   await finish();
@@ -131,7 +174,7 @@ async function publish(replace){
   if(locked||current!==key)return;
   const result=await drive.publish(bytes,name,original);
   if(locked||current!==key)return;
-  linked=result;changed();await save();
+  linked=result;queued=undefined;changed();await save();
   panel('Saved to Google Drive');
   const a=document.createElement('a');
   a.href='https://docs.google.com/spreadsheets/d/'+result.id+'/edit';
@@ -157,6 +200,17 @@ async function browse(){
   row(input,button('Search',()=>list()));await list();
 }
 async function driveMenu(){
+  if(offline()){
+    panel('Google Drive');
+    info(queued?'You’re offline. '+(queued==='original'?'The original Google Sheet will be updated':'A new Google Sheet will be saved')+' once you’re back online.'
+      :'You’re offline. Your work is saved on this device. It can go to Google Drive once you’re back online.');
+    if(queued)return row(button('Don’t save to Google Drive',()=>queue()));
+    row(button('Save as new Google Sheet when online',()=>queue('copy')));
+    if(linked?.capabilities?.canEdit)row(button('Update original when online',()=>{
+      if(confirm('Replace the original Google Sheet once you’re online? Charts, comments, protected ranges and unsupported formatting or formulas may be lost. Save a new copy to preserve the original.'))return queue('original');
+    }));
+    return;
+  }
   await drive.resume();
   panel('Google Drive');
   info('Drafts save locally. Choose when to upload an Excel conversion to Google Sheets. Some advanced features may change.');
@@ -213,6 +267,7 @@ export async function mount(email){
   ui(root);
   graphs=charts({host:by('charts'),book:()=>book,changed:()=>changed(),report});
   api=engine();graphs.setup(api);await open();
+  onConnection(away=>{if(!away)sendWaiting()});if(!offline())sendWaiting();
   // Forms links here with the Google Sheet that holds a form's answers.
   const sheet=new URLSearchParams(location.search).get('sheet');
   if(sheet){
@@ -227,6 +282,8 @@ export async function mount(email){
   addEventListener('beforeunload',e=>{if(!locked&&(dirty||book.isCellEditing())){e.preventDefault();e.returnValue=true}});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&dirty)save().catch(report)});
 }
+// Shared files are kept in the live room, not on this device.
+export async function keep(){if(!roomId)await finish()}
 export function lock(){
   locked=true;clearTimeout(timer);drive.lock();
   by('panel')?.close();

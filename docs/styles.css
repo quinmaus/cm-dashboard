@@ -26,12 +26,7 @@ body {
   gap: 1rem;
 }
 
-.app-nav, .today { grid-column: 1 / -1; }
-.app-nav { display: flex; flex-wrap: wrap; gap: .35rem 1rem; }
-.app-nav a, .app-nav summary { padding: .65rem 0; }
-.app-nav summary { cursor: pointer; }
-.app-nav a { color: var(--accent); }
-.app-nav details a { display: block; }
+.today { grid-column: 1 / -1; }
 .workspace-form { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
 .workspace-form label { display: grid; gap: .3rem; max-width: 100%; }
 .workspace-form input, .workspace-form select, .workspace-panel button, .workspace-panel select {
@@ -77,7 +72,7 @@ body {
   color: #fff;
   font-weight: 700;
 }
-.today :focus-visible, .app-nav :focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.today :focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 #capture {
   width: min(calc(100% - 2rem), 26rem);
   border: 1px solid var(--line);
@@ -96,7 +91,6 @@ body {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: start;
   }
-  .app-nav { grid-column: 1; flex-direction: column; }
   .today { grid-column: 2 / -1; }
 }
 

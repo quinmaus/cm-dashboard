@@ -61,7 +61,7 @@ export async function publish(bytes, title, original) {
   if (original) {
     const latest = await metadata(original.id);
     if (!latest.capabilities?.canEdit || !original.version || latest.version !== original.version) {
-      throw Error("The original changed or is read-only. Save a copy instead.");
+      throw Object.assign(Error("The original changed or is read-only. Save a copy instead."), {conflict: true});
     }
   }
   const path = original ? filePath(original.id) : "/drive/v3/files";

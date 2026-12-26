@@ -63,3 +63,4 @@
 }
 /* Touch screens have no pointer to hover with. */
 @media(hover:none){.chart-edit{opacity:1;padding:8px 12px}}
+[data-offline] #state::before{content:"Offline · "}

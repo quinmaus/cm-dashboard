@@ -17,3 +17,7 @@ Remote runs the slideshow from a phone. On a computer the button shows a QR code
 ## Build and verify
 
 Run npm ci, npm run build and node test.mjs --drive in this directory. For the collaboration test, start the local fixture described in ../live/README.md and add --live. Tests use disposable Chrome profiles, simulated identities and mocked Google Drive responses. Push to main to publish through Cloudflare Pages (cm-presentation). Only router changes require pnpm dlx wrangler@4.173.1 deploy --config ../deployment/wrangler-presentation.jsonc. Deploy the CM session, shared navigation and live service changes alongside the editor. Open source license notices are at /licenses.txt.
+
+## Offline
+
+The app opens and saves drafts without internet. See ../offline/README.md.
