@@ -20,7 +20,7 @@ function suggestionSend_(email, value) {
   const { kind, app } = value || {};
   if (!SUGGESTION_KINDS.includes(kind)) throw new Error("Choose an idea or a problem.");
   if (!["login", ...PLATFORM_APPS, "other"].includes(app)) throw new Error("Choose which app this is about.");
-  const text = announcementText_(value.text, "Suggestions");
+  const text = announcementText_(value.text, "Suggestions", 500);
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {

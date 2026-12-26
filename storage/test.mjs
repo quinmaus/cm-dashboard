@@ -41,6 +41,17 @@ try {
   // A key made with emailDigest_, as Google pads it.
   assert.deepEqual(await values({set: {'digest.a_-b=.1': '1'}, list: ['digest.a_-b=.']}), {'digest.a_-b=.1': '1'});
   assert.equal((await values({set: {'app.long': 'x'.repeat(1000000)}, get: ['app.long']}))['app.long'].length, 1000000);
+  // Pictures in announcements are open to browsers. Nothing else is.
+  const picture = 'aaaaaaaa-0000-4000-8000-000000000001', path = 'https://storage.charlesmaus.com/picture/';
+  const gif = Buffer.concat([Buffer.from('GIF89a'), Buffer.alloc(1700000, 7)]).toString('base64');
+  await values({set: {['announcements.picture.' + picture + '.0']: gif.slice(0, 1000000), ['announcements.picture.' + picture + '.1']: gif.slice(1000000, 2000000), ['announcements.picture.' + picture + '.2']: gif.slice(2000000)}});
+  const shown = await mf.dispatchFetch(path + picture, {headers: {Origin: 'https://cal.charlesmaus.com'}});
+  assert.equal(shown.headers.get('Content-Type'), 'image/gif');
+  assert.equal(shown.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.equal(Buffer.from(await shown.arrayBuffer()).toString('base64'), gif);
+  await values({set: {['announcements.picture.' + picture + '.0']: btoa('<script>alert(1)</script>')}, removePrefix: ['announcements.picture.' + picture + '.']});
+  for (const missing of [picture, 'aaaaaaaa-0000-4000-8000-000000000002', 'other.a', '../other.a', picture + '.0'])
+    assert.ok([403, 404].includes((await mf.dispatchFetch(path + missing)).status), missing);
   // A new key takes over once the backend confirms it, and the old one stops working.
   const old = key();
   records.set('storage.key', 'ab'.repeat(32));

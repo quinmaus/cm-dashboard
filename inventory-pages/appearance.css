@@ -281,6 +281,7 @@
   border-radius: .6rem;
   font-weight: 600;
 }
+.site-banners a, .site-banners a:hover { color: inherit; text-decoration: underline; }
 /* The editors fill the window, so a long banner scrolls instead of covering the file. */
 :is(#document-workspace, #spreadsheet-workspace, #presentation-workspace) > .site-banners {
   flex: none;
@@ -302,7 +303,8 @@
 .site-popup h2 { margin: 0 0 .75rem; outline: 0; }
 .site-popup p { margin: 0 0 1rem; overflow-wrap: anywhere; }
 .site-popup p:empty { display: none; }
-.site-popup-message { white-space: pre-line; }
+.site-popup-message p { white-space: pre-line; }
+.site-popup-picture { display: block; width: auto; max-width: 100%; height: auto; max-height: 50vh; margin: 0 auto 1rem; border-radius: .6rem; }
 .site-popup-message + .site-popup-message { padding-top: 1rem; border-top: 1px solid var(--line); }
 .site-suggestion form { display: block; }
 .site-suggestion fieldset { margin: 0 0 1rem; padding: 0; border: 0; }

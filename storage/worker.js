@@ -1,5 +1,6 @@
 // Roomier storage for CM Apps. Only the Apps Script backend (apps-script/Storage.js) calls it, after its
-// own access checks. Everything is in one Durable Object, so a read always sees the latest write.
+// own access checks. The one exception is the pictures in announcements, which browsers load from here
+// by an id that can't be guessed (apps-script/Announcements.js). Everything is in one Durable Object, so a read always sees the latest write.
 import {DurableObject} from 'cloudflare:workers';
 
 const MAX_REQUEST = 8000000;
@@ -8,6 +9,13 @@ const encoder = new TextEncoder();
 
 export default {
   async fetch(request, env) {
+    const [, picture] = /^\/picture\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/.exec(new URL(request.url).pathname) || [];
+    if (picture && ['GET', 'HEAD'].includes(request.method)) {
+      const found = await env.STORES.get(env.STORES.idFromName('cm-apps')).picture(picture);
+      if (!found) return new Response('Not found', {status: 404, headers: {'Cache-Control': 'no-store'}});
+      return new Response(found.data, {headers: {'Content-Type': found.type, 'Cache-Control': 'public, max-age=86400, immutable',
+        'Content-Security-Policy': "default-src 'none'", 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'cross-origin'}});
+    }
     // No website may call this, only a server.
     if (request.method !== 'POST' || request.headers.has('Origin') || new URL(request.url).pathname !== '/')
       return new Response('CM Apps storage', {status: 403});
@@ -30,6 +38,15 @@ const isKey = key => typeof key === 'string' && /^[\w.@=-]{1,300}$/.test(key);
 // At least an app's name and a dot, so no request can cover more than one app.
 const isPrefix = prefix => isKey(prefix) && /^[a-z]+\./.test(prefix);
 
+// The picture's real type, from its first bytes, so nothing else can be shown from this address.
+function pictureType(bytes) {
+  const start = String.fromCharCode(...bytes.slice(0, 12));
+  if (start.startsWith('\xff\xd8\xff')) return 'image/jpeg';
+  if (start.startsWith('\x89PNG\r\n\x1a\n')) return 'image/png';
+  if (/^GIF8[79]a/.test(start)) return 'image/gif';
+  if (start.startsWith('RIFF') && start.slice(8) === 'WEBP') return 'image/webp';
+}
+
 export class Store extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -51,6 +68,17 @@ export class Store extends DurableObject {
     if (answer?.confirmed !== true) return false;
     this.sql.exec('INSERT OR REPLACE INTO access VALUES (1, ?)', hash);
     return true;
+  }
+
+  // The pieces are base64, each one complete by itself, numbered from 0 to 9.
+  picture(id) {
+    const prefix = 'announcements.picture.' + id + '.';
+    const pieces = this.sql.exec('SELECT value FROM items WHERE key >= ? AND key < ? ORDER BY key', prefix, prefix + '\x7f').toArray()
+      .map(({value}) => Uint8Array.from(atob(value), character => character.charCodeAt(0)));
+    const data = new Uint8Array(pieces.reduce((size, piece) => size + piece.length, 0));
+    pieces.reduce((at, piece) => { data.set(piece, at); return at + piece.length; }, 0);
+    const type = pictureType(data);
+    return type ? {type, data} : null;
   }
 
   async run(hash, raw) {

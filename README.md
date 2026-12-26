@@ -180,6 +180,9 @@ check for changes every 30 seconds.
 The owner and Level 4 send and edit announcements in Administration, up to five at once, and Level 3 can turn them off. A banner shows at the top of
 every app, signed in or not, until it's turned off. Editing one keeps its id, so a popup doesn't return for people who acknowledged it. A popup shows when a signed-in person next opens
 an app, until they acknowledge it; that is saved per account, so it covers every app and device.
+Links are written `[words](address)`, and a bare web address becomes a link too. A popup can have one picture or GIF of up to
+4 MB. It is in the storage service, which shows it to browsers at storage.charlesmaus.com/picture/ and deletes it with the
+announcement; the editors allow that address in `public/_headers`. When pictures change, release the storage service first.
 `apps-script/Announcements.js` stores them, and `docs/appearance.js` shows them, so copy that file and
 `docs/appearance.css` as above. Release the session API first, then the frontends.
 
@@ -195,7 +198,7 @@ first, then the frontends.
 
 Script Properties hold about 500 KB for every app together, 9 KB per value. Apps with bulkier records
 use the storage service in `storage/` instead, a Cloudflare Worker at storage.charlesmaus.com.
-Only the session API calls it, through `cloudStore_()` in `apps-script/Storage.js`, after its own
+Except for announcement pictures, only the session API calls it, through `cloudStore_()` in `apps-script/Storage.js`, after its own
 access checks. It works like `getScriptProperties()`, except that `getProperties` needs prefixes, and
 `update` changes several records together or not at all. A value can be up to 1 MB. Start keys with the
 app's name and a dot, and add the app's prefix to the `cloudStore_` line in

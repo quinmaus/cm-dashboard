@@ -625,12 +625,14 @@ console.log("Passed: Car care reminders, log, Money link, limits and account iso
   storageDown = false;
   // The limits on things and on space.
   const prefix = context.checkoutPrefix_("space-owner@example.com");
-  for (let index = 0; index < 298; index++) cloud.set(prefix + "filler" + index, JSON.stringify({ id: "f", title: "F", count: 1, loans: [] }));
+  // Through the storage service, because storage/test.mjs repeats these calls on the real one.
+  const store = context.cloudStore_();
+  store.setProperties(Object.fromEntries(Array.from({ length: 298 }, (_, index) => [prefix + "filler" + index, JSON.stringify({ id: "f", title: "F", count: 1, loans: [] })])));
   assert.match(lend("save", { id: crypto.randomUUID(), title: "Too many", count: 1 }).error, /up to 300/);
-  for (const key of [...cloud.keys()]) if (key.startsWith(prefix + "filler")) cloud.delete(key);
-  cloud.set(prefix + "filler", JSON.stringify({ id: "f", title: "F", count: 1, notes: "x".repeat(199000), loans: [] }));
+  store.update({ removePrefix: [prefix + "filler"] });
+  store.setProperty(prefix + "filler", JSON.stringify({ id: "f", title: "F", count: 1, notes: "x".repeat(199000), loans: [] }));
   assert.match(lend("save", { id: crypto.randomUUID(), title: "Big", count: 1, notes: "x".repeat(600) }).error, /Checkout is full/);
-  cloud.delete(prefix + "filler");
+  store.deleteProperty(prefix + "filler");
   assert.ok(!itemOf(lend("delete", { id: drillId, revision: now(drillId).revision }), drillId));
   cloud.set(context.checkoutPrefix_("gone@example.com") + drillId, "{}");
   context.platformDeletePrivateData_(context.PropertiesService.getScriptProperties(), "Gone@example.com");
@@ -1834,7 +1836,7 @@ const popupsFor = (token,app) => call({app,token,action:"theme-get"}).popups.map
 const announcement = (kind,text) => admin("announcement-send",{kind,text});
 assert.deepEqual(admin("list").announcements,[]);
 assert.deepEqual(call({app:"cal",action:"layout-get"}).banners,[]);
-for (const bad of [{kind:"email",text:"Hi"},{text:"Hi"},{kind:"popup"},{kind:"popup",text:"  "},{kind:"popup",text:"x".repeat(501)}]) {
+for (const bad of [{kind:"email",text:"Hi"},{text:"Hi"},{kind:"popup"},{kind:"popup",text:"  "},{kind:"popup",text:"x".repeat(1001)}]) {
   assert.ok(admin("announcement-send",bad).error,JSON.stringify(bad));
 }
 assert.deepEqual(announcement("banner"," Closed Friday\r\nBack Monday "),{});
@@ -1874,7 +1876,36 @@ assert.deepEqual(call({app:"cal",action:"layout-get"}).banners,[]);
 assert.deepEqual(popupsFor(visibilityToken,"login"),[]);
 for (let count = 0; count < 5; count++) assert.deepEqual(announcement("popup","\u6f22".repeat(500)),{});
 assert.ok(Buffer.byteLength(records.get("platform.announcements")) < 9000);
+assert.match(edit({id:admin("list").announcements[0].id,kind:"popup",text:"\u6f22".repeat(1000)}).error,/too long together/);
 for (const {id} of admin("list").announcements) admin("announcement-off",{id});
+// Pictures: popups only, up to 4 MB, kept in pieces in the storage service and removed with the announcement.
+const pictureKeys = () => [...cloud.keys()].filter(key => key.startsWith("announcements.picture."));
+const gifData = size => Buffer.concat([Buffer.from("GIF89a"),Buffer.alloc(size - 6,7)]).toString("base64");
+const gif = {data:gifData(4000000),alt:" A cat ",width:320,height:200};
+const withPicture = (kind,picture) => admin("announcement-send",{kind,text:"See [this](https://example.com)",picture});
+for (const bad of [{...gif,data:gifData(4000003)},{...gif,data:"PHNjcmlwdD4="},{...gif,data:gif.data.slice(0,-1)},{...gif,data:"R0lGOD!!"},{...gif,width:0},{...gif,height:"9"},{...gif,alt:"x".repeat(151)}]) {
+  assert.ok(withPicture("popup",bad).error);
+}
+assert.deepEqual([admin("list").announcements,pictureKeys()],[[],[]]);
+assert.deepEqual(withPicture("banner",gif),{});
+assert.deepEqual([admin("list").announcements[0].picture,pictureKeys()],[undefined,[]]);
+assert.deepEqual(withPicture("popup",gif),{});
+const pictured = admin("list").announcements[1];
+assert.deepEqual({...pictured.picture,id:""},{id:"",alt:"A cat",width:320,height:200});
+assert.equal(pictureKeys().length,6);
+assert.equal(pictureKeys().sort().map(key => cloud.get(key)).join(""),gif.data);
+assert.deepEqual(call({app:"login",token:visibilityToken,action:"theme-get"}).popups,[{id:pictured.id,text:pictured.text,picture:pictured.picture}]);
+assert.deepEqual(edit({id:pictured.id,kind:"popup",text:"New words",picture:{alt:"Two cats"}}),{});
+assert.deepEqual(admin("list").announcements[1].picture,{...pictured.picture,alt:"Two cats"});
+assert.deepEqual(edit({id:pictured.id,kind:"popup",text:"New picture",picture:{...gif,data:gifData(9)}}),{});
+assert.equal(pictureKeys().length,1);
+assert.notEqual(admin("list").announcements[1].picture.id,pictured.picture.id);
+assert.deepEqual(edit({id:pictured.id,kind:"banner",text:"Now a banner",picture:{alt:""}}),{});
+assert.deepEqual([admin("list").announcements[1].picture,pictureKeys()],[undefined,[]]);
+withPicture("popup",{...gif,data:gifData(9)});
+for (const {id} of admin("list").announcements) admin("announcement-off",{id});
+assert.deepEqual(pictureKeys(),[]);
+assert.match(call({app:"login",token:platformOwner,action:"platform-admin-pause",value:{apps:[],x:"\"platform-admin-announcement-" + "x".repeat(5000)}}).error,/Invalid request/);
 const seenKeys = () => [...records.keys()].filter(key => key.startsWith("platform.announcements-seen."));
 assert.equal(seenKeys().length,1);
 admin("delete",{email:announcedEmail,confirm:announcedEmail});

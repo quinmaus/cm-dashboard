@@ -115,10 +115,12 @@ function doPost(event) {
   try {
     const raw = event && event.postData && event.postData.contents;
     // Flashcard decks, notes and recipe steps of up to 4,000 characters, reading schedules and the Layout manager's two designs are longer; everything else stays under 4 KB.
-    if (!raw || raw.length > 61440) throw new Error("Invalid request.");
+    // An announcement can carry a picture.
+    if (!raw || raw.length > (raw.includes('"platform-admin-announcement-') ? 5500000 : 61440)) throw new Error("Invalid request.");
     const { app, token, verifier, action, value, phone } = JSON.parse(raw);
     platformPhone_ = phone === true;
     const limit = ["platform-admin-layout-save", "platform-admin-app-settings-save"].includes(action) ? 20480
+      : ["platform-admin-announcement-send", "platform-admin-announcement-edit"].includes(action) ? 5500000
       : { flashcards: 61440, planning: 12288, projects: 12288, recipes: 12288, school: 20480 }[app] || 4096;
     if (raw.length > limit) throw new Error("Invalid request.");
     if (!["login", "checklist", "messaging", "schedule", "forms", "cal", "email", "motivation", "sites", "inventory", "checkout", "cars", "focus", "countdowns", "money", "home", "recipes", "planning", "school", "flashcards", "projects", "games", "document", "spreadsheet", "presentation", "pdf", "video", "diagrams", "citations"].includes(app)) throw new Error("Invalid application.");

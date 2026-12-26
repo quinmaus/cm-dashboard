@@ -59,7 +59,7 @@ const levelPermissions = [
     "Temporarily disable or re-enable all of CM Apps, on computers, phones or both",
     "Ban or unban accounts",
     "Clear invitation rejections for every account at once",
-    "Send and edit announcements to everyone, as a banner or a popup",
+    "Send and edit announcements to everyone, as a banner or a popup, with links, pictures and GIFs",
     "Read, sort and delete the suggestions people send",
     "Design the menu, look and page sections of every app with Layout manager, or go back to the previous design",
     "Change the settings, look and page sections of any app with App manager",
@@ -275,10 +275,16 @@ function showAccount() {
 
 // The announcement being edited in the form, or null when writing a new one.
 let editing = null;
+// Its picture: null, or the saved one, or a new one with its data.
+let announcementPicture = null;
 function editAnnouncement(announcement) {
   const form = byId("announcement-form");
   editing = announcement;
   form.reset();
+  announcementPicture = editing?.picture || null;
+  form.elements.alt.value = announcementPicture?.alt || "";
+  byId("announcement-feedback").textContent = byId("announcement-picture-problem").textContent = "";
+  showLinkFields(false);
   if (editing) {
     form.elements.text.value = editing.text;
     form.elements.kind.value = editing.kind;
@@ -287,14 +293,100 @@ function editAnnouncement(announcement) {
   byId("announcement-save").textContent = editing ? "Save changes" : "Send announcement";
   byId("announcement-cancel").hidden = byId("announcement-editing").hidden = !editing;
   byId("announcement-editing").textContent = editing ? "You’re editing an announcement that is on now. People who already pressed “Got it” on a popup won’t see it again." : "";
+  previewAnnouncement();
+}
+
+function announcementImage(picture) {
+  const image = cmLayout.announcementPicture(picture);
+  if (picture.data) image.src = "data:" + picture.type + ";base64," + picture.data;
+  return image;
+}
+
+function previewAnnouncement() {
+  const { text, kind, alt } = byId("announcement-form").elements;
+  const popup = kind.value === "popup";
+  byId("announcement-picture").hidden = !popup;
+  byId("announcement-alt").hidden = byId("announcement-picture-remove").hidden = !announcementPicture;
+  const words = document.createElement("p");
+  words.append(...cmLayout.announcementText(text.value.trim()));
+  const box = byId("announcement-preview").querySelector("div");
+  box.className = popup ? "announcement-preview-popup" : "site-banners";
+  box.replaceChildren(words, ...(popup && announcementPicture ? [announcementImage({ ...announcementPicture, alt: alt.value })] : []));
+  byId("announcement-preview").hidden = !kind.value || !(text.value.trim() || (popup && announcementPicture));
+}
+
+function showLinkFields(open) {
+  byId("announcement-link-fields").hidden = !open;
+  byId("announcement-link").setAttribute("aria-expanded", String(open));
+  byId("announcement-link-words").value = byId("announcement-link-address").value = byId("announcement-link-problem").textContent = "";
+}
+
+function insertLink() {
+  const { text } = byId("announcement-form").elements;
+  const typed = byId("announcement-link-address").value.trim();
+  // Brackets and parentheses mark where a link starts and ends in the message.
+  const address = /^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : "https://" + typed;
+  const words = byId("announcement-link-words").value.replace(/[[\]\s]+/g, " ").trim();
+  if (!URL.canParse(address) || !/^https?:$/.test(new URL(address).protocol) || !new URL(address).hostname.includes(".")) {
+    byId("announcement-link-problem").textContent = "Enter a web address, such as example.com.";
+    return;
+  }
+  const link = new URL(address).href.replace(/\(/g, "%28").replace(/\)/g, "%29");
+  const added = words ? "[" + words + "](" + link + ")" : link;
+  const { selectionStart: start, selectionEnd: end, value } = text;
+  if (value.length - (end - start) + added.length + 2 > text.maxLength) {
+    byId("announcement-link-problem").textContent = "The message is too long to add this link.";
+    return;
+  }
+  const before = /\S$/.test(value.slice(0, start)) ? " " : "", after = /^\w/.test(value.slice(end)) ? " " : "";
+  text.setRangeText(before + added + after, start, end, "end");
+  showLinkFields(false);
+  text.focus();
+  previewAnnouncement();
+}
+
+// GIFs are sent as they are, because drawing one again would stop it moving. Other pictures are shrunk,
+// which also removes where and when a photo was taken.
+async function readPicture(file) {
+  let bitmap;
+  try { bitmap = await createImageBitmap(file); } catch { throw new Error("This picture can’t be opened. Use a JPEG, PNG, WebP or GIF picture."); }
+  let { width, height } = bitmap;
+  let blob = file;
+  if (file.type === "image/gif") {
+    if (file.size > 4000000) throw new Error("This GIF is over 4 MB. Choose a smaller one.");
+  } else {
+    const scale = Math.min(1, 1600 / Math.max(width, height));
+    const canvas = document.createElement("canvas");
+    width = canvas.width = Math.max(1, Math.round(width * scale));
+    height = canvas.height = Math.max(1, Math.round(height * scale));
+    const context = canvas.getContext("2d");
+    context.drawImage(bitmap, 0, 0, width, height);
+    const make = type => new Promise(resolve => canvas.toBlob(resolve, type, .85));
+    // WebP keeps see-through areas. Browsers that can't make it return a PNG, so use JPEG there unless it's small.
+    blob = await make("image/webp");
+    if (blob?.type !== "image/webp" && !(blob?.size < 700000)) {
+      context.globalCompositeOperation = "destination-over";
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, width, height);
+      blob = await make("image/jpeg");
+    }
+    if (!blob || blob.size > 4000000) throw new Error("This picture is too large.");
+  }
+  const data = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onerror = () => reject(new Error("This picture can’t be opened."));
+    reader.readAsDataURL(blob);
+  });
+  return { data, type: blob.type, width, height };
 }
 
 function showAnnouncements(announcements) {
   if (editing && !announcements.some(({ id }) => id === editing.id)) editAnnouncement(null);
-  const rows = announcements.map(({ id, kind, text, at }) => {
+  const rows = announcements.map(({ id, kind, text, at, picture }) => {
     const row = document.createElement("li");
     const message = document.createElement("p");
-    message.textContent = text;
+    message.append(...cmLayout.announcementText(text));
     const details = document.createElement("small");
     details.textContent = (kind === "banner" ? "Banner" : "Popup") + " · Sent " + new Date(at).toLocaleString();
     const off = document.createElement("button");
@@ -304,8 +396,8 @@ function showAnnouncements(announcements) {
     const edit = document.createElement("button");
     edit.type = "button";
     edit.textContent = "Edit";
-    edit.onclick = () => editAnnouncement({ id, kind, text });
-    row.append(message, details, " ", ...(level >= 4 ? [edit, " "] : []), off);
+    edit.onclick = () => editAnnouncement({ id, kind, text, picture });
+    row.append(message, ...(picture ? [announcementImage(picture)] : []), details, " ", ...(level >= 4 ? [edit, " "] : []), off);
     return row;
   });
   if (!rows.length) {
@@ -500,7 +592,7 @@ async function refreshAudit(older = false) {
           pausedComputer: "Paused on computers", pausedPhone: "Paused on phones",
           restrictedComputer: "Restricted on computers", restrictedPhone: "Restricted on phones",
           banned: "Banned", emailInvited: "Email invite", motivationInvited: "Motivation invite",
-          previousLevel: "Previous level", level: "Level", mix: "Levels in the mix", adminApps: "Apps they manage", app: "App", kind: "Type", message: "Message", apps: "Apps", link: "Opened a share link", cleared: "Rejections cleared", status: "Status" };
+          previousLevel: "Previous level", level: "Level", mix: "Levels in the mix", adminApps: "Apps they manage", app: "App", kind: "Type", message: "Message", picture: "Picture", apps: "Apps", link: "Opened a share link", cleared: "Rejections cleared", status: "Status" };
         detail.textContent = (labels[key] || key) + " · " + (Array.isArray(value)
           ? value.map(item => key === "mix" ? roleName(item) : apps[item] || cmDesigner.pageNames[item] || item).join(", ") || "None"
           : typeof value === "boolean" ? value ? "Yes" : "No" : key === "status" ? suggestionStatuses[value] || value : key === "app" ? apps[value] || cmDesigner.pageNames[value] || value
@@ -643,7 +735,57 @@ byId("announcement-form").onsubmit = async event => {
   const kind = form.elements.kind.value;
   const text = form.elements.text.value;
   if (!editing && !window.confirm("Send this " + kind + " to everyone who uses CM Apps?")) return;
-  if (await save(editing ? "announcement-edit" : "announcement-send", { ...(editing && { id: editing.id }), kind, text })) editAnnouncement(null);
+  const button = byId("announcement-save");
+  const label = button.textContent;
+  button.textContent = "Saving…";
+  const alt = form.elements.alt.value;
+  const picture = kind === "popup" && announcementPicture
+    ? { alt, ...(announcementPicture.data && { data: announcementPicture.data, width: announcementPicture.width, height: announcementPicture.height }) } : undefined;
+  if (await save(editing ? "announcement-edit" : "announcement-send", { ...(editing && { id: editing.id }), kind, text, picture })) editAnnouncement(null);
+  else {
+    button.textContent = label;
+    byId("announcement-feedback").textContent = status.textContent;
+  }
+};
+byId("announcement-form").addEventListener("input", previewAnnouncement);
+byId("announcement-form").elements.picture.onchange = async event => {
+  const input = event.currentTarget;
+  const problem = byId("announcement-picture-problem");
+  const [file] = input.files;
+  if (!file) return;
+  const button = byId("announcement-save");
+  input.disabled = button.disabled = true;
+  problem.textContent = "Adding the picture…";
+  try {
+    announcementPicture = await readPicture(file);
+    byId("announcement-form").elements.alt.value = "";
+    problem.textContent = "";
+  } catch (error) {
+    problem.textContent = error.message;
+  } finally {
+    // The preview shows the chosen picture, so the same file can be picked again.
+    input.value = "";
+    input.disabled = button.disabled = false;
+    previewAnnouncement();
+  }
+};
+byId("announcement-picture-remove").onclick = () => {
+  announcementPicture = null;
+  previewAnnouncement();
+};
+byId("announcement-link").onclick = () => {
+  const { text } = byId("announcement-form").elements;
+  showLinkFields(byId("announcement-link-fields").hidden);
+  if (byId("announcement-link-fields").hidden) return;
+  byId("announcement-link-words").value = text.value.slice(text.selectionStart, text.selectionEnd).slice(0, 100);
+  byId("announcement-link-words").focus();
+};
+byId("announcement-link-insert").onclick = insertLink;
+byId("announcement-link-fields").onkeydown = event => {
+  // Enter would send the announcement.
+  if (event.key !== "Enter" || event.target.tagName !== "INPUT") return;
+  event.preventDefault();
+  insertLink();
 };
 byId("announcement-cancel").onclick = () => editAnnouncement(null);
 byId("audit-reload").onclick = () => refreshAudit().catch(error => { status.textContent = error.message; });

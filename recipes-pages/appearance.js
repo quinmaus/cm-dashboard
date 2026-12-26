@@ -556,9 +556,38 @@ window.cmLayout = (() => {
     }
   }
 
+  // An announcement's text with its links: [words](address), and addresses typed by themselves.
+  // It builds elements instead of HTML, and only web addresses become links.
+  function announcementText(text) {
+    const parts = [];
+    let end = 0;
+    for (const match of text.matchAll(/\[([^[\]\n]+)\]\((https?:\/\/[^\s()]+)\)|https?:\/\/[^\s<>"]*[^\s<>"'.,;:!?)\]]/gi)) {
+      const [whole, words, address = whole] = match;
+      if (!URL.canParse(address)) continue;
+      const link = document.createElement("a");
+      link.href = address;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = words || whole;
+      parts.push(text.slice(end, match.index), link);
+      end = match.index + whole.length;
+    }
+    parts.push(text.slice(end));
+    return parts;
+  }
+
+  function announcementPicture({ id, alt, width, height }) {
+    const picture = document.createElement("img");
+    picture.className = "site-popup-picture";
+    picture.src = "https://storage.charlesmaus.com/picture/" + id;
+    Object.assign(picture, { alt, width, height });
+    return picture;
+  }
+
   // The owner's announcements to everyone, above everything else in every app.
   function showBanners(banners) {
-    let list = document.querySelector(".site-banners");
+    // Not the preview in Administration, which looks the same.
+    let list = document.querySelector(".site-banners[role=region]");
     if (!banners?.length) return list?.remove();
     const place = editors.includes(currentApp) ? document.getElementById(currentApp + "-workspace") : document.querySelector("main");
     if (!place) return;
@@ -571,7 +600,7 @@ window.cmLayout = (() => {
     }
     list.replaceChildren(...banners.map(({ text }) => {
       const banner = document.createElement("p");
-      banner.textContent = text;
+      banner.append(...announcementText(text));
       return banner;
     }));
   }
@@ -653,7 +682,7 @@ window.cmLayout = (() => {
   setupPhoneMenu();
   phone.addEventListener("change", () => apply(whole));
   try { apply(JSON.parse(localStorage.getItem(cacheKey) || "{}")); } catch { apply({}); }
-  return { apply, arrange, arrangeMenu, showBanners, openMenu, openDropdowns, phone, update, menuFor, sectionsFor, lookFor, palette, contrast, links, pages, fonts, colors, editors, settings, setting, follow };
+  return { apply, arrange, arrangeMenu, showBanners, announcementText, announcementPicture, openMenu, openDropdowns, phone, update, menuFor, sectionsFor, lookFor, palette, contrast, links, pages, fonts, colors, editors, settings, setting, follow };
 })();
 
 // Confetti for good moments. Apps call cmConfetti.rain(), and the requests in “moments” below do it by themselves.
@@ -790,10 +819,12 @@ window.cmConfetti = (() => {
     // Focus starts here, so pressing Enter in the middle of typing doesn't acknowledge it unread.
     heading.tabIndex = -1;
     heading.autofocus = true;
-    const messages = popups.map(({ text }) => {
-      const message = document.createElement("p");
+    const messages = popups.map(({ text, picture }) => {
+      const message = document.createElement("div");
       message.className = "site-popup-message";
-      message.textContent = text;
+      const words = document.createElement("p");
+      words.append(...cmLayout.announcementText(text));
+      message.append(words, ...(picture ? [cmLayout.announcementPicture(picture)] : []));
       return message;
     });
     const feedback = document.createElement("p");

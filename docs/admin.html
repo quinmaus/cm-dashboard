@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Administration | CM Apps</title>
   <link rel="stylesheet" href="theme.css?v=workspace">
-  <link rel="stylesheet" href="admin.css?v=guide">
+  <link rel="stylesheet" href="admin.css?v=announcement-links">
   <script src="config.js" defer></script>
   <script src="session.js?v=devices" defer></script>
-  <script src="appearance.js?v=checkout" defer></script>
+  <script src="appearance.js?v=announcement-links" defer></script>
   <script src="layout-manager.js?v=checkout" defer></script>
-  <script src="admin.js?v=checkout" defer></script>
+  <script src="admin.js?v=announcement-links" defer></script>
   <link rel="stylesheet" href="layout-manager.css?v=games">
-  <link rel="stylesheet" href="appearance.css?v=confetti">
+  <link rel="stylesheet" href="appearance.css?v=announcement-links">
 </head>
 <body class="admin-page">
   <main>
@@ -58,17 +58,39 @@
         </section>
         <section id="announcements" aria-label="Announcements" hidden>
           <form id="announcement-form">
-            <label>Message <textarea name="text" rows="4" maxlength="500" required></textarea></label>
+            <label>Message <textarea name="text" rows="4" maxlength="1000" required></textarea></label>
+            <div>
+              <button type="button" id="announcement-link" aria-expanded="false" aria-controls="announcement-link-fields">Add a link</button>
+              <small>Web addresses you type become links too.</small>
+              <div id="announcement-link-fields" hidden>
+                <label>Words to show <input id="announcement-link-words" type="text" maxlength="100" autocomplete="off"></label>
+                <label>Web address <input id="announcement-link-address" type="text" inputmode="url" placeholder="example.com" autocomplete="off"></label>
+                <p id="announcement-link-problem" role="status"></p>
+                <button type="button" id="announcement-link-insert">Put it in the message</button>
+              </div>
+            </div>
             <fieldset>
               <legend>How should it show?</legend>
               <label><input type="radio" name="kind" value="banner" required> <strong>Banner</strong> at the top of every app until you turn it off. People who are signed out see it too.</label>
               <label><input type="radio" name="kind" value="popup" required> <strong>Popup</strong> the next time each person opens an app signed in. Once they press “Got it”, they never see it again.</label>
             </fieldset>
+            <fieldset id="announcement-picture" hidden>
+              <legend>Picture or GIF (optional)</legend>
+              <input type="file" name="picture" accept="image/*" aria-label="Choose a picture or GIF">
+              <button type="button" id="announcement-picture-remove" hidden>Remove picture</button>
+              <p id="announcement-picture-problem" role="status"></p>
+              <label id="announcement-alt" hidden>Describe it for people who can’t see it <input type="text" name="alt" maxlength="150" autocomplete="off"></label>
+            </fieldset>
+            <section id="announcement-preview" aria-label="Preview" hidden>
+              <h3>Preview</h3>
+              <div></div>
+            </section>
             <p id="announcement-editing" role="status" hidden></p>
             <div class="admin-actions">
               <button class="primary" id="announcement-save">Send announcement</button>
               <button type="button" id="announcement-cancel" hidden>Cancel</button>
             </div>
+            <p id="announcement-feedback" role="status"></p>
           </form>
           <h2>On now</h2>
           <ul id="announcement-list"></ul>

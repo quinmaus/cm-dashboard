@@ -134,3 +134,15 @@ body.admin-page { display: block; }
 #suggestion-list p { margin-top: .35rem; overflow-wrap: anywhere; }
 #suggestion-list .admin-actions { margin-top: .5rem; }
 .suggestion-filters { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-bottom: 1rem; }
+
+#announcement-link-fields:not([hidden]) { display: grid; gap: .65rem; margin-top: .75rem; padding: .9rem; border: 1px solid var(--line); border-radius: .7rem; }
+#announcement-link-fields > button { justify-self: start; }
+#announcement-form :is(#announcement-link-fields, #announcement-alt) input { display: block; box-sizing: border-box; width: 100%; margin-top: .35rem; }
+#announcement-form p:empty { display: none; }
+#announcement-link-fields p { margin: 0; }
+#announcement-preview h3 { margin: 0 0 .35rem; font-size: 1rem; }
+#announcement-preview .site-banners { margin: 0; }
+#announcement-preview :is(p, img) { margin: 0; }
+.announcement-preview-popup { display: grid; gap: .75rem; max-width: 27rem; padding: 1.25rem; border: 1px solid var(--line); border-radius: 1.15rem; background: var(--surface); }
+.announcement-preview-popup p { overflow-wrap: anywhere; white-space: pre-line; }
+#announcement-list .site-popup-picture { max-height: 8rem; margin: 0 0 .35rem; }
