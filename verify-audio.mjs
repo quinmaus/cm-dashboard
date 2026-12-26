@@ -74,7 +74,18 @@ async function newPage(browser, { theme = "light", video, ...options } = {}) {
     const name = new URL(route.request().url()).pathname.slice(1) || "index.html";
     return existsSync(folder + name) ? route.fulfill({ body: readFileSync(folder + name), contentType: types[name.split(".").pop()] || "application/octet-stream" }) : route.fulfill({ status: 404 });
   });
-  await context.route("https://video.charlesmaus.com/**", route => route.fulfill({ contentType: "text/html", body: "<title>Video</title><script>" + (video || "") + "</script>" }));
+  if (video === "real") {
+    const site = fileURLToPath(new URL("video-pages/", import.meta.url));
+    await context.route("https://video.charlesmaus.com/**", route => {
+      const name = new URL(route.request().url()).pathname.slice(1) || "index.html";
+      return existsSync(site + name) ? route.fulfill({ body: readFileSync(site + name), contentType: types[name.split(".").pop()] || "application/octet-stream" }) : route.fulfill({ status: 404 });
+    });
+    // Both sites sign in here, so the answer names whichever one asked.
+    await context.route("https://signin.charlesmaus.com/**", route => {
+      const request = route.request(), headers = { "Access-Control-Allow-Origin": request.headers().origin, "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Headers": "Content-Type" };
+      return request.method() === "OPTIONS" ? route.fulfill({ status: 204, headers }) : route.fulfill({ headers, json: { signedIn: true, token: "test-only", email: "test@example.com", expires: Date.now() + 3600000 } });
+    });
+  } else await context.route("https://video.charlesmaus.com/**", route => route.fulfill({ contentType: "text/html", body: "<title>Video</title><script>" + (video || "") + "</script>" }));
   // Playwright can't stand in for files that a sound worklet asks for, so the page fetches this one itself.
   await context.addInitScript(() => { const add = Worklet.prototype.addModule; Worklet.prototype.addModule = async function (url) { return add.call(this, URL.createObjectURL(await (await fetch(url)).blob())); }; });
   const drive = await mockDrive(context), page = await context.newPage();
@@ -379,6 +390,25 @@ const tests = {
     await refused.page.locator("#editor-status[data-bad]", { hasText: "Video is full." }).waitFor();
     ok("a problem in Video is shown here");
     assert.deepEqual([...page.errors, ...refused.page.errors], []);
+  },
+  async "the real Video page"(browser, ok) {
+    const { page, context } = await newPage(browser, { video: "real" });
+    await open(page, sample("theme tune.wav", tone(500), { seconds: 3 }));
+    await page.locator("#save > summary").click();
+    const [video] = await Promise.all([context.waitForEvent("page"), page.locator("#to-video").click()]);
+    const problems = [];
+    video.on("pageerror", error => problems.push(error.stack));
+    await page.locator("#editor-status", { hasText: "in the Video tab" }).waitFor();
+    // Video holds the sound until a video is open.
+    ffmpeg("-f", "lavfi", "-i", "color=gray:s=320x180:d=6", "-c:v", "libx264", "-pix_fmt", "yuv420p", files + "/plain.mp4");
+    await video.locator("#home").waitFor();
+    if (shots) await video.screenshot({ path: shots + "/video-waiting.png" });
+    await video.locator("#chooser").setInputFiles(files + "/plain.mp4");
+    await video.locator("#editor").waitFor(); await idle(video);
+    await video.getByText("theme tune").first().waitFor();
+    if (shots) { await video.waitForTimeout(500); await video.screenshot({ path: shots + "/video-with-sound.png" }); }
+    assert.deepEqual([...page.errors, ...problems], []);
+    ok("the sound lands in Video's own editor");
   },
   async "phone and dark"(browser, ok) {
     for (const [name, options] of [["phone", { ...devices["Pixel 7"] }], ["dark", { theme: "dark" }]]) {

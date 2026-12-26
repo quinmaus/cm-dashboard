@@ -1,5 +1,5 @@
 const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "forms", "files", "email", "motivation", "sites",
-  "planning", "school", "flashcards", "projects", "money", "spaces", "home", "recipes", "inventory", "cars", "focus", "countdowns", "games", "document", "spreadsheet", "presentation", "pdf", "video", "audio", "diagrams", "citations", "search"];
+  "planning", "school", "flashcards", "projects", "money", "spaces", "home", "recipes", "inventory", "checkout", "cars", "focus", "countdowns", "games", "document", "spreadsheet", "presentation", "pdf", "video", "audio", "diagrams", "citations", "search"];
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
 const PLATFORM_AUDIT_PREFIX = "platform.audit.";
@@ -685,7 +685,7 @@ function platformDeletePrivateData_(store, email) {
   // Boards shared with a Group Space stay with the space.
   const records = store.getProperties();
   const boards = projectBoards_(records).filter(board => board.owner === normalized && !board.space);
-  cloudStore_().update({ removePrefix: [flashcardsPrefix_(normalized), carPrefix_(normalized), schoolPrefix_(normalized), recipePrefix_(normalized), shoppingKey_(normalized),
+  cloudStore_().update({ removePrefix: [flashcardsPrefix_(normalized), carPrefix_(normalized), checkoutPrefix_(normalized), schoolPrefix_(normalized), recipePrefix_(normalized), shoppingKey_(normalized),
     ...boards.map(board => projectCardPrefix_(board.id))] });
   schoolForget_(normalized);
   const addresses = [...new Set([email, normalized])];

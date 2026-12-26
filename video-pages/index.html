@@ -7,12 +7,17 @@
   <title>Video | CM Apps</title>
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="appearance.css?v=confetti">
-  <link rel="stylesheet" href="video.css?v=video">
-  <script type="importmap">{ "imports": { "mediabunny": "./vendor/mediabunny.min.mjs" } }</script>
+  <link rel="stylesheet" href="video.css?v=studio">
+  <!-- Browsers keep files for hours, so every part gets the same new tag when any of them changes. -->
+  <script type="importmap">{ "imports": { "mediabunny": "./vendor/mediabunny.min.mjs",
+    "./compose.js": "./compose.js?v=studio", "./engine.js": "./engine.js?v=studio", "./google-drive.js": "./google-drive.js?v=studio",
+    "./library.js": "./library.js?v=studio", "./panels.js": "./panels.js?v=studio", "./player.js": "./player.js?v=studio",
+    "./recorder.js": "./recorder.js?v=studio", "./sound.js": "./sound.js?v=studio", "./stage.js": "./stage.js?v=studio",
+    "./strip.js": "./strip.js?v=studio", "./timeline.js": "./timeline.js?v=studio", "./ui.js": "./ui.js?v=studio" } }</script>
   <script src="config.js" defer></script>
   <script src="session.js?v=devices" defer></script>
   <script src="appearance.js?v=audio" defer></script>
-  <script type="module" src="video.js?v=confetti"></script>
+  <script type="module" src="video.js?v=studio"></script>
 </head>
 <body>
   <header class="site-header">
@@ -55,10 +60,15 @@
           <summary class="button-like">Save</summary>
           <div class="save-menu">
             <label>Size <select id="size"></select></label>
+            <label>Quality <select id="quality"><option value="small">Smaller file</option><option value="good">Good</option><option value="best">Best</option></select></label>
             <button type="button" class="primary" id="download">Download video</button>
             <button type="button" id="save-drive">Save to Google Drive</button>
-            <button type="button" id="save-captions">Download captions only (.srt)</button>
             <p id="save-note"></p>
+            <hr>
+            <button type="button" id="save-project" title="Keeps your clips and everything you did, so you can carry on later or on another computer">Download project file</button>
+            <button type="button" id="save-sound">Download only the sound</button>
+            <button type="button" id="save-picture">Download this moment as a picture</button>
+            <button type="button" id="save-captions">Download only the captions (.srt)</button>
           </div>
         </details>
       </div>
@@ -67,18 +77,15 @@
       <div class="workspace">
         <div class="stage" id="stage">
           <div class="screen" id="screen">
-            <video id="video-a" playsinline preload="auto"></video>
-            <video id="video-b" playsinline preload="auto" hidden></video>
-            <canvas id="words" aria-hidden="true"></canvas>
+            <div id="media" aria-hidden="true"></div>
+            <canvas id="picture" aria-hidden="true"></canvas>
+            <div id="hold" hidden><button type="button" id="corner" tabindex="-1" aria-label="Drag to change the size"></button></div>
+            <div id="speaking" hidden><span class="red" aria-hidden="true"></span> Recording your voice <button type="button" class="primary" id="speaking-stop">Stop</button></div>
           </div>
         </div>
-        <section class="captions" aria-labelledby="captions-heading">
-          <header>
-            <h2 id="captions-heading">Captions</h2>
-            <button type="button" id="add-caption">+ Caption</button>
-          </header>
-          <p id="no-captions">Move to the moment you want, then add a caption.</p>
-          <ol id="captions"></ol>
+        <section class="side" aria-label="Change what is chosen">
+          <div class="tabs" id="tabs" role="tablist" aria-label="What to change"></div>
+          <div id="panel" class="panel" role="tabpanel"></div>
         </section>
       </div>
       <div class="tools" id="tools" role="toolbar" aria-label="Playing and trimming">
@@ -91,21 +98,23 @@
           <canvas id="film" aria-hidden="true"></canvas>
           <div id="ruler" role="slider" tabindex="0" aria-label="Moment in the video" aria-valuemin="0"></div>
           <div id="clips"></div>
+          <div id="drop-mark" hidden aria-hidden="true"></div>
           <div id="bars"></div>
           <div id="needle" aria-hidden="true"></div>
         </div>
       </div>
       <p id="announce" class="spoken" aria-live="polite"></p>
     </section>
-    <input type="file" id="chooser" accept="video/*,.mkv,.mov,.m4v,.mp4,.webm" multiple hidden>
+    <input type="file" id="chooser" multiple hidden>
   </main>
 
   <dialog id="record-dialog" aria-labelledby="record-heading">
     <form method="dialog">
       <h2 id="record-heading">Record your screen</h2>
-      <p>Your browser asks which screen, window or tab to record.</p>
+      <p class="for-screen">Your browser asks which screen, window or tab to record.</p>
       <label class="choice"><input type="checkbox" id="record-microphone" checked> <span><strong>Microphone</strong><small>Your voice while you record</small></span></label>
-      <label class="choice"><input type="checkbox" id="record-computer"> <span><strong>Computer sound</strong><small id="record-sound-note">Also turn on sharing sound in the window your browser opens. It works best in Chrome and Edge, and for tabs.</small></span></label>
+      <label class="choice for-screen"><input type="checkbox" id="record-camera"> <span><strong>Camera</strong><small>Your face in a corner. You can move or remove it afterwards</small></span></label>
+      <label class="choice for-screen"><input type="checkbox" id="record-computer"> <span><strong>Computer sound</strong><small id="record-sound-note">Also turn on sharing sound in the window your browser opens. It works best in Chrome and Edge, and for tabs.</small></span></label>
       <div class="dialog-actions">
         <button type="button" data-close>Cancel</button>
         <button type="submit" class="primary" value="start">Start recording</button>
@@ -115,12 +124,34 @@
 
   <dialog id="recording-dialog" aria-labelledby="recording-heading">
     <h2 id="recording-heading"><span class="red" aria-hidden="true"></span> <span id="recording-state">Recording</span></h2>
+    <video id="face" autoplay muted playsinline hidden></video>
     <p class="recording-clock" id="recording-clock">0:00</p>
     <p id="recording-note">Go to what you want to show. Come back here when you’re done, and keep this tab open.</p>
     <div class="dialog-actions">
       <button type="button" id="recording-pause">Pause</button>
       <button type="button" class="primary" id="recording-stop">Stop and edit</button>
     </div>
+  </dialog>
+
+  <dialog id="keys-dialog" aria-labelledby="keys-heading">
+    <h2 id="keys-heading">Keyboard shortcuts</h2>
+    <dl class="keys">
+      <dt>Space or K</dt><dd>Play or pause</dd>
+      <dt>J and L</dt><dd>5 seconds back or ahead</dd>
+      <dt>← and →</dt><dd>A little back or ahead. With Shift, one second</dd>
+      <dt>, and .</dt><dd>One frame back or ahead</dd>
+      <dt>S</dt><dd>Split</dd>
+      <dt>I and O</dt><dd>Start or end the clip here</dd>
+      <dt>T</dt><dd>Add a caption</dd>
+      <dt>M</dt><dd>Mute the clip</dd>
+      <dt>Ctrl+D</dt><dd>Copy what is chosen</dd>
+      <dt>Delete</dt><dd>Remove what is chosen</dd>
+      <dt>Shift and arrows</dt><dd>Move a chosen overlay</dd>
+      <dt>Ctrl+Z and Ctrl+Y</dt><dd>Undo or redo</dd>
+      <dt>Ctrl+S</dt><dd>Save</dd>
+      <dt>Ctrl and scroll</dt><dd>Zoom the timeline</dd>
+    </dl>
+    <div class="dialog-actions"><button type="button">Close</button></div>
   </dialog>
 
   <dialog id="making-dialog" aria-labelledby="making-heading">

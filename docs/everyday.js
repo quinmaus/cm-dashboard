@@ -1,7 +1,8 @@
 "use strict";
 
 // Home & Errands lives at errands.charlesmaus.com and Money at money.charlesmaus.com.
-// Today still lists upcoming bills, meals, maintenance and errands that open there, and car maintenance from Car care.
+// Today still lists upcoming bills, meals, maintenance and errands that open there, car maintenance from Car care,
+// and things that are due back from Checkout.
 const errandsApp = "https://errands.charlesmaus.com/";
 
 // Forward old Home & Errands links, such as #home-errands-ID or ?maintenance=ID#home-errands.
@@ -29,18 +30,24 @@ window.openEveryday = () => {
   const carNote = item => item.car + " · " + (item.overdue ? "Overdue" : item.left !== null && item.left <= 300
     ? "In " + item.left.toLocaleString("en-US") + (item.left === 1 ? " mile" : " miles") : cmHomeItem.day(item.day));
 
-  function render({ items, today, preferences, recipes }, cars) {
+  function render({ items, today, preferences, recipes }, cars, loans) {
     list.replaceChildren();
     const soon = cmCalendar.shift(today, 4);
     const dated = items.filter(item => ["bill", "maintenance", "errand", "meal"].includes(item.type) && !item.done &&
       (item.type !== "meal" || item.day >= today) &&
       (item.type === "bill" ? cmCalendar.shift(item.day, -item.lead) <= soon : item.day <= soon));
-    dated.push(...cars.map(item => ({ ...item, type: "car" })));
+    dated.push(...cars.map(item => ({ ...item, type: "car" })), ...loans.map(item => ({ ...item, type: "loan" })));
     for (const item of dated.sort((a, b) => a.day.localeCompare(b.day))) {
       const row = document.createElement("li");
       if (item.type === "car") {
         row.append(link("https://cars.charlesmaus.com/?" + new URLSearchParams({ car: item.carId, reminder: item.id }), item.title),
           cmHomeItem.note(carNote(item)));
+        list.append(row);
+        continue;
+      }
+      if (item.type === "loan") {
+        row.append(link("https://checkout.charlesmaus.com/?" + new URLSearchParams({ loan: item.id }), item.title),
+          cmHomeItem.note(item.who + " · " + (item.overdue ? "Late, was due back " : "Due back ") + cmHomeItem.day(item.day)));
         list.append(row);
         continue;
       }
@@ -52,7 +59,8 @@ window.openEveryday = () => {
     }
   }
 
-  // Without access to one of these, the other still shows.
+  // Without access to one of these, the others still show.
+  const due = action => cmSession.request(action).catch(() => ({ items: [] }));
   Promise.all([cmSession.request("everyday-list").catch(() => ({ items: [], today: cmCalendar.today(), preferences: {} })),
-    cmSession.request("cars-due").catch(() => ({ items: [] }))]).then(([everyday, cars]) => render(everyday, cars.items));
+    due("cars-due"), due("checkout-due")]).then(([everyday, cars, loans]) => render(everyday, cars.items, loans.items));
 };

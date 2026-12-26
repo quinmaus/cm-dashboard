@@ -114,18 +114,47 @@ export async function unfinished(account) {
   return all.filter(work => work.account === account && work.stamp >= Date.now() - KEEP).sort((a, b) => b.stamp - a.stamp);
 }
 
+// How much unfinished work may take: most of what the browser has free, so that saving still has room.
+export async function room() {
+  const { quota = 0, usage = 0 } = await navigator.storage?.estimate?.().catch(() => ({})) || {};
+  return quota ? Math.min(20e9, (quota - usage) * .6) : 1e9;
+}
+
+// ---- Project files, which hold the videos and everything done to them ----
+
+const MARK = "CMVIDEO1";
+export function pack(project, files) {
+  const head = new TextEncoder().encode(JSON.stringify({ ...project, files: files.map(({ id, name, blob }) => ({ id, name, type: blob.type, size: blob.size })) }));
+  return new Blob([MARK, new Uint32Array([head.length]), head, ...files.map(({ blob }) => blob)], { type: "application/octet-stream" });
+}
+export async function unpack(blob) {
+  const start = MARK.length + 4, damaged = () => new Error("This project file is damaged, or was only partly downloaded.");
+  if (await blob.slice(0, MARK.length).text() !== MARK) throw new Error("This isn’t a Video project file.");
+  const size = new DataView(await blob.slice(MARK.length, start).arrayBuffer()).getUint32(0, true);
+  if (size > 5e7 || start + size > blob.size) throw damaged();
+  let project;
+  try { project = JSON.parse(await blob.slice(start, start + size).text()); } catch { throw damaged(); }
+  if (!Array.isArray(project.files) || !Array.isArray(project.clips)) throw damaged();
+  let at = start + size;
+  const files = project.files.map(({ id, name, type, size }) => ({ id: String(id), name: String(name), blob: blob.slice(at, at += size, type) }));
+  if (at !== blob.size) throw damaged();
+  return { project, files };
+}
+
 // ---- Recordings that were cut off ----
+
+export const cameraOf = recording => recording + ":camera";
 
 export const lockName = recording => "cm-video-" + recording;
 const range = recording => IDBKeyRange.bound([recording, 0], [recording, Infinity]);
 export const keepPart = part => store("readwrite", (works, files, parts) => { parts.put(part); });
-export const dropParts = recording => store("readwrite", (works, files, parts) => { parts.delete(range(recording)); });
+export const dropParts = recording => store("readwrite", (works, files, parts) => { parts.delete(range(recording)); parts.delete(range(cameraOf(recording))); });
 export const partsOf = recording => store("readonly", (works, files, parts) => parts.getAll(range(recording)));
 export async function cutOff(account) {
   const found = new Map(), held = new Set((await navigator.locks?.query())?.held.map(lock => lock.name));
   const reading = [];
   await store("readonly", (works, files, parts) => { const cursor = parts.openCursor(); cursor.onsuccess = () => { const at = cursor.result; if (at) { const { recording, account, stamp } = at.value; reading.push({ recording, account, stamp }); at.continue(); } }; });
-  for (const part of reading) found.set(part.recording, part);
+  for (const part of reading) if (!part.recording.endsWith(":camera")) found.set(part.recording, part);
   const left = [...found.values()].filter(({ recording }) => !held.has(lockName(recording)));
   for (const old of left.filter(({ stamp }) => stamp < Date.now() - KEEP)) await dropParts(old.recording);
   return left.filter(part => part.account === account && part.stamp >= Date.now() - KEEP);
