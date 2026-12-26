@@ -1,24 +1,21 @@
-// The start page, the editor, screen recording and saving.
+// The start page, opening and saving, playing, the tools and recording. The timeline is in strip.js, the panel beside
+// the picture in panels.js, and moving things on the picture in stage.js.
 import * as connection from "./google-drive.js";
 import * as library from "./library.js";
 import * as engine from "./engine.js";
 import * as recorder from "./recorder.js";
 import { player as createPlayer } from "./player.js";
-import { place, total, shown, setTimes, split, locate, lengthOf, clock, readClock, subtitles, draw } from "./timeline.js";
+import { readPeaks } from "./sound.js";
+import { compose, frameSize } from "./compose.js";
+import { place, total, shown, split, locate, lengthOf, speedOf, follow, setTimes, soundSpan, clock, subtitles, readSubtitles, plainClip } from "./timeline.js";
+import { app, byId, uid, make, button, icon } from "./ui.js";
+import * as strip from "./strip.js";
+import { showPanel, reveal, names, plainLayer, plainSound } from "./panels.js";
+import { showBoxes } from "./stage.js";
 
-const byId = id => document.getElementById(id);
-const status = byId("status"), homeStatus = byId("home-status"), editorStatus = byId("editor-status"), title = byId("title");
-const strip = byId("strip"), timeline = byId("timeline"), film = byId("film"), words = byId("words");
-let account = "", driveFiles = [], work = null, busy = false;
-const uid = () => crypto.randomUUID();
-const make = (tag, values = {}, ...inside) => { const node = Object.assign(document.createElement(tag), values); node.append(...inside); return node; };
-const button = (text, run, values) => make("button", { type: "button", textContent: text, onclick: run, ...values });
-function icon(look, className = "icon") {
-  const node = make("span", { className });
-  node.setAttribute("aria-hidden", "true");
-  node.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + look + '"/></svg>';
-  return node;
-}
+const status = byId("status"), homeStatus = byId("home-status"), editorStatus = byId("editor-status"), title = byId("title"), picture = byId("picture");
+let account = "", driveFiles = [], work = null, busy = false, player;
+const waiting = []; // Sounds sent from Audio studio, until there is a video to add them to.
 const looks = { play: "M7 4l13 8-13 8z", pause: "M8 5v14M16 5v14" };
 
 function say(text, bad) {
@@ -27,6 +24,7 @@ function say(text, bad) {
   spot.hidden = !text;
   spot.toggleAttribute("data-bad", Boolean(bad));
 }
+app.say = say;
 // Runs one slow thing at a time and shows what went wrong.
 async function run(message, task) {
   if (busy) return;
@@ -43,14 +41,16 @@ async function run(message, task) {
   } finally {
     busy = false;
     document.documentElement.toggleAttribute("data-busy", false);
+    if (work && waiting.length) addWaiting();
   }
 }
 
 // ---- Opening ----
 
 const bare = name => name.replace(/\.[a-z0-9]{2,4}$/i, "").slice(0, 110) || "Video";
-const isVideo = file => file.type.startsWith("video/") || /\.(mp4|m4v|mov|webm|mkv)$/i.test(file.name);
-const clipOf = source => ({ id: uid(), source, start: 0, end: source.duration, muted: false });
+const isMedia = file => /^(video|image|audio)\//.test(file.type) || /\.(mp4|m4v|mov|webm|mkv|ts|png|jpe?g|webp|gif|avif|bmp|svg|heic|mp3|m4a|wav|ogg|flac|aac)$/i.test(file.name);
+const ofKind = (files, name) => files.find(file => file.name.toLowerCase().endsWith(name));
+const clipOf = source => ({ ...plainClip, id: uid(), source, start: 0, end: source.kind === "image" ? 4 : source.duration });
 async function load(files) {
   const opened = [];
   try {
@@ -58,37 +58,80 @@ async function load(files) {
     return opened;
   } catch (error) { opened.forEach(engine.close); throw error; }
 }
+// The same file box is used for everything, so it remembers what it was opened for.
+const kinds = { clip: "video/*,image/*,.mkv,.mov,.m4v,.mp4,.webm,.cmvideo", layer: "image/*,video/*,.mkv,.mov,.mp4,.webm", sound: "audio/*,video/*,.mp3,.m4a,.wav,.ogg,.flac", captions: ".srt,.vtt" };
+let wanted = "clip";
+app.choose = kind => { wanted = kind; Object.assign(byId("chooser"), { accept: kinds[kind], multiple: kind !== "captions" }); byId("chooser").click(); };
 byId("chooser").onchange = event => {
   const files = [...event.target.files];
   event.target.value = "";
-  if (files.length) take(files);
+  if (files.length) take(files, wanted);
 };
-function take(files) {
-  const good = files.filter(isVideo);
-  if (!good.length) return say("Choose a video. Other kinds of files can’t be opened here.", true);
-  return work ? add(good) : start(good);
+function take(files, kind = "clip") {
+  const project = ofKind(files, ".cmvideo"), words = work && (ofKind(files, ".srt") || ofKind(files, ".vtt"));
+  if (project) return work ? say("Close this video first, then open the project file from the start page.", true) : openProject(project);
+  if (words) return openCaptions(words);
+  const good = files.filter(isMedia);
+  if (!good.length) return say("Choose a video, a photo or a sound. Other kinds of files can’t be opened here.", true);
+  return work ? add(good, kind) : start(good);
 }
 async function start(files, more = {}) {
-  await run(files.length > 1 ? "Opening " + files.length + " videos…" : "Opening “" + files[0].name + "”…", async () => {
-    const sources = await load(files);
-    show({ key: uid(), title: bare(files[0].name), sources, clips: sources.map(clipOf), captions: [], edits: files.length > 1 ? 1 : 0, ...more });
+  await run(files.length > 1 ? "Opening " + files.length + " files…" : "Opening “" + files[0].name + "”…", async () => {
+    const sources = await load(files), clips = sources.filter(source => source.kind !== "sound").map(clipOf);
+    if (!clips.length) { sources.forEach(engine.close); throw new Error("Open a video or a photo first. Then add the sound to it."); }
+    show({ key: uid(), title: bare(files[0].name), sources, clips, captions: [], sounds: sources.filter(source => source.kind === "sound").map(source => soundOf(source, 0)), edits: files.length > 1 || clips[0].source.kind === "image" ? 1 : 0, ...more });
   });
   if (work?.edits) keepSoon();
 }
-async function add(files) {
-  const mine = work;
+const soundOf = (source, at) => ({ ...plainSound, id: uid(), source, at, end: source.duration });
+const layerOf = (source, at) => ({ ...plainLayer, id: uid(), kind: "picture", source, at, length: source.kind === "image" ? 5 : source.duration });
+async function add(files, kind) {
+  const mine = work, at = Math.min(player.time, Math.max(0, total(work.clips) - .1));
+  let done;
   await run("Adding…", async () => {
     const sources = await load(files);
     if (work !== mine) return sources.forEach(engine.close);
-    const at = total(work.clips);
+    // A video without sound can't be music.
+    const heard = source => source.kind === "sound" || (kind === "sound" && source.audio), sounds = sources.filter(heard), rest = sources.filter(source => !heard(source)), end = total(work.clips);
+    if (kind === "sound" && !sounds.length) { sources.forEach(engine.close); throw new Error("There’s no sound in “" + files[0].name + "”."); }
     work.sources.push(...sources);
-    change(() => work.clips.push(...sources.map(clipOf)));
-    watchPictures(sources);
+    change(() => {
+      const items = sounds.map(source => soundOf(source, at));
+      work.sounds.push(...items);
+      if (items.length) { app.picked = { sound: items[0].id }; app.showTab("sound"); }
+      if (kind === "layer" && rest.length) {
+        const layers = rest.map(source => layerOf(source, at));
+        work.layers.push(...layers);
+        app.picked = { layer: layers[0].id };
+        app.showTab("layer");
+      } else if (rest.length) {
+        const clips = rest.map(clipOf);
+        work.clips.push(...clips);
+        app.picked = { clip: clips[0].id };
+        app.showTab("clip");
+      }
+    });
+    watch(sources);
     notices();
-    picked = { clip: work.clips.at(-sources.length).id };
-    refresh(at);
-    return sources.length === 1 ? "Added at the end." : "Added " + sources.length + " videos at the end.";
+    refresh(kind !== "layer" && rest.length ? end : at);
+    done = sources;
+    return kind !== "clip" || !rest.length ? "" : rest.length === 1 ? "Added at the end." : "Added " + rest.length + " at the end.";
   });
+  return done;
+}
+async function openCaptions(file) {
+  const list = readSubtitles(await file.text()), all = total(work.clips), good = list.filter(({ start }) => start < all - .1);
+  if (!good.length) return say(list.length ? "These captions start after this video ends." : "No captions were found in “" + file.name + "”.", true);
+  change(() => {
+    for (const { start, end, text } of good) {
+      const caption = { id: uid(), text, size: "medium", place: "bottom", look: cmLayout.setting("look"), font: "plain", motion: "none", color: "", x: .5, y: .5 };
+      setTimes(work.clips, caption, start, Math.min(all, end));
+      work.captions.push(caption);
+    }
+  });
+  app.showTab("caption");
+  refresh();
+  say("Added " + good.length + (good.length === 1 ? " caption." : " captions."));
 }
 async function openDrive(id) {
   let file;
@@ -112,10 +155,12 @@ addEventListener("drop", event => {
 // ---- Moving between the start page and a video ----
 
 function show(next) {
-  work = { saved: 0, past: [], future: [], kept: true, stored: new Set(), ...next };
+  work = app.work = { saved: 0, past: [], future: [], kept: true, stored: new Set(), captions: [], layers: [], sounds: [], frame: { shape: "first", back: "black", color: "#19594a" }, ...next };
   // A clip that is chosen shows the handles that trim it.
-  picked = { clip: work.clips[0].id };
-  zoom = 1;
+  app.picked = { clip: work.clips[0].id };
+  app.view = null;
+  app.showTab("clip");
+  strip.reset();
   homeStatus.replaceChildren();
   byId("home").hidden = true;
   byId("editor").hidden = false;
@@ -123,29 +168,33 @@ function show(next) {
   title.value = work.title;
   document.title = work.title + " | Video";
   if (history.state !== "open") history.pushState("open", "", location.pathname);
-  timeline.scrollLeft = 0;
   notices();
   refresh(0);
-  watchPictures(work.sources);
+  watch(work.sources);
 }
-// Pictures for the timeline are read one video at a time, so that playing stays smooth.
+// Files are read one at a time for the timeline, pictures before sound, so that playing stays smooth.
 let reading = Promise.resolve();
-function watchPictures(sources) {
-  for (const source of sources) reading = reading.then(() => source.closed || engine.pictures(source, 96, drawFilmSoon));
+function watch(sources) {
+  for (const source of sources) reading = reading.then(() => source.closed || engine.pictures(source, 96, strip.drawFilmSoon));
+  for (const source of sources) reading = reading.then(() => source.closed || readPeaks(source, drawSoon));
 }
+let drawing;
+function drawSoon() { clearTimeout(drawing); drawing = setTimeout(() => { if (work && !strip.dragging()) { strip.layOut(); if (!player.playing) player.use(work); } }, 60); }
+app.drawSoon = drawSoon;
 async function leave() {
   if (!work) return;
   const old = work;
   player.clear();
   making?.abort();
+  speaking?.();
   clearTimeout(timer);
   if (old.edits > old.saved) await keep(old);
   else {
     await library.drop(old.key).catch(() => {});
     if (old.recording) await library.dropParts(old.recording).catch(() => {});
   }
-  work = null;
-  for (const id of ["clips", "bars", "captions", "notices"]) byId(id).replaceChildren();
+  work = app.work = null;
+  for (const id of ["clips", "bars", "panel", "notices"]) byId(id).replaceChildren();
   byId("save").open = false;
   delete document.documentElement.dataset.editing;
   document.title = "Video | CM Apps";
@@ -167,12 +216,12 @@ let closing = 0;
 function confirmClose() {
   if (Date.now() - closing < 8000) return true;
   closing = Date.now();
-  say("This isn’t saved, and it’s too big for this browser to keep. Save it first, or press ← again to close it anyway.", true);
+  say("This isn’t saved, and it’s too big for this browser to keep. Save it or its project file first, or press ← again to close it anyway.", true);
 }
 function notices() {
-  const { sources } = work, list = sources.filter(source => source.silent).map(source => "This browser can’t play the sound in “" + source.name + "”, so it will be silent.");
-  const shape = source => source.width / source.height, first = work.clips[0].source;
-  if (sources.some(source => Math.abs(shape(source) / shape(first) - 1) > .02)) list.push("These videos have different shapes. The finished video takes the shape of the first clip, with black bars where another doesn’t fill it.");
+  const { sources, clips, frame } = work, list = sources.filter(source => source.silent).map(source => "This browser can’t play the sound in “" + source.name + "”, so it will be silent.");
+  const shape = source => source.width / source.height, first = clips[0].source;
+  if (frame.shape === "first" && frame.back === "black" && clips.some(({ source, fit }) => fit === "contain" && Math.abs(shape(source) / shape(first) - 1) > .02)) list.push("These clips have different shapes. The finished video takes the shape of the first one, with black bars where another doesn’t fill it. You can change that under Frame.");
   const said = work.dismissed ||= new Set();
   byId("notices").replaceChildren(...list.filter(text => !said.has(text)).map(text => {
     const line = make("p", { className: "notice" }, text);
@@ -183,21 +232,35 @@ function notices() {
 
 // ---- Changes, undo, and the copy kept in this browser ----
 
-const snapshot = () => ({ clips: work.clips.map(clip => ({ ...clip })), captions: work.captions.map(caption => ({ ...caption })) });
+const lists = ["clips", "captions", "layers", "sounds"];
+const snapshot = () => ({ frame: work.frame, ...Object.fromEntries(lists.map(name => [name, work[name].map(item => ({ ...item }))])) });
+let editing = null;
 function change(task) {
-  work.past.push(snapshot());
-  if (work.past.length > 100) work.past.shift();
+  const before = snapshot();
+  editing = null;
+  work.past.push(before);
+  if (work.past.length > 200) work.past.shift();
   work.future = [];
   if (!busy) say("");
   const result = task();
+  follow(before.clips, work.clips, [...work.layers, ...work.sounds]);
   touched();
   return result;
 }
+// Dragging a slider or typing makes many small changes, which are undone together.
+function edit(name, task) {
+  if (editing !== name) { change(task); editing = name; }
+  else { task(); touched(); }
+}
+Object.assign(app, { change, edit, settle() { editing = null; } });
 function step(from, to) {
   if (!work[from].length) return;
+  player.pause();
+  editing = null;
   work[to].push(snapshot());
   Object.assign(work, work[from].pop());
-  if (picked && !work.clips.some(clip => clip.id === picked.clip) && !work.captions.some(caption => caption.id === picked.caption)) picked = null;
+  const { picked } = app, all = { clip: work.clips, caption: work.captions, layer: work.layers, sound: work.sounds };
+  if (picked && !Object.entries(picked).some(([kind, id]) => all[kind].some(item => item.id === id))) app.picked = null;
   touched();
   notices();
   refresh();
@@ -217,426 +280,358 @@ function keepSoon() {
   clearTimeout(timer);
   timer = setTimeout(() => work && keep(work), 900);
 }
+// The project as plain values, with each file named by its id.
+const plain = file => ({ title: file.title, frame: file.frame, captions: file.captions, ...Object.fromEntries(["clips", "layers", "sounds"].map(name => [name, file[name].map(item => ({ ...item, source: item.source?.id }))])) });
+function revive(saved, sources) {
+  const find = item => ({ ...item, source: item.source && sources.find(source => source.id === item.source) }), whole = item => item.source;
+  const clips = (saved.clips || []).map(clip => ({ ...plainClip, ...find(clip) })).filter(whole);
+  if (!clips.length) throw new Error("This project has no clips that can be opened.");
+  return { title: String(saved.title || "Video").slice(0, 120), clips, captions: (saved.captions || []).map(caption => ({ font: "plain", motion: "none", color: "", x: .5, y: .5, ...caption })), ...saved.frame ? { frame: saved.frame } : {},
+    layers: (saved.layers || []).map(layer => ({ ...plainLayer, ...find(layer) })).filter(layer => layer.source || layer.kind !== "picture"), sounds: (saved.sounds || []).map(sound => ({ ...plainSound, ...find(sound) })).filter(whole) };
+}
 async function keep(file) {
   const used = file.sources, fresh = used.filter(source => !file.stored.has(source.id));
   try {
-    if (used.reduce((sum, source) => sum + source.blob.size, 0) > 1e9) throw new Error("Too big to keep.");
-    await library.keep({ key: file.key, account, title: file.title, stamp: Date.now(), driveId: file.driveId, sources: used.map(({ id, name }) => ({ id, name })),
-      clips: file.clips.map(clip => ({ ...clip, source: clip.source.id })), captions: file.captions }, fresh.map(({ id, blob }) => ({ id, blob })));
+    if (fresh.length && fresh.reduce((sum, source) => sum + source.blob.size, 0) > await library.room()) throw new Error("Too big to keep.");
+    await library.keep({ ...plain(file), key: file.key, account, stamp: Date.now(), driveId: file.driveId, sources: used.map(({ id, name }) => ({ id, name })) }, fresh.map(({ id, blob }) => ({ id, blob })));
     fresh.forEach(source => file.stored.add(source.id));
     file.kept = true;
     if (file.recording) { await library.dropParts(file.recording); file.recording = null; }
   } catch (error) { console.warn(error); file.kept = false; }
 }
+async function openAll(files) {
+  const sources = [];
+  try {
+    for (const { id, name, blob } of files) sources.push(await engine.open(blob, name, id));
+    return sources;
+  } catch (error) { sources.forEach(engine.close); throw error; }
+}
 async function resume(draft) {
   await run("Opening “" + draft.title + "”…", async () => {
-    const sources = [];
-    try {
-      for (const { id, name } of draft.sources) {
-        const found = await library.content(id);
-        if (!found) { await library.drop(draft.key); throw new Error("That unfinished video is no longer in this browser."); }
-        sources.push(await engine.open(found.blob, name, id));
-      }
-    } catch (error) { sources.forEach(engine.close); throw error; }
-    show({ key: draft.key, title: draft.title, driveId: draft.driveId, sources, edits: 1, stored: new Set(sources.map(source => source.id)), captions: draft.captions,
-      clips: draft.clips.map(clip => ({ ...clip, source: sources.find(source => source.id === clip.source) })) });
+    const files = [];
+    for (const { id, name } of draft.sources) {
+      const found = await library.content(id);
+      if (!found) { await library.drop(draft.key); throw new Error("That unfinished video is no longer in this browser."); }
+      files.push({ id, name, blob: found.blob });
+    }
+    const sources = await openAll(files);
+    show({ key: draft.key, driveId: draft.driveId, sources, edits: 1, stored: new Set(sources.map(source => source.id)), ...revive(draft, sources) });
   });
 }
-addEventListener("beforeunload", event => { if (recording || (work && work.edits > work.saved && !work.kept)) event.preventDefault(); });
+async function openProject(file) {
+  await run("Opening “" + file.name + "”…", async () => {
+    const { project, files } = await library.unpack(file);
+    // New ids, so that opening the same file twice makes two separate videos.
+    const ids = new Map(files.map(({ id }) => [id, uid()])), renamed = list => (list || []).map(item => ({ ...item, source: item.source && ids.get(item.source) }));
+    const sources = await openAll(files.map(file => ({ ...file, id: ids.get(file.id) })));
+    try { show({ key: uid(), sources, edits: 1, ...revive({ ...project, clips: renamed(project.clips), layers: renamed(project.layers), sounds: renamed(project.sounds) }, sources) }); }
+    catch (error) { sources.forEach(engine.close); throw error; }
+  });
+  if (work) keepSoon();
+}
+addEventListener("beforeunload", event => { if (recording || speaking || (work && work.edits > work.saved && !work.kept)) event.preventDefault(); });
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) return;
-  player.pause();
+  if (!speaking) player.pause();
   if (work && work.edits > work.saved && !making) { clearTimeout(timer); keep(work); }
 });
 
-// ---- Playing ----
+// ---- Playing, and drawing the picture ----
 
-const player = createPlayer([byId("video-a"), byId("video-b")], {
+player = app.player = createPlayer(byId("media"), {
   moved: showTime,
+  painted: paint,
   stopped(paused) {
     byId("play").replaceChildren(icon(paused ? looks.play : looks.pause));
     byId("play").ariaLabel = paused ? "Play" : "Pause";
+    if (paused) speaking?.();
+    paint();
   },
-  failed(source) { say("“" + source.name + "” can be saved, but this browser couldn’t show it here.", true); }
+  // Some videos can be read but not played as they are, so a smaller copy is made for showing.
+  failed(source) {
+    const mine = work;
+    say("Getting “" + source.name + "” ready to play here…");
+    engine.playable(source).then(() => { if (work !== mine || source.closed) return; source.broken = false; say(""); refresh(); }).catch(error => {
+      console.warn(error);
+      if (work === mine && !source.closed) say("“" + source.name + "” can be saved, but this browser couldn’t show it here.", true);
+    });
+  }
 });
 byId("play").append(icon(looks.play));
 byId("play").onclick = () => player.playing ? player.pause() : player.play();
 function showTime(time) {
-  if (!work) return;
-  const all = total(work.clips);
+  if (!work || app.view) return;
+  const all = total(work.clips), ruler = byId("ruler");
   byId("clock").textContent = clock(time) + " / " + clock(all);
-  const ruler = byId("ruler");
   ruler.ariaValueNow = time.toFixed(1);
   ruler.ariaValueMax = all.toFixed(1);
   ruler.ariaValueText = clock(time);
-  const x = time * scale;
-  byId("needle").style.transform = "translateX(" + (PAD + x) + "px)";
-  if (player.playing && (x < timeline.scrollLeft || x > timeline.scrollLeft + timeline.clientWidth - 60)) timeline.scrollLeft = x - 40;
-  drawWords(time);
+  strip.showNeedle(time);
 }
-let drawn = "";
-function drawWords(time = player.time) {
-  // At the very end, show what the last frame shows.
-  const now = Math.min(time, total(work.clips) - .01), list = shown(work.clips, work.captions).filter(({ start, end }) => start <= now + .001 && end > now + .001).map(({ caption }) => caption);
-  const box = byId("screen").getBoundingClientRect(), sharp = Math.min(3, devicePixelRatio || 1), width = Math.round(box.width * sharp), height = Math.round(box.height * sharp);
-  const key = JSON.stringify([width, height, list]);
-  if (key === drawn || !width) return;
-  drawn = key;
-  Object.assign(words, { width, height });
-  draw(words.getContext("2d"), width, height, list);
-}
-new ResizeObserver(() => { if (work) { layOut(); showTime(player.time); } }).observe(byId("stage"));
-
-// ---- The timeline ----
-
-// A thumbnail strip drawn behind the clips, only where it can be seen, so that long videos stay quick.
-const PAD = 14, RULER = 22, FILM = 58;
-let scale = 1, zoom = 1, picked = null, ghost = null;
-const mostZoom = () => Math.max(1, 200 / ((timeline.clientWidth - PAD * 2) / total(work.clips)));
-function layOut() {
-  if (!timeline.clientWidth) return;
-  zoom = Math.min(zoom, mostZoom());
-  scale = (timeline.clientWidth - PAD * 2) / total(work.clips) * zoom;
-  strip.style.width = Math.floor(total(work.clips) * scale + PAD * 2) + "px";
-  const spots = place(work.clips), clips = byId("clips"), bars = byId("bars");
-  clips.replaceChildren(...spots.map(({ clip, from }, at) => {
-    const chosen = picked?.clip === clip.id, node = make("div", { className: "clip" + (chosen ? " picked" : "") });
-    node.style.left = PAD + from * scale + "px";
-    node.style.width = Math.max(3, lengthOf(clip) * scale - 2) + "px";
-    const face = button("", () => {}, { className: "clip-face", ariaLabel: "Clip " + (at + 1) + " of " + spots.length + ", " + clock(lengthOf(clip)) + (clip.muted ? ", muted" : ""), ariaPressed: String(chosen) });
-    face.onclick = event => {
-      picked = { clip: clip.id };
-      if (event.detail) player.seek((event.clientX - strip.getBoundingClientRect().left - PAD) / scale);
-      refreshPicks();
-      if (!event.detail) byId("clips").children[at].firstElementChild.focus();
-    };
-    if (clip.muted && clip.source.audio) face.append(make("span", { className: "tag", textContent: "Muted" }));
-    node.append(face);
-    if (chosen) for (const side of ["start", "end"]) node.append(trimmer(node, clip, from, side));
-    return node;
-  }));
-  // Captions that overlap go on rows of their own.
-  const rows = [];
-  bars.replaceChildren(...shown(work.clips, work.captions).map(({ caption, start, end }) => {
-    let row = rows.findIndex(until => until <= start + .001);
-    if (row < 0) row = rows.length < 3 ? rows.length : 2;
-    rows[row] = end;
-    const chosen = picked?.caption === caption.id;
-    const node = button(caption.text.trim() || "Caption", () => pickCaption(caption, start), { className: "bar" + (chosen ? " picked" : ""), ariaLabel: "Caption at " + clock(start) + ": " + (caption.text.trim() || "empty"), ariaPressed: String(chosen) });
-    node.style.left = PAD + start * scale + "px";
-    node.style.width = Math.max(4, (end - start) * scale - 2) + "px";
-    node.style.top = row * 26 + "px";
-    node.onpointerdown = event => dragCaption(event, node, caption, start, end);
-    if (chosen) node.append(make("i", { className: "grip start" }), make("i", { className: "grip end" }));
-    return node;
-  }));
-  bars.style.height = Math.max(1, rows.length) * 26 + "px";
-  drawFilm();
-}
-const steps = [.1, .2, .5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600];
-function drawFilm() {
+app.frame = () => frameSize(work);
+let painting;
+function paint() { painting ||= requestAnimationFrame(() => { painting = 0; draw(); }); }
+app.paint = paint;
+function draw() {
   if (!work) return;
-  const width = timeline.clientWidth, height = RULER + FILM, sharp = Math.min(2, devicePixelRatio || 1), left = timeline.scrollLeft - PAD, context = film.getContext("2d");
-  if (film.width !== Math.round(width * sharp)) Object.assign(film, { width: Math.round(width * sharp), height: height * sharp });
-  film.style.width = width + "px";
-  context.setTransform(sharp, 0, 0, sharp, 0, 0);
-  context.clearRect(0, 0, width, height);
-  const style = getComputedStyle(film), gap = steps.find(value => value * scale >= 64) || 7200;
-  context.font = "11px system-ui, sans-serif";
-  context.fillStyle = context.strokeStyle = style.color;
-  for (let time = Math.max(0, Math.floor(left / scale / gap)) * gap; time <= total(work.clips) + .001 && time * scale - left < width; time += gap) {
-    const x = Math.round(time * scale - left) + .5;
-    context.fillRect(x, RULER - 6, 1, 5);
-    if (x < width - 34) context.fillText(clock(time, gap < 1), x + 4, RULER - 7);
-  }
-  for (const { clip, from } of place(work.clips)) {
-    const start = ghost?.id === clip.id ? ghost.start : clip.start, end = ghost?.id === clip.id ? ghost.end : clip.end;
-    const x = (from + (ghost?.side === "start" && ghost.id === clip.id ? start - clip.start : 0)) * scale - left, wide = Math.max(1, (end - start) * scale - 2);
-    if (x > width || x + wide < 0) continue;
-    context.save();
-    context.beginPath();
-    context.roundRect(x, RULER, wide, FILM, 7);
-    context.clip();
-    context.fillStyle = "#26352f";
-    context.fillRect(x, RULER, wide, FILM);
-    const { thumbs } = clip.source;
-    if (thumbs.length) {
-      const tile = thumbs[0].canvas.width / thumbs[0].canvas.height * FILM;
-      for (let at = Math.max(0, Math.floor(-x / tile)); at * tile < wide && x + at * tile < width; at++) {
-        const time = start + (at + .5) * tile / scale;
-        const near = thumbs.reduce((best, thumb) => Math.abs(thumb.at - time) < Math.abs(best.at - time) ? thumb : best);
-        context.drawImage(near.canvas, x + at * tile, RULER, tile + .5, FILM);
-      }
-    }
-    context.restore();
-  }
+  const project = app.view || work, box = byId("screen").getBoundingClientRect(), sharp = Math.min(2, devicePixelRatio || 1, 1920 / Math.max(1, box.width)), width = Math.round(box.width * sharp), height = Math.round(box.height * sharp);
+  if (!width || !height) return;
+  // At the very end, show what the last frame shows.
+  const time = Math.max(0, Math.min(player.time, total(project.clips) - .01));
+  // While a new frame is on its way the old one stays, so that nothing flashes black.
+  const missing = place(project.clips).some(({ clip, from, to }) => time >= from && time < to && clip.source.kind !== "image" && !clip.source.broken && !player.frameOf(clip));
+  if (missing && picture.width === width && picture.height === height) return;
+  if (picture.width !== width || picture.height !== height) Object.assign(picture, { width, height });
+  const boxes = compose(picture.getContext("2d", { alpha: false }), width, height, project, time, player.frameOf);
+  showBoxes(app.view ? [] : boxes, width, height);
 }
-let filmFrame;
-function drawFilmSoon() { cancelAnimationFrame(filmFrame); filmFrame = requestAnimationFrame(drawFilm); }
-timeline.addEventListener("scroll", drawFilmSoon);
-
-function drag(event, move, done) {
-  const node = event.currentTarget, from = event.clientX, origin = timeline.scrollLeft;
-  let far = false;
-  if (event.button) return;
-  node.setPointerCapture(event.pointerId);
-  const moving = next => { const x = next.clientX - from + timeline.scrollLeft - origin; if (Math.abs(x) > 3) far = true; if (far) move(x); };
-  const finish = next => { for (const type of ["pointermove", "pointerup", "pointercancel"]) node.removeEventListener(type, { pointermove: moving }[type] || finish); done(far && next.type === "pointerup"); };
-  node.addEventListener("pointermove", moving);
-  node.addEventListener("pointerup", finish);
-  node.addEventListener("pointercancel", finish);
-}
-const least = .1;
-const trimmed = (clip, side, time) => side === "start" ? { start: Math.min(clip.end - least, Math.max(0, time)) } : { end: Math.max(clip.start + least, Math.min(clip.source.duration, time)) };
-function trim(clip, side, time) {
-  change(() => Object.assign(clip, trimmed(clip, side, time)));
-  const { from, to } = place(work.clips).find(spot => spot.clip === clip);
-  refresh(side === "start" ? from : to - .04);
-  byId("announce").textContent = "The clip is now " + clock(lengthOf(clip)) + " long.";
-}
-function trimmer(node, clip, from, side) {
-  const handle = button("", null, { className: "handle " + side, ariaLabel: side === "start" ? "Trim the start" : "Trim the end", title: side === "start" ? "Drag to trim the start" : "Drag to trim the end" });
-  handle.onpointerdown = event => {
-    event.preventDefault();
-    player.pause();
-    drag(event, x => {
-      ghost = { id: clip.id, side, start: clip.start, end: clip.end, ...trimmed(clip, side, clip[side] + x / scale) };
-      node.style.left = PAD + (from + (side === "start" ? ghost.start - clip.start : 0)) * scale + "px";
-      node.style.width = Math.max(3, (ghost.end - ghost.start) * scale - 2) + "px";
-      node.classList.add("moving");
-      player.peek(clip.source, side === "start" ? ghost.start : Math.max(ghost.start, ghost.end - .04));
-      byId("clock").textContent = clock(ghost.end - ghost.start) + " long";
-      drawFilmSoon();
-    }, good => {
-      const value = ghost?.[side];
-      ghost = null;
-      if (good && value !== undefined) trim(clip, side, value); else refresh();
-    });
-  };
-  handle.onkeydown = event => {
-    const way = { ArrowLeft: -.1, ArrowRight: .1 }[event.key];
-    if (!way) return;
-    event.preventDefault();
-    event.stopPropagation();
-    trim(clip, side, clip[side] + way);
-    byId("clips").querySelector(".picked .handle." + side)?.focus();
-  };
-  return handle;
-}
-function dragCaption(event, node, caption, start, end) {
-  if (event.pointerType === "touch" && picked?.caption !== caption.id) return;
-  const box = node.getBoundingClientRect(), chosen = picked?.caption === caption.id, near = event.pointerType === "touch" ? 18 : 9;
-  const side = chosen && box.width > near * 3 ? event.clientX - box.left < near ? "start" : box.right - event.clientX < near ? "end" : "" : "", last = total(work.clips);
-  let times = [start, end];
-  drag(event, x => {
-    const by = x / scale;
-    times = side === "start" ? [Math.min(end - least, Math.max(0, start + by)), end] : side === "end" ? [start, Math.min(last, Math.max(start + least, end + by))]
-      : [start, end].map(time => time + Math.min(last - end, Math.max(-start, by)));
-    node.style.left = PAD + times[0] * scale + "px";
-    node.style.width = Math.max(4, (times[1] - times[0]) * scale - 2) + "px";
-    node.classList.add("moving");
-  }, good => {
-    if (!good) return;
-    // The click that follows a drag would choose the old time.
-    node.onclick = null;
-    change(() => setTimes(work.clips, caption, ...times));
-    picked = { caption: caption.id };
-    refresh(side === "end" ? Math.max(times[0], times[1] - .05) : times[0]);
-  });
-}
-
-const ruler = byId("ruler");
-ruler.onpointerdown = event => {
-  const seek = next => player.seek((next.clientX - strip.getBoundingClientRect().left - PAD) / scale);
-  if (event.button) return;
-  player.pause();
-  ruler.setPointerCapture(event.pointerId);
-  seek(event);
-  ruler.onpointermove = seek;
-  ruler.onpointerup = ruler.onpointercancel = () => { ruler.onpointermove = null; };
-};
-function nudge(event) {
-  const all = total(work.clips), to = { ArrowLeft: player.time - (event.shiftKey ? 1 : .1), ArrowRight: player.time + (event.shiftKey ? 1 : .1), Home: 0, End: all }[event.key];
-  if (to === undefined) return false;
-  event.preventDefault();
-  player.pause();
-  player.seek(to);
-  const x = player.time * scale;
-  if (x < timeline.scrollLeft || x > timeline.scrollLeft + timeline.clientWidth - 40) timeline.scrollLeft = x - timeline.clientWidth / 2;
-  return true;
-}
-function zoomTo(next) {
-  const middle = player.time * scale - timeline.scrollLeft;
-  zoom = Math.min(mostZoom(), Math.max(1, next));
-  layOut();
-  timeline.scrollLeft = player.time * scale - middle;
-  drawFilm();
-  showTime(player.time);
-  showTools();
-}
+// Shows one clip by itself, while its edge is being dragged.
+app.preview = (clip, time) => { app.view = { ...work, clips: [clip], captions: [], layers: [], sounds: [] }; player.use(app.view, time); };
+new ResizeObserver(() => { if (work) { strip.layOut(); showTime(player.time); paint(); } }).observe(byId("stage"));
 
 // ---- Tools ----
 
 // The chosen clip, or the one being shown.
-const current = () => work.clips.find(clip => clip.id === picked?.clip) || locate(work.clips, player.time).clip;
+const current = app.current = () => work.clips.find(clip => clip.id === app.picked?.clip) || locate(work.clips, player.time).clip;
 // The clip being shown and the moment in it. Where two clips meet, the chosen one counts.
 function here() {
-  const spots = place(work.clips).filter(({ from, to }) => player.time >= from - .001 && player.time <= to + .001);
-  const { clip, from } = spots.find(({ clip }) => clip.id === picked?.clip) || spots.at(-1) || place(work.clips).at(-1);
-  return { clip, at: clip.start + player.time - from };
+  const spots = place(work.clips), near = spots.filter(({ from, to }) => player.time >= from - .001 && player.time <= to + .001);
+  const { clip, from } = near.find(({ clip }) => clip.id === app.picked?.clip) || near.at(-1) || spots.at(-1);
+  return { clip, at: clip.start + (player.time - from) * speedOf(clip) };
 }
 function trimHere(side) {
   const { clip, at } = here();
-  picked = { clip: clip.id };
-  trim(clip, side, at);
+  app.picked = { clip: clip.id };
+  strip.trim(clip, side, at);
 }
-function move(by) {
-  const clip = current(), at = work.clips.indexOf(clip);
-  change(() => { work.clips.splice(at, 1); work.clips.splice(at + by, 0, clip); });
-  picked = { clip: clip.id };
+app.moveClip = (clip, to) => {
+  change(() => { work.clips.splice(work.clips.indexOf(clip), 1); work.clips.splice(to, 0, clip); });
+  app.picked = { clip: clip.id };
   notices();
-  refresh(place(work.clips)[at + by].from);
+  refresh(place(work.clips)[to].from);
+};
+const move = by => { const clip = current(); app.moveClip(clip, work.clips.indexOf(clip) + by); };
+const holders = { caption: "captions", layer: "layers", sound: "sounds" };
+// The chosen text, overlay or sound, if there is one.
+const chosen = () => { for (const [kind, list] of Object.entries(holders)) { const item = work[list].find(item => item.id === app.picked?.[kind]); if (item) return { kind, list, item }; } };
+app.pick = (kind, item, time) => {
+  player.pause();
+  app.picked = { [kind]: item.id };
+  app.showTab(kind);
+  if (time !== undefined) player.seek(time);
+  refreshPicks();
+  reveal();
+};
+app.remove = (kind, item) => {
+  change(() => { work[holders[kind]] = work[holders[kind]].filter(other => other !== item); });
+  if (app.picked?.[kind] === item.id) app.picked = null;
+  refresh();
+};
+app.copy = () => {
+  const found = chosen(), id = uid();
+  if (!found) {
+    const clip = current(), at = work.clips.indexOf(clip);
+    change(() => {
+      work.clips.splice(at + 1, 0, { ...clip, id });
+      work.captions.push(...work.captions.filter(caption => caption.clip === clip.id && caption.at >= clip.start && caption.at < clip.end).map(caption => ({ ...caption, id: uid(), clip: id })));
+    });
+    app.picked = { clip: id };
+    return refresh(place(work.clips)[at + 1].from);
+  }
+  const { kind, list, item } = found, copy = { ...item, id };
+  change(() => {
+    // Copies of text and sounds go right after the first one, where there is room.
+    if (kind === "sound") copy.at = Math.min(soundSpan(work.clips, item).end, total(work.clips) - .1);
+    else if (kind === "caption") { const span = shown(work.clips, [item])[0]; if (span && span.end < total(work.clips) - .3) setTimes(work.clips, copy, span.end, span.end * 2 - span.start); }
+    else { copy.x = Math.min(1, item.x + .05); copy.y = Math.min(1, item.y + .05); }
+    work[list].push(copy);
+  });
+  app.picked = { [kind]: id };
+  refresh();
+};
+app.addMark = kind => {
+  const at = Math.min(player.time, Math.max(0, total(work.clips) - .1)), layer = { ...plainLayer, id: uid(), kind, at, length: 5, size: kind === "arrow" ? .2 : .3, tall: .25, soft: kind !== "blur" };
+  // Something private is hidden from the first frame to the last, unless the person says otherwise.
+  if (kind === "blur") Object.assign(layer, { at: 0, length: total(work.clips) });
+  change(() => work.layers.push(layer));
+  app.picked = { layer: layer.id };
+  refresh();
+};
+app.cornerColor = layer => {
+  const frame = player.frameOf(layer);
+  if (!frame) return say("Move to a moment where this overlay shows.");
+  const canvas = make("canvas", { width: 8, height: 8 }), context = canvas.getContext("2d");
+  frame.draw(context, frame.width * .02, frame.height * .02, frame.width * .05, frame.height * .05, 0, 0, 8, 8);
+  const data = context.getImageData(0, 0, 8, 8).data, mean = [0, 1, 2].map(side => { let sum = 0; for (let at = side; at < data.length; at += 4) sum += data[at]; return Math.round(sum / 64); });
+  change(() => { layer.key = { ...layer.key, color: "#" + mean.map(value => value.toString(16).padStart(2, "0")).join("") }; });
+  refresh();
+};
+app.freeze = () => run("Taking the frame…", async () => {
+  player.pause();
+  const mine = work, { clip, at } = here(), { source } = clip;
+  if (source.kind === "image") throw new Error("This is a photo already. Change how long it shows instead.");
+  const blob = await engine.still({ clips: [{ ...plainClip, id: "frame", source, start: Math.min(at, source.duration - .1), end: source.duration }], captions: [], layers: [], sounds: [], frame: mine.frame }, 0, { width: source.width, height: source.height });
+  const held = await engine.open(blob, bare(source.name) + " frame.png", uid());
+  if (work !== mine) return engine.close(held);
+  const time = player.time, id = uid(), photo = { ...clip, id: uid(), source: held, start: 0, end: 2, speed: 1, volume: 1, fadeIn: 0, fadeOut: 0, enter: null, motion: "none" };
+  work.sources.push(held);
+  change(() => {
+    split(work.clips, work.captions, time, id);
+    const index = work.clips.findIndex(other => other.id === id), spot = place(work.clips).find(spot => spot.clip === clip || spot.clip.id === clip.id);
+    // At the very start or end of a clip there is nothing to split.
+    work.clips.splice(index >= 0 ? index : work.clips.indexOf(spot.clip) + (time > (spot.from + spot.to) / 2 ? 1 : 0), 0, photo);
+  });
+  app.picked = { clip: photo.id };
+  app.showTab("clip");
+  refresh(place(work.clips).find(spot => spot.clip === photo).from);
+  return "The frame now holds for two seconds. Drag its edge to change that.";
+});
+function splitHere() {
+  const time = player.time, id = uid(), found = chosen();
+  if (found?.kind === "sound") {
+    const { item } = found, { start, end } = soundSpan(work.clips, item);
+    if (!item.loop && time > start + .1 && time < end - .1) {
+      const cut = item.start + time - start;
+      change(() => { work.sounds.splice(work.sounds.indexOf(item) + 1, 0, { ...item, id, at: time, start: cut, fadeIn: 0 }); Object.assign(item, { end: cut, fadeOut: 0 }); });
+      app.picked = { sound: id };
+      return refresh(time);
+    }
+  }
+  const before = snapshot();
+  if (!split(before.clips, before.captions, time, id)) return say("Move away from the edge of the clip to split it.");
+  change(() => { work.clips = before.clips; work.captions = before.captions; });
+  app.picked = { clip: id };
+  app.showTab("clip");
+  refresh(time);
+}
+function removePicked() {
+  const found = chosen();
+  if (found) return app.remove(found.kind, found.item);
+  if (work.clips.length === 1) return say("This is the only clip. Add another one first, or close the video with ←.");
+  const clip = current(), from = place(work.clips).find(spot => spot.clip === clip).from;
+  change(() => { work.clips = work.clips.filter(other => other !== clip); work.captions = work.captions.filter(caption => caption.clip !== clip.id); });
+  app.picked = null;
+  notices();
+  refresh(from);
 }
 const tools = {
-  split: ["Split", "M12 3v18M8 8l-4 4 4 4M16 8l4 4-4 4", "Cut the video in two here (S)", () => {
-    const time = player.time, id = uid(), before = snapshot();
-    if (!split(before.clips, before.captions, time, id)) return say("Move away from the edge of the clip to split it.");
-    change(() => Object.assign(work, before));
-    picked = { clip: id };
-    refresh(time);
-  }],
-  start: ["Start here", "M5 4v16M9 12h11M14 7l-5 5 5 5", "Remove everything in this clip before this moment", () => trimHere("start")],
-  end: ["End here", "M19 4v16M15 12H4M10 7l5 5-5 5", "Remove everything in this clip after this moment", () => trimHere("end")],
-  mute: ["Mute", "M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6", "Turn off this clip’s sound", () => { const clip = current(); change(() => { clip.muted = !clip.muted; }); refresh(); }],
+  split: ["Split", "M12 3v18M8 8l-4 4 4 4M16 8l4 4-4 4", "Cut in two here (S)", splitHere],
+  start: ["Start here", "M5 4v16M9 12h11M14 7l-5 5 5 5", "Remove everything in this clip before this moment (I)", () => trimHere("start")],
+  end: ["End here", "M19 4v16M15 12H4M10 7l5 5-5 5", "Remove everything in this clip after this moment (O)", () => trimHere("end")],
+  mute: ["Mute", "M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6", "Turn off this clip’s sound (M)", () => { const clip = current(); change(() => { clip.muted = !clip.muted; }); refresh(); }],
   earlier: ["Earlier", "M19 12H5M11 6l-6 6 6 6", "Move this clip before the one on its left", () => move(-1)],
   later: ["Later", "M5 12h14M13 6l6 6-6 6", "Move this clip after the one on its right", () => move(1)],
-  remove: ["Remove", "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", "Remove this clip (Delete)", () => {
-    const clip = current(), from = place(work.clips).find(spot => spot.clip === clip).from;
-    change(() => { work.clips = work.clips.filter(other => other !== clip); work.captions = work.captions.filter(caption => caption.clip !== clip.id); });
-    picked = null;
-    notices();
-    refresh(from);
-  }],
-  add: ["Add video", "M12 5v14M5 12h14", "Add another video at the end", () => byId("chooser").click()]
+  copy: ["Copy", "M9 9h11v11H9zM15 9V4H4v11h5", "Make a copy of what is chosen (Ctrl+D)", () => app.copy()],
+  remove: ["Remove", "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", "Remove what is chosen (Delete)", removePicked],
+  add: ["Add video or photo", "M12 5v14M5 12h14", "Add more videos or photos at the end", () => app.choose("clip")]
 };
+const quiet = ["mute", "earlier", "later", "copy", "remove"];
 for (const [name, [text, look, about, act]] of Object.entries(tools)) {
-  const node = make("button", { type: "button", title: about, onclick: () => { if (name !== "mute" && name !== "add" && player.playing) player.pause(); act(); } }, icon(look), make("span", { textContent: text, className: ["earlier", "later"].includes(name) ? "spoken" : "" }));
+  const node = make("button", { type: "button", title: about, onclick: () => { if (name !== "mute" && name !== "add" && player.playing) player.pause(); act(); } }, icon(look), make("span", { textContent: text, className: quiet.includes(name) ? "spoken" : "" }));
   node.dataset.tool = name;
   byId("tools").append(node);
 }
 byId("tools").append(make("span", { className: "gap" }), make("span", { className: "views", role: "group", ariaLabel: "Timeline zoom" },
-  button("−", () => zoomTo(zoom / 1.8), { id: "zoom-out", ariaLabel: "Zoom the timeline out" }), button("+", () => zoomTo(zoom * 1.8), { id: "zoom-in", ariaLabel: "Zoom the timeline in" })));
+  button("−", () => strip.zoomBy(1 / 1.8), { id: "zoom-out", ariaLabel: "Zoom the timeline out" }), button("+", () => strip.zoomBy(1.8), { id: "zoom-in", ariaLabel: "Zoom the timeline in" })),
+  button("?", () => byId("keys-dialog").showModal(), { id: "keys", title: "Keyboard shortcuts", ariaLabel: "Keyboard shortcuts" }));
 function showTools() {
-  const clip = current(), at = work.clips.indexOf(clip), only = work.clips.length === 1, off = { earlier: !at, later: at === work.clips.length - 1, remove: only, mute: !clip.source.audio };
-  const spot = here(), before = spot.at - spot.clip.start, after = spot.clip.end - spot.at;
-  off.start = before < .05 || after < least;
-  off.end = after < .05 || before < least;
+  const clip = current(), at = work.clips.indexOf(clip), only = work.clips.length === 1, other = Boolean(chosen()), off = { earlier: !at, later: at === work.clips.length - 1, remove: only && !other, mute: !clip.source.audio };
+  const spot = here(), speed = speedOf(spot.clip), before = (spot.at - spot.clip.start) / speed, after = (spot.clip.end - spot.at) / speed;
+  off.start = before < .05 || after < strip.least;
+  off.end = after < .05 || before < strip.least;
   for (const node of byId("tools").querySelectorAll("[data-tool]")) {
-    node.disabled = Boolean(off[node.dataset.tool]);
-    if (["earlier", "later"].includes(node.dataset.tool)) node.hidden = only;
-    if (node.dataset.tool === "mute") { node.lastChild.textContent = clip.muted ? "Unmute" : "Mute"; node.ariaPressed = String(Boolean(clip.muted)); }
+    const { tool } = node.dataset;
+    node.disabled = Boolean(off[tool]);
+    if (["earlier", "later"].includes(tool)) node.hidden = only;
+    if (tool === "mute") { node.lastChild.textContent = clip.muted ? "Unmute" : "Mute"; node.ariaPressed = String(Boolean(clip.muted)); }
   }
-  byId("zoom-out").disabled = zoom <= 1.001;
-  byId("zoom-in").disabled = zoom >= mostZoom() - .001;
+  byId("zoom-out").disabled = strip.zoomedOut();
+  byId("zoom-in").disabled = strip.zoomedIn();
 }
+app.showTools = showTools;
 // Start here and End here depend on the moment, which changes many times a second while playing.
 for (const type of ["pointerup", "keyup"]) document.addEventListener(type, () => work && requestAnimationFrame(() => work && showTools()));
 setInterval(() => { if (work && player.playing) showTools(); }, 400);
 
 function refresh(time = player.time) {
-  const { width, height } = work.clips[0].source;
+  if (!work) return;
+  const { width, height } = frameSize(work);
+  app.view = null;
   byId("screen").style.setProperty("--shape", width / height);
-  layOut();
-  player.use(work.clips, Math.min(time, total(work.clips)));
-  drawn = "";
-  drawWords();
-  showCaptions();
+  strip.layOut();
+  player.use(work, Math.min(time, total(work.clips)));
+  notices();
+  showPanel();
   showTools();
   showUndo();
+  paint();
 }
-function refreshPicks() { layOut(); showCaptions(); showTools(); }
+function refreshPicks(tab) { if (tab) app.showTab(tab); strip.layOut(); showPanel(); showTools(); paint(); }
+Object.assign(app, { refresh, refreshPicks });
 
-// ---- Captions ----
+// ---- Recording a voice over the video ----
 
-const looksOf = { size: ["Size", { small: "Small", medium: "Medium", large: "Large" }], place: ["Place", { top: "Top", middle: "Middle", bottom: "Bottom" }],
-  look: ["Style", { box: "White on a dark box", outline: "White with an outline", yellow: "Yellow with an outline" }] };
-let last = null;
-function pickCaption(caption, time) {
+let speaking = null;
+app.canSpeak = recorder.canFilm();
+app.speak = async () => {
+  if (speaking) return;
   player.pause();
-  picked = { caption: caption.id };
-  if (time !== undefined) player.seek(time);
-  refreshPicks();
-  byId("captions").querySelector(".picked")?.scrollIntoView({ block: "nearest" });
-}
-byId("add-caption").onclick = () => {
-  player.pause();
-  const all = total(work.clips), start = Math.min(player.time, Math.max(0, all - 1)), others = shown(work.clips, work.captions);
-  const next = others.find(other => other.start > start + .3)?.start ?? all;
-  const like = work.captions.find(caption => caption.id === last) || work.captions.at(-1) || { size: "medium", place: "bottom", look: cmLayout.setting("look") };
-  const caption = { id: uid(), text: "", size: like.size, place: like.place, look: like.look };
-  change(() => { setTimes(work.clips, caption, start, Math.min(start + 3, next)); work.captions.push(caption); });
-  picked = { caption: caption.id };
-  last = caption.id;
-  refresh(start);
-  byId("captions").querySelector(".picked textarea").focus();
-};
-function showCaptions() {
-  const list = byId("captions"), spots = shown(work.clips, work.captions), hidden = work.captions.filter(caption => !spots.some(spot => spot.caption === caption));
-  byId("no-captions").hidden = work.captions.length > 0;
-  byId("save-captions").hidden = !spots.some(({ caption }) => caption.text.trim());
-  // Keep the typing place when the list is drawn again.
-  const active = list.contains(document.activeElement) ? document.activeElement : null, focus = active && [active.closest("li")?.dataset.id, active.dataset.part, active.selectionStart];
-  list.replaceChildren(...[...spots, ...hidden.map(caption => ({ caption }))].map(({ caption, start, end }) => captionRow(caption, start, end)));
-  if (focus?.[1]) {
-    const node = list.querySelector('[data-id="' + focus[0] + '"] [data-part="' + focus[1] + '"]');
-    node?.focus({ preventScroll: true });
-    if (node?.setSelectionRange && focus[2] !== null) node.setSelectionRange(focus[2], focus[2]);
-  }
-}
-const part = (node, name) => { node.dataset.part = name; return node; };
-function captionRow(caption, start, end) {
-  const chosen = picked?.caption === caption.id, row = make("li", { className: chosen ? "picked" : "" }), out = start === undefined;
-  row.dataset.id = caption.id;
-  const remove = part(button("×", () => { change(() => { work.captions = work.captions.filter(other => other !== caption); }); if (chosen) picked = null; refresh(); }, { className: "small", ariaLabel: "Remove this caption", title: "Remove" }), "remove");
-  if (!chosen) {
-    row.append(part(button("", () => pickCaption(caption, start), { className: "caption-line" }), "line"), remove);
-    row.firstChild.append(make("small", { textContent: out ? "Cut out" : clock(start) + " to " + clock(end) }), make("span", { textContent: caption.text.trim() || "Empty caption" }));
-    return row;
-  }
-  last = caption.id;
-  const text = part(make("textarea", { value: caption.text, rows: 2, maxLength: 500, placeholder: "Type the caption", ariaLabel: "Caption text" }), "text");
-  let typing = false;
-  text.oninput = () => {
-    // One undo step for each time the box is typed in.
-    if (typing) { caption.text = text.value; touched(); } else change(() => { caption.text = text.value; });
-    typing = true;
-    const bar = byId("bars").querySelector(".picked");
-    if (bar) bar.firstChild.data = text.value.trim() || "Caption";
-    byId("save-captions").hidden = !work.captions.some(other => other.text.trim());
-    drawWords();
+  const mine = work, at = player.time > total(work.clips) - .5 ? 0 : player.time;
+  let voice;
+  if (!await run("Allow the microphone to record your voice.", async () => { voice = await recorder.speak(); })) return;
+  if (work !== mine) return void voice.stop();
+  const bar = byId("speaking"), end = async () => {
+    if (speaking !== end) return;
+    speaking = null;
+    bar.hidden = true;
+    player.pause();
+    player.quiet = false;
+    const file = await voice.stop();
+    if (!file || work !== mine) return;
+    player.seek(at);
+    await add([file], "sound");
+    if (work === mine && !work.sounds.some(sound => sound.duck)) say("Your voice was added under Sound. To make music quieter while you talk, choose the music there.");
   };
-  text.onblur = () => { typing = false; };
-  row.append(text);
-  if (out) row.append(make("p", { textContent: "The part of the video with this caption was cut out, so it doesn’t show." }));
-  else {
-    const time = (name, value, save) => {
-      const field = part(make("input", { value: clock(value), inputMode: "text", autocomplete: "off", ariaLabel: name + " time" }), name);
-      field.onchange = () => { const typed = readClock(field.value); if (typed === null) { field.value = clock(value); return say("Type a time such as 1:05 or 0:07.5."); } save(typed); };
-      return make("div", { className: "time" }, make("label", {}, name, field), part(button("Now", () => save(player.time), { className: "small", ariaLabel: name + " at the moment shown", title: "Use the moment shown" }), name + "-now"));
-    };
-    const set = (from, to) => { change(() => setTimes(work.clips, caption, from, to)); refresh(); };
-    row.append(make("div", { className: "times" }, time("Start", start, value => set(value, value < end ? end : value + end - start)), time("End", end, value => value <= start ? say("A caption has to end after it starts.") : set(start, value))));
-  }
-  row.append(make("div", { className: "options" }, ...Object.entries(looksOf).map(([name, [label, choices]]) => {
-    const select = part(make("select", {}, ...Object.entries(choices).map(([value, text]) => make("option", { value, textContent: text }))), name);
-    select.value = caption[name];
-    select.onchange = () => { change(() => { caption[name] = select.value; }); refresh(); };
-    return make("label", {}, label, select);
-  })));
-  const others = work.captions.filter(other => other !== caption && Object.keys(looksOf).some(name => other[name] !== caption[name]));
-  row.append(make("div", { className: "row-end" }, ...others.length ? [part(button("Use this look for all", () => { change(() => { for (const other of work.captions) for (const name of Object.keys(looksOf)) other[name] = caption[name]; }); refresh(); }, { className: "small" }), "all")] : [], remove));
-  remove.textContent = "Remove";
-  return row;
+  speaking = end;
+  bar.hidden = false;
+  byId("speaking-stop").focus();
+  // The video plays without sound, so that the microphone doesn't hear it.
+  player.quiet = true;
+  player.seek(at);
+  player.play();
+};
+byId("speaking-stop").onclick = () => speaking?.();
+
+// ---- Sounds sent from Audio studio ----
+
+const STUDIO = "https://audio.charlesmaus.com", taken = new Map();
+async function addWaiting() {
+  const files = waiting.splice(0);
+  if (await add(files, "sound")) say(files.length === 1 ? "Added “" + bare(files[0].name) + "” from Audio studio." : "Added the sounds from Audio studio.");
+}
+function meetStudio() {
+  if (new URLSearchParams(location.search).get("from") !== "audio") return;
+  if (!window.opener) { history.replaceState(history.state, "", location.pathname); return say("The sound couldn’t be passed on by itself. Download it in Audio studio, then add it here under Sound.", true); }
+  const studio = window.opener;
+  let tries = 0;
+  const ask = () => { if (tries++ > 60) return clearInterval(asking); try { studio.postMessage({ type: "cm-audio-ready" }, STUDIO); } catch {} };
+  const asking = setInterval(ask, 1000);
+  addEventListener("message", async ({ origin, source, data }) => {
+    if (origin !== STUDIO || source !== studio || data?.type !== "cm-audio" || typeof data.id !== "string") return;
+    clearInterval(asking);
+    const answer = problem => source.postMessage(problem ? { type: "cm-audio-error", id: data.id, message: problem } : { type: "cm-audio-done", id: data.id }, STUDIO);
+    if (taken.has(data.id)) return answer(taken.get(data.id));
+    const { file } = data, name = (String(data.name || "Sound").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").trim() || "Sound").slice(0, 120);
+    const problem = !(file instanceof Blob) || !file.type.startsWith("audio/") ? "That isn’t a sound." : file.size > 1e9 ? "That sound is over 1 GB, which is too big." : "";
+    taken.set(data.id, problem);
+    history.replaceState(history.state, "", location.pathname);
+    answer(problem);
+    if (problem) return say(problem, true);
+    waiting.push(new File([file], name, { type: file.type }));
+    if (work) return busy ? undefined : addWaiting();
+    say("“" + name + "” is ready. Open a video or a photo, and it will be added to it.");
+  });
+  ask();
 }
 
 // ---- Saving ----
@@ -654,16 +649,18 @@ const size = byId("size");
 byId("save").ontoggle = () => {
   if (!byId("save").open || !work) return;
   player.pause();
-  const first = work.clips[0].source, least = Math.min(first.width, first.height), before = work.size || cmLayout.setting("size");
+  const first = frameSize(work), least = Math.min(first.width, first.height), before = work.size || cmLayout.setting("size");
   const choices = ["same", 2160, 1440, 1080, 720, 480].filter(choice => choice === "same" || choice < least);
   const wide = choice => { const { width, height } = engine.sizeFor(first, choice); return width + " × " + height; };
   size.replaceChildren(...choices.map(choice => make("option", { value: choice, textContent: (choice === "same" ? "Original" : choice + "p") + " (" + wide(choice) + ")" })));
   size.value = choices.some(choice => String(choice) === before) ? before : "same";
+  byId("quality").value = work.quality || "good";
   showEstimate();
 };
 size.onchange = () => { work.size = size.value; showEstimate(); };
+byId("quality").onchange = () => { work.quality = byId("quality").value; showEstimate(); };
 function showEstimate() {
-  byId("save-note").textContent = "About " + library.megabytes(engine.estimate(engine.sizeFor(work.clips[0].source, size.value), total(work.clips))) + " at most. Your original stays as it is.";
+  byId("save-note").textContent = "About " + library.megabytes(engine.estimate(engine.sizeFor(frameSize(work), size.value), total(work.clips), byId("quality").value)) + " at most. Your originals stay as they are.";
 }
 
 const makingDialog = byId("making-dialog");
@@ -675,36 +672,52 @@ function progress(share, text) {
 byId("making-cancel").onclick = () => making?.abort();
 makingDialog.oncancel = event => { event.preventDefault(); making?.abort(); };
 // Makes the video, unless the same one was just made, then hands it on.
-async function finished(use) {
-  const mine = work, edits = work.edits, choice = size.value, key = edits + choice;
+async function finished(use, soundOnly) {
+  const mine = work, edits = work.edits, choice = size.value, quality = byId("quality").value, key = [edits, choice, quality, soundOnly].join();
   player.pause();
   clearTimeout(timer);
   making = new AbortController();
   const { signal } = making;
   let awake;
-  byId("making-heading").textContent = "Making your video";
+  byId("making-heading").textContent = soundOnly ? "Saving the sound" : "Making your video";
   progress(0, "Starting…");
   makingDialog.showModal();
   try {
     awake = await navigator.wakeLock?.request("screen").catch(() => null);
     const began = Date.now();
     if (mine.done?.key !== key) {
-      const made = await engine.make(mine.clips, mine.captions, engine.sizeFor(mine.clips[0].source, choice), share => {
+      const report = share => {
         const left = (Date.now() - began) / share * (1 - share) / 1000, soon = left < 60 ? "Less than a minute left" : "About " + Math.ceil(left / 60) + " minutes left";
         progress(share, Math.floor(share * 100) + "%" + (Date.now() - began > 3000 ? ". " + soon + ". Keep this tab open." : ""));
-      }, signal);
+      }, made = await (soundOnly ? engine.makeSound(mine, report, signal) : engine.make(mine, engine.sizeFor(frameSize(mine), choice), quality, report, signal));
       mine.done = { key, ...made };
     }
     const { blob, kind } = mine.done, result = await use(blob, safe(mine.title) + "." + kind, signal);
     window.cmConfetti?.rain();
-    // Changes made since are still unsaved.
-    mine.saved = edits;
+    // Changes made since are still unsaved, and so is the picture when only the sound was saved.
+    if (!soundOnly) mine.saved = edits;
     if (kind === "webm") return [...[result].flat(), " This browser makes WebM videos. For an MP4, use Chrome, Edge or Safari."];
     return result;
   } catch (error) { if (signal.aborted) throw new engine.Cancelled(); throw error; }
   finally { making = null; awake?.release(); makingDialog.close(); if (mine.edits > mine.saved) keepSoon(); }
 }
 byId("download").onclick = () => { closeSave(); run("", () => finished((blob, name) => { send(blob, name); return "Downloaded “" + name + "”."; })); };
+byId("save-sound").onclick = () => { closeSave(); run("", () => finished((blob, name) => { send(blob, name); return "Downloaded “" + name + "”."; }, true)); };
+byId("save-picture").onclick = () => {
+  closeSave();
+  run("Saving the picture…", async () => {
+    const name = safe(work.title) + " " + clock(player.time).replaceAll(":", ".") + ".png";
+    send(await engine.still(work, Math.max(0, Math.min(player.time, total(work.clips) - .01)), engine.sizeFor(frameSize(work), size.value || "same")), name);
+    return "Downloaded “" + name + "”.";
+  });
+};
+byId("save-project").onclick = () => {
+  closeSave();
+  const name = safe(work.title) + ".cmvideo", used = new Set([...work.clips, ...work.layers, ...work.sounds].map(item => item.source));
+  send(library.pack(plain(work), work.sources.filter(source => used.has(source))), name);
+  work.saved = work.edits;
+  say("Downloaded “" + name + "”. It holds your clips and everything you did. Open it here on any computer to carry on.");
+};
 const driveLink = (id, text) => make("a", { href: "https://drive.google.com/file/d/" + encodeURIComponent(id) + "/view", target: "_blank", rel: "noopener", textContent: text });
 byId("save-drive").onclick = () => {
   closeSave();
@@ -731,25 +744,53 @@ title.onblur = () => { if (work) title.value = work.title; };
 title.onkeydown = event => { if (event.key === "Enter") title.blur(); };
 document.addEventListener("pointerdown", event => { if (!event.target.closest?.("#save")) closeSave(); });
 byId("save").onkeydown = event => { if (event.key === "Escape") { closeSave(); byId("save").firstElementChild.focus(); } };
+// Pictures can be pasted onto the video.
+addEventListener("paste", event => {
+  const files = [...event.clipboardData?.files || []].filter(isMedia);
+  if (!files.length || !account || busy || document.querySelector("dialog[open]")) return;
+  event.preventDefault();
+  take(files, work ? "layer" : "clip");
+});
 document.addEventListener("keydown", event => {
   if (!work || busy || document.querySelector("dialog[open]")) return;
   const letter = event.key.toLowerCase(), typing = event.target.matches?.("input, textarea, select");
   if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+    if (letter === "d") { event.preventDefault(); return app.copy(); }
     if (letter === "s") { event.preventDefault(); byId("save").open = true; byId("download").focus(); return; }
     // Boxes being typed in have their own undo.
     if (!typing && (letter === "z" || letter === "y")) { event.preventDefault(); (letter === "y" || event.shiftKey ? byId("redo") : byId("undo")).click(); }
     return;
   }
   if (typing || event.altKey || event.target.closest?.("#save, .site-header")) return;
-  if (event.key === " " && !event.target.closest?.("button, summary, a")) { event.preventDefault(); byId("play").click(); }
-  else if (letter === "s") byId("tools").querySelector('[data-tool="split"]').click();
-  else if (event.key === "Delete" || event.key === "Backspace") {
-    if (picked?.caption) byId("captions").querySelector('.picked [data-part="remove"]')?.click();
-    else if (picked?.clip) byId("tools").querySelector('[data-tool="remove"]').click();
-  } else nudge(event);
+  const press = name => byId("tools").querySelector('[data-tool="' + name + '"]').click(), onButton = event.target.closest?.("button, summary, a");
+  const by = { j: -5, l: 5, ",": -1 / 30, ".": 1 / 30 }[letter], keys = { s: "split", i: "start", o: "end", m: "mute" };
+  if ((event.key === " " && !onButton) || letter === "k") { event.preventDefault(); byId("play").click(); }
+  else if (keys[letter]) press(keys[letter]);
+  else if (letter === "t") { event.preventDefault(); app.addText(); }
+  else if (letter === "?") byId("keys-dialog").showModal();
+  else if (by) { const playing = player.playing && Math.abs(by) > 1; if (!playing) player.pause(); player.seek(player.time + by); strip.keepInView(); }
+  else if (event.key === "Delete" || event.key === "Backspace") removePicked();
+  else if (event.key === "Escape") { app.picked = null; refreshPicks(); }
+  else nudge(event);
 });
+function nudge(event) {
+  const all = total(work.clips), found = chosen(), ways = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+  // Shift and the arrows move a chosen overlay on the picture.
+  if (found?.kind === "layer" && ways && event.shiftKey) {
+    event.preventDefault();
+    edit("nudge " + found.item.id, () => { found.item.x = Math.min(1, Math.max(0, found.item.x + ways[0] * .01)); found.item.y = Math.min(1, Math.max(0, found.item.y + ways[1] * .01)); });
+    return paint();
+  }
+  const to = { ArrowLeft: player.time - (event.shiftKey ? 1 : .1), ArrowRight: player.time + (event.shiftKey ? 1 : .1), Home: 0, End: all }[event.key];
+  if (to === undefined) return;
+  event.preventDefault();
+  player.pause();
+  player.seek(to);
+  strip.keepInView();
+}
+byId("keys-dialog").querySelector("button").onclick = () => byId("keys-dialog").close();
 
-// ---- Recording the screen ----
+// ---- Recording the screen and the camera ----
 
 const recordDialog = byId("record-dialog"), recordingDialog = byId("recording-dialog");
 let recording = null;
@@ -757,10 +798,12 @@ recordDialog.querySelector("[data-close]").onclick = () => recordDialog.close(""
 recordDialog.querySelector("form").onsubmit = event => {
   event.preventDefault();
   recordDialog.close();
-  const choice = { microphone: byId("record-microphone").checked, computer: byId("record-computer").checked };
-  run("Choose what to record in your browser’s window.", async () => {
+  const screen = !recordDialog.hasAttribute("data-camera"), choice = { screen, microphone: byId("record-microphone").checked, computer: screen && byId("record-computer").checked, camera: !screen || byId("record-camera").checked };
+  run(screen ? "Choose what to record in your browser’s window." : "Allow the camera in your browser.", async () => {
     recording = await recorder.start(choice, account, recorded);
-    byId("recording-note").textContent = (recording.quiet ? "The computer’s sound isn’t being recorded, because sharing sound wasn’t turned on or this browser can’t do it. " : "") + "Go to what you want to show. Come back here when you’re done, and keep this tab open.";
+    byId("recording-note").textContent = (recording.quiet ? "The computer’s sound isn’t being recorded, because sharing sound wasn’t turned on or this browser can’t do it. " : "") + (screen ? "Go to what you want to show. Come back here when you’re done, and keep this tab open." : "Keep this tab open while you record.");
+    byId("face").hidden = !recording.face;
+    byId("face").srcObject = recording.face || null;
     tickRecording();
     recordingDialog.showModal();
   });
@@ -780,30 +823,49 @@ function tickRecording() {
 byId("recording-pause").onclick = () => { recording.pause(); tickRecording(); };
 byId("recording-stop").onclick = () => recording.stop();
 recordingDialog.oncancel = event => event.preventDefault();
-async function recorded({ id, file, problem }) {
+async function recorded({ id, file, camera, problem }) {
   recording = null;
+  byId("face").srcObject = null;
   recordingDialog.close();
   document.title = "Video | CM Apps";
   if (!file) return say(problem ? "The recording stopped: " + problem.message : "Nothing was recorded.", true);
-  await openRecording(id, file);
+  await openRecording(id, file, camera);
 }
-async function openRecording(id, file) {
+async function openRecording(id, file, camera) {
   await start([file], { edits: 1, recording: id });
-  if (work) return;
+  if (work) return camera && addCamera(camera);
   // Better an unedited recording than none.
   send(file, file.name);
   say("The recording couldn’t be opened here, so it was downloaded as it is.", true);
 }
+// The camera goes in a corner, where it can be moved, made bigger or removed.
+async function addCamera(file) {
+  player.seek(0);
+  if (!await add([file], "layer")) return;
+  const layer = work.layers.at(-1);
+  Object.assign(layer, { size: .18, round: true, flip: true, at: 0 });
+  app.putLayer(layer, "1 1");
+  app.picked = { clip: work.clips[0].id };
+  app.showTab("clip");
+  refresh(0);
+}
 
 // ---- The start page ----
 
+function askRecord(screen) {
+  recordDialog.toggleAttribute("data-camera", !screen);
+  byId("record-heading").textContent = screen ? "Record your screen" : "Record yourself";
+  recordDialog.showModal();
+}
 const starts = [
-  ["Open a video", "Trim it, cut parts out, add captions or join several", "M3 6h13v12H3zM16 10l5-3v10l-5-3", () => byId("chooser").click()],
-  ["Record your screen", "Show how something works, with your voice", "M3 4h18v12H3zM8 20h8M12 16v4M12 8v4M10 10h4", () => { recordDialog.returnValue = ""; recordDialog.showModal(); }],
+  ["Open a video", "Or photos, or several at once. Project files open here too", "M3 6h13v12H3zM16 10l5-3v10l-5-3", () => app.choose("clip")],
+  ["Record your screen", "Show how something works, with your voice", "M3 4h18v12H3zM8 20h8M12 16v4M12 8v4M10 10h4", () => askRecord(true)],
+  ["Record yourself", "Use your camera and microphone", "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21c0-5 4-7 8-7s8 2 8 7", () => askRecord(false)],
   ["Open from Google Drive", "Choose a video you keep there", "M4 7h6l2 3h8v9H4z", () => fromDrive()]
 ];
 for (const [name, about, look, open] of starts) {
   if (name === "Record your screen" && !recorder.possible()) { byId("phone-note").hidden = false; continue; }
+  if (name === "Record yourself" && !recorder.canFilm()) continue;
   byId("starts").append(make("button", { type: "button", onclick: open }, icon(look, "start-icon"), make("strong", { textContent: name }), make("small", { textContent: about })));
 }
 
@@ -816,7 +878,7 @@ async function showHome() {
     const row = (name, about, open, ...more) => make("li", {}, make("button", { type: "button", className: "file", onclick: open }, make("strong", { textContent: name }), make("small", { textContent: about })), ...more);
     const until = stamp => "Kept in this browser until " + day(stamp + 7 * 86400000);
     byId("files").replaceChildren(
-      ...cutOff.map(({ recording, stamp }) => row("Screen recording that was cut off", until(stamp), () => recover(recording),
+      ...cutOff.map(({ recording, stamp }) => row("Recording that was cut off", until(stamp), () => recover(recording),
         button("Discard", async () => { await library.dropParts(recording).catch(() => {}); showHome(); }, { ariaLabel: "Discard the recording that was cut off" }))),
       ...unfinished.map(draft => row(draft.title, "Not finished. " + until(draft.stamp), () => resume(draft),
         button("Discard", async () => { await library.drop(draft.key).catch(() => {}); showHome(); }, { ariaLabel: "Discard " + draft.title }))),
@@ -833,8 +895,9 @@ async function showHome() {
 async function recover(id) {
   const parts = await library.partsOf(id).catch(() => []);
   if (!parts.length) return showHome();
-  const type = (parts[0].data.type || "video/webm").split(";")[0];
-  await openRecording(id, new File(parts.map(({ data }) => data), "Screen recording" + (type.includes("mp4") ? ".mp4" : ".webm"), { type }));
+  const whole = (parts, name) => { const type = (parts[0].data.type || "video/webm").split(";")[0]; return new File(parts.map(({ data }) => data), name + (type.includes("mp4") ? ".mp4" : ".webm"), { type }); };
+  const camera = await library.partsOf(library.cameraOf(id)).catch(() => []);
+  await openRecording(id, whole(parts, "Recording"), camera.length ? whole(camera, "Camera") : null);
 }
 
 // ---- Signing in ----
@@ -861,6 +924,7 @@ cmSession.load().then(session => {
     return;
   }
   engine.sweep();
+  meetStudio();
   return showHome();
 }).catch(error => {
   status.textContent = error.message;

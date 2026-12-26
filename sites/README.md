@@ -25,8 +25,16 @@ them and shows the published ones at `pages.charlesmaus.com/address`.
 - Taking a page down keeps its address reserved for that person. Deleting it frees the address.
 - The owner of CM Apps sees every published page in Sites and can take one down. Banning or deleting
   an account doesn't take its pages down, so do that there too.
-- Everything is in one Durable Object. Limits: 20 pages per person, 40 sections and 30 pictures per
+- QR codes for links and pages hold a short `pages.charlesmaus.com/q/` address that sends people on, so
+  scans can be counted and the code can lead somewhere else after it's printed. Only totals per day are kept,
+  for 30 days, and nothing about who scanned. Link previews don't count. Deleting a code breaks printed
+  copies. The owner of CM Apps sees every code and can turn one off, since a code can lead to any site.
+  Wi-Fi codes are made in the browser (`sites-pages/codes.js`) and never sent here.
+- Everything is in one Durable Object. Limits: 20 pages and 50 QR codes per person, 40 sections and 30 pictures per
   page. Pictures are shrunk in the browser, which also removes where and when they were taken.
+
+`sites-pages/qrcode.js` is an unchanged copy of `dist/qrcode.mjs` from qrcode-generator 2.0.4 (MIT). Keep files
+in `sites-pages/` itself, because `sites.charlesmaus.com` doesn't serve subfolders.
 
 To add a kind of section, add it to `SECTIONS` and `DRAW` in `sites-pages/page.js`. The editor builds
 its form from that list.

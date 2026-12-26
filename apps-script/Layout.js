@@ -7,8 +7,8 @@ const LAYOUT_PHONE_KEY = "platform.layout.phone";
 const LAYOUT_PHONE_PREVIOUS_KEY = "platform.layout.phone.previous";
 // Script Properties hold at most 9 KB per value.
 const LAYOUT_LIMIT = 8800;
-const LAYOUT_LINKS = ["today", "cal", "checklist", "messaging", "schedule", "forms", "email", "motivation", "sites", "inventory", "cars", "focus", "countdowns",
-  "home", "recipes", "money", "planning", "school", "flashcards", "projects", "games", "document", "spreadsheet", "presentation", "pdf", "photo", "video", "diagrams", "citations"];
+const LAYOUT_LINKS = ["today", "cal", "checklist", "messaging", "schedule", "forms", "email", "motivation", "sites", "inventory", "checkout", "cars", "focus", "countdowns",
+  "home", "recipes", "money", "planning", "school", "flashcards", "projects", "games", "document", "spreadsheet", "presentation", "pdf", "photo", "video", "audio", "diagrams", "citations"];
 const LAYOUT_PAGES = ["login", ...LAYOUT_LINKS.slice(1)];
 const LAYOUT_FONTS = ["system", "humanist", "classic", "rounded", "serif", "oldstyle", "slab", "mono"];
 const LAYOUT_CHOICES = { font: LAYOUT_FONTS, headings: LAYOUT_FONTS, size: ["small", "normal", "large", "larger"],

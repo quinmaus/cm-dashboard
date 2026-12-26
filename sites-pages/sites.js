@@ -2,6 +2,7 @@ import { BACKGROUNDS, COLORS, cleanPage, drawBody, drawStyles, FONTS, imagesIn, 
 import { TEMPLATES } from "./templates.js";
 import * as connection from "./google-drive.js";
 import { choosePhoto } from "./photo-insert.js";
+import { setUpCodes } from "./codes.js";
 
 const PUBLIC = "https://pages.charlesmaus.com";
 const byId = id => document.getElementById(id);
@@ -152,6 +153,7 @@ async function refresh() {
     return label;
   }));
   showPages(result.pages);
+  await codes.load(result.pages, owner);
   if (owner) showAll((await api("all-list")).pages);
 }
 
@@ -695,6 +697,11 @@ byId("copy").onclick = async () => {
   } catch { byId("sharing-status").textContent = "Copying isn’t allowed here. Select the link and copy it instead."; }
 };
 for (const control of document.querySelectorAll("[data-close]")) control.onclick = () => control.closest("dialog").close();
+
+// ---- QR codes ----
+
+const codes = setUpCodes({ PUBLIC, el, button, api, busy, confirmFirst, friendly, suggestion });
+byId("page-code").onclick = () => codes.forPage(info);
 
 // ---- Sign in ----
 
