@@ -280,12 +280,57 @@ assert.equal((await visit("/image/" + image)).status, 404);
 assert.match((await api(ben, "publish", {id: second, slug: "ben-page", revision: site.revision})).error, /took this page down/);
 await api(quin, "all-block", {id: second, blocked: false});
 assert.equal((await visit("/ben-page")).status, 200);
+// QR codes
+const scan = (code, headers = {}, method = "GET") => mf.dispatchFetch(origin + "/q/" + code, {method, redirect: "manual", headers});
+const makeCode = (token, values) => api(token, "code-save", {name: "Poster", color: "blue", ...values});
+for (const link of ["javascript:alert(1)", "mailto:a@example.com", "", 5, undefined, "x".repeat(3000), "https://bank.com@evil.example", "https://pages.charlesmaus.com/q/abc"]) assert.ok((await makeCode(ana, {link})).error, String(link));
+for (const wrong of [{name: " "}, {name: 5}, {name: "x".repeat(81)}, {color: "constructor"}, {color: undefined}]) assert.ok((await makeCode(ana, {link: "example.com", ...wrong})).error);
+assert.match((await makeCode(ana, {site: second})).error, /no longer available/, "someone else's page");
+const menu = await makeCode(ana, {link: "example.com/menu?a=1&b=2"});
+assert.match(menu.id, /^[bcdghjkmnp-tv-z2-9]{8}$/);
+const reply = await scan(menu.id);
+assert.deepEqual([reply.status, reply.headers.get("Location"), reply.headers.get("Cache-Control"), reply.headers.get("Set-Cookie")], [303, "https://example.com/menu?a=1&b=2", "private, no-store", null]);
+assert.equal((await scan(menu.id.toUpperCase())).status, 303);
+// Link previews, checks and guesses lead on without counting.
+await scan(menu.id, {"User-Agent": "Slackbot-LinkExpanding 1.0"});
+await scan(menu.id, {"Sec-Purpose": "prefetch"});
+await scan(menu.id, {}, "HEAD");
+let [counted] = (await api(ana, "code-list")).codes;
+assert.deepEqual([counted.total, counted.month, Math.abs(Date.now() - counted.last) < 60000], [2, 2, true]);
+for (const missing of ["22222222", "x", menu.id + "2", "../" + menu.id]) assert.equal((await scan(missing)).status, 404, missing);
+// Other people can't see, change or delete it, and it can lead somewhere else later.
+assert.deepEqual((await api(ben, "code-list")).codes, []);
+assert.match((await makeCode(ben, {id: menu.id, link: "evil.example"})).error, /no longer/);
+assert.match((await api(ben, "code-delete", {id: menu.id})).error, /no longer/);
+for (const action of ["all-codes", "all-code-block"]) assert.match((await api(ana, action, {id: menu.id, blocked: false})).error, /Only the owner/);
+[counted] = (await makeCode(ana, {id: menu.id, link: "https://example.com/new"})).codes;
+assert.deepEqual([counted.id, counted.total], [menu.id, 2]);
+assert.equal((await scan(menu.id)).headers.get("Location"), "https://example.com/new");
+// A page's code follows the page when its address changes, and stops with it.
+const flyer = await makeCode(ben, {site: second});
+assert.equal((await scan(flyer.id)).headers.get("Location"), "/ben-page");
+site = await api(ben, "publish", {id: second, slug: "ben-moved", revision: site.revision});
+assert.equal((await scan(flyer.id)).headers.get("Location"), "/ben-moved");
+assert.deepEqual((await api(quin, "all-codes")).codes.map(code => [code.email, code.target]).sort(), [["ana@example.com", "https://example.com/new"], ["ben@example.com", "pages.charlesmaus.com/ben-moved"]]);
+site = await api(ben, "publish", {id: second, slug: "ben-page", revision: site.revision});
+await api(quin, "all-code-block", {id: menu.id, blocked: true});
+assert.equal((await scan(menu.id)).status, 404);
+await makeCode(ana, {id: menu.id, link: "example.com"});
+assert.equal((await scan(menu.id)).status, 404, "editing doesn't turn it back on");
+await api(quin, "all-code-block", {id: menu.id, blocked: false});
+assert.equal((await scan(menu.id)).status, 303);
+assert.deepEqual((await api(ana, "code-delete", {id: menu.id})).codes, []);
+assert.equal((await scan(menu.id)).status, 404);
 await api(ben, "unpublish", {id: second});
+assert.equal((await scan(flyer.id)).status, 404);
 assert.equal((await visit("/ben-page")).status, 404);
 await api(ben, "delete", {id: second});
 await api(ana, "delete", {id});
 for (let count = 0; count < 20; count++) assert.ok((await api(ben, "save", {id: crypto.randomUUID(), page: {sections: []}})).id);
 assert.match((await api(ben, "save", {id: crypto.randomUUID(), page: {sections: []}})).error, /up to 20/);
+assert.equal((await scan(flyer.id)).status, 404, "a deleted page");
+for (let count = 1; count < 50; count++) assert.ok((await makeCode(ben, {link: "example.com"})).id);
+assert.match((await makeCode(ben, {link: "example.com"})).error, /up to 50/);
 console.log("Passed: page contents, private drafts, pictures, addresses, other people's pages, and the owner's controls.");
 
 // ---- The app, in a browser ----
@@ -314,8 +359,9 @@ async function open(token, options = {}) {
     }
     if (url.hostname === "script.google.com") return route.fulfill({json: context.doPost({postData: {contents: request.postData()}}), headers: {"Access-Control-Allow-Origin": "*"}});
     if (url.hostname === "signin.charlesmaus.com") return route.fulfill({json: {signedIn: false}, headers: {"Access-Control-Allow-Origin": "https://sites.charlesmaus.com", "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Headers": "Content-Type"}});
+    // The live site doesn't serve subfolders (deployment/pages-router.js).
     const path = "sites-pages" + (url.pathname === "/" ? "/index.html" : url.pathname);
-    return url.hostname === "sites.charlesmaus.com" && existsSync(path) ? route.fulfill({body: readFileSync(path), contentType: types[extname(path)]}) : route.fulfill({status: 404});
+    return url.hostname === "sites.charlesmaus.com" && !url.pathname.slice(1).includes("/") && existsSync(path) ? route.fulfill({body: readFileSync(path), contentType: types[extname(path)]}) : route.fulfill({status: 404});
   });
   const page = await made.newPage();
   page.on("pageerror", error => errors.push(error.message));
@@ -348,6 +394,26 @@ try {
   await page.getByRole("button", {name: "Remove picture"}).waitFor();
   await frame.locator(".hero img").waitFor();
   assert.equal(await frame.locator(".hero img").evaluate(async img => { await img.decode(); return img.naturalWidth; }), 1600);
+  // The same picture, from Photo editor's files in Google Drive.
+  await page.getByRole("button", {name: "Remove picture"}).click();
+  await frame.locator(".hero img").waitFor({state: "detached"});
+  const allow = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*, Authorization"};
+  await page.route("https://signin.charlesmaus.com/google", route => route.fulfill({json: {signedIn: true, token: "drive", expires: Date.now() + 3600000},
+    headers: {"Access-Control-Allow-Origin": "https://sites.charlesmaus.com", "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Headers": "Content-Type"}}));
+  const photo = {id: "photo1", name: "Party.jpg", mimeType: "image/jpeg", modifiedTime: "2026-12-25T00:00:00Z", size: "1000"};
+  await page.route("https://www.googleapis.com/**", route => {
+    const url = new URL(route.request().url());
+    if (route.request().method() === "OPTIONS") return route.fulfill({status: 204, headers: allow});
+    if (url.searchParams.get("alt")) return route.fulfill({headers: allow, contentType: "image/jpeg", body: picture});
+    return route.fulfill({headers: allow, json: url.pathname.endsWith("/files") ? {files: [photo]} : photo});
+  });
+  await page.getByRole("button", {name: "From Photo editor"}).first().click();
+  await page.locator(".insert-photo-list img").waitFor();
+  await shot(page, "insert-photo");
+  await page.getByRole("button", {name: "Party"}).click();
+  await page.locator(".insert-photo").waitFor({state: "detached"});
+  await frame.locator(".hero img").waitFor();
+  assert.equal(await frame.locator(".hero img").evaluate(async img => { await img.decode(); return img.naturalWidth; }), 1600);
   await page.getByText(/^Saved\./).waitFor();
   await shot(page, "editor");
   // Sections move, and typing straight after a save isn't lost.
@@ -377,8 +443,84 @@ try {
   assert.equal(await visitor.locator("a.button").getAttribute("href"), "https://example.com/park");
   assert.match(await visitor.evaluate(() => getComputedStyle(document.querySelector("a.button")).backgroundColor), /rgb\(91, 58, 140\)/);
   await shot(visitor, "public", true);
+  // QR codes, read back the way a phone does.
+  await page.addScriptTag({path: require.resolve("jsqr")});
+  const readCode = (page, picture) => page.evaluate(async source => {
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+    const canvas = document.createElement("canvas"), width = canvas.width = canvas.height = 600;
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0, width, width);
+    return jsQR(context.getImageData(0, 0, width, width).data, width, width)?.data;
+  }, picture);
+  const downloaded = async (page, name) => {
+    const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", {name}).click()]);
+    return {name: file.suggestedFilename(), code: await readCode(page, `data:image/${name === "Download picture" ? "png" : "svg+xml"};base64,` + readFileSync(await file.path()).toString("base64"))};
+  };
+  const codeWindow = page.locator("#code"), codeStatus = page.locator("#code-status");
+  await page.getByRole("button", {name: "Sharing"}).click();
+  await page.locator("#page-code").click();
+  assert.equal(await codeWindow.getByLabel("Page", {exact: true}).locator("option:checked").textContent(), "Maya’s birthday");
+  await codeWindow.getByRole("button", {name: "Make QR code"}).click();
+  await codeStatus.getByText("Your QR code is ready").waitFor();
+  const partyAddress = "https://" + await page.locator("#code-address").textContent();
+  assert.deepEqual(await downloaded(page, "Download picture"), {name: "maya-s-birthday-qr.png", code: partyAddress});
+  assert.deepEqual(await downloaded(page, "Download for print (SVG)"), {name: "maya-s-birthday-qr.svg", code: partyAddress});
+  await shot(page, "code-page");
+  await page.keyboard.press("Escape");
+  await page.locator("#page-code").click();
+  await codeWindow.getByRole("button", {name: "Save"}).waitFor();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await visitor.goto(partyAddress);
+  await visitor.waitForURL(origin + "/maya-birthday");
+  await visitor.getByRole("heading", {name: "Maya’s 10th birthday"}).waitFor();
+  await page.getByRole("button", {name: "All pages"}).click();
+  await page.locator("#codes").getByText("1 scan · 1 in the past 30 days").waitFor();
+  await page.getByRole("button", {name: "New QR code"}).click();
+  await codeWindow.getByLabel("Name", {exact: true}).fill("Bake sale menu");
+  await codeWindow.getByLabel("Link", {exact: true}).fill("call me");
+  await codeWindow.getByRole("button", {name: "Make QR code"}).click();
+  await codeStatus.getByText("Enter a web address").waitFor();
+  await codeWindow.getByLabel("Link", {exact: true}).fill("example.com/menu");
+  await codeWindow.getByRole("button", {name: "Make QR code"}).click();
+  await codeStatus.getByText("Your QR code is ready").waitFor();
+  await codeWindow.getByLabel("Link", {exact: true}).fill("example.com/new-menu");
+  for (const shade of ["green", "blue", "purple", "pink", "red", "orange", "gray"]) {
+    await codeWindow.getByLabel("Color").selectOption(shade);
+    assert.match((await downloaded(page, "Download picture")).code, /\/q\/[a-z2-9]{8}$/, shade);
+  }
+  await codeWindow.getByRole("button", {name: "Save"}).click();
+  await codeStatus.getByText("lead to the new place too").waitFor();
+  await codeWindow.getByRole("button", {name: "Close"}).click();
+  await page.locator("#codes").getByText("Leads to example.com/new-menu").waitFor();
+  await shot(page, "codes-list");
+  // Wi-Fi codes never leave the browser.
+  const sent = [];
+  page.on("request", request => sent.push(request.url()));
+  await page.getByRole("button", {name: "New QR code"}).click();
+  await codeWindow.getByLabel("What it’s for").selectOption("wifi");
+  await codeWindow.getByLabel("Network name").fill('Café; "Home"');
+  await codeWindow.getByLabel("Wi-Fi password").fill("short");
+  assert.equal(await page.locator("#code-result").isVisible(), false);
+  await codeWindow.getByLabel("Wi-Fi password").fill("pa\\ss:w,rd9");
+  assert.deepEqual(await downloaded(page, "Download picture"), {name: "cafe-home-wifi-qr.png", code: 'WIFI:T:WPA;S:Café\\; \\"Home\\";P:pa\\\\ss\\:w\\,rd9;;'});
+  await shot(page, "code-wifi");
+  await codeWindow.getByLabel("Security").selectOption("open");
+  await codeWindow.getByLabel("This network is hidden").check();
+  assert.equal((await downloaded(page, "Download picture")).code, 'WIFI:T:nopass;S:Café\\; \\"Home\\";H:true;;');
+  await page.keyboard.press("Enter");
+  await codeWindow.getByRole("button", {name: "Close"}).click();
+  await page.waitForFunction(() => document.querySelector("#code-password").value === "" && !document.querySelector("#code-picture svg"));
+  assert.deepEqual(sent.filter(url => /^http/.test(url)), []);
+  assert.equal(await page.locator("#codes > li").count(), 2);
+  await page.getByRole("button", {name: "Delete Bake sale menu"}).click();
+  await page.getByRole("button", {name: /^Printed copies stop working/}).click();
+  await page.waitForFunction(() => document.querySelectorAll("#codes > li").length === 1);
+  await page.getByRole("button", {name: "Edit Maya’s birthday"}).click();
+  await page.locator("#editor").waitFor();
   // Later edits stay private until published.
-  await page.locator("#sections summary").first().click();
   await page.locator("#sections > li").first().getByLabel("Heading", {exact: true}).fill("Maya turns 10");
   await page.getByText(/^Saved\. Publish/).waitFor();
   await visitor.reload();
@@ -471,9 +613,14 @@ try {
 
   // Phones
   const phone = await open(ana, {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});
-  await phone.getByText("Maya’s birthday").waitFor();
+  await phone.getByRole("button", {name: "Edit Maya’s birthday"}).waitFor();
   assert.ok(await wide(phone) <= 0);
   await shot(phone, "phone-list");
+  await phone.getByRole("button", {name: "Open Maya’s birthday"}).click();
+  await phone.locator("#code-picture svg").waitFor();
+  assert.ok(await wide(phone) <= 0);
+  await shot(phone, "phone-code");
+  await phone.locator("#code [data-close]").click();
   await phone.getByRole("button", {name: "Edit Maya’s birthday"}).click();
   await phone.locator("#editor").waitFor();
   assert.ok(await wide(phone) <= 0);
@@ -489,7 +636,8 @@ try {
   const boss = await open(quin);
   const take = boss.getByRole("button", {name: /Take down: Maya/});
   await take.waitFor();
-  await shot(boss, "owner");
+  await boss.getByText("Everyone’s QR codes").click();
+  await shot(boss, "owner", true);
   await take.click();
   await take.click();
   await boss.getByRole("button", {name: /^Allow again/}).waitFor();
@@ -507,9 +655,10 @@ try {
   await page.getByRole("button", {name: "Click again to delete"}).click();
   assert.equal(await page.locator("#sections > li").count(), 5);
   await page.getByRole("button", {name: "All pages"}).click();
-  await page.getByRole("button", {name: /^Delete/}).click();
+  await page.getByRole("button", {name: "Delete Maya’s birthday"}).first().click();
   await page.getByRole("button", {name: /^Click again to delete/}).click();
   await page.getByText("You haven’t made any pages yet").waitFor();
+  await page.getByText("Its page was deleted").waitFor();
   const stranger = await open(null);
   await stranger.getByText("Sites is invite-only").waitFor();
   assert.deepEqual(errors, []);

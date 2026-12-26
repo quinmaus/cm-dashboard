@@ -1,9 +1,9 @@
 .sites { max-width: 90rem; width: 100%; margin: 0 auto; padding: clamp(1rem, 3vw, 2.5rem); }
 .sites h1 { margin: .35em 0; }
 .sites h2 { margin: 0; }
-#status:empty, #templates-status:empty, #sharing-status:empty { display: none; }
+#status:empty, #templates-status:empty, #sharing-status:empty, #codes-status:empty, #code-status:empty { display: none; }
 .sites-heading, .sites-row, .sites-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
-.sites-heading, .sites-toolbar, #mine > .sites-row, .sites-preview > .sites-row { justify-content: space-between; }
+.sites-heading, .sites-toolbar, #mine > .sites-row, #my-codes > .sites-row, .sites-preview > .sites-row { justify-content: space-between; }
 .sites .card { min-width: 0; padding: 1rem 1.15rem; }
 #library { display: grid; gap: 1rem; }
 .sites-list { list-style: none; margin: .9rem 0 0; padding: 0; }
@@ -67,16 +67,28 @@
 #template-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .6rem; margin-block: 1rem; }
 .sites-template { display: grid; gap: .2rem; padding: .8rem; text-align: start; }
 .sites-template span { color: var(--muted); font-weight: 400; font-size: .92rem; }
-#sharing-form { display: grid; gap: .9rem; }
-#sharing-form p { margin: 0; overflow-wrap: anywhere; }
+#sharing-form, #code-form { display: grid; gap: .9rem; }
+#sharing-form p, #code-form p { margin: 0; overflow-wrap: anywhere; }
 #password-field:not([hidden]), #people-field:not([hidden]) { display: grid; gap: .3rem; }
-#password-field label, #people-field > label, #page-levels legend { font-weight: 600; }
+#code-form [data-kind]:not([hidden]) { display: grid; gap: .3rem; }
+#code-form [data-kind] > label:not(.sites-check), #password-field label, #people-field > label, #page-levels legend { font-weight: 600; }
 #page-levels { margin: .5rem 0 0; padding: 0; border: 0; min-width: 0; }
 #page-levels div { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0 .75rem; margin: .3rem 0; }
-#sharing-form > label:not(.sites-check) { display: grid; gap: .3rem; font-weight: 600; }
+#sharing-form > label:not(.sites-check), #code-form > label { display: grid; gap: .3rem; font-weight: 600; }
 .sites-address { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; font-weight: 400; }
 .sites-address input { flex: 1 1 10rem; }
 .sites-check { display: flex; align-items: center; gap: .5rem; }
+
+/* QR codes stay on white in the dark appearance too, so they can be scanned. */
+.code-about { display: flex; align-items: center; gap: .9rem; }
+.code-about > div:last-child { min-width: 0; }
+.code-thumbnail { flex: none; width: 4.5rem; }
+.code-thumbnail svg, #code-picture svg { display: block; width: 100%; border: 1px solid var(--line); border-radius: .5rem; background: #fff; }
+#code-result { display: grid; justify-items: center; gap: .7rem; text-align: center; }
+#code-picture { width: min(15rem, 100%); }
+#code-result .sites-row { justify-content: center; }
+#all-code-list { margin-top: .9rem; padding-top: .9rem; border-top: 1px solid var(--line); }
+#all-code-list summary { min-height: 2rem; font-weight: 600; }
 
 @media (max-width: 64rem) {
   .sites-views { display: flex; }

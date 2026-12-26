@@ -3,8 +3,8 @@
 // Draws a sample page for the Layout manager, using the same styles and code as the real apps.
 window.showPreview = (() => {
   const titles = { login: "Apps", cal: "My calendar", checklist: "My checklist", messaging: "Messaging",
-    schedule: "Find a time together", forms: "Forms", email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", cars: "Car care", focus: "Focus", countdowns: "Countdowns",
-    home: "Home & Errands", recipes: "Recipes & Meals", money: "Money", planning: "Notes & Routines", school: "School", flashcards: "Flashcards", projects: "Projects", pdf: "PDF tools", video: "Video", diagrams: "Diagrams", citations: "Citations", games: "Games" };
+    schedule: "Find a time together", forms: "Forms", email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", checkout: "Checkout", cars: "Car care", focus: "Focus", countdowns: "Countdowns",
+    home: "Home & Errands", recipes: "Recipes & Meals", money: "Money", planning: "Notes & Routines", school: "School", flashcards: "Flashcards", projects: "Projects", pdf: "PDF tools", photo: "Photo editor", video: "Video", audio: "Audio studio", diagrams: "Diagrams", citations: "Citations", games: "Games" };
   const page = document.getElementById("page");
   const navigation = document.querySelector(".site-links");
   document.addEventListener("submit", event => event.preventDefault());

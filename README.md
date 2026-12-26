@@ -31,6 +31,7 @@ its existing subdomain under `charlesmaus.com`.
 | messaging | quinmaus/messaging | repository root |
 | email | quinmaus/cm-dashboard | email-pages/ |
 | inventory | quinmaus/cm-dashboard | inventory-pages/ |
+| checkout | quinmaus/cm-dashboard | checkout-pages/ |
 | cars | quinmaus/cm-dashboard | cars-pages/ |
 | money | quinmaus/cm-dashboard | money-pages/ |
 | notes | quinmaus/cm-dashboard | notes-pages/ |
@@ -49,7 +50,9 @@ its existing subdomain under `charlesmaus.com`.
 | sites | quinmaus/cm-dashboard | sites-pages/ |
 | diagrams | quinmaus/cm-dashboard | diagrams-pages/ |
 | pdf | quinmaus/cm-dashboard | pdf-pages/ |
+| photo | quinmaus/cm-dashboard | photo-pages/ |
 | video | quinmaus/cm-dashboard | video-pages/ |
+| audio | quinmaus/cm-dashboard | audio-pages/ |
 
 Login, Calendar, Checklist and Messaging use GitHub Pages.
 Document, Spreadsheet and Presentation each have a Git-connected Cloudflare Pages
@@ -87,7 +90,10 @@ PDF tools works the same way: `cm-pdf` publishes `pdf-pages` at pdf.charlesmaus.
 Projects does too: `cm-projects` publishes `projects-pages` at projects.charlesmaus.com.
 So does Countdowns: `cm-countdowns` publishes `countdowns-pages` at countdowns.charlesmaus.com.
 Video does too: `cm-video` publishes `video-pages` at video.charlesmaus.com.
+Photo editor does too: `cm-photo` publishes `photo-pages` at photo.charlesmaus.com.
+So does Audio studio: `cm-audio` publishes `audio-pages` at audio.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
+Checkout does too: `cm-checkout` publishes `checkout-pages` at checkout.charlesmaus.com.
 And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.charlesmaus.com.
 
 ## Games
@@ -265,21 +271,74 @@ fflate 0.8.4 and two handwriting fonts, with their licenses.
 
 Run `node verify-pdf.mjs`. Release the sign-in service (`auth/`), then the session API, then the frontends.
 
+## Photo editor
+
+`photo-pages/` crops, adjusts, writes on and cuts out photos in the browser. Nothing is stored in Apps
+Script. An edit is a list of numbers (`picture.js`), and the preview and the finished picture are drawn
+from it by the same code, so the photo itself never changes. `cutout.js` and `cutout-worker.js` find the
+subject with a neural network on the device. `keep.js` keeps edited photos in the browser for seven days,
+saved ones too, so their text and background can still be changed. Photos are marked with the app
+property `cmApp=photo` in the person's Google Drive.
+
+Insert photo in Document, Presentation and Sites adds a copy of a saved photo, using `photo-insert.js`.
+`sites-pages/` has its own copies of `photo-insert.js`, `photo-insert.css`, `photo-drive.js` and
+`google-drive.js`, because Sites has no build. Copy them again after a change.
+
+`photo-pages/vendor/` holds unchanged copies of onnxruntime-web 1.31.1 (MIT) and the Caveat font (OFL).
+`cutout-0.bin` and `cutout-1.bin` are one gzip file cut in two, because Cloudflare Pages takes at most
+25 MB per file. Inside is IS-Net general use (Apache 2.0, from the DIS project, `isnet-general-use.onnx`
+in the rembg releases) with weights rounded to 6 bits and input set to 640 × 640. When it changes, also
+change `CACHE` and `TOTAL` in `cutout-worker.js`, because browsers keep the old one.
+
+Run `node verify-photo.mjs`, and again with `--insert` after building Document and Presentation. Release
+the sign-in service (`auth/`), then the session API, then the frontends.
+
 ## Video
 
-`video-pages/` trims, joins and captions videos and records the screen, all in the browser. Nothing is
-stored in Apps Script. `timeline.js` works out where clips and captions fall and draws the captions,
-`player.js` plays the clips as one video, `engine.js` opens videos and writes the finished one with
-Mediabunny, `recorder.js` records the screen, and `library.js` reads and saves videos in the person's
-Google Drive and keeps unfinished ones in the browser for seven days. A caption belongs to a moment of
-a clip, so it moves with that moment. Videos too long for memory are written to the browser's own disk
-space and removed a day later. Browsers that can't make MP4 make WebM. `google-drive.js` is a copy of
-`auth/google-drive.js`.
+`video-pages/` is a video editor and recorder that works entirely in the browser. Nothing is stored in Apps
+Script. A project is a list of clips (videos and photos), captions, overlays and sounds:
+
+- `timeline.js` works out where everything falls. A caption belongs to a moment of a clip, so it moves with it.
+  Overlays and sounds have a time of their own, and `follow` moves them when the clips change.
+- `compose.js` draws one moment. The page and the finished video both use it, so they always match. Colors and
+  green screen use WebGL, because Safari can't filter a canvas.
+- `player.js` plays the project with hidden video elements, and `sound.js` mixes the sound of the finished video.
+- `engine.js` opens files and writes the finished video with Mediabunny. It reads the result back, and tries
+  another encoder when one fails. Videos too long for memory go to the browser's own disk space for a day.
+  Browsers that can't make MP4 make WebM.
+- `video.js` is the page, `strip.js` the timeline, `panels.js` the panel beside the picture, and `stage.js` moves
+  things on the picture. They share `app` in `ui.js`.
+- `recorder.js` records the screen, camera and voice. `library.js` reads and saves in the person's Google Drive,
+  keeps unfinished work in the browser for seven days, and packs project files (`.cmvideo`: a JSON description
+  followed by the files it names).
+
+Audio studio opens `/?from=audio` and passes a sound with `postMessage` (`cm-audio-ready`, `cm-audio`, then
+`cm-audio-done` or `cm-audio-error`). `google-drive.js` is a copy of `auth/google-drive.js`.
 
 `video-pages/vendor/` holds unchanged copies of mediabunny and @mediabunny/aac-encoder 1.66.8 (MPL 2.0),
 with their licenses. The second one includes FFmpeg's AAC encoder (LGPL 2.1), for browsers without their own.
 
-Run `node verify-video.mjs`, which needs ffmpeg. Add part of a test's name to run only that one. Release
+Run `node verify-video.mjs`, which needs ffmpeg. Add part of a test's name to run only that one. `SHOTS=folder`
+saves pictures, and `SEED=number` changes the random edits. Changes in `video-pages/` alone need only the
+frontends. Otherwise release the sign-in service (`auth/`), then the session API, then the frontends.
+
+## Audio studio
+
+`audio-pages/` records, trims and mixes sound, all in the browser. Nothing is stored in Apps Script.
+`mix.js` works out where sounds sit and mixes them. Playing (`player.js`) and saving (`engine.js`) both
+use it, so what is heard is what is saved. `clean.js` takes background noise out in a worker,
+`recorder.js` and `microphone.js` record, and `library.js` reads and saves sounds in the person's Google
+Drive and keeps mixes in the browser for thirty days. A `.cmaudio` project file holds the tracks and the
+sounds as they were opened. `google-drive.js` is a copy of `auth/google-drive.js`.
+
+Use in Video (`to-video.js`) opens video.charlesmaus.com with `?from=audio` and passes a WAV from tab to
+tab with `postMessage`. Video sends `cm-audio-ready` until it gets `cm-audio`, then answers `cm-audio-done`
+or `cm-audio-error`. Change both apps together.
+
+`audio-pages/vendor/` holds unchanged copies of mediabunny and @mediabunny/mp3-encoder 1.66.8 (MPL 2.0),
+with their licenses. The second one includes the LAME MP3 encoder (LGPL).
+
+Run `node verify-audio.mjs`, which needs ffmpeg. Add part of a test's name to run only that one. Release
 the sign-in service (`auth/`), then the session API, then the frontends.
 
 ## Diagrams
@@ -343,6 +402,10 @@ Release: the storage service, the session API, then the sign-in service (`auth/`
 which saving in School clears. Move from Checklist takes a task out of Checklist once School has saved it,
 so nothing is kept twice. `school-logic.js` reads pasted schedules and works out grades.
 
+`calculator.js` is School's calculator: solving, graphs, unit conversion and formulas. `school-math.js` reads
+what is typed with its own parser, never as code, and holds the units and the common formulas. Each person's
+own formulas (up to 100) are one record in the shared storage service. Recent answers and graphs stay in the browser.
+
 Release: the storage service and the sign-in service (`auth/`), then the session API, then the frontends, including the Calendar
 repository.
 
@@ -366,6 +429,17 @@ person can use 200 KB, which is roughly 1,500 log entries. A cost added to Money
 `spending` record in `apps-script/Everyday.js` with the same id as the log entry, so Car care
 can change or delete it later. Today asks for `cars-due` and lists what is due with the bills and errands.
 
+Release: the session API, the sign-in service (`auth/`), then the frontends.
+
+## Checkout
+
+`checkout-pages/` is checkout.charlesmaus.com, for things people lend out. It has nothing to do with payments.
+`apps-script/Checkout.js` keeps each thing with its loans in one record in the shared storage service. A person
+can have 300 things and 200 KB, and the last 30 returned loans of each thing are kept. Names from Home Inventory
+are suggested, but the two apps don't change each other's records. Today asks for `checkout-due` and lists what
+is late or due back within 4 days with the bills and errands.
+
+Run `node verify-sessions.cjs`, and `node auth/checkout-test.mjs` after installing `document-pages`.
 Release: the session API, the sign-in service (`auth/`), then the frontends.
 
 ## Phase 2 release
