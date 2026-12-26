@@ -8,7 +8,12 @@
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="appearance.css?v=confetti">
   <link rel="stylesheet" href="video.css?v=studio">
-  <script type="importmap">{ "imports": { "mediabunny": "./vendor/mediabunny.min.mjs" } }</script>
+  <!-- Browsers keep files for hours, so every part gets the same new tag when any of them changes. -->
+  <script type="importmap">{ "imports": { "mediabunny": "./vendor/mediabunny.min.mjs",
+    "./compose.js": "./compose.js?v=studio", "./engine.js": "./engine.js?v=studio", "./google-drive.js": "./google-drive.js?v=studio",
+    "./library.js": "./library.js?v=studio", "./panels.js": "./panels.js?v=studio", "./player.js": "./player.js?v=studio",
+    "./recorder.js": "./recorder.js?v=studio", "./sound.js": "./sound.js?v=studio", "./stage.js": "./stage.js?v=studio",
+    "./strip.js": "./strip.js?v=studio", "./timeline.js": "./timeline.js?v=studio", "./ui.js": "./ui.js?v=studio" } }</script>
   <script src="config.js" defer></script>
   <script src="session.js?v=devices" defer></script>
   <script src="appearance.js?v=checkout" defer></script>

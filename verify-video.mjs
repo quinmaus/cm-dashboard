@@ -177,6 +177,9 @@ const tests = {
     const { page } = await newPage(browser);
     await open(page, sample("a.mp4"));
     if (shots) { await page.waitForTimeout(800); await page.screenshot({ path: shots + "/opened.png" }); }
+    // A part without the tag could be an old one that the browser kept
+    const parts = await page.evaluate(() => performance.getEntriesByType("resource").map(({ name }) => new URL(name)).filter(({ pathname }) => /^\/[a-z-]+\.js$/.test(pathname) && !["/config.js"].includes(pathname)).map(({ pathname, search }) => pathname + search));
+    assert.ok(parts.length > 12 && parts.every(name => name.includes("?v=")), "every part has a tag: " + parts);
     // Trim both ends by dragging
     await page.locator(".clip-face").click();
     const strip = await page.locator(".clip").boundingBox(), perSecond = strip.width / 10;
