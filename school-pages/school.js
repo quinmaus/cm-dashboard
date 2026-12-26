@@ -583,6 +583,8 @@ cmSession.load().then(async session => {
     return;
   }
   byId("sign-out").hidden = false;
+  // The calculator works even when the classes can't be loaded.
+  cmCalculator.start();
   model = await cmSession.request("school-list");
   cmLayout.follow("done", value => { showDone = value === "shown"; render(); }, { opening: true });
   cmLayout.follow("grades", render);

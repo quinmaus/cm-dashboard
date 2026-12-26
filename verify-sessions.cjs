@@ -799,6 +799,28 @@ assert.deepEqual(school("class-save", { ...history, revision: historyNow.revisio
 assert.ok(!schoolHub("school-due", { to: today }).work.some(item => item.classId === history.classId));
 assert.ok(!context.schoolClasses_(null, "space-owner@example.com").some(item => item.id === history.classId));
 assert.ok(context.schoolClasses_(null, "space-owner@example.com").some(item => item.title === "Biology"));
+// The calculator's saved formulas: private, limited, and apart from the classes.
+{
+  const same = (actual, expected) => assert.deepEqual(JSON.parse(JSON.stringify(actual)), expected);
+  const formula = { id: crypto.randomUUID(), name: "Area of a circle", text: "A = π r^2", note: "r = radius" };
+  same(school("formulas").formulas, []);
+  same(school("formula-save", formula).formulas, [{ ...formula, classId: "" }]);
+  same(school("formula-save", { ...formula, name: "Circle", classId: biology.classId }).formulas.map(item => item.name), ["Circle"]);
+  assert.ok(school("list").classes.every(item => item.name && item.work));
+  same(school("formulas", undefined, schoolOther).formulas, []);
+  assert.ok(schoolHub("school-formulas").error);
+  for (const bad of [{ id: "x" }, { name: "" }, { text: "" }, { text: "x".repeat(201) }, { note: "x".repeat(201) }, { classId: "x" }]) {
+    assert.ok(school("formula-save", { ...formula, ...bad }).error, JSON.stringify(bad));
+  }
+  for (let count = 1; count < 100; count += 1) assert.equal(school("formula-save", { ...formula, id: crypto.randomUUID() }).error, undefined);
+  assert.match(school("formula-save", { ...formula, id: crypto.randomUUID() }).error, /up to 100/);
+  assert.equal(school("formula-save", formula).formulas.length, 100);
+  assert.equal(school("formula-delete", { id: formula.id }).formulas.length, 99);
+  school("formula-save", formula, schoolOther);
+  for (const item of school("formulas").formulas) school("formula-delete", { id: item.id });
+  // The other person's formula goes with the rest of their account, below.
+  same([...cloud.keys()].filter(key => key.startsWith("schoolcalc.")), [context.schoolFormulasKey_("school-other@example.com")]);
+}
 school("class-save", { ...biology, classId: crypto.randomUUID() }, schoolOther);
 assert.ok([...cloud.keys()].some(key => key.startsWith("school.") && !key.startsWith(context.schoolPrefix_("space-owner@example.com"))));
 assert.equal(school("list").classes.length, 2);
@@ -822,6 +844,36 @@ assert.equal(Math.round(cmSchool.grade({ work: graded, weights: { homework: 50, 
 assert.equal(cmSchool.grade({ work: [], weights: {} }).percent, null);
 assert.equal(cmSchool.letter(92.96), "A");
 assert.equal(cmSchool.letter(59.9), "F");
+// The calculator reads what is typed with its own parser.
+vm.runInThisContext(fs.readFileSync("school-pages/school-math.js", "utf8"));
+{
+  const { read, work, solve, format, fraction, convert, units, common } = cmMath;
+  const is = (text, answer, values, degrees) => assert.equal(format(work(text, values, degrees)), answer, text);
+  for (const [text, answer] of [["0.1 + 0.2", "0.3"], ["2(3 + 4)^2", "98"], ["-3^2", "−9"], ["2^-3", "0.125"], ["2^3^2", "512"], ["6/2(1+2)", "9"], ["|2-5||3|", "9"],
+    ["sin^2(30) + cos^2(30)", "1"], ["sin^-1(0.5)", "30"], ["tan 45", "1"], ["5!", "120"], ["1,234.5*2", "2,469"], ["max(1,200)", "200"], ["√(3²+4²)", "5"],
+    ["(-8)^(1/3)", "−2"], ["log(1000)", "3"], ["log(8, 2)", "3"], ["nCr(52, 5)", "2,598,960"], ["1.5E3", "1,500"], ["2^50", "1.12589990684 × 10¹⁵"], ["2 × 10⁻³", "0.002"], ["(2+3", "5"]]) is(text, answer);
+  is("sin(π)", "0", {}, false);
+  is("cos(π/3)", "0.5", {}, false);
+  is("m a", "6", { m: 2, a: 3 });
+  is("√2x", format(Math.SQRT2 * 3), { x: 3 });
+  for (const text of ["1/0", "√(-1)", "tan 90", "5 +", "2 3", "2+3)", "<b>", "171!", "constructor", "__proto__", "a", "(".repeat(300), "x".repeat(401)]) assert.throws(() => work(text), Error, text);
+  const answers = (text, name = "x", values) => solve(read(text), name, values).answers.map(value => format(value));
+  for (const [text, found] of [["2x + 3 = 11", ["4"]], ["x^2 = 9", ["3", "−3"]], ["(x-2)^2 = 0", ["2"]], ["x^3-6x^2+11x-6=0", ["1", "2", "3"]], ["x^2+1=0", []], ["1/x=0", []],
+    ["x+1=x", []], ["1/(x-3)=2", ["3.5"]], ["2^x=1024", ["10"]], ["x^4=0", ["0"]]]) same(answers(text), found);
+  assert.equal(solve(read("2x = x + x"), "x").every, true);
+  assert.equal(solve(read("sin x = 0.5"), "x").more, true);
+  same(answers("F = 9/5 C + 32", "C", { F: 212 }), ["100"]);
+  same(answers("d = v_0 t + a t^2 / 2", "a", { d: 20, v_0: 0, t: 2 }), ["10"]);
+  for (const [, items] of common) for (const [name, text] of items) assert.ok(read(text).names.length > 1, name);
+  assert.equal(format(convert(212, "temperature", "F", "C")), "100");
+  assert.equal(format(convert(1, "length", "mi", "km")), "1.609344");
+  for (const [kind, [, list, from, to]] of Object.entries(units)) {
+    assert.ok(list[from] && list[to], kind);
+    for (const unit of Object.keys(list)) assert.equal(format(convert(convert(7, kind, from, unit), kind, unit, from), 9), "7", unit);
+  }
+  same([.75, 1 / 3, -2.5, Math.PI, 4].map(fraction), ["3/4", "1/3", "−5/2", "", ""]);
+}
+console.log("Passed: School calculator math, equations, units, and saved formulas and their limits.");
 console.log("Passed: School classes, work, limits, grades, pasted reading schedules, and tasks moved from Checklist.");
 
 const fileGrant = token => call({ app: "login", token, action: "files-grant" });
