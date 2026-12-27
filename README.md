@@ -32,6 +32,7 @@ its existing subdomain under `charlesmaus.com`.
 | email | quinmaus/cm-dashboard | email-pages/ |
 | inventory | quinmaus/cm-dashboard | inventory-pages/ |
 | checkout | quinmaus/cm-dashboard | checkout-pages/ |
+| shop | quinmaus/cm-dashboard | shop-pages/ |
 | cars | quinmaus/cm-dashboard | cars-pages/ |
 | money | quinmaus/cm-dashboard | money-pages/ |
 | notes | quinmaus/cm-dashboard | notes-pages/ |
@@ -94,6 +95,7 @@ Photo editor does too: `cm-photo` publishes `photo-pages` at photo.charlesmaus.c
 So does Audio studio: `cm-audio` publishes `audio-pages` at audio.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
 Checkout does too: `cm-checkout` publishes `checkout-pages` at checkout.charlesmaus.com.
+So does Shop: `cm-shop` publishes `shop-pages` at shop.charlesmaus.com.
 And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.charlesmaus.com.
 
 ## Games
@@ -449,6 +451,20 @@ is late or due back within 4 days with the bills and errands.
 
 Run `node verify-sessions.cjs`, and `node auth/checkout-test.mjs` after installing `document-pages`.
 Release: the session API, the sign-in service (`auth/`), then the frontends.
+
+## Shop
+
+People with the Shop invitation make order pages at shop.charlesmaus.com, such as for a bake sale. Anyone with a
+shop's link can order without an account. There are no online payments: buyers pay in person, and the owner marks each order
+paid and picked up. Shops, photos and orders live in their own Worker, `shop/` (cm-shop-api at
+shop-api.charlesmaus.com). Each shop is one Durable Object, so two people can't buy the same last item. An order keeps
+the names and prices of the moment it was placed. Canceling an order puts its items back on sale. Apps Script only
+confirms who is signed in, and whether a shop's owner may still use Shop (`apps-script/Shop.js`). Turning Shop off, or
+taking it away from the owner, closes their shops to the public within a minute. Deleting an account erases its shops
+within a day. Limits: 50 shops per person, and 100 items and 3,000 orders per shop.
+
+Release: the Worker (`npx wrangler deploy --config shop/wrangler.jsonc`), the session API, the sign-in page
+(`Code.js`), the sign-in service (`auth/`), then the frontends. Test with `npm ci` and `npm test` in `shop/`.
 
 ## Phase 2 release
 

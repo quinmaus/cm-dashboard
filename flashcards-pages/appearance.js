@@ -5,7 +5,7 @@
 window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
   const links = { today: "Apps", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
-    email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", checkout: "Checkout", cars: "Car care", focus: "Focus", countdowns: "Countdowns", home: "Home & Errands", recipes: "Recipes", money: "Money",
+    email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", checkout: "Checkout", shop: "Shop", cars: "Car care", focus: "Focus", countdowns: "Countdowns", home: "Home & Errands", recipes: "Recipes", money: "Money",
     planning: "Notes", school: "School", flashcards: "Flashcards", projects: "Projects", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", photo: "Photo editor", video: "Video", audio: "Audio studio", diagrams: "Diagrams", citations: "Citations" };
   const addLink = "Quick Add";
   const moreLink = "More";
@@ -84,6 +84,9 @@ window.cmLayout = (() => {
       { id: "mine", title: "Your pages", find: "#mine", fixed: true },
       { id: "all", title: "Everyone’s published pages (owner only)", find: "#all", fixed: true }] }],
     inventory: [],
+    shop: [{ id: "page", title: "Page", within: "#library", blocks: [
+      { id: "start", title: "Start a shop", find: "#start", fixed: true },
+      { id: "shops", title: "Your shops", find: "#shops", fixed: true }] }],
     checkout: [{ id: "page", title: "Page", within: "#blocks", blocks: [
       { id: "out", title: "Out now", find: '[data-block="out"]', fixed: true },
       { id: "things", title: "Your things", find: '[data-block="things"]' },
@@ -186,6 +189,10 @@ window.cmLayout = (() => {
       { id: "color", title: "New pages start in", normal: "green", choices: { green: "Green", blue: "Blue", purple: "Purple", pink: "Pink", red: "Red", orange: "Orange", gray: "Gray" } }],
     inventory: [
       { id: "order", title: "Item order", normal: "name", choices: { name: "Name", location: "Location", category: "Category" } }],
+    shop: [
+      { id: "order", title: "Shop order", normal: "changed", choices: { changed: "Last changed first", name: "Name" } },
+      { id: "show", title: "Orders show", normal: "todo", choices: { todo: "To pick up first", unpaid: "Not paid first", every: "All orders" } },
+      { id: "contact", title: "New shops ask for a phone number or email", normal: "required", choices: { required: "Yes, and it’s needed", optional: "Yes, but it’s optional", none: "No" } }],
     checkout: [
       { id: "days", title: "New loans are due back", normal: "14", choices: { 7: "In 1 week", 14: "In 2 weeks", 30: "In 30 days", none: "Not set" } },
       { id: "order", title: "“Out now” order", normal: "due", choices: { due: "Due date", who: "Person" } }],
@@ -1059,7 +1066,7 @@ window.cmConfetti = (() => {
     const requestNotice = document.getElementById("invite-request-notice");
     const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
       files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", school: "School", flashcards: "Flashcards", projects: "Projects",
-      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", recipes: "Recipes & Meals", inventory: "Home Inventory", checkout: "Checkout", cars: "Car care", focus: "Focus", countdowns: "Countdowns", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", photo: "Photo editor", video: "Video", audio: "Audio studio", diagrams: "Diagrams", citations: "Citations" };
+      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", recipes: "Recipes & Meals", inventory: "Home Inventory", checkout: "Checkout", shop: "Shop", cars: "Car care", focus: "Focus", countdowns: "Countdowns", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", photo: "Photo editor", video: "Video", audio: "Audio studio", diagrams: "Diagrams", citations: "Citations" };
     let appRequests = [];
     let openedFromLink = false;
     function showRejectionNotice() {

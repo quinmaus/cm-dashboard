@@ -43,7 +43,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Projects.js", "Planning.js", "School.js", "Everyday.js", "Recipes.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Cars.js", "Checkout.js", "Flashcards.js", "Forms.js", "Focus.js", "Countdowns.js", "Sessions.js"]) {
+for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Projects.js", "Planning.js", "School.js", "Everyday.js", "Recipes.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Cars.js", "Checkout.js", "Flashcards.js", "Forms.js", "Shop.js", "Focus.js", "Countdowns.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 // Stands in for the storage service (storage/worker.js). storage/test.mjs repeats these calls on the real one.
@@ -1753,8 +1753,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","photo","video","audio","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","photo","video","audio","diagrams","citations"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","shop","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","photo","video","audio","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","shop","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","photo","video","audio","diagrams","citations"].map(id=>[id,everyApp]))};
 fullDesign.menu.brand = '"A": "light":';
 assert.deepEqual(admin("layout-save",{layout:fullDesign}).layout,fullDesign);
 // Only a design too long for one property is stored with short setting names.
@@ -2371,6 +2371,26 @@ assert.deepEqual(formOpen(formGrant, { check: true }), {});
 assert.deepEqual(admin("delete", { email: formOwner, confirm: formOwner }), {});
 assert.deepEqual(formOpen(formGrant, { check: true }), { gone: true, email: formOwner });
 console.log("Passed: Forms access for its owner, and forms that stay open while the owner is signed out.");
+// Shop keeps shops and orders in its own service (shop/worker.js) and asks here who may use it.
+const shopOwner = "shop-owner@example.com";
+assert.match(signIn(shopOwner, "shop").error, /invite-only/);
+assert.equal(admin("invites", { email: shopOwner, shopInvited: true }).error, undefined);
+const shopToken = signIn(shopOwner, "shop").token;
+const { grant: shopGrant } = call({ app: "shop", token: shopToken, action: "account" });
+const shopOpen = (token = shopGrant, value, phone) => call({ app: "shop", token, action: "shop-open", value, phone });
+assert.deepEqual(shopOpen(), {});
+for (const token of [shopToken, formGrant]) assert.match(shopOpen(token).error, /Sign in/);
+for (const app of ["shop", "forms", "login"]) assert.match(call({ app, token: shopGrant, action: "account" }).error, /Sign in/);
+assert.match(call({ app: "shop", token: shopToken, action: "list" }).error, /Invalid Shop/);
+assert.equal(admin("pause", { apps: ["shop"], phoneApps: [] }).error, undefined);
+assert.match(shopOpen().error, /turned off on computers/);
+assert.deepEqual(shopOpen(shopGrant, undefined, true), {});
+admin("pause", { apps: [], phoneApps: [] });
+assert.equal(admin("invites", { email: shopOwner, shopInvited: false }).error, undefined);
+assert.match(shopOpen().error, /available/);
+assert.deepEqual(admin("delete", { email: shopOwner, confirm: shopOwner }), {});
+assert.deepEqual(shopOpen(shopGrant, { check: true }), { gone: true, email: shopOwner });
+console.log("Passed: Shop access for its owner, and shops that stay open while the owner is signed out.");
 
 // When the store that every app shares is full, people can still sign in, use what they have and sign out,
 // and the owner can still open Administration to make room.
