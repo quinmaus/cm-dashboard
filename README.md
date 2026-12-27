@@ -45,6 +45,7 @@ its existing subdomain under `charlesmaus.com`.
 | games | quinmaus/cm-dashboard | games-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
+| signs | quinmaus/cm-dashboard | signs-pages/ |
 | forms | quinmaus/cm-dashboard | forms-pages/ |
 | school | quinmaus/cm-dashboard | school-pages/ |
 | sites | quinmaus/cm-dashboard | sites-pages/ |
@@ -85,6 +86,7 @@ and an authenticated Wrangler session to run
 Verify the preview, then repeat with `-Branch main`. The Files gateway
 and Apps Script backend have separate release processes.
 
+Digital signs has its own Git-connected project too: `cm-signs` publishes `signs-pages` at signs.charlesmaus.com.
 Games has its own Git-connected project, `cm-games`. It has no build command and publishes
 `games-pages` as it is, at games.charlesmaus.com. Push changes to `main` to release them.
 PDF tools works the same way: `cm-pdf` publishes `pdf-pages` at pdf.charlesmaus.com.
@@ -102,6 +104,12 @@ And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.c
 
 `games-pages/` is the app and `play/` is its server, a separate Worker at play.charlesmaus.com that
 runs group games and keeps scores. See `play/README.md` for how it works, testing and release.
+
+## Digital signs
+
+`signs-pages/` is the app and `signs/` is its server, a separate Worker at signs-api.charlesmaus.com that keeps the
+signs and feeds the screens. Screens open signs.charlesmaus.com/tv without an account. See `signs/README.md` for how
+it works, testing and release.
 
 ## Administrator permissions
 
