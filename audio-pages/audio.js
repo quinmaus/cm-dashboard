@@ -837,6 +837,49 @@ async function openRecording(id, file, origin) {
   say("The recording couldn’t be opened here, so it was downloaded as it is.", true);
 }
 
+// ---- Beats sent from Beat maker ----
+
+// It answers the same way that Video answers Audio studio, so change to-audio.js in beats-pages along with this.
+const BEATS = "https://beats.charlesmaus.com", taken = new Map();
+let waiting = null;
+const beatStart = () => { const { title: name, files } = waiting; waiting = null; showWaiting(); return start(files, { title: name, edits: 1 }); };
+async function beatInto() {
+  const { title: name, files } = waiting;
+  waiting = null;
+  showWaiting();
+  if (await add(files, 0)) say("Added “" + name + "” from Beat maker at the start of this mix.");
+}
+function showWaiting() {
+  byId("waiting").hidden = !waiting;
+  if (waiting) byId("waiting").replaceChildren(make("p", { textContent: "“" + waiting.title + "” from Beat maker is ready. Start a new mix with it, or open one of your mixes below to add it there." }), button("Start a new mix", beatStart, { className: "primary" }));
+}
+async function meetBeats(mixes) {
+  if (new URLSearchParams(location.search).get("from") !== "beats") return;
+  const maker = window.opener;
+  if (!maker) { history.replaceState(history.state, "", location.pathname); return say("The beat couldn’t be passed on by itself. Download it in Beat maker, then open it here.", true); }
+  let tries = 0;
+  const ask = () => { if (tries++ > 60) return clearInterval(asking); try { maker.postMessage({ type: "cm-beats-ready" }, BEATS); } catch {} };
+  const asking = setInterval(ask, 1000);
+  addEventListener("message", ({ origin, source, data }) => {
+    if (origin !== BEATS || source !== maker || data?.type !== "cm-beats" || typeof data.id !== "string") return;
+    clearInterval(asking);
+    const answer = problem => source.postMessage(problem ? { type: "cm-beats-error", id: data.id, message: problem } : { type: "cm-beats-done", id: data.id }, BEATS);
+    if (taken.has(data.id)) return answer(taken.get(data.id));
+    const { files } = data, good = Array.isArray(files) && files.length > 0 && files.length <= 16 && files.every(one => one?.file instanceof Blob && one.file.type.startsWith("audio/"));
+    const problem = !good ? "That isn’t a beat." : files.reduce((sum, { file }) => sum + file.size, 0) > 1e9 ? "That beat is over 1 GB, which is too big. Send a shorter one, or everything on one track." : "";
+    taken.set(data.id, problem);
+    history.replaceState(history.state, "", location.pathname);
+    answer(problem);
+    if (problem) return say(problem, true);
+    const tidy = (value, usual) => (String(value || usual).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").trim() || usual).slice(0, 100);
+    waiting = { title: tidy(data.name, "Beat"), files: files.map(({ name, file }) => new File([file], tidy(name, "Sound") + ".wav", { type: file.type })) };
+    if (work && !busy) return beatInto();
+    if (!work && !busy && !mixes) return beatStart();
+    showWaiting();
+  });
+  ask();
+}
+
 // ---- The start page ----
 
 const starts = [
@@ -850,6 +893,7 @@ for (const [name, about, look, open] of starts) {
 }
 
 const day = stamp => new Date(stamp).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric" });
+let met = false;
 async function showHome() {
   byId("home").hidden = false;
   const [mixes, cutOff] = await Promise.all([library.mixes(account).catch(() => []), library.cutOff(account).catch(() => [])]);
@@ -860,12 +904,13 @@ async function showHome() {
     byId("files").replaceChildren(
       ...cutOff.map(({ recording, stamp }) => row("Recording that was cut off", until(stamp), () => recover(recording),
         button("Discard", async () => { await library.dropParts(recording).catch(() => {}); showHome(); }, { ariaLabel: "Discard the recording that was cut off" }))),
-      ...mixes.map(draft => row(draft.title, (draft.tracks.length > 1 ? draft.tracks.length + " tracks. " : "") + until(draft.stamp), () => resume(draft),
+      ...mixes.map(draft => row(draft.title, (draft.tracks.length > 1 ? draft.tracks.length + " tracks. " : "") + until(draft.stamp), async () => { await resume(draft); if (work && waiting) await beatInto(); },
         button("Discard", async () => { await library.drop(draft.key).catch(() => {}); showHome(); }, { ariaLabel: "Discard " + draft.title }))),
       ...driveFiles.map(file => row(bare(file.name), "In Google Drive, " + day(file.modifiedTime), () => openDrive(file.id), make("span", { className: "row-link" }, driveLink(file.id, "View")))));
     byId("saved-audio").hidden = !byId("files").children.length;
   };
   list();
+  if (!met) { met = true; meetBeats(mixes.length); }
   try {
     if (!await connection.resume()) return;
     driveFiles = await library.list();

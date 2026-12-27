@@ -53,6 +53,7 @@ its existing subdomain under `charlesmaus.com`.
 | photo | quinmaus/cm-dashboard | photo-pages/ |
 | video | quinmaus/cm-dashboard | video-pages/ |
 | audio | quinmaus/cm-dashboard | audio-pages/ |
+| beats | quinmaus/cm-dashboard | beats-pages/ |
 
 Login, Calendar, Checklist and Messaging use GitHub Pages.
 Document, Spreadsheet and Presentation each have a Git-connected Cloudflare Pages
@@ -92,6 +93,7 @@ So does Countdowns: `cm-countdowns` publishes `countdowns-pages` at countdowns.c
 Video does too: `cm-video` publishes `video-pages` at video.charlesmaus.com.
 Photo editor does too: `cm-photo` publishes `photo-pages` at photo.charlesmaus.com.
 So does Audio studio: `cm-audio` publishes `audio-pages` at audio.charlesmaus.com.
+Beat maker does too: `cm-beats` publishes `beats-pages` at beats.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
 Checkout does too: `cm-checkout` publishes `checkout-pages` at checkout.charlesmaus.com.
 And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.charlesmaus.com.
@@ -342,6 +344,25 @@ or `cm-audio-error`. Change both apps together.
 with their licenses. The second one includes the LAME MP3 encoder (LGPL).
 
 Run `node verify-audio.mjs`, which needs ffmpeg. Add part of a test's name to run only that one. Release
+the sign-in service (`auth/`), then the session API, then the frontends.
+
+## Beat maker
+
+`beats-pages/` makes loops and songs. `beat.js` says what a beat is, checks files that are opened, and
+turns a beat into sound. Playing (`player.js`) and saving (`make.js`) both use its `Engine`, so what is
+heard is what is saved. `sounds.js` makes every drum and instrument from math, so there are no recordings
+to license. `starters.js` holds the ready-made beats. Nothing is stored in Apps Script.
+
+`keep.js` saves each beat as a `.cmbeat` file (JSON, app property `cmApp=beat`) in the person's Google
+Drive, and keeps changes in the browser until Drive has them. If a beat also changed on another device,
+both copies are kept. `google-drive.js` is a copy of `auth/google-drive.js`, and `vendor/` is the same as
+in `audio-pages/`.
+
+Use in Audio studio (`to-audio.js`) opens audio.charlesmaus.com with `?from=beats` and passes one or more
+WAV files from tab to tab with `postMessage` (`cm-beats-ready`, `cm-beats`, then `cm-beats-done` or
+`cm-beats-error`). Change both apps together.
+
+Run `node verify-beats.mjs`, which needs ffmpeg. Add part of a test's name to run only that one. Release
 the sign-in service (`auth/`), then the session API, then the frontends.
 
 ## Diagrams

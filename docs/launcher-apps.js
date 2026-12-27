@@ -31,6 +31,7 @@ window.cmLauncherApps = {
   photo: { about: "Crop, adjust and cut out photos", words: "picture image background remove text", icon: "M3 5h18v14H3zM3 16l5-5l4 4l3-3l6 6M15.5 8.5h.01" },
   video: { about: "Edit videos and record", words: "movie film captions screen camera recording trim", icon: "M3 6h12v12H3zM15 11l6-4v10l-6-4z" },
   audio: { about: "Record, trim and mix sound", words: "music voice podcast microphone recording", icon: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" },
+  beats: { about: "Make loops and songs", words: "music drums drum machine loop song instruments", icon: "M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z" },
   diagrams: { about: "Flowcharts and mind maps", words: "flowchart mindmap drawing chart", icon: "M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4" },
   citations: { about: "Sources and bibliographies", words: "references bibliography apa mla chicago", icon: "M5 17V8l5-1v5H5M14 17V8l5-1v5h-5M5 17l3-1M14 17l3-1" },
   files: { about: "Your Charles Cloud files", words: "cloud folder upload seafile", icon: "M3 6h6l2 2.5h10V19H3z" },
