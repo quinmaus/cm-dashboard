@@ -1770,6 +1770,24 @@ fullDesign.menu.brand = '"A": "light":';
 assert.deepEqual(admin("layout-save",{layout:fullDesign}).layout,fullDesign);
 // Only a design too long for one property is stored with short setting names.
 assert.ok(records.get("platform.layout").length<=8800&&!records.get("platform.layout").includes('"accent":'));
+// There is room for 25 more apps with a long id, name and look each.
+{
+  const many = JSON.parse(JSON.stringify(fullDesign));
+  const every = { light: { accent: "#a1b2c3", page: "#fedcba", surface: "#cccccc", ink: "#dddddd" }, dark: { accent: "#eeeeee", page: "#ffffff", surface: "#012345", ink: "#6789ab" },
+    font: "mono", headings: "system", size: "larger", corners: "square", shadow: "strong", width: "full" };
+  for (let index = 0; index < 25; index++) { many.menu.names["longname" + index] = "x".repeat(30); many.apps["longname" + index] = { look: every }; }
+  const packed = context.layoutPack_(many);
+  assert.ok(packed.length <= 8800);
+  assert.deepEqual(JSON.parse(JSON.stringify(context.layoutUnpack_(packed))), many);
+  // Every setting comes back by itself, and an app can have a setting with the name of a color.
+  for (const look of [{ dark: { ink: "#cdefcd" } }, { light: { page: "#c0ffee" }, width: "narrow" }, { headings: "mono" }]) {
+    const one = { ...many, look, apps: { ...many.apps, login: { look, order: { page: ["ink"] }, options: { size: "small" }, notice: "\"A\": C112233" } } };
+    assert.deepEqual(JSON.parse(JSON.stringify(context.layoutUnpack_(context.layoutPack_(one)))), one);
+  }
+}
+// Designs stored the earlier way still open.
+assert.deepEqual(JSON.parse(JSON.stringify(context.layoutUnpack_('{"look":{"A":{"C":"#112233"},"B":{"F":"#445566"},"G":"rounded"},"apps":{"cal":{"look":{"K":"none"}},"money":{"notice":"Hi"}}}'))),
+  {look:{light:{accent:"#112233"},dark:{ink:"#445566"},font:"rounded"},apps:{cal:{look:{shadow:"none"}},money:{notice:"Hi"}}});
 const roomy = {...fullDesign,menu:{...fullDesign.menu,names:{...fullDesign.menu.names}},apps:Object.fromEntries(Object.entries(fullDesign.apps).map(([id,app])=>[id,{...app,notice:"x".repeat(200)}]))};
 assert.match(admin("layout-save",{layout:roomy}).error,/too many separate settings/);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);

@@ -145,7 +145,7 @@ with its router, the domain, and `forms-pages` in the build command above. Test 
 The owner, Level 4, or anyone with the Layout manager level or a mix that includes it, designs the apps in Administration: menu, look and page sections. Publishing
 stores the design in the Apps Script property `platform.layout` (`apps-script/Layout.js`),
 with the phone design in `platform.layout.phone` (phones use the computer design until one is
-published). A design too long for one property is stored with short setting names, which `layoutRead_`
+published). A design too long for one property is stored with short looks, which `layoutRead_`
 turns back. Every app applies the design through `cmLayout` in `docs/appearance.js`. Copy
 `docs/appearance.js` and `docs/appearance.css` unchanged to every `*-pages` folder and to
 the Calendar, Checklist and Messaging repositories. A new movable section needs an entry in
