@@ -32,6 +32,7 @@ its existing subdomain under `charlesmaus.com`.
 | email | quinmaus/cm-dashboard | email-pages/ |
 | inventory | quinmaus/cm-dashboard | inventory-pages/ |
 | checkout | quinmaus/cm-dashboard | checkout-pages/ |
+| letters | quinmaus/cm-dashboard | letters-pages/ |
 | cars | quinmaus/cm-dashboard | cars-pages/ |
 | money | quinmaus/cm-dashboard | money-pages/ |
 | notes | quinmaus/cm-dashboard | notes-pages/ |
@@ -94,6 +95,7 @@ Photo editor does too: `cm-photo` publishes `photo-pages` at photo.charlesmaus.c
 So does Audio studio: `cm-audio` publishes `audio-pages` at audio.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
 Checkout does too: `cm-checkout` publishes `checkout-pages` at checkout.charlesmaus.com.
+Letters to file does too: `cm-letters` publishes `letters-pages` at letters.charlesmaus.com.
 And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.charlesmaus.com.
 
 ## Games
@@ -449,6 +451,23 @@ is late or due back within 4 days with the bills and errands.
 
 Run `node verify-sessions.cjs`, and `node auth/checkout-test.mjs` after installing `document-pages`.
 Release: the session API, the sign-in service (`auth/`), then the frontends.
+
+## Letters to file
+
+`letters-pages/` is letters.charlesmaus.com, for important emails and papers kept by topic, with reminders.
+`apps-script/Letters.js` keeps each letter in one record in the shared storage service, and the words of a filed
+email in a second one, so the list stays small. A person can have 500 letters, 400 KB of details and 2 million
+characters of email. An email over about 48,000 characters is cut, and the letter says so.
+PDFs, photos and attachments go to a "Letters to file" folder in the person's Google Drive, marked with the app
+property `cmApp=letters`. Deleting a letter leaves its files there.
+
+"File this email" in Email may only ask for topics and save new letters. `email-pages/` has its own copies of
+`letters-drive.js` and `google-drive.js`; copy them again after a change. Today asks for `letters-due` and lists
+reminders up to 4 days ahead. Another app can hand over a file it saved in Drive by opening
+`https://letters.charlesmaus.com/?file=` with the file's Drive ID.
+
+Run `node verify-sessions.cjs`, and `node auth/letters-test.mjs` after installing `document-pages`.
+Release: the sign-in service (`auth/`), the session API and the sign-in page, then the frontends.
 
 ## Phase 2 release
 

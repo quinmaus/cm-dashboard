@@ -5,7 +5,7 @@
 window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
   const links = { today: "Apps", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
-    email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", checkout: "Checkout", cars: "Car care", focus: "Focus", countdowns: "Countdowns", home: "Home & Errands", recipes: "Recipes", money: "Money",
+    email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", checkout: "Checkout", letters: "Letters to file", cars: "Car care", focus: "Focus", countdowns: "Countdowns", home: "Home & Errands", recipes: "Recipes", money: "Money",
     planning: "Notes", school: "School", flashcards: "Flashcards", projects: "Projects", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", photo: "Photo editor", video: "Video", audio: "Audio studio", diagrams: "Diagrams", citations: "Citations" };
   const addLink = "Quick Add";
   const moreLink = "More";
@@ -88,6 +88,9 @@ window.cmLayout = (() => {
       { id: "out", title: "Out now", find: '[data-block="out"]', fixed: true },
       { id: "things", title: "Your things", find: '[data-block="things"]' },
       { id: "returned", title: "Returned", find: '[data-block="returned"]' }] }],
+    letters: [{ id: "page", title: "Page", within: "#blocks", blocks: [
+      { id: "reminders", title: "Reminders", find: '[data-block="reminders"]' },
+      { id: "letters", title: "Your letters", find: '[data-block="letters"]', fixed: true }] }],
     cars: [{ id: "page", title: "Page", within: "#blocks", blocks: [
       { id: "reminders", title: "Coming up", find: '[data-block="reminders"]' },
       { id: "costs", title: "Costs and mileage", find: '[data-block="costs"]' },
@@ -189,6 +192,9 @@ window.cmLayout = (() => {
     checkout: [
       { id: "days", title: "New loans are due back", normal: "14", choices: { 7: "In 1 week", 14: "In 2 weeks", 30: "In 30 days", none: "Not set" } },
       { id: "order", title: "“Out now” order", normal: "due", choices: { due: "Due date", who: "Person" } }],
+    letters: [
+      { id: "order", title: "Letter order", normal: "day", choices: { day: "Newest first", name: "Name" } },
+      { id: "remind", title: "New letters remind you", normal: "none", choices: { none: "Not set", 7: "In 1 week", 30: "In 30 days" } }],
     cars: [
       { id: "money", title: "“Add to Money” starts", normal: "on", choices: { on: "On", off: "Off" } },
       { id: "period", title: "Costs cover", normal: "year", choices: { year: "This year", twelve: "The past 12 months", all: "All time" } }],
@@ -1059,7 +1065,7 @@ window.cmConfetti = (() => {
     const requestNotice = document.getElementById("invite-request-notice");
     const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
       files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", school: "School", flashcards: "Flashcards", projects: "Projects",
-      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", recipes: "Recipes & Meals", inventory: "Home Inventory", checkout: "Checkout", cars: "Car care", focus: "Focus", countdowns: "Countdowns", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", photo: "Photo editor", video: "Video", audio: "Audio studio", diagrams: "Diagrams", citations: "Citations" };
+      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", recipes: "Recipes & Meals", inventory: "Home Inventory", checkout: "Checkout", letters: "Letters to file", cars: "Car care", focus: "Focus", countdowns: "Countdowns", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", photo: "Photo editor", video: "Video", audio: "Audio studio", diagrams: "Diagrams", citations: "Citations" };
     let appRequests = [];
     let openedFromLink = false;
     function showRejectionNotice() {

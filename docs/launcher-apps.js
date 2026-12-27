@@ -13,6 +13,7 @@ window.cmLauncherApps = {
   sites: { about: "Make public web pages", words: "website webpage publish qr code", icon: "M3 5h18v14H3zM3 9h18M6 7h.01M9 7h.01M7 13h5M7 16h8" },
   inventory: { about: "What you own and where", words: "things belongings items storage", icon: "M4 8l8-4l8 4v8l-8 4l-8-4zM4 8l8 4l8-4M12 12v8" },
   checkout: { about: "What you’ve lent, and to whom", words: "lend loan borrow library due back return", icon: "M4 8h16v12H4zM8 8V4h8v4M8 14h8M13 11l3 3l-3 3" },
+  letters: { about: "Important emails and papers", words: "file mail documents papers topics reminders archive", icon: "M3 7h6l2 2h10v11H3zM6 5h12M8 13h8M8 16h5" },
   cars: { about: "Service, gas and reminders", words: "vehicle mileage maintenance oil gas", icon: "M3 12l2-5h14l2 5v6H3zM3 12h18M6 18v2M18 18v2M7 15h.01M17 15h.01" },
   focus: { about: "Study timer", words: "pomodoro time study concentrate", icon: "M12 6a7.5 7.5 0 1 0 0 15a7.5 7.5 0 0 0 0-15M12 13V9.5M9.5 3h5M12 3v3" },
   countdowns: { about: "Days until what’s next", words: "birthdays holidays days dates", icon: "M7 3h10M7 21h10M8 3c0 5 8 6 8 9s-8 4-8 9M16 3c0 5-8 6-8 9s8 4 8 9" },
