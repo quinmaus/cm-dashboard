@@ -6,7 +6,7 @@ import {existsSync, readFileSync} from "node:fs";
 import {extname} from "node:path";
 import {fileURLToPath} from "node:url";
 import assert from "node:assert/strict";
-import {cleanPage, drawBody, safeLink} from "../sites-pages/page.js";
+import {cleanPage, drawBody, drawStyles, safeLink} from "../sites-pages/page.js";
 const require = createRequire(import.meta.url);
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 const {chromium} = require("playwright");
@@ -27,6 +27,17 @@ for (const tag of drawBody(nasty).match(/<[^>]*>/g)) {
 }
 for (const bad of [null, {}, {sections: [{kind: "html"}]}, {sections: [{kind: "__proto__"}]}, {sections: [{kind: "image", image: "https://x"}]}, {sections: [{kind: "text", body: 5}]},
   {sections: Array(41).fill({kind: "text"})}]) assert.throws(() => cleanPage(bad));
+// A page keeps a palette only when every color is one, and draws only colors from it.
+const sunset = ["#2b1b3d", "#c8456b", "#f6a54c", "#fdebd3"];
+assert.deepEqual(cleanPage({sections: [], palette: {colors: sunset, main: 1, name: "x"}}).palette, {colors: sunset, main: 1});
+assert.equal(cleanPage({sections: [], palette: {colors: sunset, main: 9}}).palette.main, 0);
+for (const palette of [null, 5, sunset, {colors: ["#112233"]}, {colors: ["#112233", "red;}"]}, {colors: ["#112233", 5]}, {colors: Array(11).fill("#112233")}]) {
+  assert.equal(cleanPage({sections: [], palette}).palette, undefined);
+}
+for (const background of ["light", "tint", "dark"]) {
+  const styles = drawStyles(cleanPage({background, sections: [], palette: {colors: sunset, main: 1}}));
+  assert.match(styles, /--accent:#[0-9a-f]{6};--second:#[0-9a-f]{6};--back:#[0-9a-f]{6};--card:#[0-9a-f]{6};/);
+}
 
 // ---- The Worker ----
 const SESSION_API = "https://script.google.com/macros/s/test/exec";
@@ -39,7 +50,7 @@ const outboundService = async request => {
     email_verified: true, exp: Date.now() / 1000 + 3600})).toString("base64url") + ".x"});
 };
 const mf = new Miniflare({workers: [
-  {name: "cm-sites-pages", modulesRoot: ".", modules: ["sites/worker.js", "sites-pages/page.js"].map(path => ({type: "ESModule", path})),
+  {name: "cm-sites-pages", modulesRoot: ".", modules: ["sites/worker.js", "sites-pages/page.js", "sites-pages/colors.js"].map(path => ({type: "ESModule", path})),
     compatibilityDate: "2026-01-01", bindings: {SESSION_API}, serviceBindings: {SIGNIN: {name: "cm-auth", entrypoint: "Visitors"}},
     durableObjects: {LIBRARY: {className: "Library", useSQLite: true}}, outboundService},
   {name: "cm-auth", modulesRoot: ".", modules: [{type: "ESModule", path: "auth/worker.js"}], compatibilityDate: "2026-01-01",
@@ -416,6 +427,37 @@ try {
   assert.equal(await frame.locator(".hero img").evaluate(async img => { await img.decode(); return img.naturalWidth; }), 1600);
   await page.getByText(/^Saved\./).waitFor();
   await shot(page, "editor");
+  // Someone without Color palettes sees only the built-in colors. With it, their palettes are there too.
+  const color = page.locator("#color-choices select"), accent = () => frame.locator("html").evaluate(node => getComputedStyle(node).getPropertyValue("--accent"));
+  assert.equal(await color.locator("optgroup").count(), 0);
+  records.set(context.platformUserKey_("ana@example.com"), JSON.stringify({...JSON.parse(records.get(context.platformUserKey_("ana@example.com"))), palettesInvited: true}));
+  const paletteToken = context.newAppSession_("ana@example.com", "palettes", Date.now() + 3600000).token;
+  const paletteCall = (action, value) => context.doPost({postData: {contents: JSON.stringify({app: "palettes", token: paletteToken, action, value})}});
+  const palette = {id: crypto.randomUUID(), name: "Sunset", colors: sunset};
+  assert.equal(paletteCall("palettes-save", palette).error, undefined);
+  await page.reload();
+  await color.locator("optgroup").nth(1).waitFor({state: "attached"});
+  await color.selectOption({label: "Sunset"});
+  const swatches = page.locator(".sites-swatches button");
+  assert.equal(await swatches.count(), 4);
+  assert.equal(await page.locator(".sites-swatches [aria-pressed=true]").getAttribute("title"), "#c8456b");
+  const first = await accent();
+  await swatches.nth(0).click();
+  await page.waitForFunction(first => getComputedStyle(document.getElementById("preview").contentDocument.documentElement).getPropertyValue("--accent") !== first, first);
+  assert.equal(await accent(), "#2b1b3d");
+  await swatches.nth(1).click();
+  await page.getByText(/^Saved\./).waitFor();
+  await shot(page, "palette");
+  // The page keeps the colors after the palette is deleted.
+  assert.equal(paletteCall("palettes-delete", {id: palette.id, revision: paletteCall("palettes-list").palettes[0].revision}).error, undefined);
+  await page.reload();
+  await color.locator("option", {hasText: "This page’s palette"}).waitFor({state: "attached"});
+  assert.equal(await color.inputValue(), "kept");
+  assert.equal(await accent(), first);
+  await color.selectOption("purple");
+  assert.equal(await swatches.count(), 0);
+  await page.getByText(/^Saved\./).waitFor();
+  await frame.locator(".hero img").waitFor();
   // Sections move, and typing straight after a save isn't lost.
   await page.getByRole("button", {name: "Move schedule section up"}).click();
   assert.deepEqual(await page.locator("#sections summary strong").allTextContents(), ["Big heading", "Schedule", "Text", "Questions and answers", "Contact details"]);

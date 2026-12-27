@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en" data-app="palettes">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Color palettes | CM Apps</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css?v=palettes">
+  <link rel="stylesheet" href="palettes.css">
+  <script src="config.js" defer></script>
+  <script src="session.js?v=devices" defer></script>
+  <script src="appearance.js?v=palettes" defer></script>
+  <script src="palettes.js" type="module"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Apps</a>
+        <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
+  <main class="palettes">
+    <header class="palettes-row palettes-heading">
+      <h1>Color palettes</h1>
+      <button type="button" id="sign-out" hidden>Sign out</button>
+    </header>
+    <button type="button" id="sign-in" hidden>Sign in with Google</button>
+    <p id="status" role="status"></p>
+
+    <div id="home" hidden>
+      <section class="card" id="start-palette" aria-labelledby="start-heading">
+        <h2 id="start-heading">Make a palette</h2>
+        <div class="starts">
+          <button type="button" id="from-photo"><strong>From a photo</strong><small>Finds the main colors in it</small></button>
+          <button type="button" id="from-color"><strong>From one color</strong><small>Finds colors that go with it</small></button>
+        </div>
+        <p>You can also drop a photo on this page, or paste one. Photos stay on your device.</p>
+      </section>
+      <section class="card" id="saved-palettes" aria-labelledby="saved-heading">
+        <h2 id="saved-heading">Your palettes</h2>
+        <p id="saved-note"></p>
+        <ul id="saved" class="saved"></ul>
+      </section>
+    </div>
+
+    <form id="editor" hidden>
+      <div class="palettes-row">
+        <button type="button" id="back">All palettes</button>
+        <label class="name-field">Name <input id="name" maxlength="60" required autocomplete="off"></label>
+        <button class="primary" id="save">Save</button>
+      </div>
+      <p id="editor-status" role="status"></p>
+      <div class="columns">
+        <div class="stack">
+          <section class="card" id="photo-card" aria-labelledby="photo-heading" hidden>
+            <h2 id="photo-heading">Photo</h2>
+            <p>Tap the photo to add the color at that spot. Hold and drag to look around first.</p>
+            <div class="photo"><canvas id="photo" role="img" aria-label="Your photo"></canvas><span id="loupe" hidden></span></div>
+            <div class="palettes-row">
+              <label>Colors to find <select id="count"></select></label>
+              <button type="button" id="find">Find them again</button>
+              <button type="button" id="other-photo">Choose another photo</button>
+            </div>
+          </section>
+          <section class="card" id="match-card" aria-labelledby="match-heading" hidden>
+            <h2 id="match-heading">Start color</h2>
+            <label class="base-field">Color <input type="color" id="base"></label>
+            <div class="matches" id="matches" role="group" aria-label="Colors that go with it"></div>
+          </section>
+          <section class="card" aria-labelledby="colors-heading">
+            <div class="palettes-row between">
+              <h2 id="colors-heading">Colors</h2>
+              <button type="button" id="add">Add a color</button>
+            </div>
+            <ol id="colors" class="colors"></ol>
+          </section>
+        </div>
+        <div class="stack">
+          <section class="card" aria-labelledby="look-heading">
+            <h2 id="look-heading">How it looks</h2>
+            <div class="looks" id="looks"></div>
+            <p>In Sites, choose it under Color. In Presentation, choose it under Theme.</p>
+          </section>
+          <section class="card" aria-labelledby="text-heading">
+            <h2 id="text-heading">Easy to read together</h2>
+            <p id="text-note"></p>
+            <ul id="pairs" class="pairs"></ul>
+          </section>
+          <section class="card" aria-labelledby="share-heading">
+            <h2 id="share-heading">Use it anywhere</h2>
+            <div class="palettes-row">
+              <button type="button" id="copy">Copy color codes</button>
+              <button type="button" id="download">Download picture</button>
+              <button type="button" id="remove">Delete palette</button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </form>
+    <input type="file" id="chooser" accept="image/*" hidden>
+  </main>
+</body>
+</html>

@@ -52,6 +52,7 @@ its existing subdomain under `charlesmaus.com`.
 | pdf | quinmaus/cm-dashboard | pdf-pages/ |
 | scanner | quinmaus/cm-dashboard | scanner-pages/ |
 | photo | quinmaus/cm-dashboard | photo-pages/ |
+| palettes | quinmaus/cm-dashboard | palettes-pages/ |
 | video | quinmaus/cm-dashboard | video-pages/ |
 | audio | quinmaus/cm-dashboard | audio-pages/ |
 
@@ -93,6 +94,7 @@ So does Countdowns: `cm-countdowns` publishes `countdowns-pages` at countdowns.c
 Video does too: `cm-video` publishes `video-pages` at video.charlesmaus.com.
 Scanner does too: `cm-scanner` publishes `scanner-pages` at scanner.charlesmaus.com.
 So does Photo editor: `cm-photo` publishes `photo-pages` at photo.charlesmaus.com.
+Color palettes does too: `cm-palettes` publishes `palettes-pages` at palettes.charlesmaus.com.
 So does Audio studio: `cm-audio` publishes `audio-pages` at audio.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
 Checkout does too: `cm-checkout` publishes `checkout-pages` at checkout.charlesmaus.com.
@@ -469,6 +471,23 @@ is late or due back within 4 days with the bills and errands.
 
 Run `node verify-sessions.cjs`, and `node auth/checkout-test.mjs` after installing `document-pages`.
 Release: the session API, the sign-in service (`auth/`), then the frontends.
+
+## Color palettes
+
+`palettes-pages/` makes palettes of 2 to 10 colors from a photo, from one color or by hand. Photos never leave
+the browser. `apps-script/Palettes.js` keeps each palette as one record in the shared storage service, up to 200
+per person.
+
+- `colors.js` has all the color math: finding the main colors of a photo, matching colors, and making colors
+  light or dark enough for text. `sites-pages/colors.js` is a copy, and Presentation imports it when it is built.
+- Sites and Presentation ask for `palettes-list` with their own session. The person needs access to Color palettes too.
+- A page in Sites keeps its own copy of the palette, and so does a Presentation deck. Changing or deleting a
+  palette doesn't change them. Presentation turns a palette into the four colors of a theme with `slideColors`.
+
+Run `node verify-sessions.cjs`, `node palettes-pages/test-colors.mjs`, `node sites/test.mjs`, and
+`node auth/palettes-test.mjs` after building Presentation.
+Release: the session API, the sign-in service (`auth/`), the Sites Worker (`sites/`), then the frontends. The
+Sites Worker must be first, because an older one drops the palette of a page when it is saved.
 
 ## Phase 2 release
 

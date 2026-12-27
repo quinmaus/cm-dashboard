@@ -30,6 +30,7 @@ window.cmLauncherApps = {
   pdf: { about: "Fill in, sign, merge and split", words: "sign signature form", icon: "M6 3h8l4 4v14H6zM14 3v4h4M8.5 17c2-1 3-6 2-6s-.5 4 5 4.5" },
   scanner: { about: "Turn paper into a PDF", words: "scan document camera photo receipt pdf page", icon: "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M3 12h18M8 8h8M8 16h8" },
   photo: { about: "Crop, adjust and cut out photos", words: "picture image background remove text", icon: "M3 5h18v14H3zM3 16l5-5l4 4l3-3l6 6M15.5 8.5h.01" },
+  palettes: { about: "Colors that go together", words: "colour color scheme swatch picker theme photo hex", icon: "M12 3a9 9 0 1 0 0 18c1.7 0 2-1.2 1.4-2.3c-.8-1.5 0-3.2 1.9-3.2H18a3 3 0 0 0 3-3C21 7 17 3 12 3M7.5 12h.01M9.5 7.8h.01M14.5 7.8h.01" },
   video: { about: "Edit videos and record", words: "movie film captions screen camera recording trim", icon: "M3 6h12v12H3zM15 11l6-4v10l-6-4z" },
   audio: { about: "Record, trim and mix sound", words: "music voice podcast microphone recording", icon: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" },
   diagrams: { about: "Flowcharts and mind maps", words: "flowchart mindmap drawing chart", icon: "M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4" },

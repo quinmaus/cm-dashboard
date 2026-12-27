@@ -43,7 +43,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Projects.js", "Planning.js", "School.js", "Everyday.js", "Recipes.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Cars.js", "Checkout.js", "Flashcards.js", "Forms.js", "Focus.js", "Countdowns.js", "Sessions.js"]) {
+for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Projects.js", "Planning.js", "School.js", "Everyday.js", "Recipes.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Cars.js", "Checkout.js", "Palettes.js", "Flashcards.js", "Forms.js", "Focus.js", "Countdowns.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 // Stands in for the storage service (storage/worker.js). storage/test.mjs repeats these calls on the real one.
@@ -639,6 +639,62 @@ console.log("Passed: Car care reminders, log, Money link, limits and account iso
   assert.ok(!cloud.has(context.checkoutPrefix_("gone@example.com") + drillId));
   assert.deepEqual(lend("delete", { id: chairsId, revision: now(chairsId).revision }).items, []);
   console.log("Passed: Checkout loans, returns, counts, limits, Today and account isolation.");
+}
+// Color palettes
+{
+  const open = (token, target) => call({ app: "login", token, action: "app-session", value: { target } }).token;
+  const accountKey = context.platformUserKey_("space-owner@example.com"), account = records.get(accountKey);
+  records.set(accountKey, JSON.stringify({ ...JSON.parse(account), ...Object.fromEntries(["palettes", "sites", "presentation", "document"].map(app => [app + "Invited", true])) }));
+  const token = open(ownerLogin, "palettes");
+  const mine = (action, value) => call({ app: "palettes", token, action: action === "account" ? action : "palettes-" + action, value });
+  assert.equal(mine("account").email, "space-owner@example.com");
+  assert.deepEqual(mine("list").palettes, []);
+  const id = crypto.randomUUID(), sunset = { id, name: " Sunset ", colors: ["#112233", "#FFAA00", "#ffeecc"] };
+  const [saved] = mine("save", sunset).palettes;
+  assert.deepEqual([saved.name, saved.colors], ["Sunset", ["#112233", "#ffaa00", "#ffeecc"]]);
+  // Trying again after a lost answer changes nothing, and an old copy can't overwrite a new one.
+  assert.equal(mine("save", sunset).palettes[0].revision, saved.revision);
+  assert.match(mine("save", { ...sunset, name: "Other" }).error, /another device/);
+  const renamed = mine("save", { ...sunset, name: "Dusk", revision: saved.revision }).palettes;
+  assert.deepEqual([renamed.length, renamed[0].name], [1, "Dusk"]);
+  for (const [colors, message] of [[["#112233"], /2 to 10/], [Array.from({ length: 11 }, (_, index) => "#0000" + (10 + index)), /2 to 10/], ["red", /2 to 10/],
+    [["#112233", "red"], /valid colors/], [["#112233", 5], /valid colors/], [["#112233", "#fff;}"], /valid colors/], [["#aabbcc", "#AABBCC"], /the same/]]) {
+    assert.match(mine("save", { id: crypto.randomUUID(), name: "Bad", colors }).error, message);
+  }
+  assert.match(mine("save", { ...sunset, id: "x" }).error, /valid palette/);
+  assert.match(mine("save", { ...sunset, id: crypto.randomUUID(), name: " " }).error, /./);
+  assert.match(mine("other", { id }).error, /Invalid Color palettes/);
+  // Sites and Presentation can read the list, and nothing else.
+  for (const app of ["sites", "presentation"]) {
+    const other = open(ownerLogin, app);
+    assert.deepEqual(call({ app, token: other, action: "palettes-list" }).palettes, renamed);
+    assert.match(call({ app, token: other, action: "palettes-delete", value: { id, revision: renamed[0].revision } }).error, /Invalid/);
+  }
+  assert.match(call({ app: "document", token: open(ownerLogin, "document"), action: "palettes-list" }).error, /Invalid Document/);
+  // Other people have their own, and Sites alone doesn't open Color palettes.
+  const joined = (email, app) => {
+    records.set(context.platformUserKey_(email), JSON.stringify({ email, [app + "Invited"]: true }));
+    return signIn(email, app).token;
+  };
+  const guest = joined("palettes-guest@example.com", "palettes");
+  assert.deepEqual(call({ app: "palettes", token: guest, action: "palettes-list" }).palettes, []);
+  assert.deepEqual(call({ app: "palettes", token: guest, action: "palettes-delete", value: { id } }).palettes, []);
+  const siteGuest = joined("palettes-sites@example.com", "sites");
+  assert.match(call({ app: "sites", token: siteGuest, action: "palettes-list" }).error, /invite-only/);
+  const prefix = context.palettesPrefix_("space-owner@example.com"), store = context.cloudStore_();
+  store.setProperties(Object.fromEntries(Array.from({ length: 199 }, (_, index) => [prefix + "filler" + index, JSON.stringify({ id: "f", name: "F", colors: [], changed: 0 })])));
+  assert.match(mine("save", { ...sunset, id: crypto.randomUUID() }).error, /up to 200/);
+  store.update({ removePrefix: [prefix + "filler"] });
+  assert.match(mine("delete", { id, revision: "old" }).error, /another device/);
+  storageDown = true;
+  assert.match(mine("list").error, /reached right now/);
+  storageDown = false;
+  assert.deepEqual(mine("delete", { id, revision: renamed[0].revision }).palettes, []);
+  cloud.set(context.palettesPrefix_("gone@example.com") + id, "{}");
+  context.platformDeletePrivateData_(context.PropertiesService.getScriptProperties(), "Gone@example.com");
+  assert.ok(!cloud.has(context.palettesPrefix_("gone@example.com") + id));
+  records.set(accountKey, account);
+  console.log("Passed: Color palettes, limits, Sites and Presentation access, and account isolation.");
 }
 const cookSession = call({ app: "login", token: ownerLogin, action: "app-session", value: { target: "recipes" } });
 const cook = (action, value) => call({ app: "recipes", token: cookSession.token, action, value });
@@ -1764,8 +1820,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","scanner","photo","video","audio","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","scanner","photo","video","audio","diagrams","citations"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","scanner","photo","palettes","video","audio","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","scanner","photo","palettes","video","audio","diagrams","citations"].map(id=>[id,everyApp]))};
 fullDesign.menu.brand = '"A": "light":';
 assert.deepEqual(admin("layout-save",{layout:fullDesign}).layout,fullDesign);
 // Only a design too long for one property is stored with short setting names.
@@ -2102,6 +2158,7 @@ for (const folder of fs.readdirSync(".").filter(name => fs.existsSync(name + "/a
 assert.equal(fs.readFileSync("diagrams-pages/google-drive.js", "utf8"), fs.readFileSync("auth/google-drive.js", "utf8"), "Copy auth/google-drive.js to diagrams-pages");
 assert.equal(fs.readFileSync("pdf-pages/google-drive.js", "utf8"), fs.readFileSync("auth/google-drive.js", "utf8"), "Copy auth/google-drive.js to pdf-pages");
 assert.equal(fs.readFileSync("scanner-pages/google-drive.js", "utf8"), fs.readFileSync("auth/google-drive.js", "utf8"), "Copy auth/google-drive.js to scanner-pages");
+assert.equal(fs.readFileSync("sites-pages/colors.js", "utf8"), fs.readFileSync("palettes-pages/colors.js", "utf8"), "Copy palettes-pages/colors.js to sites-pages");
 assert.equal(fs.readFileSync("countdowns-pages/countdown-dates.js", "utf8"), fs.readFileSync("docs/countdown-dates.js", "utf8"), "Copy docs/countdown-dates.js to countdowns-pages");
 // Countdowns: what each person counts down to, and the dates worked out in the browser.
 const datesPage = vm.createContext({ window: {}, Intl, Date });
