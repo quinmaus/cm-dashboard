@@ -53,6 +53,7 @@ its existing subdomain under `charlesmaus.com`.
 | photo | quinmaus/cm-dashboard | photo-pages/ |
 | video | quinmaus/cm-dashboard | video-pages/ |
 | audio | quinmaus/cm-dashboard | audio-pages/ |
+| podcast | quinmaus/cm-dashboard | podcast-pages/ |
 
 Login, Calendar, Checklist and Messaging use GitHub Pages.
 Document, Spreadsheet and Presentation each have a Git-connected Cloudflare Pages
@@ -92,6 +93,7 @@ So does Countdowns: `cm-countdowns` publishes `countdowns-pages` at countdowns.c
 Video does too: `cm-video` publishes `video-pages` at video.charlesmaus.com.
 Photo editor does too: `cm-photo` publishes `photo-pages` at photo.charlesmaus.com.
 So does Audio studio: `cm-audio` publishes `audio-pages` at audio.charlesmaus.com.
+Podcast does too: `cm-podcast-app` publishes `podcast-pages` at podcast.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
 Checkout does too: `cm-checkout` publishes `checkout-pages` at checkout.charlesmaus.com.
 And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.charlesmaus.com.
@@ -334,15 +336,21 @@ use it, so what is heard is what is saved. `clean.js` takes background noise out
 Drive and keeps mixes in the browser for thirty days. A `.cmaudio` project file holds the tracks and the
 sounds as they were opened. `google-drive.js` is a copy of `auth/google-drive.js`.
 
-Use in Video (`to-video.js`) opens video.charlesmaus.com with `?from=audio` and passes a WAV from tab to
-tab with `postMessage`. Video sends `cm-audio-ready` until it gets `cm-audio`, then answers `cm-audio-done`
-or `cm-audio-error`. Change both apps together.
+Use in Video and Use in Podcast (`hand-over.js`) open that app with `?from=audio` and pass the sound from tab
+to tab with `postMessage`: a WAV for Video, a 128 kbps MP3 for Podcast. The app sends `cm-audio-ready` until it
+gets `cm-audio`, then answers `cm-audio-done` or `cm-audio-error`. Change all three apps together.
 
 `audio-pages/vendor/` holds unchanged copies of mediabunny and @mediabunny/mp3-encoder 1.66.8 (MPL 2.0),
 with their licenses. The second one includes the LAME MP3 encoder (LGPL).
 
 Run `node verify-audio.mjs`, which needs ffmpeg. Add part of a test's name to run only that one. Release
 the sign-in service (`auth/`), then the session API, then the frontends.
+
+## Podcast
+
+People make podcasts at podcast.charlesmaus.com (`podcast-pages/`). The episodes are stored by a separate Worker,
+which shows the public pages and feeds at `listen.charlesmaus.com`. See `podcast/README.md` for its safety rules,
+limits and release order.
 
 ## Diagrams
 

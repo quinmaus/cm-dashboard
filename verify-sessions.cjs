@@ -1042,6 +1042,14 @@ assert.deepEqual(call({ app: "sites", token: sitesToken, action: "account" }), {
 assert.equal(call({ app: "sites", token: signIn("owner@example.com", "sites").token, action: "account" }).owner, true);
 assert.match(call({ app: "sites", token: sitesToken, action: "list" }).error, /Invalid Sites/);
 assert.match(call({ app: "money", token: sitesToken, action: "account" }).error, /Sign in/);
+const podcastUser = "podcast-user@example.com";
+assert.match(signIn(podcastUser, "podcast").error, /invite-only/);
+assert.deepEqual(admin("access", { email: podcastUser, banned: false, apps: [], podcastInvited: true }), {});
+const podcastToken = signIn(podcastUser, "podcast").token;
+assert.deepEqual(call({ app: "podcast", token: podcastToken, action: "account" }), { email: podcastUser, owner: false });
+assert.equal(call({ app: "podcast", token: signIn("owner@example.com", "podcast").token, action: "account" }).owner, true);
+assert.match(call({ app: "podcast", token: podcastToken, action: "list" }).error, /Invalid Podcast/);
+assert.match(call({ app: "sites", token: podcastToken, action: "account" }).error, /Sign in/);
 const motivationEmail = "motivation-user@example.com";
 assert.match(signIn(motivationEmail, "motivation").error, /invite-only/);
 assert.deepEqual(admin("access", { email: motivationEmail, banned: false, apps: [], motivationInvited: true }), {});
@@ -1753,8 +1761,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","photo","video","audio","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","photo","video","audio","diagrams","citations"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","photo","video","audio","podcast","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","photo","video","audio","podcast","diagrams","citations"].map(id=>[id,everyApp]))};
 fullDesign.menu.brand = '"A": "light":';
 assert.deepEqual(admin("layout-save",{layout:fullDesign}).layout,fullDesign);
 // Only a design too long for one property is stored with short setting names.
