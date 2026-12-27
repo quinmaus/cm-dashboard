@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en" data-app="drop">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>File drop | CM Apps</title>
+  <script>
+    // People sending files see no sidebar. Set this before the page is drawn.
+    if (new URLSearchParams(location.search).has("to")) document.documentElement.classList.add("send-page");
+  </script>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css?v=drop">
+  <link rel="stylesheet" href="drop.css?v=1">
+  <script src="config.js" defer></script>
+  <script src="session.js?v=devices" defer></script>
+  <script src="appearance.js?v=drop" defer></script>
+  <script src="common.js?v=1" defer></script>
+  <script src="send.js?v=1" defer></script>
+  <script src="save.js?v=1" defer></script>
+  <script src="drop.js?v=1" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Apps</a>
+        <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
+  <main class="drop">
+    <section id="home">
+      <header class="drop-heading">
+        <h1>File drop</h1>
+        <button type="button" id="sign-out" hidden>Sign out</button>
+      </header>
+      <button type="button" id="sign-in" hidden>Sign in with Google</button>
+      <p id="status" role="status"></p>
+      <div id="library" hidden>
+        <section class="card" id="start" aria-labelledby="start-heading">
+          <div>
+            <h2 id="start-heading">Collect files from anyone</h2>
+            <p>Make a link and share it. People can send you files without an account, and only you see them.</p>
+          </div>
+          <button type="button" id="new-link" class="primary">New link</button>
+        </section>
+        <section class="card" id="links" aria-labelledby="links-heading">
+          <h2 id="links-heading">Your links</h2>
+          <ul id="link-list" class="drop-list"></ul>
+          <div id="space"></div>
+        </section>
+      </div>
+    </section>
+    <section id="opened" hidden aria-labelledby="link-title">
+      <p><a href="./" id="back">← All links</a></p>
+      <header class="drop-title">
+        <h1 id="link-title" tabindex="-1"></h1>
+        <span id="link-state" class="drop-badge"></span>
+      </header>
+      <p id="link-facts"></p>
+      <div class="drop-actions" id="link-actions"></div>
+      <p id="link-status" role="status"></p>
+      <div id="sent"></div>
+    </section>
+    <section id="send" hidden></section>
+    <dialog id="dialog" aria-labelledby="dialog-heading"></dialog>
+  </main>
+</body>
+</html>

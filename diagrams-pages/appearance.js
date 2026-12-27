@@ -4,7 +4,7 @@
 // Every app shares this file, so copy it unchanged to each *-pages folder.
 window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
-  const links = { today: "Apps", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
+  const links = { today: "Apps", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms", drop: "File drop",
     email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", checkout: "Checkout", cars: "Car care", focus: "Focus", countdowns: "Countdowns", home: "Home & Errands", recipes: "Recipes", money: "Money",
     planning: "Notes", school: "School", flashcards: "Flashcards", projects: "Projects", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", photo: "Photo editor", video: "Video", audio: "Audio studio", diagrams: "Diagrams", citations: "Citations" };
   const addLink = "Quick Add";
@@ -67,6 +67,9 @@ window.cmLayout = (() => {
       { id: "vote", title: "Your availability", find: "#vote", fixed: true },
       { id: "results", title: "Group availability", find: '[aria-labelledby="results-heading"]' },
       { id: "confirm", title: "Choose a time to confirm", find: "#confirm-slot", fixed: true }] }],
+    drop: [{ id: "page", title: "Page", within: "#library", blocks: [
+      { id: "start", title: "Make a link", find: "#start", fixed: true },
+      { id: "links", title: "Your links", find: "#links", fixed: true }] }],
     forms: [{ id: "page", title: "Page", within: "#library", blocks: [
       { id: "start", title: "Start a form", find: "#start", fixed: true },
       { id: "forms", title: "Your forms", find: "#forms", fixed: true }] }],
@@ -175,6 +178,9 @@ window.cmLayout = (() => {
     schedule: [
       { id: "start", title: "New polls start at", normal: "18", choices: { 14: "7 AM", 16: "8 AM", 18: "9 AM", 20: "10 AM", 24: "Noon" } },
       { id: "end", title: "New polls end at", normal: "34", choices: { 30: "3 PM", 34: "5 PM", 36: "6 PM", 40: "8 PM", 44: "10 PM" } }],
+    drop: [
+      { id: "order", title: "Link order", normal: "changed", choices: { changed: "Last changed first", name: "Name" } },
+      { id: "after", title: "After saving to Google Drive", normal: "keep", choices: { keep: "Keep the files here too", remove: "Delete them here" } }],
     forms: [
       { id: "order", title: "Form order", normal: "changed", choices: { changed: "Last changed first", name: "Name" } },
       { id: "answers", title: "Answers show", normal: "summary", choices: { summary: "Summary first", people: "Each person first" } }],
@@ -1057,7 +1063,7 @@ window.cmConfetti = (() => {
     const requestForm = document.getElementById("invite-request-form");
     const requestFeedback = document.getElementById("invite-request-feedback");
     const requestNotice = document.getElementById("invite-request-notice");
-    const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
+    const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms", drop: "File drop",
       files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", school: "School", flashcards: "Flashcards", projects: "Projects",
       money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", recipes: "Recipes & Meals", inventory: "Home Inventory", checkout: "Checkout", cars: "Car care", focus: "Focus", countdowns: "Countdowns", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", photo: "Photo editor", video: "Video", audio: "Audio studio", diagrams: "Diagrams", citations: "Citations" };
     let appRequests = [];

@@ -11,6 +11,7 @@ window.cmLauncherApps = {
   email: { about: "Your Gmail", words: "mail gmail inbox", icon: "M3 6h18v13H3zM3 7l9 7l9-7" },
   motivation: { about: "Points for tasks", words: "rewards goals points store", icon: "M12 3.5l2.6 5.4l5.9.8l-4.3 4.1l1 5.9l-5.2-2.9l-5.2 2.9l1-5.9L3.5 9.7l5.9-.8z" },
   sites: { about: "Make public web pages", words: "website webpage publish qr code", icon: "M3 5h18v14H3zM3 9h18M6 7h.01M9 7h.01M7 13h5M7 16h8" },
+  drop: { about: "A link for people to send you files", words: "upload receive send collect photos dropbox", icon: "M12 3v11M8 10l4 4l4-4M4 15v5h16v-5" },
   inventory: { about: "What you own and where", words: "things belongings items storage", icon: "M4 8l8-4l8 4v8l-8 4l-8-4zM4 8l8 4l8-4M12 12v8" },
   checkout: { about: "What you’ve lent, and to whom", words: "lend loan borrow library due back return", icon: "M4 8h16v12H4zM8 8V4h8v4M8 14h8M13 11l3 3l-3 3" },
   cars: { about: "Service, gas and reminders", words: "vehicle mileage maintenance oil gas", icon: "M3 12l2-5h14l2 5v6H3zM3 12h18M6 18v2M18 18v2M7 15h.01M17 15h.01" },

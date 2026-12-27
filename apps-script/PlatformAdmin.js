@@ -1,4 +1,4 @@
-const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "forms", "files", "email", "motivation", "sites",
+const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "forms", "drop", "files", "email", "motivation", "sites",
   "planning", "school", "flashcards", "projects", "money", "spaces", "home", "recipes", "inventory", "checkout", "cars", "focus", "countdowns", "games", "document", "spreadsheet", "presentation", "pdf", "photo", "video", "audio", "diagrams", "citations", "search"];
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";

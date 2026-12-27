@@ -7,7 +7,7 @@ const LAYOUT_PHONE_KEY = "platform.layout.phone";
 const LAYOUT_PHONE_PREVIOUS_KEY = "platform.layout.phone.previous";
 // Script Properties hold at most 9 KB per value.
 const LAYOUT_LIMIT = 8800;
-const LAYOUT_LINKS = ["today", "cal", "checklist", "messaging", "schedule", "forms", "email", "motivation", "sites", "inventory", "checkout", "cars", "focus", "countdowns",
+const LAYOUT_LINKS = ["today", "cal", "checklist", "messaging", "schedule", "forms", "drop", "email", "motivation", "sites", "inventory", "checkout", "cars", "focus", "countdowns",
   "home", "recipes", "money", "planning", "school", "flashcards", "projects", "games", "document", "spreadsheet", "presentation", "pdf", "photo", "video", "audio", "diagrams", "citations"];
 const LAYOUT_PAGES = ["login", ...LAYOUT_LINKS.slice(1)];
 const LAYOUT_FONTS = ["system", "humanist", "classic", "rounded", "serif", "oldstyle", "slab", "mono"];
@@ -18,28 +18,57 @@ const LAYOUT_CHOICES = { font: LAYOUT_FONTS, headings: LAYOUT_FONTS, size: ["sma
 const LAYOUT_SECTION = /^(suite|more|s[0-9]{1,3})$/;
 const LAYOUT_SECTIONS_LIMIT = 12;
 const LAYOUT_COLORS = ["accent", "page", "surface", "ink"];
-// A design over the limit is stored with one capital letter for each of these setting names, by position.
-// Capitals are safe, because no setting name has any. Add new ones at the end.
+// A design over the limit is stored with each look as one short text, such as "C112233c445566G4": light colors have the
+// letters C to F, dark ones c to f, and each choice has a letter from G and its position in LAYOUT_CHOICES.
+// Only add new choices at the end of their lists, and new settings at the end of LAYOUT_CHOICES.
+// Designs saved before December 27, 2026 have looks with only the names shortened, to one capital letter each.
 const LAYOUT_SHORT = ["light", "dark", ...LAYOUT_COLORS, ...Object.keys(LAYOUT_CHOICES)];
+const layoutLetter_ = name => String.fromCharCode(65 + LAYOUT_SHORT.indexOf(name));
 
 function layoutRead_(store = PropertiesService.getScriptProperties()) {
   const phone = store.getProperty(LAYOUT_PHONE_KEY);
   return { ...layoutUnpack_(store.getProperty(LAYOUT_KEY) || "{}"), ...(phone && { phone: layoutUnpack_(phone) }) };
 }
 
-// JSON escapes quotes inside text, so these patterns only match setting names.
+function layoutLookPack_(look) {
+  const colors = theme => Object.entries(look[theme] || {}).map(([name, color]) =>
+    (theme === "dark" ? layoutLetter_(name).toLowerCase() : layoutLetter_(name)) + color.slice(1));
+  const choices = Object.keys(LAYOUT_CHOICES).filter(name => Object.hasOwn(look, name))
+    .map(name => layoutLetter_(name) + LAYOUT_CHOICES[name].indexOf(look[name]));
+  return [...colors("light"), ...colors("dark"), ...choices].join("");
+}
+
+function layoutLookUnpack_(text) {
+  const look = {};
+  for (const [, color, value, choice, position] of text.matchAll(/([C-Fc-f])([0-9a-f]{6})|([G-Z])([0-9])/g)) {
+    if (choice) {
+      const name = LAYOUT_SHORT[choice.charCodeAt(0) - 65];
+      look[name] = LAYOUT_CHOICES[name][Number(position)];
+    } else {
+      const theme = color < "a" ? "light" : "dark";
+      look[theme] = { ...look[theme], [LAYOUT_SHORT[color.toUpperCase().charCodeAt(0) - 65]]: "#" + value };
+    }
+  }
+  return look;
+}
+
+// Changes the look for every app and the look of each app.
+function layoutLooks_(layout, change) {
+  const next = item => item.look === undefined ? item : { ...item, look: change(item.look) };
+  return { ...next(layout), ...(layout.apps && { apps: Object.fromEntries(Object.entries(layout.apps).map(([app, page]) => [app, next(page)])) }) };
+}
+
 function layoutPack_(layout) {
   let text = JSON.stringify(layout);
-  if (text.length > LAYOUT_LIMIT) {
-    text = text.replace(/"([a-z]+)":/g, (match, name) =>
-      LAYOUT_SHORT.includes(name) ? '"' + String.fromCharCode(65 + LAYOUT_SHORT.indexOf(name)) + '":' : match);
-  }
+  if (text.length > LAYOUT_LIMIT) text = JSON.stringify(layoutLooks_(layout, layoutLookPack_));
   if (text.length > LAYOUT_LIMIT) throw new Error("This design has too many separate settings to save. Reset some apps to match every app.");
   return text;
 }
 
 function layoutUnpack_(text) {
-  return JSON.parse(text.replace(/"([A-Z])":/g, (match, letter) => '"' + LAYOUT_SHORT[letter.charCodeAt(0) - 65] + '":'));
+  // JSON escapes quotes inside text, so this pattern only matches setting names.
+  const layout = JSON.parse(text.replace(/"([A-Z])":/g, (match, letter) => '"' + LAYOUT_SHORT[letter.charCodeAt(0) - 65] + '":'));
+  return layoutLooks_(layout, look => typeof look === "string" ? layoutLookUnpack_(look) : look);
 }
 
 function layoutList_(value, allowed) {
