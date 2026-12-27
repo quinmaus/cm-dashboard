@@ -16,7 +16,7 @@ const NEEDS = {
   send: {scope: "gmail.send", apps: ["login", "messaging"]},
   mail: {scope: "gmail.modify", apps: ["email"]}
 };
-const hosts = {login: "login", cal: "cal", checklist: "checklist", messaging: "messaging", schedule: "schedule", forms: "forms",
+const hosts = {login: "login", cal: "cal", checklist: "checklist", messaging: "messaging", walkie: "walkie", schedule: "schedule", forms: "forms",
   email: "email", motivation: "motivation", sites: "sites", inventory: "inventory", checkout: "checkout", cars: "cars", focus: "focus", countdowns: "countdowns", money: "money", home: "errands", recipes: "recipes",
   planning: "notes", school: "school", flashcards: "flashcards", projects: "projects", games: "games", document: "document", spreadsheet: "spreadsheet", presentation: "presentation", pdf: "pdf", photo: "photo", video: "video", audio: "audio", diagrams: "diagrams",
   citations: "citations"};

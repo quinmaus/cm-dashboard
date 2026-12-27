@@ -1500,12 +1500,12 @@ assert.match(signIn(decliner,"cal",false).error,/invite-only/);
 // Links work for people whose email was never added.
 let liveStatus = 204, liveChecks = 0;
 context.UrlFetchApp = { fetch(url) {
-  assert.match(url, /^https:\/\/(live\.charlesmaus\.com\/(document|spreadsheet|presentation)|play\.charlesmaus\.com\/room)\/[a-f0-9-]{36}$/);
+  assert.match(url, /^https:\/\/(live\.charlesmaus\.com\/(document|spreadsheet|presentation)|play\.charlesmaus\.com\/room|walkie-api\.charlesmaus\.com\/channel)\/[a-f0-9-]{36}$/);
   liveChecks++;
   return { getResponseCode: () => liveStatus };
 } };
 const live = crypto.randomUUID();
-for (const target of ["document", "spreadsheet", "presentation", "games"]) {
+for (const target of ["document", "spreadsheet", "presentation", "games", "walkie"]) {
   const visitor = "link-" + target + "@example.com";
   const token = signIn(visitor,"login",false).token;
   const open = value => call({app:"login",token,action:"share-link",value:{target,live,...value}});
@@ -1542,6 +1542,29 @@ admin("invites", {email:gamer,spacesInvited:false});
 assert.match(games("spaces-list").error, /invite-only/);
 admin("invites", {email:gamer,gamesInvited:false});
 assert.match(games("account").error, /invite-only/);
+// Walkie-talkie asks who may join a Group Space's channel. Members get the app from its link, and nobody else does.
+const crewOwner = "walkie-owner@example.com", crewmate = "walkie-member@example.com", nonmember = "walkie-stranger@example.com";
+for (const email of [crewOwner, crewmate, nonmember]) admin("invites", {email,spacesInvited:true,...(email !== crewmate && {walkieInvited:true})});
+const walkieLogin = Object.fromEntries([crewOwner, crewmate, nonmember].map(email => [email, signIn(email,"login",false).token]));
+const walkieToken = email => call({app:"login",token:walkieLogin[email],action:"app-session",value:{target:"walkie"}}).token;
+const walkie = (email, action, value) => call({app:"walkie",token:walkieToken(email),action,value});
+const crew = crypto.randomUUID();
+call({app:"login",token:walkieLogin[crewOwner],action:"spaces-create",value:{id:crew,title:"Stage crew"}});
+assert.deepEqual(walkie(crewOwner,"walkie-space",{id:crew}), {email:crewOwner,title:"Stage crew",owner:true});
+assert.match(walkie(nonmember,"walkie-space",{id:crew}).error, /do not have access/);
+assert.match(walkie(crewOwner,"walkie-space",{id:crypto.randomUUID()}).error, /unavailable/);
+assert.match(walkie(crewOwner,"walkie-space").error, /unavailable/);
+assert.match(walkie(crewOwner,"spaces-get",{id:crew}).error, /Invalid Walkie-talkie/);
+assert.deepEqual(walkie(crewOwner,"spaces-list").spaces, [{id:crew,title:"Stage crew"}]);
+const openCrew = email => call({app:"login",token:walkieLogin[email],action:"share-link",value:{target:"walkie",space:crew}});
+assert.match(openCrew(crewmate).error, /do not have access/);
+assert.equal(walkieToken(crewmate), undefined);
+call({app:"login",token:walkieLogin[crewOwner],action:"spaces-invite",value:{id:crew,email:crewmate}});
+call({app:"login",token:walkieLogin[crewmate],action:"spaces-respond",value:{id:crew,accept:true}});
+assert.deepEqual(openCrew(crewmate), {});
+assert.deepEqual(walkie(crewmate,"walkie-space",{id:crew}), {email:crewmate,title:"Stage crew",owner:false});
+admin("invites", {email:crewmate,spacesInvited:false});
+assert.match(walkie(crewmate,"walkie-space",{id:crew}).error, /invite-only/);
 const linkInvite = cal("calendar-invite-add",{eventId:hostEvent.id,email:"link-owner@example.com"},calHost).invites.find(invite=>invite.email==="link-owner@example.com");
 const openCalendarLink = (email, invite) => call({app:"cal",token:context.issueTicket_(email,"cal",state),action:"exchange",verifier,value:{invite}});
 assert.match(openCalendarLink("link-guest@example.com", crypto.randomUUID()).error, /invite-only/);
@@ -1753,8 +1776,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","photo","video","audio","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","photo","video","audio","diagrams","citations"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","walkie","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","photo","video","audio","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","walkie","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","photo","video","audio","diagrams","citations"].map(id=>[id,everyApp]))};
 fullDesign.menu.brand = '"A": "light":';
 assert.deepEqual(admin("layout-save",{layout:fullDesign}).layout,fullDesign);
 // Only a design too long for one property is stored with short setting names.

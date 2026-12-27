@@ -35,16 +35,20 @@ cmSession.load().then(async session => {
     heading.textContent = "Signed in to CM Apps";
   }
   const target = new URLSearchParams(location.search).get("open");
-  if (["document", "spreadsheet", "presentation", "games"].includes(target)) {
-    const live = new URLSearchParams(location.search).get("live");
+  if (["document", "spreadsheet", "presentation", "games", "walkie"].includes(target)) {
+    const params = new URLSearchParams(location.search);
+    // A Group Space's walkie-talkie channel has a link of its own kind.
+    const kind = target === "walkie" && params.has("space") ? "space" : "live";
+    const live = params.get(kind);
+    const thing = { games: "game", walkie: "channel" }[target] || "shared file";
     const destination = new URL("https://" + target + ".charlesmaus.com/");
     if (/^[a-f0-9-]{36}$/.test(live)) {
-      destination.searchParams.set("live", live);
-      heading.textContent = target === "games" ? "Opening the game…" : "Opening the shared file…";
+      destination.searchParams.set(kind, live);
+      heading.textContent = "Opening the " + thing + "…";
       // Having the link is enough to get access to its app.
-      try { await cmSession.request("share-link", { target, live }); }
+      try { await cmSession.request("share-link", { target, [kind]: live }); }
       catch (error) {
-        heading.textContent = target === "games" ? "The game could not be opened" : "The shared file could not be opened";
+        heading.textContent = "The " + thing + " could not be opened";
         throw error;
       }
     }

@@ -44,6 +44,7 @@ its existing subdomain under `charlesmaus.com`.
 | citations | quinmaus/cm-dashboard | citations-pages/ |
 | games | quinmaus/cm-dashboard | games-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
+| walkie | quinmaus/cm-dashboard | walkie-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
 | forms | quinmaus/cm-dashboard | forms-pages/ |
 | school | quinmaus/cm-dashboard | school-pages/ |
@@ -100,6 +101,12 @@ And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.c
 
 `games-pages/` is the app and `play/` is its server, a separate Worker at play.charlesmaus.com that
 runs group games and keeps scores. See `play/README.md` for how it works, testing and release.
+
+## Walkie-talkie
+
+`walkie-pages/` is the app and `walkie/` is its server, a separate Worker at walkie-api.charlesmaus.com that
+keeps channels and passes voices along. See `walkie/README.md` for how it works, testing and release.
+`cm-walkie` publishes `walkie-pages` at walkie.charlesmaus.com, the same way as Games.
 
 ## Administrator permissions
 

@@ -85,6 +85,13 @@ function spaceView_(store, space, email) {
   };
 }
 
+// Each space has a walkie-talkie channel. Its server asks here who may join, and who owns it.
+function walkieSpace_(claims, value) {
+  checklistSession_(claims, "account");
+  const space = spaceGet_(PropertiesService.getScriptProperties(), value?.id);
+  return { email: claims.email, title: space.title, owner: spaceRequire_(space, claims.email) === "owner" };
+}
+
 function spaceRequest_(claims, action, value = {}) {
   if (typeof isChecklistApi_ !== "function" || !isChecklistApi_()) throw new Error("Group Spaces is unavailable.");
   checklistSession_(claims, action);
