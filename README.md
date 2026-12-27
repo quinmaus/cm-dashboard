@@ -50,6 +50,7 @@ its existing subdomain under `charlesmaus.com`.
 | sites | quinmaus/cm-dashboard | sites-pages/ |
 | diagrams | quinmaus/cm-dashboard | diagrams-pages/ |
 | pdf | quinmaus/cm-dashboard | pdf-pages/ |
+| convert | quinmaus/cm-dashboard | convert-pages/ |
 | photo | quinmaus/cm-dashboard | photo-pages/ |
 | video | quinmaus/cm-dashboard | video-pages/ |
 | audio | quinmaus/cm-dashboard | audio-pages/ |
@@ -87,6 +88,7 @@ and Apps Script backend have separate release processes.
 Games has its own Git-connected project, `cm-games`. It has no build command and publishes
 `games-pages` as it is, at games.charlesmaus.com. Push changes to `main` to release them.
 PDF tools works the same way: `cm-pdf` publishes `pdf-pages` at pdf.charlesmaus.com.
+File converter does too: `cm-convert` publishes `convert-pages` at convert.charlesmaus.com.
 Projects does too: `cm-projects` publishes `projects-pages` at projects.charlesmaus.com.
 So does Countdowns: `cm-countdowns` publishes `countdowns-pages` at countdowns.charlesmaus.com.
 Video does too: `cm-video` publishes `video-pages` at video.charlesmaus.com.
@@ -273,6 +275,29 @@ from the removed pages left inside. `google-drive.js` is a copy of `auth/google-
 fflate 0.8.4 and two handwriting fonts, with their licenses.
 
 Run `node verify-pdf.mjs`. Release the sign-in service (`auth/`), then the session API, then the frontends.
+
+## File converter
+
+`convert-pages/` changes files to another type in the browser. Nothing is stored in Apps Script or sent
+anywhere, and it doesn't use Google Drive. `kinds.js` lists what each file is and what it can become.
+
+- `pictures.js` draws a picture again as another type. `heic-worker.js` opens iPhone photos.
+- `sounds.js` changes sounds and takes the sound out of videos.
+- `pdfs.js` makes pictures of PDF pages, or takes the words out.
+- `tables.js` and `tables-worker.js` read and write spreadsheets.
+- `documents.js` opens Word files, Markdown, text and web pages. `word-file.js` writes Word files.
+- `print.js` makes PDFs with real text. It lays the file out in a hidden frame, with the fonts that go in
+  the PDF, then copies each word, line, box and picture to where it stood. The frame can't run scripts or
+  load anything from the internet.
+
+`convert-pages/vendor/` holds unchanged copies of the libraries and fonts, with their licenses:
+mediabunny and its MP3, AAC and FLAC encoders 1.66.8, libheif-js 1.23.7, pdfjs-dist 6.5.438, @cantoo/pdf-lib
+2.11.1, @cantoo/fontkit 2.0.12, docx-preview 0.4.1, jszip 3.10.2, mammoth 1.13.1, marked 18.4.4, fflate 0.8.4,
+SheetJS 0.18.5, and the Liberation, Carlito and Caladea fonts. SheetJS 0.18.5 has known problems with harmful
+files, and newer versions aren't on npm, so it only ever runs in `tables-worker.js`, away from the page.
+
+Run `node verify-convert.mjs`, which needs ffmpeg, LibreOffice and Poppler. Add part of a test's name to run
+only that one. Release the sign-in service (`auth/`), then the session API, then the frontends.
 
 ## Photo editor
 

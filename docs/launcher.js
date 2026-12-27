@@ -78,7 +78,8 @@ window.cmLauncher = (() => {
     const name = plain(item.title);
     const all = plain([item.title, cmLayout.links[item.id] || "", about(item.id).about || "", about(item.id).words || ""].join(" "));
     if (!words.every(word => all.includes(word))) return -1;
-    if (name.startsWith(words[0])) return 0;
+    // One-word names go first, so "fil" still opens Files and not File converter.
+    if (name.startsWith(words[0])) return name.includes(" ") ? .5 : 0;
     if (name.split(/\W+/).some(part => part.startsWith(words[0]))) return 1;
     if (name.includes(words[0])) return 2;
     return all.split(/\W+/).some(part => part.startsWith(words[0])) ? 3 : 4;

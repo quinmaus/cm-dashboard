@@ -18,7 +18,7 @@ const NEEDS = {
 };
 const hosts = {login: "login", cal: "cal", checklist: "checklist", messaging: "messaging", schedule: "schedule", forms: "forms",
   email: "email", motivation: "motivation", sites: "sites", inventory: "inventory", checkout: "checkout", cars: "cars", focus: "focus", countdowns: "countdowns", money: "money", home: "errands", recipes: "recipes",
-  planning: "notes", school: "school", flashcards: "flashcards", projects: "projects", games: "games", document: "document", spreadsheet: "spreadsheet", presentation: "presentation", pdf: "pdf", photo: "photo", video: "video", audio: "audio", diagrams: "diagrams",
+  planning: "notes", school: "school", flashcards: "flashcards", projects: "projects", games: "games", document: "document", spreadsheet: "spreadsheet", presentation: "presentation", pdf: "pdf", convert: "convert", photo: "photo", video: "video", audio: "audio", diagrams: "diagrams",
   citations: "citations"};
 const origins = Object.fromEntries(Object.entries(hosts).map(([app, host]) => [app, "https://" + host + ".charlesmaus.com"]));
 
