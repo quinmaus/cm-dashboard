@@ -8,7 +8,7 @@ const LAYOUT_PHONE_PREVIOUS_KEY = "platform.layout.phone.previous";
 // Script Properties hold at most 9 KB per value.
 const LAYOUT_LIMIT = 8800;
 const LAYOUT_LINKS = ["today", "cal", "checklist", "messaging", "schedule", "forms", "email", "motivation", "sites", "inventory", "checkout", "cars", "focus", "countdowns",
-  "home", "recipes", "money", "planning", "school", "flashcards", "projects", "games", "document", "spreadsheet", "presentation", "pdf", "photo", "video", "audio", "diagrams", "citations"];
+  "home", "recipes", "money", "planning", "meetings", "school", "flashcards", "projects", "games", "document", "spreadsheet", "presentation", "pdf", "photo", "video", "audio", "diagrams", "citations"];
 const LAYOUT_PAGES = ["login", ...LAYOUT_LINKS.slice(1)];
 const LAYOUT_FONTS = ["system", "humanist", "classic", "rounded", "serif", "oldstyle", "slab", "mono"];
 const LAYOUT_CHOICES = { font: LAYOUT_FONTS, headings: LAYOUT_FONTS, size: ["small", "normal", "large", "larger"],
@@ -19,8 +19,9 @@ const LAYOUT_SECTION = /^(suite|more|s[0-9]{1,3})$/;
 const LAYOUT_SECTIONS_LIMIT = 12;
 const LAYOUT_COLORS = ["accent", "page", "surface", "ink"];
 // A design over the limit is stored with one capital letter for each of these setting names, by position.
-// Capitals are safe, because no setting name has any. Add new ones at the end.
-const LAYOUT_SHORT = ["light", "dark", ...LAYOUT_COLORS, ...Object.keys(LAYOUT_CHOICES)];
+// Capitals are safe, because no setting name has any. Add new ones at the end. A color or choice is also joined
+// to its letter, as in "C#112233". Nothing else in a design is quoted like that where a setting name goes.
+const LAYOUT_SHORT = ["light", "dark", ...LAYOUT_COLORS, ...Object.keys(LAYOUT_CHOICES), "look"];
 
 function layoutRead_(store = PropertiesService.getScriptProperties()) {
   const phone = store.getProperty(LAYOUT_PHONE_KEY);
@@ -32,14 +33,15 @@ function layoutPack_(layout) {
   let text = JSON.stringify(layout);
   if (text.length > LAYOUT_LIMIT) {
     text = text.replace(/"([a-z]+)":/g, (match, name) =>
-      LAYOUT_SHORT.includes(name) ? '"' + String.fromCharCode(65 + LAYOUT_SHORT.indexOf(name)) + '":' : match);
+      LAYOUT_SHORT.includes(name) ? '"' + String.fromCharCode(65 + LAYOUT_SHORT.indexOf(name)) + '":' : match)
+      .replace(/"([A-Z])":"(#[0-9a-f]{6}|[a-z]+)"(?=[,}])/g, '"$1$2"');
   }
   if (text.length > LAYOUT_LIMIT) throw new Error("This design has too many separate settings to save. Reset some apps to match every app.");
   return text;
 }
 
 function layoutUnpack_(text) {
-  return JSON.parse(text.replace(/"([A-Z])":/g, (match, letter) => '"' + LAYOUT_SHORT[letter.charCodeAt(0) - 65] + '":'));
+  return JSON.parse(text.replace(/(?<=[{,])"([A-Z])(#[0-9a-f]{6}|[a-z]+)"(?=[,}])/g, '"$1":"$2"').replace(/"([A-Z])":/g, (match, letter) => '"' + LAYOUT_SHORT[letter.charCodeAt(0) - 65] + '":'));
 }
 
 function layoutList_(value, allowed) {

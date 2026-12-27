@@ -35,6 +35,7 @@ its existing subdomain under `charlesmaus.com`.
 | cars | quinmaus/cm-dashboard | cars-pages/ |
 | money | quinmaus/cm-dashboard | money-pages/ |
 | notes | quinmaus/cm-dashboard | notes-pages/ |
+| meetings | quinmaus/cm-dashboard | meetings-pages/ |
 | flashcards | quinmaus/cm-dashboard | flashcards-pages/ |
 | errands | quinmaus/cm-dashboard | errands-pages/ |
 | recipes | quinmaus/cm-dashboard | recipes-pages/ |
@@ -94,6 +95,7 @@ Photo editor does too: `cm-photo` publishes `photo-pages` at photo.charlesmaus.c
 So does Audio studio: `cm-audio` publishes `audio-pages` at audio.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
 Checkout does too: `cm-checkout` publishes `checkout-pages` at checkout.charlesmaus.com.
+Meeting notes does too: `cm-meetings` publishes `meetings-pages` at meetings.charlesmaus.com.
 And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.charlesmaus.com.
 
 ## Games
@@ -148,6 +150,9 @@ turns back. Every app applies the design through `cmLayout` in `docs/appearance.
 `docs/appearance.js` and `docs/appearance.css` unchanged to every `*-pages` folder and to
 the Calendar, Checklist and Messaging repositories. A new movable section needs an entry in
 `pages` in `docs/appearance.js`; a new app needs entries there and in `Layout.js`.
+
+A design longer than one property is packed by `layoutPack_` in `apps-script/Layout.js`. The test with every app
+customized shows how much room is left.
 
 `menu.sections` lists the menu's sections, which open a list of apps: an `id`, a `name` and `items`.
 Layout manager adds, renames, moves and removes them, so a new one needs no code. `menu.order` has the
@@ -448,6 +453,19 @@ are suggested, but the two apps don't change each other's records. Today asks fo
 is late or due back within 4 days with the bills and errands.
 
 Run `node verify-sessions.cjs`, and `node auth/checkout-test.mjs` after installing `document-pages`.
+Release: the session API, the sign-in service (`auth/`), then the frontends.
+
+## Meeting notes
+
+`meetings-pages/` is meetings.charlesmaus.com. `apps-script/Meetings.js` keeps each meeting, with its agenda,
+decisions and to-dos, in one record in the shared storage service: under its creator, or under the Group Space it's
+shared with, whose members can all change it and get the app. A person or a space can use 300 KB. Each topic,
+decision and to-do is saved by itself, and `meetingMerge_` keeps both versions when two people type in the same
+notes, so there are no conflict messages. A follow-up copies the topics that weren't covered. Open to-dos stay in
+their own meeting, and the follow-up shows them because both have the same `series`. Today asks for `meetings-due`
+and lists the person's own to-dos due within 4 days with the bills and errands.
+
+Run `node verify-sessions.cjs`, and `node auth/meetings-test.mjs` after installing `document-pages`.
 Release: the session API, the sign-in service (`auth/`), then the frontends.
 
 ## Phase 2 release

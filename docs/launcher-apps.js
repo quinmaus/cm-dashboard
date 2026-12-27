@@ -20,6 +20,7 @@ window.cmLauncherApps = {
   recipes: { about: "Recipes, meals and shopping", words: "food cooking dinner groceries meal plan", icon: "M6 3v7M4 3v4a2 2 0 0 0 4 0V3M6 10v11M17 3c-2.5 1-3 4-3 6.5V13h3zM17 13v8" },
   money: { about: "Bills, spending and savings", words: "budget payments subscriptions finance", icon: "M3 7h18v11H3zM12 10a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5M6 10h.01M18 15h.01" },
   planning: { about: "Notes, reminders and routines", words: "write reminders habits", icon: "M5 3h14v12l-6 6H5zM19 15h-6v6M8 8h8M8 12h5" },
+  meetings: { about: "Agendas, decisions and next steps", words: "minutes agenda decisions action items follow up", icon: "M3 4h18v12h-9l-5 4v-4H3zM7 8.5h10M7 12h6" },
   school: { about: "Classes, work and grades", words: "homework assignments grades reading calculator math graph", icon: "M2 9l10-5l10 5l-10 5zM6 11.5V17c3 2.5 9 2.5 12 0v-5.5M22 9v6" },
   flashcards: { about: "Study cards and quizzes", words: "memorize decks quiz study", icon: "M3 8h13v11H3zM7 8V5h14v11h-5M7 13h5" },
   projects: { about: "Boards and cards", words: "kanban tasks team", icon: "M4 4h4.5v15H4zM10 4h4.5v9H10zM16 4h4.5v12H16z" },
