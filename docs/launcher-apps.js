@@ -28,6 +28,7 @@ window.cmLauncherApps = {
   spreadsheet: { about: "Tables, formulas and charts", words: "sheets excel numbers", icon: "M4 4h16v16H4zM4 9h16M4 14.5h16M10 4v16" },
   presentation: { about: "Slides", words: "powerpoint slideshow deck remote", icon: "M3 4h18M4 4v11h16V4M12 15v3M8 21l4-3l4 3M8 11l3-3l2 2l3-3" },
   pdf: { about: "Fill in, sign, merge and split", words: "sign signature form", icon: "M6 3h8l4 4v14H6zM14 3v4h4M8.5 17c2-1 3-6 2-6s-.5 4 5 4.5" },
+  compare: { about: "See what changed between two versions", words: "difference diff document versions changes track redline side", icon: "M4 4h6.5v16H4zM13.5 4H20v16h-6.5zM6.2 8.5h2M6.2 12h2M15.8 8.5h2M15.8 15.5h2" },
   photo: { about: "Crop, adjust and cut out photos", words: "picture image background remove text", icon: "M3 5h18v14H3zM3 16l5-5l4 4l3-3l6 6M15.5 8.5h.01" },
   video: { about: "Edit videos and record", words: "movie film captions screen camera recording trim", icon: "M3 6h12v12H3zM15 11l6-4v10l-6-4z" },
   audio: { about: "Record, trim and mix sound", words: "music voice podcast microphone recording", icon: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" },

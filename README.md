@@ -50,6 +50,7 @@ its existing subdomain under `charlesmaus.com`.
 | sites | quinmaus/cm-dashboard | sites-pages/ |
 | diagrams | quinmaus/cm-dashboard | diagrams-pages/ |
 | pdf | quinmaus/cm-dashboard | pdf-pages/ |
+| compare | quinmaus/cm-dashboard | compare-pages/ |
 | photo | quinmaus/cm-dashboard | photo-pages/ |
 | video | quinmaus/cm-dashboard | video-pages/ |
 | audio | quinmaus/cm-dashboard | audio-pages/ |
@@ -90,7 +91,8 @@ PDF tools works the same way: `cm-pdf` publishes `pdf-pages` at pdf.charlesmaus.
 Projects does too: `cm-projects` publishes `projects-pages` at projects.charlesmaus.com.
 So does Countdowns: `cm-countdowns` publishes `countdowns-pages` at countdowns.charlesmaus.com.
 Video does too: `cm-video` publishes `video-pages` at video.charlesmaus.com.
-Photo editor does too: `cm-photo` publishes `photo-pages` at photo.charlesmaus.com.
+Compare does too: `cm-compare` publishes `compare-pages` at compare.charlesmaus.com.
+So does Photo editor: `cm-photo` publishes `photo-pages` at photo.charlesmaus.com.
 So does Audio studio: `cm-audio` publishes `audio-pages` at audio.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
 Checkout does too: `cm-checkout` publishes `checkout-pages` at checkout.charlesmaus.com.
@@ -273,6 +275,26 @@ from the removed pages left inside. `google-drive.js` is a copy of `auth/google-
 fflate 0.8.4 and two handwriting fonts, with their licenses.
 
 Run `node verify-pdf.mjs`. Release the sign-in service (`auth/`), then the session API, then the frontends.
+
+## Compare
+
+`compare-pages/` shows what changed between two versions of a document. Nothing is stored in Apps Script, and
+documents never leave the browser.
+
+- `read.js` turns Word files, PDFs and plain text into paragraphs. Google Docs are downloaded as Word files. PDFs
+  only say where each line sits, so their paragraphs are worked out from the spacing.
+- `diff.js` compares two lists of paragraphs. It lines up the paragraphs, pairs the ones that are alike, joins split
+  ones, spots moved ones, and then compares the words. It uses no page or library.
+- `word.js` writes a Word file with tracked changes. Accepting them all gives the newer version's words, and rejecting
+  them all gives the older version's.
+- `compare-drive.js` reads documents from Google Drive, and `compare.js` is the page.
+
+Curly and straight quotes always count as the same. Comments, and what's inside pictures, aren't compared.
+`google-drive.js` is a copy of `auth/google-drive.js`. `vendor/` has pdf.js, copied from `pdf-pages/vendor`, and fflate
+0.8.4 built with only `zipSync`, `unzipSync`, `strToU8` and `strFromU8`.
+
+Run `node verify-compare.mjs`. Release the sign-in service (`auth/`), then the session API, then the frontends. The
+file picker (`docs/picker.js`) goes out with the login site.
 
 ## Photo editor
 

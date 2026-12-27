@@ -6,12 +6,12 @@ window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
   const links = { today: "Apps", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
     email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", checkout: "Checkout", cars: "Car care", focus: "Focus", countdowns: "Countdowns", home: "Home & Errands", recipes: "Recipes", money: "Money",
-    planning: "Notes", school: "School", flashcards: "Flashcards", projects: "Projects", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", photo: "Photo editor", video: "Video", audio: "Audio studio", diagrams: "Diagrams", citations: "Citations" };
+    planning: "Notes", school: "School", flashcards: "Flashcards", projects: "Projects", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", compare: "Compare", photo: "Photo editor", video: "Video", audio: "Audio studio", diagrams: "Diagrams", citations: "Citations" };
   const addLink = "Quick Add";
   const moreLink = "More";
   const suiteLink = "Suite";
   // The apps under Suite in the original design.
-  const suiteApps = ["document", "spreadsheet", "presentation", "pdf", "photo", "video", "audio"];
+  const suiteApps = ["document", "spreadsheet", "presentation", "pdf", "compare", "photo", "video", "audio"];
   const fonts = {
     system: 'system-ui, -apple-system, "Segoe UI", sans-serif',
     humanist: 'Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", sans-serif',
@@ -140,6 +140,8 @@ window.cmLayout = (() => {
     pdf: [{ id: "page", title: "Page", within: "#home", blocks: [
       { id: "start", title: "What do you want to do?", find: "#start-pdf", fixed: true },
       { id: "saved", title: "Your PDFs", find: "#saved-pdfs", fixed: true }] }],
+    compare: [{ id: "page", title: "Page", within: "#home", blocks: [
+      { id: "start", title: "See what changed", find: "#start-compare", fixed: true }] }],
     photo: [{ id: "page", title: "Page", within: "#home", blocks: [
       { id: "start", title: "Open a photo", find: "#start-photo", fixed: true },
       { id: "saved", title: "Your photos", find: "#saved-photos", fixed: true }] }],
@@ -225,6 +227,9 @@ window.cmLayout = (() => {
     document: [], spreadsheet: [], presentation: [],
     pdf: [
       { id: "ink", title: "Ink to start with", normal: "black", choices: { black: "Black", blue: "Blue" } }],
+    compare: [
+      { id: "view", title: "Results open", normal: "side", choices: { side: "Side by side", one: "In one column" } },
+      { id: "unchanged", title: "Paragraphs that stayed the same are", normal: "show", choices: { show: "Shown", hide: "Hidden" } }],
     photo: [
       { id: "size", title: "Finished photos are", normal: "same", choices: { same: "Full size", 1920: "Medium, 1920 pixels at most", 1280: "Small, 1280 pixels at most" } },
       { id: "words", title: "New text looks", normal: "shadow", choices: { shadow: "With a shadow", plain: "Plain", outline: "With an outline", box: "On a box" } }],
@@ -1059,7 +1064,7 @@ window.cmConfetti = (() => {
     const requestNotice = document.getElementById("invite-request-notice");
     const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms",
       files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", school: "School", flashcards: "Flashcards", projects: "Projects",
-      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", recipes: "Recipes & Meals", inventory: "Home Inventory", checkout: "Checkout", cars: "Car care", focus: "Focus", countdowns: "Countdowns", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", photo: "Photo editor", video: "Video", audio: "Audio studio", diagrams: "Diagrams", citations: "Citations" };
+      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", recipes: "Recipes & Meals", inventory: "Home Inventory", checkout: "Checkout", cars: "Car care", focus: "Focus", countdowns: "Countdowns", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", compare: "Compare", photo: "Photo editor", video: "Video", audio: "Audio studio", diagrams: "Diagrams", citations: "Citations" };
     let appRequests = [];
     let openedFromLink = false;
     function showRejectionNotice() {
