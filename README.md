@@ -43,6 +43,7 @@ its existing subdomain under `charlesmaus.com`.
 | countdowns | quinmaus/cm-dashboard | countdowns-pages/ |
 | citations | quinmaus/cm-dashboard | citations-pages/ |
 | games | quinmaus/cm-dashboard | games-pages/ |
+| songs | quinmaus/cm-dashboard | songs-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
 | forms | quinmaus/cm-dashboard | forms-pages/ |
@@ -94,6 +95,7 @@ Photo editor does too: `cm-photo` publishes `photo-pages` at photo.charlesmaus.c
 So does Audio studio: `cm-audio` publishes `audio-pages` at audio.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
 Checkout does too: `cm-checkout` publishes `checkout-pages` at checkout.charlesmaus.com.
+Song requests does too: `cm-songs` publishes `songs-pages` at songs.charlesmaus.com.
 And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.charlesmaus.com.
 
 ## Games
@@ -137,6 +139,26 @@ Release: the Worker (`npx wrangler deploy --config forms/wrangler.jsonc`), the s
 (`auth/`), the session API, then the frontends. A new site also needs the cm-forms Pages project
 with its router, the domain, and `forms-pages` in the build command above. Test with `npm ci` and
 `npm test` in `forms/`.
+
+## Song requests
+
+People with the Song requests invitation run events at songs.charlesmaus.com. Guests open `?event=<id>` from a
+QR code, without an account, to ask for songs and vote. `?screen=<id>` is the page for a TV. The app keeps the
+list and doesn't play music.
+
+Events live in their own Worker, `songs/` (cm-songs-api at songs-api.charlesmaus.com). Each event is one Durable
+Object, which holds its songs and votes and tells every open page about changes over a WebSocket, at most once
+a second. `songs/model.js` decides when two ways of typing a song are the same one. Guests never get anyone's
+name or note; only the DJ's page does. Apps Script only confirms who is signed in and whether an event's owner may
+still use the app (`apps-script/Songs.js`). Turning Song requests off, or taking it away from the owner, stops
+requests within a minute. Deleting an account erases its events within a day.
+
+Votes and blocks go by browser, so someone who clears their browser counts as a new guest. The setting that holds
+songs for the DJ's OK is the answer to serious misuse. An event holds 300 waiting songs, 1,500 songs in all and
+1,000 open pages, and an account can have 50 events.
+
+Release: the session API and sign-in page, the sign-in service (`auth/`), the Worker
+(`npx wrangler deploy --config songs/wrangler.jsonc`), then the frontends. Test with `npm ci` and `npm test` in `songs/`.
 
 ## Layout manager
 
