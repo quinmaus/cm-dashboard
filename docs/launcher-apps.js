@@ -24,6 +24,7 @@ window.cmLauncherApps = {
   flashcards: { about: "Study cards and quizzes", words: "memorize decks quiz study", icon: "M3 8h13v11H3zM7 8V5h14v11h-5M7 13h5" },
   projects: { about: "Boards and cards", words: "kanban tasks team", icon: "M4 4h4.5v15H4zM10 4h4.5v9H10zM16 4h4.5v12H16z" },
   games: { about: "Play solo or together", words: "play fun puzzles", icon: "M7 8h10a5 5 0 0 1 4.5 6.5c-.6 3-3.5 3.5-5 1.5l-1-1.5h-7L7.5 16c-1.5 2-4.4 1.5-5-1.5A5 5 0 0 1 7 8M8 10.5v3M6.5 12h3M16 12h.01M18 11h.01" },
+  serving: { about: "A line people join by phone", words: "queue wait waitlist turn ticket number event", icon: "M3 7h18v4a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM9 7v11M13 11h4M13 14.5h4" },
   document: { about: "Write and share documents", words: "docs word writing essay paper", icon: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6" },
   spreadsheet: { about: "Tables, formulas and charts", words: "sheets excel numbers", icon: "M4 4h16v16H4zM4 9h16M4 14.5h16M10 4v16" },
   presentation: { about: "Slides", words: "powerpoint slideshow deck remote", icon: "M3 4h18M4 4v11h16V4M12 15v3M8 21l4-3l4 3M8 11l3-3l2 2l3-3" },

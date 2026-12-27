@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" data-app="serving">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Now serving | CM Apps</title>
+  <script>
+    // People in line and big screens see no menu. Set this before the page is drawn.
+    for (const page of ["line", "screen"]) if (new URLSearchParams(location.search).has(page)) document.documentElement.classList.add("visit-page", page + "-page");
+  </script>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css?v=announcement-links">
+  <link rel="stylesheet" href="serving.css?v=1">
+  <!-- Browsers keep scripts for four hours. Change every ?v= here when one changes, so that they never mix. -->
+  <script type="importmap">{ "imports": { "./shared.js": "./shared.js?v=1", "./visit.js": "./visit.js?v=1", "./qrcode.js": "./qrcode.js?v=1" } }</script>
+  <script src="config.js" defer></script>
+  <script src="session.js?v=devices" defer></script>
+  <script src="appearance.js?v=serving" defer></script>
+  <script src="serving.js?v=1" type="module"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Apps</a>
+        <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
+  <main class="serving">
+    <section id="home">
+      <header class="serving-heading">
+        <h1>Now serving</h1>
+        <button type="button" id="sign-out" hidden>Sign out</button>
+      </header>
+      <button type="button" id="sign-in" hidden>Sign in with Google</button>
+      <p id="status" role="status"></p>
+      <div id="library" hidden>
+        <section class="card" id="start" aria-labelledby="start-heading">
+          <h2 id="start-heading">Start a line</h2>
+          <p>People scan a code to join from their phone, and see when it’s their turn. They don’t need an account.</p>
+          <form id="start-form" class="serving-row">
+            <label class="serving-field">What is the line for?<input name="name" maxlength="60" required placeholder="Photo booth" autocomplete="off"></label>
+            <button type="submit">Start line</button>
+          </form>
+        </section>
+        <section class="card" id="lines" aria-labelledby="lines-heading">
+          <h2 id="lines-heading">Your lines</h2>
+          <ul id="line-list" class="serving-list"></ul>
+        </section>
+      </div>
+    </section>
+    <section id="desk" hidden aria-labelledby="desk-title">
+      <p><a href="./" id="back">← All lines</a></p>
+      <header class="serving-heading">
+        <h1 id="desk-title" tabindex="-1"></h1>
+        <span id="desk-state" class="serving-badge"></span>
+      </header>
+      <p id="desk-status" role="status"></p>
+      <div class="serving-actions" id="desk-actions"></div>
+      <div class="serving-desk">
+        <section class="card" aria-labelledby="called-heading">
+          <h2 id="called-heading">Now serving</h2>
+          <ul id="called" class="serving-list"></ul>
+          <button type="button" id="next" class="primary"></button>
+        </section>
+        <section class="card" aria-labelledby="waiting-heading">
+          <h2 id="waiting-heading"></h2>
+          <ul id="waiting" class="serving-list"></ul>
+          <form id="add-form" class="serving-row">
+            <label class="serving-field">Add someone without a phone<input name="name" maxlength="24" required placeholder="Name" autocomplete="off"></label>
+            <label class="serving-field serving-size">People<input name="size" type="number" min="1" max="30" value="1" required></label>
+            <button type="submit">Add</button>
+          </form>
+          <details id="recent-box">
+            <summary>Finished and missed</summary>
+            <ul id="recent" class="serving-list"></ul>
+          </details>
+        </section>
+      </div>
+    </section>
+    <section id="visit" hidden></section>
+    <dialog id="dialog" aria-labelledby="dialog-heading"></dialog>
+  </main>
+</body>
+</html>

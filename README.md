@@ -43,6 +43,7 @@ its existing subdomain under `charlesmaus.com`.
 | countdowns | quinmaus/cm-dashboard | countdowns-pages/ |
 | citations | quinmaus/cm-dashboard | citations-pages/ |
 | games | quinmaus/cm-dashboard | games-pages/ |
+| serving | quinmaus/cm-dashboard | serving-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
 | forms | quinmaus/cm-dashboard | forms-pages/ |
@@ -84,6 +85,7 @@ and an authenticated Wrangler session to run
 Verify the preview, then repeat with `-Branch main`. The Files gateway
 and Apps Script backend have separate release processes.
 
+Now serving has its own Git-connected project too: `cm-serving` publishes `serving-pages` at serving.charlesmaus.com.
 Games has its own Git-connected project, `cm-games`. It has no build command and publishes
 `games-pages` as it is, at games.charlesmaus.com. Push changes to `main` to release them.
 PDF tools works the same way: `cm-pdf` publishes `pdf-pages` at pdf.charlesmaus.com.
@@ -100,6 +102,11 @@ And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.c
 
 `games-pages/` is the app and `play/` is its server, a separate Worker at play.charlesmaus.com that
 runs group games and keeps scores. See `play/README.md` for how it works, testing and release.
+
+## Now serving
+
+`serving-pages/` is the app and `serving/` is its server, a separate Worker at serving-api.charlesmaus.com that
+keeps the lines. People join a line without an account. See `serving/README.md` for how it works, testing and release.
 
 ## Administrator permissions
 
