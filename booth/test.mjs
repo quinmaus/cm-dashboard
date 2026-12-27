@@ -111,10 +111,10 @@ assert.equal(slowed.retry, true);
 // A person's space runs out before Cloudflare's does.
 const library = (await mf.getDurableObjectNamespace("LIBRARIES")), total = library.get(library.idFromName("total"));
 const mine = library.get(library.idFromName(other));
-assert.equal(await mine.use(other, second.id, 399999999, 1), true);
-assert.equal(await mine.use(other, second.id, 400000100, 200), false);
-assert.equal(await total.count("someone", 3000000000 - 399999999 - 1705800, 0), true);
-assert.equal(await mine.use(other, second.id, 399999999, 1), false, "everyone's space together is full");
+assert.equal(await mine.use(other, second.id, 249999999, 1), true);
+assert.equal(await mine.use(other, second.id, 250000100, 200), false);
+assert.equal(await total.count("someone", 750000000 - 249999999 - 1705800, 0), true);
+assert.equal(await mine.use(other, second.id, 249999999, 1), false, "everyone's space together is full");
 await total.count("someone", 0, 0);
 assert.deepEqual(await call("delete", {id: second.id}, other), {});
 assert.deepEqual((await call("list", {}, other)).booths, []);

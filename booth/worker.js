@@ -5,13 +5,13 @@ import {LAYOUTS, Problem, boothId, cleanBooth, isStrip, newKey, parse} from "./m
 
 const DAY = 86400000;
 const BOOTH_LIMIT = 50;
-const STRIP_LIMIT = 1000;
+const STRIP_LIMIT = 500;
 // One row can hold 2 MB. Strips from the booth page are about 400 KB.
 const IMAGE_LIMIT = 1800000;
 const SMALL_LIMIT = 120000;
-const PERSON_BYTES = 400000000;
-// Cloudflare's free plan has 5 GB for every CM Apps service together, so Photo booth stops well before that.
-const TOTAL_BYTES = 3000000000;
+const PERSON_BYTES = 250000000;
+// Cloudflare's free plan has 5 GB for every CM Apps service together, so Photo booth keeps to its share.
+const TOTAL_BYTES = 750000000;
 const boothFor = (env, id) => env.BOOTHS.get(env.BOOTHS.idFromName(boothId(id)));
 const libraryFor = (env, email) => env.LIBRARIES.get(env.LIBRARIES.idFromName(email));
 // Counts what everyone uses. No email address is just this word.

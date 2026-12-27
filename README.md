@@ -448,8 +448,8 @@ strip (`?strip=`, `phone.js`) and the party wall (`?wall=`, `wall.js`). The last
 link holds the booth's id and its own key, so a strip's link never opens the booth or another strip.
 
 Booths and strips live in their own Worker, `booth/` (cm-booth-api at booth-api.charlesmaus.com). Each booth is
-one Durable Object. A person has 400 MB and 50 booths, a booth has 1,000 strips, and all of Photo booth stops at
-3 GB, because Cloudflare's free plan has 5 GB for every CM Apps service together. Strips stay until the owner
+one Durable Object. A person has 250 MB and 50 booths, a booth has 500 strips, and all of Photo booth stops at
+750 MB, because Cloudflare's free plan has 5 GB for every CM Apps service together. Strips stay until the owner
 deletes them. Apps Script only confirms who is signed in, and whether a booth's owner may still use Photo booth
 (`apps-script/Booth.js`). Turning the app off, or taking it away from the owner, stops their links within a
 minute. Deleting an account erases its booths within a day.
