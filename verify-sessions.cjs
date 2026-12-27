@@ -43,7 +43,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Projects.js", "Planning.js", "School.js", "Everyday.js", "Recipes.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Cars.js", "Checkout.js", "Flashcards.js", "Forms.js", "Focus.js", "Countdowns.js", "Sessions.js"]) {
+for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Projects.js", "Planning.js", "School.js", "Everyday.js", "Recipes.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Cars.js", "Checkout.js", "Resume.js", "Flashcards.js", "Forms.js", "Focus.js", "Countdowns.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 // Stands in for the storage service (storage/worker.js). storage/test.mjs repeats these calls on the real one.
@@ -66,7 +66,7 @@ Object.defineProperty(context, "UrlFetchApp", { configurable: true, set: value =
 } }) });
 const verifier = crypto.randomBytes(32).toString("hex");
 const state = crypto.createHash("sha256").update(verifier).digest("hex");
-const fixtureApps = ["cal", "checklist", "messaging", "schedule", "files", "planning", "money", "spaces", "home", "recipes", "cars", "inventory", "checkout"];
+const fixtureApps = ["cal", "checklist", "messaging", "schedule", "files", "planning", "money", "spaces", "home", "recipes", "cars", "inventory", "checkout", "resume"];
 function inviteFixture(email) {
   const key = context.platformUserKey_(email);
   const account = JSON.parse(records.get(key) || JSON.stringify({email}));
@@ -639,6 +639,68 @@ console.log("Passed: Car care reminders, log, Money link, limits and account iso
   assert.ok(!cloud.has(context.checkoutPrefix_("gone@example.com") + drillId));
   assert.deepEqual(lend("delete", { id: chairsId, revision: now(chairsId).revision }).items, []);
   console.log("Passed: Checkout loans, returns, counts, limits, Today and account isolation.");
+}
+// Resume builder
+{
+  const resumeSession = call({ app: "login", token: ownerLogin, action: "app-session", value: { target: "resume" } });
+  const cv = (action, value) => call({ app: "resume", token: resumeSession.token, action: action === "account" ? action : "resume-" + action, value });
+  assert.equal(cv("account").email, "space-owner@example.com");
+  assert.deepEqual(cv("get"), { details: null, resumes: [] });
+  const jobId = crypto.randomUUID();
+  const details = { contact: { name: " Sam Lee ", email: "sam@example.com" }, summary: "Hello", skills: "One, two",
+    experience: [{ id: jobId, title: "Cook", org: "Café", start: "2024", end: "Present", notes: "First\nSecond", extra: "dropped" }] };
+  const first = cv("details-save", details);
+  assert.ok(first.revision);
+  // Trying again after a lost answer changes nothing, and an older copy can't replace a newer one.
+  assert.equal(cv("details-save", details).revision, first.revision);
+  assert.match(cv("details-save", { ...details, summary: "Other" }).error, /another device/);
+  const stored = cv("get").details;
+  assert.deepEqual([stored.contact.name, stored.experience[0].notes, stored.experience[0].extra, stored.education], ["Sam Lee", "First\nSecond", undefined, []]);
+  const second = cv("details-save", { ...stored, summary: "Newer" });
+  assert.notEqual(second.revision, first.revision);
+  const entry = changes => ({ ...details, revision: second.revision, experience: [{ id: jobId, ...changes }] });
+  assert.match(cv("details-save", entry({ title: "x".repeat(121) })).error, /too long/);
+  assert.match(cv("details-save", entry({ id: "bad" })).error, /isn't valid/);
+  assert.match(cv("details-save", { ...entry({}), education: [{ id: jobId }] }).error, /isn't valid/);
+  assert.match(cv("details-save", { ...entry({}), projects: Array.from({ length: 41 }, () => ({ id: crypto.randomUUID() })) }).error, /up to 40/);
+  assert.match(cv("details-save", { ...entry({}), projects: Array.from({ length: 19 }, () => ({ id: crypto.randomUUID(), notes: "x".repeat(3000) })) }).error, /too long to save/);
+  assert.equal(cv("get").details.summary, "Newer");
+  const resume = { id: crypto.randomUUID(), name: "Jobs", design: "modern", color: "green", size: "medium", paper: "letter", fit: true, headline: "", summary: "",
+    order: ["skills", "experience"], hidden: ["summary", jobId] };
+  const made = cv("save", resume);
+  assert.equal(cv("save", resume).revision, made.revision);
+  assert.match(cv("save", { ...resume, color: "teal" }).error, /another device/);
+  for (const [bad, message] of [[{ design: "other" }, /design/], [{ color: "constructor" }, /design/], [{ order: ["skills", "skills"] }, /isn't valid/], [{ order: ["other"] }, /isn't valid/],
+    [{ hidden: ["other"] }, /isn't valid/], [{ name: " " }, /required/]]) assert.match(cv("save", { ...resume, revision: made.revision, ...bad }).error, message);
+  assert.match(cv("save", { ...resume, id: "details" }).error, /valid resume/);
+  const listed = cv("get").resumes;
+  assert.deepEqual([listed.length, listed[0].fit, listed[0].hidden, listed[0].revision], [1, true, ["summary", jobId], made.revision]);
+  assert.match(cv("other", { id: resume.id }).error, /Invalid Resume/);
+  // Each account only reaches its own.
+  const guestLogin = signIn("resume-guest@example.com", "resume").token;
+  const guest = (action, value) => call({ app: "resume", token: guestLogin, action: "resume-" + action, value });
+  assert.deepEqual(guest("get"), { details: null, resumes: [] });
+  assert.deepEqual(guest("delete", { id: resume.id, revision: made.revision }), {});
+  assert.equal(cv("get").resumes.length, 1);
+  const guestKey = context.platformUserKey_("resume-guest@example.com");
+  records.set(guestKey, JSON.stringify({ ...JSON.parse(records.get(guestKey)), resumeInvited: false }));
+  assert.match(guest("get").error, /invite-only/);
+  storageDown = true;
+  assert.match(cv("get").error, /reached right now/);
+  storageDown = false;
+  const prefix = context.resumePrefix_("space-owner@example.com");
+  for (let index = 0; index < 29; index++) cloud.set(prefix + "r.filler" + index, JSON.stringify({ id: "f", created: index }));
+  assert.match(cv("save", { ...resume, id: crypto.randomUUID() }).error, /up to 30/);
+  for (const key of [...cloud.keys()]) if (key.startsWith(prefix + "r.filler")) cloud.delete(key);
+  assert.match(cv("delete", { id: resume.id, revision: "old" }).error, /another device/);
+  assert.deepEqual(cv("delete", { id: resume.id, revision: made.revision }), {});
+  assert.deepEqual(cv("delete", { id: resume.id, revision: made.revision }), {});
+  assert.deepEqual(cv("get").resumes, []);
+  cloud.set(context.resumePrefix_("gone@example.com") + "details", "{}");
+  context.platformDeletePrivateData_(context.PropertiesService.getScriptProperties(), "Gone@example.com");
+  assert.ok(!cloud.has(context.resumePrefix_("gone@example.com") + "details"));
+  cloud.delete(prefix + "details");
+  console.log("Passed: Resume builder details, resumes, limits and account isolation.");
 }
 const cookSession = call({ app: "login", token: ownerLogin, action: "app-session", value: { target: "recipes" } });
 const cook = (action, value) => call({ app: "recipes", token: cookSession.token, action, value });
@@ -1753,8 +1815,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","photo","video","audio","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","photo","video","audio","diagrams","citations"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","resume","games","document","spreadsheet","presentation","pdf","photo","video","audio","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","resume","games","document","spreadsheet","presentation","pdf","photo","video","audio","diagrams","citations"].map(id=>[id,everyApp]))};
 fullDesign.menu.brand = '"A": "light":';
 assert.deepEqual(admin("layout-save",{layout:fullDesign}).layout,fullDesign);
 // Only a design too long for one property is stored with short setting names.

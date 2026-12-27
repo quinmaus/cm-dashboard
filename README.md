@@ -40,6 +40,7 @@ its existing subdomain under `charlesmaus.com`.
 | recipes | quinmaus/cm-dashboard | recipes-pages/ |
 | focus | quinmaus/cm-dashboard | focus-pages/ |
 | projects | quinmaus/cm-dashboard | projects-pages/ |
+| resume | quinmaus/cm-dashboard | resume-pages/ |
 | countdowns | quinmaus/cm-dashboard | countdowns-pages/ |
 | citations | quinmaus/cm-dashboard | citations-pages/ |
 | games | quinmaus/cm-dashboard | games-pages/ |
@@ -94,6 +95,7 @@ Photo editor does too: `cm-photo` publishes `photo-pages` at photo.charlesmaus.c
 So does Audio studio: `cm-audio` publishes `audio-pages` at audio.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
 Checkout does too: `cm-checkout` publishes `checkout-pages` at checkout.charlesmaus.com.
+Resume builder does too: `cm-resume` publishes `resume-pages` at resume.charlesmaus.com.
 And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.charlesmaus.com.
 
 ## Games
@@ -448,6 +450,21 @@ are suggested, but the two apps don't change each other's records. Today asks fo
 is late or due back within 4 days with the bills and errands.
 
 Run `node verify-sessions.cjs`, and `node auth/checkout-test.mjs` after installing `document-pages`.
+Release: the session API, the sign-in service (`auth/`), then the frontends.
+
+## Resume builder
+
+`resume-pages/` is resume.charlesmaus.com. `apps-script/Resume.js` keeps a person's details in one record in the
+shared storage service, and each resume (up to 30) in another that says how to show them. Every change saves by itself.
+`designs.js` lays a resume out as pages of text and shapes, and the preview, the printout and the PDF (`pdf.js`) are
+all drawn from those pages. Text is measured and placed without kerning, so the browser and the PDF agree. To add a
+design, add it to `designs` and `compose` there and to `RESUME_CHOICES` in `Resume.js`.
+
+`resume-pages/vendor/` holds unchanged copies of @cantoo/pdf-lib 2.11.1, @pdf-lib/fontkit 1.1.1, Open Sans and
+PT Serif, with their licenses. The fonts cover Latin, Greek (Open Sans only) and Cyrillic letters; for others, the app
+suggests printing instead.
+
+Run `node verify-sessions.cjs`, and `node auth/resume-test.mjs` after installing `document-pages`.
 Release: the session API, the sign-in service (`auth/`), then the frontends.
 
 ## Phase 2 release

@@ -23,6 +23,7 @@ window.cmLauncherApps = {
   school: { about: "Classes, work and grades", words: "homework assignments grades reading calculator math graph", icon: "M2 9l10-5l10 5l-10 5zM6 11.5V17c3 2.5 9 2.5 12 0v-5.5M22 9v6" },
   flashcards: { about: "Study cards and quizzes", words: "memorize decks quiz study", icon: "M3 8h13v11H3zM7 8V5h14v11h-5M7 13h5" },
   projects: { about: "Boards and cards", words: "kanban tasks team", icon: "M4 4h4.5v15H4zM10 4h4.5v9H10zM16 4h4.5v12H16z" },
+  resume: { about: "Fill in once, pick a design", words: "cv curriculum vitae job work experience application college", icon: "M6 3h12v18H6zM12 6a1.75 1.75 0 1 0 0 3.5a1.75 1.75 0 0 0 0-3.5M9 12.5c.5-1.7 5.5-1.7 6 0M9 15.5h6M9 18h4" },
   games: { about: "Play solo or together", words: "play fun puzzles", icon: "M7 8h10a5 5 0 0 1 4.5 6.5c-.6 3-3.5 3.5-5 1.5l-1-1.5h-7L7.5 16c-1.5 2-4.4 1.5-5-1.5A5 5 0 0 1 7 8M8 10.5v3M6.5 12h3M16 12h.01M18 11h.01" },
   document: { about: "Write and share documents", words: "docs word writing essay paper", icon: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6" },
   spreadsheet: { about: "Tables, formulas and charts", words: "sheets excel numbers", icon: "M4 4h16v16H4zM4 9h16M4 14.5h16M10 4v16" },
