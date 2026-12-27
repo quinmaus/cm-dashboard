@@ -7,7 +7,7 @@ const EDITOR = "https://podcast.charlesmaus.com";
 const RESERVED = ["api", "upload", "audio", "cover", "robots", "favicon", "admin", "login", "signin", "account", "www"];
 const DAY = 86400000, COVER_SIZE = 1000000;
 // Every app on this Cloudflare account shares 5 GB of storage, so podcasts stop well before that.
-const EVERYONE = 3e9;
+const EVERYONE = 1e9;
 // The app sends a sound in parts, and each part is stored in rows of this size.
 const PART = 4000000, ROW = 1000000;
 // Programs that open links by themselves, such as link previews in messages. They don't count as plays.

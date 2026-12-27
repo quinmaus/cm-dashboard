@@ -180,13 +180,23 @@ await api(ana, "unpublish", {id});
 for (const closed of ["/nasty-show", short, cover]) assert.equal((await visit(closed)).status, 404, closed);
 assert.match((await api(ben, "publish", {id: bens.id, slug: "nasty-show"})).error, /taken/, "the address stays reserved");
 const full = [];
-for (let number = 0; number < 6; number++) {
+for (let number = 0; number < 3; number++) {
   const made = await api(ben, "episode-save", {show: bens.id, title: "Big " + number});
   full.push(await api(ben, "sound-start", {episode: made.episode, size: 100e6, seconds: 1}));
 }
-assert.equal(full.filter(reply => reply.sound).length, 5);
-assert.match(full[5].error, /you have 0 MB left/);
+assert.equal(full.filter(reply => reply.sound).length, 2);
+assert.match(full[2].error, /you have 0 MB left/);
 await api(ben, "delete", {id: bens.id});
+
+// Everyone together stops at 1 GB, however much room one person has left.
+const crowd = [];
+for (let number = 0; number < 6; number++) {
+  const token = session("crowd" + number + "@example.com"), {id} = await api(token, "save", {about: {title: "Crowd"}});
+  for (const title of ["One", "Two"]) crowd.push({token, id, ...await api(token, "sound-start", {episode: (await api(token, "episode-save", {show: id, title})).episode, size: 99e6, seconds: 1})});
+}
+assert.equal(crowd.filter(reply => reply.sound).length, 10);
+assert.match(crowd[10].error, /out of space for now/);
+for (const {token, id} of crowd) await api(token, "delete", {id});
 assert.equal((await api(ben, "list")).used, 0);
 for (let number = 0; number < 5; number++) assert.ok((await api(ben, "save", {about: {title: "Show " + number}})).id);
 assert.match((await api(ben, "save", {about: {title: "One more"}})).error, /up to 5/);

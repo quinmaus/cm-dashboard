@@ -16,7 +16,7 @@ published ones at `listen.charlesmaus.com/address`, with a page for each episode
 - Each sound is its own Durable Object, stored in 1 MB rows and read one row at a time. `Directory` holds
   everything else. A thrown away sound goes into `trash` first, and is tried again until it is really erased.
 - Every app on this Cloudflare account shares its Durable Object storage: 5 GB on the free plan. So Podcast stops at
-  3 GB for everyone (`EVERYONE`), 500 MB for each person and 100 MB for each sound (`LIMITS`). If it needs more,
+  1 GB for everyone (`EVERYONE`), 200 MB for each person and 100 MB for each sound (`LIMITS`). If it needs more,
   move the sounds to R2, which has to be turned on in the Cloudflare dashboard first.
 - Plays are counted when a sound is asked for from its start, once an hour for each listener. Only totals per day
   are stored, for 30 days, and nothing about who listened. Podcast apps that download episodes count too.

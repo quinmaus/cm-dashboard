@@ -16,7 +16,7 @@ export const CATEGORIES = ["Arts", "Business", "Comedy", "Education", "Fiction",
   "Music", "News", "Religion & Spirituality", "Science", "Society & Culture", "Sports", "Technology", "True Crime", "TV & Film"];
 export const LANGUAGES = { en: "English", es: "Spanish", fr: "French", de: "German", it: "Italian", pt: "Portuguese", zh: "Chinese", ja: "Japanese", ko: "Korean", ar: "Arabic", hi: "Hindi", ru: "Russian", vi: "Vietnamese" };
 export const SLUG = /^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])$/;
-export const LIMITS = { shows: 5, episodes: 200, sound: 100e6, person: 500e6, title: 120, author: 80, description: 3000, notes: 4000 };
+export const LIMITS = { shows: 5, episodes: 200, sound: 100e6, person: 200e6, title: 120, author: 80, description: 3000, notes: 4000 };
 export const TYPES = { "audio/mpeg": "mp3", "audio/x-m4a": "m4a" };
 
 // Characters that a feed isn't allowed to contain would stop podcast apps from reading all of it.
