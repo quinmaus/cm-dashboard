@@ -41,6 +41,7 @@ its existing subdomain under `charlesmaus.com`.
 | focus | quinmaus/cm-dashboard | focus-pages/ |
 | projects | quinmaus/cm-dashboard | projects-pages/ |
 | countdowns | quinmaus/cm-dashboard | countdowns-pages/ |
+| guestbook | quinmaus/cm-dashboard | guestbook-pages/ |
 | citations | quinmaus/cm-dashboard | citations-pages/ |
 | games | quinmaus/cm-dashboard | games-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
@@ -89,6 +90,7 @@ Games has its own Git-connected project, `cm-games`. It has no build command and
 PDF tools works the same way: `cm-pdf` publishes `pdf-pages` at pdf.charlesmaus.com.
 Projects does too: `cm-projects` publishes `projects-pages` at projects.charlesmaus.com.
 So does Countdowns: `cm-countdowns` publishes `countdowns-pages` at countdowns.charlesmaus.com.
+Guest book does too: `cm-guestbook` publishes `guestbook-pages` at guestbook.charlesmaus.com.
 Video does too: `cm-video` publishes `video-pages` at video.charlesmaus.com.
 Photo editor does too: `cm-photo` publishes `photo-pages` at photo.charlesmaus.com.
 So does Audio studio: `cm-audio` publishes `audio-pages` at audio.charlesmaus.com.
@@ -137,6 +139,29 @@ Release: the Worker (`npx wrangler deploy --config forms/wrangler.jsonc`), the s
 (`auth/`), the session API, then the frontends. A new site also needs the cm-forms Pages project
 with its router, the domain, and `forms-pages` in the build command above. Test with `npm ci` and
 `npm test` in `forms/`.
+
+## Guest book
+
+People with the Guest book invitation make books at guestbook.charlesmaus.com. Guests sign them at
+guestbook.charlesmaus.com/sign/?book=<id>, usually on a shared iPad, without an account: a note, a drawing or
+a voice message. Books and pages live in their own Worker, `guestbook/` (cm-guestbook-api at
+guestbook-api.charlesmaus.com), with one Durable Object for each book. Apps Script only confirms who is signed
+in, and whether a book's owner may still use Guest book (`apps-script/GuestBook.js`). Turning Guest book off, or
+taking it away from the owner, closes their books within a minute. Deleting an account erases its books within a day.
+
+`guestbook-pages/sign/` leaves out the shared menu and announcements, because the iPad may be signed in to the
+owner's account. A signed page is stored on the device first (`waiting.js`) and sent with its own key, so a lost
+connection neither loses a page nor adds it twice. Pages still waiting when a book is closed stay on the device
+until it opens again. Drawings are stored as strokes, never as uploaded pictures. Ink colors are stored by their
+position in `inks` in `book.js`, so only add new ones at the end, and raise `INKS` in `guestbook/model.js` too.
+
+Limits: 50 books per person, 1,000 pages and 100 MB per book, and 2 minutes per voice message (about 1 MB). All
+books of everyone together may hold 250 MB, because every app shares the account's storage allowance. That is
+`TOTAL_MB` in `guestbook/wrangler.jsonc`; raise it there and redeploy the Worker.
+
+Release: the Worker (`npx wrangler deploy --config guestbook/wrangler.jsonc`), the session API, the sign-in
+page, the sign-in service (`auth/`), then the frontends and the `cm-guestbook` Pages project. Test with
+`npm ci` and `npm test` in `guestbook/`, with Playwright installed.
 
 ## Layout manager
 
