@@ -580,7 +580,7 @@ window.cmDesigner = (() => {
       if (attempt !== opening) return;
       receive(result);
       byId("layout-workspace").hidden = false;
-      if (!frame.src) frame.src = "layout-preview.html?v=launcher";
+      if (!frame.src) frame.src = "layout-preview.html?v=scoreboard";
       fitPreview();
       status.textContent = "";
     } catch (error) {

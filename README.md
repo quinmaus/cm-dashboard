@@ -43,6 +43,7 @@ its existing subdomain under `charlesmaus.com`.
 | countdowns | quinmaus/cm-dashboard | countdowns-pages/ |
 | citations | quinmaus/cm-dashboard | citations-pages/ |
 | games | quinmaus/cm-dashboard | games-pages/ |
+| scoreboard | quinmaus/cm-dashboard | scoreboard-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
 | forms | quinmaus/cm-dashboard | forms-pages/ |
@@ -94,6 +95,7 @@ Photo editor does too: `cm-photo` publishes `photo-pages` at photo.charlesmaus.c
 So does Audio studio: `cm-audio` publishes `audio-pages` at audio.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
 Checkout does too: `cm-checkout` publishes `checkout-pages` at checkout.charlesmaus.com.
+Scoreboard does too: `cm-scoreboard` publishes `scoreboard-pages` at scoreboard.charlesmaus.com.
 And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.charlesmaus.com.
 
 ## Games
@@ -137,6 +139,28 @@ Release: the Worker (`npx wrangler deploy --config forms/wrangler.jsonc`), the s
 (`auth/`), the session API, then the frontends. A new site also needs the cm-forms Pages project
 with its router, the domain, and `forms-pages` in the build command above. Test with `npm ci` and
 `npm test` in `forms/`.
+
+## Scoreboard
+
+People with the Scoreboard invitation keep score at scoreboard.charlesmaus.com. A TV opens `/tv`, where someone types
+the scoreboard's 6-digit code, or `?screen=<id>` directly. Anyone with that link can watch. `?help=<id>#<secret>`
+lets someone keep score without an account. The owner can turn that link off and get a new one.
+
+Scoreboards live in their own Worker, `scoreboard/` (cm-scoreboard-api at scoreboard-api.charlesmaus.com). Each one is
+a Durable Object that tells every open page about each tap over a WebSocket. `scoreboard-pages/rules.js` holds the
+rules of every game. The Worker and the scorekeeper's page both use it, so a tap shows right away and counts the same
+on the service. Every tap has its own id. The page keeps taps made without a connection and sends them again later,
+and the Worker counts each id once. Undo goes back through the last 100 taps, but not past a change of settings.
+Clocks aren't sent every second: pages get the time a clock was started and count from there.
+
+Apps Script only confirms who is signed in and whether an owner may still use the app (`apps-script/Scoreboard.js`).
+Turning Scoreboard off, or taking it away from the owner, stops new TVs and helpers within a minute. Pages that are
+already open stay until they reconnect. Deleting an account erases its scoreboards within a day. An account can have
+50 scoreboards, and each can have 40 players or teams and 1,000 open pages.
+
+Release: the session API and sign-in page, the sign-in service (`auth/`), the Worker
+(`npx wrangler deploy --config scoreboard/wrangler.jsonc`), then the frontends. Test with `npm ci` and `npm test` in
+`scoreboard/`.
 
 ## Layout manager
 
