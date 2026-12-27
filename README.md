@@ -50,6 +50,7 @@ its existing subdomain under `charlesmaus.com`.
 | sites | quinmaus/cm-dashboard | sites-pages/ |
 | diagrams | quinmaus/cm-dashboard | diagrams-pages/ |
 | pdf | quinmaus/cm-dashboard | pdf-pages/ |
+| scanner | quinmaus/cm-dashboard | scanner-pages/ |
 | photo | quinmaus/cm-dashboard | photo-pages/ |
 | video | quinmaus/cm-dashboard | video-pages/ |
 | audio | quinmaus/cm-dashboard | audio-pages/ |
@@ -90,7 +91,8 @@ PDF tools works the same way: `cm-pdf` publishes `pdf-pages` at pdf.charlesmaus.
 Projects does too: `cm-projects` publishes `projects-pages` at projects.charlesmaus.com.
 So does Countdowns: `cm-countdowns` publishes `countdowns-pages` at countdowns.charlesmaus.com.
 Video does too: `cm-video` publishes `video-pages` at video.charlesmaus.com.
-Photo editor does too: `cm-photo` publishes `photo-pages` at photo.charlesmaus.com.
+Scanner does too: `cm-scanner` publishes `scanner-pages` at scanner.charlesmaus.com.
+So does Photo editor: `cm-photo` publishes `photo-pages` at photo.charlesmaus.com.
 So does Audio studio: `cm-audio` publishes `audio-pages` at audio.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
 Checkout does too: `cm-checkout` publishes `checkout-pages` at checkout.charlesmaus.com.
@@ -273,6 +275,24 @@ from the removed pages left inside. `google-drive.js` is a copy of `auth/google-
 fflate 0.8.4 and two handwriting fonts, with their licenses.
 
 Run `node verify-pdf.mjs`. Release the sign-in service (`auth/`), then the session API, then the frontends.
+
+## Scanner
+
+`scanner-pages/` turns photos of paper into a PDF in the browser. Nothing is stored in Apps Script.
+
+- `paper.js` finds the paper, flattens it and cleans it up. It has no libraries, and runs in `paper-worker.js`.
+  Finding looks for four straight edges around the largest, lightest area. Cleaning divides the page by the
+  color of the bare paper around each spot, which takes out shadows and tints.
+- `engine.js` opens photos and makes finished pages. A page is a photo, four corners, a turn and a look, so
+  nothing is lost when one of them changes. `pdf-file.js` writes the PDF.
+- `camera.js` is the live camera, and `scanner.js` is the page.
+- `keep.js` keeps unsaved scans in the browser for seven days. `scan-drive.js` saves in the person's Google
+  Drive, marked with the app property `cmApp=scan`. PDF tools lists them too, because both apps share Drive access.
+
+`google-drive.js` is a copy of `auth/google-drive.js`. Browsers keep `paper-worker.js` and `paper.js`, so change
+the `?v=` tags in `engine.js`, `paper-worker.js` and `index.html` with them.
+
+Run `node verify-scanner.mjs`. Release the sign-in service (`auth/`), then the session API, then the frontends.
 
 ## Photo editor
 
