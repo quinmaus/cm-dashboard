@@ -43,6 +43,7 @@ its existing subdomain under `charlesmaus.com`.
 | countdowns | quinmaus/cm-dashboard | countdowns-pages/ |
 | citations | quinmaus/cm-dashboard | citations-pages/ |
 | games | quinmaus/cm-dashboard | games-pages/ |
+| booth | quinmaus/cm-dashboard | booth-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
 | forms | quinmaus/cm-dashboard | forms-pages/ |
@@ -438,6 +439,30 @@ person can use 200 KB, which is roughly 1,500 log entries. A cost added to Money
 can change or delete it later. Today asks for `cars-due` and lists what is due with the bills and errands.
 
 Release: the session API, the sign-in service (`auth/`), then the frontends.
+
+## Photo booth
+
+People with the Photo booth invitation make booths for parties at booth.charlesmaus.com. `booth-pages/main.js`
+opens one of four pages: the booth maker (`booth.js`), the booth on an iPad (`?booth=`, `kiosk.js`), a guest's
+strip (`?strip=`, `phone.js`) and the party wall (`?wall=`, `wall.js`). The last three need no account. Each
+link holds the booth's id and its own key, so a strip's link never opens the booth or another strip.
+
+Booths and strips live in their own Worker, `booth/` (cm-booth-api at booth-api.charlesmaus.com). Each booth is
+one Durable Object. A person has 400 MB and 50 booths, a booth has 1,000 strips, and all of Photo booth stops at
+3 GB, because Cloudflare's free plan has 5 GB for every CM Apps service together. Strips stay until the owner
+deletes them. Apps Script only confirms who is signed in, and whether a booth's owner may still use Photo booth
+(`apps-script/Booth.js`). Turning the app off, or taking it away from the owner, stops their links within a
+minute. Deleting an account erases its booths within a day.
+
+The booth keeps finished strips in the browser until they are sent, so it works without internet once it is
+open. Themes, layouts and filters are in `strip.js`, stickers in `props.js` and dares in `dares.js`. New theme,
+layout, filter or dare set names also go in `booth/model.js`, and new themes in App manager's list in
+`appearance.js`. A change to `booth/` needs the Worker published first.
+
+Release: the Worker (`npx wrangler deploy --config booth/wrangler.jsonc`), the sign-in service (`auth/`), the
+session API and the sign-in page (`Code.js` changed), then the frontends, with a new `?v=` tag for `appearance.js`
+in every app. A new site also needs a Git-connected Pages project, cm-booth, with the output folder `booth-pages`,
+no build command, and the domain. Test with `npm ci` and `npm test` in `booth/`.
 
 ## Checkout
 
