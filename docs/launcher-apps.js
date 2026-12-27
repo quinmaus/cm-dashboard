@@ -7,6 +7,7 @@ window.cmLauncherApps = {
   checklist: { about: "Your tasks", words: "to do todo list tasks", icon: "M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M12 6.5h8M12 12.5h8M12 18.5h8" },
   messaging: { about: "Private messages", words: "messaging chat inbox", icon: "M4 5h16v11H11l-4 4v-4H4zM8 9h8M8 12h5" },
   schedule: { about: "Find a time together", words: "polls availability group meeting", icon: "M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M12 8v4l3 2" },
+  kiosk: { about: "Turn an iPad into a sign-in desk", words: "visitors front desk ipad check in guest list lobby reception", icon: "M5 3h14v13H5zM12 16v5M8 21h8M9 9.5l2 2l4-4" },
   forms: { about: "Surveys, sign-ups and quizzes", words: "questions answers survey poll", icon: "M6 3h12v18H6zM9 8h.01M12 8h3M9 12h.01M12 12h3M9 16h.01M12 16h3" },
   email: { about: "Your Gmail", words: "mail gmail inbox", icon: "M3 6h18v13H3zM3 7l9 7l9-7" },
   motivation: { about: "Points for tasks", words: "rewards goals points store", icon: "M12 3.5l2.6 5.4l5.9.8l-4.3 4.1l1 5.9l-5.2-2.9l-5.2 2.9l1-5.9L3.5 9.7l5.9-.8z" },

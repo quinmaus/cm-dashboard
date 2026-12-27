@@ -45,6 +45,7 @@ its existing subdomain under `charlesmaus.com`.
 | games | quinmaus/cm-dashboard | games-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
+| kiosk | quinmaus/cm-dashboard | kiosk-pages/ |
 | forms | quinmaus/cm-dashboard | forms-pages/ |
 | school | quinmaus/cm-dashboard | school-pages/ |
 | sites | quinmaus/cm-dashboard | sites-pages/ |
@@ -94,6 +95,7 @@ Photo editor does too: `cm-photo` publishes `photo-pages` at photo.charlesmaus.c
 So does Audio studio: `cm-audio` publishes `audio-pages` at audio.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
 Checkout does too: `cm-checkout` publishes `checkout-pages` at checkout.charlesmaus.com.
+Kiosk does too: `cm-kiosk` publishes `kiosk-pages` at kiosk.charlesmaus.com.
 And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.charlesmaus.com.
 
 ## Games
@@ -137,6 +139,30 @@ Release: the Worker (`npx wrangler deploy --config forms/wrangler.jsonc`), the s
 (`auth/`), the session API, then the frontends. A new site also needs the cm-forms Pages project
 with its router, the domain, and `forms-pages` in the build command above. Test with `npm ci` and
 `npm test` in `forms/`.
+
+## Kiosk
+
+People with the Kiosk invitation set up kiosks at kiosk.charlesmaus.com: a welcome screen for an iPad with a
+sign-in desk, notices, and pages from Forms and Sites. Kiosks and visitor lists live in their own Worker,
+`kiosk/` (cm-kiosk-api at kiosk-api.charlesmaus.com), one Durable Object for each kiosk. Apps Script only
+confirms who is signed in, and whether a kiosk's owner may still use Kiosk (`apps-script/Kiosk.js`). Turning
+Kiosk off, or taking it away from the owner, stops their kiosks within a minute. Deleting an account erases
+its kiosks within a day.
+
+The iPad needs no account. Its link carries the kiosk's key after the `#`, and leaves the address bar once the
+kiosk starts. The key can sign people in and out, but never opens the visitor list. Signing out needs the whole
+name, so visitors can't look up who is here. The staff PIN is checked only by the Worker, with five tries in
+five minutes. Without a connection, sign-ins wait on the iPad and are sent later. Someone who forgot to sign out
+stops counting as here after 16 hours. Visits are erased after the number of days the owner chose. A web page
+can't stop people from leaving the browser, so the app explains how to turn on Guided Access.
+
+`kiosk-pages/index.html` lets only Forms and Sites open in a frame. Forms gets `&kiosk=1`, which remembers nothing
+between visitors and tells the kiosk when someone is typing or done. Sites allows the frame for pages without a
+password or a list of people. Limits: 20 kiosks per person, 8 pages and 20,000 visits per kiosk.
+
+Release: the Kiosk Worker (`npx wrangler deploy --config kiosk/wrangler.jsonc`), the Sites Worker, the session
+API, the sign-in page, the sign-in service (`auth/`), then the frontends and the `cm-kiosk` Pages project. Test
+with `npm ci` and `npm test` in `kiosk/`, with Playwright installed.
 
 ## Layout manager
 
