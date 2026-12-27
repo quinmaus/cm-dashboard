@@ -1,0 +1,112 @@
+.albums { max-width: 74rem; width: 100%; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem); }
+.albums h1 { margin: .35em 0; }
+.album-heading, .album-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.album-heading { justify-content: space-between; }
+.album-heading.start { justify-content: start; margin-block-end: .6rem; }
+.album-heading h3 { margin: 0; }
+#editor-title { margin: .2rem 0; font: 400 clamp(1.6rem, 4vw, 2.4rem)/1.15 var(--display); overflow-wrap: anywhere; min-width: 0; }
+.albums .card { min-width: 0; padding: clamp(1rem, 3vw, 1.4rem); margin-block: 1rem; }
+.albums .card > :is(h2, h3):first-child { margin-top: 0; }
+.albums :is(#status, #editor-status, dialog p[role="status"]):empty { display: none; }
+#editor-status { margin-block: .9rem 0; }
+#library > section { margin-block: 1rem 2rem; }
+#how ol { margin-block-end: 0; }
+.album-list { list-style: none; margin: 1rem 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; }
+.album-list .card { position: relative; margin: 0; padding: 0; overflow: hidden; }
+.album-list .album-none { padding: 1.4rem; grid-column: 1 / -1; }
+.album-list .card > div:last-child:not(:first-child) { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .7rem; padding: .9rem 1.1rem 1.1rem; }
+.album-list a { flex-basis: 100%; font-weight: 700; font-size: 1.1rem; overflow-wrap: anywhere; }
+.album-list a::after { content: ""; position: absolute; inset: 0; }
+.album-list p { flex: 1; margin: 0; font-size: .95rem; }
+.album-cover { display: grid; place-items: center; height: 11rem; overflow: hidden; font-weight: 650; }
+.album-cover img { width: 100%; height: 11rem; object-fit: cover; }
+.album-cover img:not([src]) { visibility: hidden; }
+.album-badge { flex: none; padding: .05rem .65rem; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: .88rem; font-weight: 600; }
+.album-badge.on { color: var(--accent); background: var(--soft); border-color: var(--accent); }
+.album-button { display: inline-flex; align-items: center; min-height: 2.65rem; padding: .42rem .75rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--surface); color: var(--ink); font-weight: 650; text-decoration: none; }
+.album-button:hover { background: var(--soft); border-color: var(--accent); }
+.album-tabs { display: flex; gap: .35rem; margin-top: 1.25rem; border-bottom: 1px solid var(--line); }
+.album-tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--muted); }
+.album-tabs [aria-selected="true"] { color: var(--accent); border-color: var(--accent); }
+.albums .delete { color: #a3261d; }
+[data-theme="dark"] .albums .delete { color: #ffaaaa; }
+#panel > .album-actions { margin-block: 1rem; }
+.album-field { display: grid; gap: .3rem; min-width: 0; margin-block-end: .85rem; font-weight: 600; font-size: .95rem; }
+.album-field :is(input, textarea) { width: 100%; font-weight: 400; font-size: 1rem; }
+.album-field textarea { min-height: 5.5rem; resize: vertical; }
+.album-check { display: flex; align-items: start; gap: .55rem; }
+.album-check input { flex: none; width: 1.15rem; height: 1.15rem; margin: .2rem 0 0; }
+.album-check small { display: block; }
+.albums fieldset { border: 1px solid var(--line); }
+.albums legend { float: left; width: 100%; margin-block-end: .8rem; padding: 0; font-weight: 700; font-size: 1.17em; }
+.album-tiles { clear: both; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .75rem; }
+.album-tiles label { position: relative; padding: .3rem; border: 2px solid var(--line); border-radius: .9rem; cursor: pointer; }
+.album-tiles label:has(:checked) { border-color: var(--accent); background: var(--soft); }
+.album-tiles label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
+.album-tiles input { position: absolute; opacity: 0; }
+.album-sample { display: grid; place-content: center; justify-items: center; gap: .5rem; height: 6rem; border-radius: .6rem; font-size: 1.2rem; }
+.album-sample i { width: 3.6rem; height: 1rem; border-radius: 1rem; }
+.album-save { position: sticky; bottom: 1rem; }
+.album-link { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 1.4rem; align-items: center; }
+.album-link .qr { width: 100%; }
+.album-link h3 { margin-top: 0; }
+.album-link input { width: 100%; margin-block-end: .7rem; }
+.albums #dialog { width: min(30rem, calc(100% - 2rem)); padding: 1.4rem; }
+#dialog h2 { margin-top: 0; }
+
+/* Rows of photos, for the owner and for guests. Each row is filled from side to side. */
+.wall { --row: 12rem; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
+.wall::after { content: ""; flex: 1000 0 0; }
+.wall li { flex: var(--ratio) 0 calc(var(--ratio) * var(--row)); max-width: calc(var(--ratio) * var(--row) * 1.7); }
+.wall button { position: relative; display: block; width: 100%; height: var(--row); padding: 0; border: 0; border-radius: .5rem; background: #8883; overflow: hidden; }
+.wall img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .25s; }
+.wall button:hover img { transform: scale(1.03); }
+.wall img:not([src]) { visibility: hidden; }
+.wall .tags { position: absolute; inset: auto .4rem .4rem; display: flex; flex-wrap: wrap; gap: .3rem; }
+.wall .tags b { padding: .1rem .55rem; border-radius: 1rem; color: #fff; background: #000a; font-size: .82rem; font-weight: 650; }
+.album-waiting .wall { --row: 9rem; }
+
+.viewer { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; color: #fff; background: #0d0e12; }
+.viewer[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.viewer .stage { position: relative; min-height: 0; touch-action: pan-y pinch-zoom; }
+.viewer img { width: 100%; height: 100%; object-fit: contain; user-select: none; }
+.viewer img:not([src]) { visibility: hidden; }
+.viewer footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1.2rem; padding: .8rem max(1rem, env(safe-area-inset-right)) max(.8rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+.viewer p { margin: 0; color: #d6d8df !important; }
+.viewer strong { color: #fff; }
+.viewer [role="status"] { flex-basis: 100%; }
+.viewer [role="status"]:empty { display: none; }
+.viewer .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.viewer button, .viewer button.delete { color: #fff; background: #2a2d38; border: 1px solid #5a5f70; }
+.viewer button:hover:not(:disabled) { background: #3b3f4e; border-color: #8b91a5; }
+.viewer button.delete { color: #ffb3ad; }
+.viewer .heart[aria-pressed="true"] { color: #ff8fa3; border-color: #ff8fa3; }
+.viewer .step { position: absolute; top: calc(50% - 1.6rem); width: 3.2rem; height: 3.2rem; padding: 0 0 .25rem; border-radius: 50%; font-size: 1.9rem; line-height: 1; background: #14161ccc; }
+.viewer .before { left: .8rem; }
+.viewer .after { right: .8rem; }
+.viewer .step:disabled { display: none; }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .albums { padding-block: .5rem 2rem; }
+  .albums h1 { margin: .4rem 0; }
+  .album-tabs button { flex: 1; padding-inline: .3rem; }
+  .album-link { grid-template-columns: minmax(0, 1fr); }
+  .album-link .qr { width: 11rem; }
+  .album-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wall { --row: 7.5rem; }
+  .album-save { position: static; }
+}
+
+/* A printed sign holds only the code and how to use it. */
+#sign { display: none; }
+@media print {
+  body:has(#sign > *) { display: block !important; background: #fff !important; }
+  body:has(#sign > *) > :not(#sign) { display: none !important; }
+  #sign { display: grid; justify-items: center; gap: .3in; padding: .6in .4in; text-align: center; color: #000; }
+  #sign :is(h1, p) { margin: 0; color: #000; }
+  #sign h1 { font-size: 44pt; }
+  #sign p { font-size: 18pt; }
+  #sign .sign-link { font-size: 11pt; }
+  #sign .qr { width: 4.4in; image-rendering: pixelated; }
+}

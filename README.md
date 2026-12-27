@@ -43,6 +43,7 @@ its existing subdomain under `charlesmaus.com`.
 | countdowns | quinmaus/cm-dashboard | countdowns-pages/ |
 | citations | quinmaus/cm-dashboard | citations-pages/ |
 | games | quinmaus/cm-dashboard | games-pages/ |
+| albums | quinmaus/cm-dashboard | albums-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
 | forms | quinmaus/cm-dashboard | forms-pages/ |
@@ -438,6 +439,32 @@ person can use 200 KB, which is roughly 1,500 log entries. A cost added to Money
 can change or delete it later. Today asks for `cars-due` and lists what is due with the bills and errands.
 
 Release: the session API, the sign-in service (`auth/`), then the frontends.
+
+## Shared album
+
+People with the Shared album invitation make albums at albums.charlesmaus.com, and everyone at the event adds
+photos to them. `albums-pages/main.js` opens one of three pages: the album maker (`albums.js`), the guests' album
+(`?album=`, `guest.js`) and the big screen (`?screen=`, `screen.js`). The last two need no account and share one
+key, which the owner can replace. Each browser makes its own key for an album, so guests can remove what they added.
+
+Albums live in their own Worker, `albums/` (cm-albums-api at albums-api.charlesmaus.com). Each album is one Durable
+Object. **All albums together stop at 1 GB.** That is `TOTAL_BYTES` in `albums/model.js`, the one number to raise,
+and one person gets 40% of it. Cloudflare's free plan has 5 GB for every CM Apps service together. An album holds
+600 photos, up to 100 from each guest. `shrink.js` makes photos smaller on the phone (1920 pixels, about 400 KB)
+and leaves out location and camera details. Previews are fetched 24 at a time, and open pages keep a connection for
+new photos, because the free plan also limits requests per day.
+
+When the owner looks at photos first, waiting photos are only listed for the owner and the guest who added them.
+Apps Script only confirms who is signed in, and whether an album's owner may still use Shared album
+(`apps-script/Albums.js`). Turning the app off, or taking it away from the owner, stops their links within a
+minute. Deleting an account erases its albums within a day. Photos stay until the owner deletes them.
+
+A new look goes in `themes.js`, in `albums/model.js` and in App manager's list in `appearance.js`.
+
+Release: the Worker (`npx wrangler deploy --config albums/wrangler.jsonc`), the sign-in service (`auth/`), the
+session API and the sign-in page (`Code.js` changed), then the frontends, with a new `?v=` tag for `appearance.js`
+in every app. A new site also needs a Git-connected Pages project, cm-albums, with the output folder `albums-pages`,
+no build command, and the domain. Test with `npm ci` and `npm test` in `albums/`.
 
 ## Checkout
 

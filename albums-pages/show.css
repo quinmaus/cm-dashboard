@@ -1,0 +1,76 @@
+/* What guests see: the album and the big screen. The --album colors come from themes.js. */
+.album-show, .album-show body { height: 100%; }
+.album-show body { display: block; min-height: 100dvh; background: #14161c; }
+.album-show :is(.site-header, .app-notice, #home, #editor) { display: none !important; }
+.album-show main.albums { max-width: none; margin: 0; padding: 0; }
+#show { min-height: 100dvh; color: var(--album-ink, #fff); background: var(--album-back, #14161c); }
+#show :is(h1, h2, p, label) { color: inherit; }
+#show h1 { margin: 0; font: 700 clamp(2.1rem, 7vw, 4rem)/1.08 var(--album-font, var(--display)); letter-spacing: 0; overflow-wrap: anywhere; }
+#show button { min-height: 2.8rem; padding: .4rem 1.1rem; border: 1px solid color-mix(in srgb, var(--album-ink, #fff) 35%, transparent); border-radius: 999px; color: var(--album-ink, #fff); background: var(--album-card, #14161c); }
+#show button.big { min-height: 3.3rem; padding: .6rem 1.7rem; border-color: transparent; color: var(--album-text); background: var(--album-button); font-size: 1.12rem; font-weight: 750; }
+#show button.big.second { color: var(--album-ink); background: var(--album-card); }
+#show button:hover:not(:disabled) { filter: brightness(1.07); }
+#show button.link { min-height: 0; padding: 0; border: 0; border-radius: .2rem; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: .2em; }
+#show :focus-visible { outline: 3px solid var(--album-button, #fff); outline-offset: 3px; }
+#show .alone { margin: 0; padding: 30vh 1.4rem 0; text-align: center; font-size: 1.15rem; }
+#show .small { font-size: .93rem; }
+#show .actions { display: flex; flex-wrap: wrap; gap: .7rem; }
+
+.guest .banner { display: grid; place-items: center; min-height: 19rem; padding: clamp(2rem, 7vw, 4.5rem) 1.2rem clamp(1.6rem, 5vw, 3rem); text-align: center; background: linear-gradient(var(--album-top), var(--album-back)) center / cover; }
+.guest .banner.pictured { min-height: 27rem; place-items: end center; color: #fff; }
+.guest .banner > div { display: grid; justify-items: center; gap: .7rem; max-width: 44rem; min-width: 0; }
+.guest .banner p { margin: 0; }
+.guest .banner p:empty { display: none; }
+.guest .date { font-weight: 650; }
+.guest .welcome { font-size: 1.12rem; white-space: pre-line; }
+.guest .banner .actions { justify-content: center; margin-top: .6rem; }
+.guest .closed { padding: .5rem 1.1rem; border-radius: 1.2rem; background: var(--album-card); color: var(--album-ink) !important; }
+.guest .body { max-width: 86rem; margin: 0 auto; padding: 1rem clamp(.6rem, 2.5vw, 2rem) max(2rem, env(safe-area-inset-bottom)); }
+.guest .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-block: .4rem .9rem; }
+.guest .bar p { margin: 0; font-weight: 650; }
+.guest select, .ask input { color: var(--album-ink); background: var(--album-card); border-color: color-mix(in srgb, var(--album-ink) 35%, transparent); }
+.guest .none { padding: 2.5rem 1rem; text-align: center; font-size: 1.12rem; }
+.guest .none:empty { display: none; }
+#show .wall button { min-height: 0; padding: 0; border: 0; border-radius: .5rem; background: #8883; }
+.guest footer { margin-top: 2rem; text-align: center; }
+.guest .progress { position: sticky; top: .6rem; z-index: 2; display: grid; gap: .6rem; margin-block-end: 1rem; padding: 1rem 1.2rem; border-radius: 1.1rem; background: var(--album-card); box-shadow: 0 .4rem 1.6rem #0004; }
+.guest .progress p { margin: 0; font-weight: 650; }
+.guest .progress progress { width: 100%; height: .7rem; accent-color: var(--album-button); }
+.guest .progress ul { max-height: 9rem; margin: 0; padding-inline-start: 1.2rem; overflow-y: auto; overflow-wrap: anywhere; }
+.guest .progress button { justify-self: start; }
+#show .ask { width: min(27rem, calc(100% - 2rem)); padding: 1.4rem; border: 0; border-radius: 1.3rem; color: var(--album-ink); background: var(--album-card); }
+.ask h2 { margin-top: 0; }
+.ask label { display: grid; gap: .3rem; font-weight: 650; }
+.ask input { width: 100%; min-height: 3rem !important; font-size: 1.1rem; }
+.ask p:empty { display: none; }
+
+.screen { position: fixed; inset: 0; overflow: hidden; cursor: default; }
+.slide { position: absolute; inset: 0; animation: slide-in 1.2s ease-out; }
+.slide img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.slide .behind { object-fit: cover; filter: blur(40px) brightness(.45); transform: scale(1.15); }
+@keyframes slide-in { from { opacity: 0; } }
+.screen > :is(header, .who, aside) { position: absolute; z-index: 1; border-radius: 1.4rem; color: #fff; background: #000a; }
+.screen header { top: 2.5vh; left: 2vw; max-width: 60vw; padding: 1.4vh 1.6vw; }
+#show.screen h1 { font-size: clamp(1.3rem, 3.4vmin, 3.4rem); }
+.screen header p { margin: .3em 0 0; font-size: clamp(.9rem, 1.9vmin, 1.8rem); }
+.screen header p:empty, .screen .who:empty, .screen .alone:empty { display: none; }
+.screen .who { bottom: 2.5vh; left: 2vw; margin: 0; padding: .9vh 1.4vw; font-size: clamp(1rem, 2.5vmin, 2.4rem); }
+#show .who { color: #fff; }
+.screen aside { right: 2vw; bottom: 2.5vh; display: grid; justify-items: center; gap: .8vh; width: 24vmin; padding: 1.4vmin; }
+.screen aside p { margin: 0; text-align: center; font-size: clamp(.8rem, 1.9vmin, 1.8rem); font-weight: 650; line-height: 1.2; }
+.screen .qr { width: 100%; border-radius: .8rem; image-rendering: pixelated; }
+#show .full { position: absolute; z-index: 1; top: 2.5vh; right: 2vw; opacity: .8; }
+:fullscreen .full { display: none; }
+.screen.empty { background: linear-gradient(var(--album-top, #14161c), var(--album-back, #14161c)); }
+.screen.empty > :is(header, aside) { position: static; justify-self: center; margin-inline: auto; background: none; color: inherit; text-align: center; }
+.screen.empty { display: grid; align-content: center; gap: 3vh; }
+.screen.empty > .slides, .screen.empty > .who { display: none; }
+.screen.empty > header { max-width: 90vw; }
+#show.screen.empty h1 { font-size: clamp(2.4rem, 9vmin, 7rem); }
+.screen.empty > header p { font-size: clamp(1.1rem, 3.4vmin, 3rem); }
+.screen.empty > aside { width: min(46vmin, 30rem); font-size: 1.3em; }
+.screen.empty > .alone { padding-top: 0 !important; font-size: clamp(1.1rem, 2.8vmin, 2.4rem) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .album-show *, .wall img { animation: none !important; transition: none !important; }
+}
