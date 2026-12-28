@@ -4,6 +4,7 @@ import { answers, isWord, markGuess } from "../games-pages/words.js";
 import drawWords from "./draw-words.js";
 import chess from "./chess.js";
 import boards from "./boards.js";
+import truths from "./truths.js";
 import { pick, active, finish, finishByScore, nextTurn } from "./turns.js";
 
 export const GAMES = {
@@ -11,6 +12,7 @@ export const GAMES = {
   dots: { title: "Dots and Boxes", min: 2, max: 4, turns: true },
   race: { title: "Word Race", min: 2, max: 8 },
   draw: { title: "Draw and Guess", min: 2, max: 8 },
+  truths: { title: "Two Truths and a Lie", min: 3, max: 12 },
   chess: { title: "Chess", min: 2, max: 2, turns: true },
   checkers: { title: "Checkers", min: 2, max: 2, turns: true },
   reversi: { title: "Reversi", min: 2, max: 2, turns: true },
@@ -224,7 +226,7 @@ const draw = {
 
 // Each game has start, move and view. Timed games add timer and left. Games with turns can add
 // gone, for what someone leaving had, and turned, for a turn that starts because of it.
-const rules = { four, dots, race, draw, chess, ...boards };
+const rules = { four, dots, race, draw, truths, chess, ...boards };
 
 export function start(room, now) {
   const { min } = GAMES[room.kind];

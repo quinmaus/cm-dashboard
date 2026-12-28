@@ -18,7 +18,8 @@ export const GROUP = {
   dice: { title: "Five Dice", people: "2 to 6 players", about: "Roll three times, then choose what to score.", type: "cards", turns: true, points: true },
   pairs: { title: "Memory Race", people: "2 to 4 players", about: "Take turns finding pairs. A pair gives another turn.", type: "cards", turns: true, points: true },
   race: { title: "Word Race", people: "2 to 8 players", about: "Everyone hunts for the same word at once.", type: "words", points: true },
-  draw: { title: "Draw and Guess", people: "2 to 8 players", about: "One person draws while the rest guess.", type: "words", points: true }
+  draw: { title: "Draw and Guess", people: "2 to 8 players", about: "One person draws while the rest guess.", type: "words", points: true },
+  truths: { title: "Two Truths and a Lie", people: "3 to 12 players", about: "Write two truths and a lie, then spot everyone else’s lie.", type: "words", points: true, min: 3 }
 };
 const listNames = names => names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names.at(-1);
 
@@ -242,7 +243,68 @@ function draw(root, send) {
     stop: () => clearInterval(timer)
   };
 }
-const views = { four, dots, race, draw, ...boards };
+
+function truths(root, send) {
+  const title = el("h3");
+  const note = el("p", { className: "muted", role: "status" });
+  const fields = [["First truth", "I’ve been on a hot-air balloon"], ["Second truth", "I have two middle names"], ["The lie", "I’ve never eaten a taco"]].map(([label, example]) =>
+    el("label", { className: label === "The lie" ? "lie" : "" }, label, el("textarea", { rows: 2, maxLength: 140, required: true, placeholder: "Such as: " + example })));
+  const form = el("form", { className: "truth-form card" }, ...fields, el("button", { type: "submit", className: "primary", textContent: "I’m ready" }));
+  const change = button("Change mine", () => { editing = true; draw(); form.querySelector("textarea").focus(); });
+  const list = el("div", { className: "statements", role: "group", "aria-label": "Which one is the lie?" });
+  const all = el("div", { className: "all-lies" });
+  root.append(title, note, form, change, list, all);
+  let latest, editing = false;
+  form.onsubmit = event => {
+    event.preventDefault();
+    const [one, two, lie] = fields.map(field => field.querySelector("textarea").value);
+    editing = false;
+    send({ type: "move", truths: [one, two], lie });
+  };
+  function draw() {
+    const { game, you, players, phase } = latest;
+    const { step, author, items, lie, votes, voted, ready, mine } = game;
+    const running = phase === "play", writing = running && step === "write";
+    const playing = you >= 0 && !players[you].out;
+    const name = author === you ? "You" : players[author]?.name;
+    form.hidden = !writing || !playing || Boolean(mine && !editing);
+    change.hidden = !writing || !mine || editing || !playing;
+    const left = players.filter((player, index) => !player.out && !(writing ? ready[index] : index === author || voted.includes(index)));
+    const waiting = left.length ? "Waiting for " + listNames(left.map(player => player.name)) + "." : "";
+    title.textContent = writing ? form.hidden ? mine ? "You’re ready" : "Two truths and a lie" : "Write two truths and a lie about yourself"
+      : !running ? all.childElementCount || game.all.length ? "Everyone’s lies" : "Nobody wrote anything" : author === you ? "Can they spot your lie?" : "Which one is " + name + "’s lie?";
+    const chosen = votes[you];
+    const right = Object.values(votes).filter(vote => vote === lie).length;
+    note.textContent = writing ? form.hidden ? waiting : "The others see all three in a mixed order."
+      : !running ? "" : step === "show" ? (author === you || chosen === undefined ? "" : chosen === lie ? "You found it! " : "You were fooled. ")
+        + right + " of " + plural(voted.length, "person").replace("persons", "people") + " found the lie."
+        : author === you || chosen !== undefined || !playing ? waiting : "Choose one. You can’t change it afterwards.";
+    list.hidden = !running || writing;
+    const open = running && step === "guess" && playing && author !== you && chosen === undefined;
+    const had = [...list.children].indexOf(document.activeElement);
+    list.replaceChildren(...items.map((text, index) => {
+      const shown = step === "show";
+      const node = el("button", { type: "button", disabled: !open, onclick: () => send({ type: "move", vote: index }),
+        className: [index === chosen ? "chosen" : "", lie === index ? "lie" : shown ? "true" : ""].join(" ").trim() }, el("span", { textContent: text }));
+      if (lie === index) node.append(el("em", { textContent: shown ? "The lie" : "Your lie" }));
+      else if (shown) node.append(el("em", { textContent: "True" }));
+      const who = shown ? Object.keys(votes).filter(player => votes[player] === index).map(player => Number(player) === you ? "You" : players[player].name) : [];
+      if (who.length) node.append(el("small", { textContent: listNames(who) + " chose this" }));
+      else if (index === chosen && !shown) node.append(el("small", { textContent: "Your choice" }));
+      return node;
+    }));
+    if (had >= 0) list.children[had]?.focus();
+    all.hidden = running;
+    all.replaceChildren(...game.all.map(({ player, items, lie }) => el("p", {}, el("strong", { textContent: player === you ? "You" : players[player].name }), ": " + items[lie])));
+  }
+  return { update(room) {
+    latest = room;
+    // The next game starts with empty boxes.
+    if (room.phase === "done") { editing = false; form.reset(); }
+    draw();
+  } };
+}
+const views = { four, dots, race, draw, truths, ...boards };
 
 // Opens a room. create is the kind of game when this person is starting it. guest is { id, name } for
 // someone who is playing without an account.
@@ -283,7 +345,7 @@ export function openRoom(root, { id, create, guest, leave }) {
     const here = players.filter(player => !player.out);
     root.classList.toggle("running", phase === "play");
     people.replaceChildren(...players.map((player, index) => {
-      const row = el("li", { className: [player.out ? "out" : player.online ? "online" : "", phase === "play" && (game.turn === index && kind !== "draw" || game.drawer === index) ? "now" : ""].join(" ") },
+      const row = el("li", { className: [player.out ? "out" : player.online ? "online" : "", phase === "play" && (turns ? game.turn === index : [game.drawer, game.author].includes(index)) ? "now" : ""].join(" ") },
         el("span", { className: "seat", style: "--seat:" + (turns ? colors[index] || "var(--line)" : "var(--accent)") }),
         el("span", { className: "name", textContent: player.name + (index === you ? " (you)" : "") }));
       if (points && phase !== "lobby") row.append(el("strong", { textContent: player.score, "aria-label": plural(player.score, "point") }));
@@ -295,7 +357,7 @@ export function openRoom(root, { id, create, guest, leave }) {
       return row;
     }));
 
-    const minimum = here.length < 2;
+    const least = GROUP[kind].min || 2, minimum = here.length < least;
     actions.replaceChildren();
     if (phase !== "play" && playing && host) {
       actions.append(button(phase === "lobby" ? "Start game" : "Play again", () => send({ type: "start" }), { className: "primary", disabled: minimum }));
@@ -310,7 +372,7 @@ export function openRoom(root, { id, create, guest, leave }) {
     }
 
     if (phase === "lobby") {
-      turn.textContent = minimum ? "Waiting for someone to join. Send them the link below."
+      turn.textContent = minimum ? here.length < 2 ? "Waiting for someone to join. Send them the link below." : "You need at least " + least + " players. " + here.length + " here so far."
         : host ? "Ready when you are. " + plural(here.length, "player") + " here." : "Waiting for the host to start.";
     } else if (phase === "done") {
       const names = winners.map(index => index === you ? "You" : players[index].name);
@@ -320,9 +382,10 @@ export function openRoom(root, { id, create, guest, leave }) {
     } else if (!me) turn.textContent = (turns ? boardNote(room) + " · " : "") + "You’re watching. You can join the next game.";
     else if (me.out) turn.textContent = "You left this game. You can join the next one.";
     else if (turns) turn.textContent = boardNote(room);
+    else if (kind === "truths") turn.textContent = game.step === "write" ? "Everyone is writing" : "Person " + game.turn + " of " + game.turns;
     else if (kind === "draw") turn.textContent = "Drawing " + game.turn + " of " + game.turns;
     else turn.textContent = game.show ? "Next word soon…" : game.boards[you]?.done ? "Waiting for the others…" : "Find the word";
-    turn.classList.toggle("yours", phase === "play" && turns && game.turn === you);
+    turn.classList.toggle("yours", Boolean(turns) && phase === "play" && game.turn === you);
 
     if (!game) {
       view?.stop?.();

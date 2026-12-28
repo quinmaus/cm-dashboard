@@ -62,9 +62,9 @@ function checkoutRequest_(claims, action, value) {
   }
   if (action === "checkout-list") {
     // Names from Home Inventory, so things listed there don't need typing again.
-    const inventory = platformCanUse_(claims.email, "inventory", claims)
-      ? inventoryItems_(PropertiesService.getScriptProperties().getProperties(), claims.email).map(item => item.title) : [];
-    return { today, items: checkoutItems_(cloud.getProperties(prefix), prefix), inventory };
+    const records = cloud.getProperties(prefix, inventoryPrefix_(claims.email) + "item.");
+    const inventory = platformCanUse_(claims.email, "inventory", claims) ? inventoryTitles_(records, claims.email) : [];
+    return { today, items: checkoutItems_(records, prefix), inventory };
   }
   if (!["checkout-save", "checkout-delete", "checkout-loan-save", "checkout-loan-delete"].includes(action)) {
     throw new Error("Invalid Checkout action.");

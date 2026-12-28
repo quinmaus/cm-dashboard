@@ -382,6 +382,8 @@ window.openSpaces = () => {
         result = link(schedule, { poll: item.id }, item.title);
       } else if (item.type === "Project") {
         result = link(projects, { project: item.id }, item.title);
+      } else if (item.type === "Meeting") {
+        result = link("https://meetings.charlesmaus.com/", { meeting: item.id }, item.title);
       } else if (item.type === "Card") {
         result = link(projects, { project: item.projectId, card: item.id }, item.title);
       } else if (item.type === "Note") {

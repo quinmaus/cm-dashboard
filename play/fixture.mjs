@@ -3,7 +3,7 @@ import fs from "node:fs";
 const out = "play/.wrangler/local/";
 fs.mkdirSync(out + "play", { recursive: true });
 fs.mkdirSync(out + "games-pages", { recursive: true });
-for (const file of ["rules.js", "draw-words.js", "turns.js", "chess.js", "boards.js"]) fs.copyFileSync("play/" + file, out + "play/" + file);
+for (const file of ["rules.js", "draw-words.js", "turns.js", "chess.js", "boards.js", "truths.js"]) fs.copyFileSync("play/" + file, out + "play/" + file);
 fs.copyFileSync("games-pages/words.js", out + "games-pages/words.js");
 const source = fs.readFileSync("play/worker.js", "utf8");
 const local = source.replace(/  let account;\n  for \(let tries[\s\S]*?\n  }\n  if \(!account\)[^\n]*/, '  if (token.startsWith("busy")) throw Object.assign(Error("CM Apps didn’t answer. Try again in a moment."), { busy: true });\n  const account = { email: token + "@example.com" };');
