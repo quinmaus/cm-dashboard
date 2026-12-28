@@ -11,14 +11,14 @@ const FLOW = "__Host-cm-flow-";
 const scopeUrl = "https://www.googleapis.com/auth/";
 // The Google permission behind each feature, and the sites that may use it.
 const NEEDS = {
-  drive: {scope: "drive.file", apps: ["document", "spreadsheet", "presentation", "pdf", "scanner", "photo", "video", "audio", "diagrams", "citations", "flashcards", "forms", "sites", "letters", "email", "login"]},
+  drive: {scope: "drive.file", apps: ["document", "spreadsheet", "presentation", "pdf", "scanner", "photo", "video", "audio", "beats", "diagrams", "citations", "flashcards", "forms", "sites", "letters", "email", "login"]},
   calendar: {scope: "calendar.events.owned", apps: ["cal"]},
   send: {scope: "gmail.send", apps: ["login", "messaging"]},
   mail: {scope: "gmail.modify", apps: ["email"]}
 };
 const hosts = {login: "login", cal: "cal", checklist: "checklist", messaging: "messaging", schedule: "schedule", forms: "forms", boxoffice: "boxoffice",
   email: "email", motivation: "motivation", sites: "sites", inventory: "inventory", checkout: "checkout", letters: "letters", shop: "shop", cars: "cars", focus: "focus", countdowns: "countdowns", memories: "memories", money: "money", home: "errands", recipes: "recipes",
-  planning: "notes", meetings: "meetings", school: "school", flashcards: "flashcards", projects: "projects", resume: "resume", games: "games", booth: "booth", document: "document", spreadsheet: "spreadsheet", presentation: "presentation", pdf: "pdf", scanner: "scanner", photo: "photo", video: "video", audio: "audio", podcast: "podcast", diagrams: "diagrams",
+  planning: "notes", meetings: "meetings", school: "school", flashcards: "flashcards", projects: "projects", resume: "resume", games: "games", booth: "booth", document: "document", spreadsheet: "spreadsheet", presentation: "presentation", pdf: "pdf", scanner: "scanner", photo: "photo", video: "video", audio: "audio", podcast: "podcast", beats: "beats", diagrams: "diagrams",
   citations: "citations"};
 const origins = Object.fromEntries(Object.entries(hosts).map(([app, host]) => [app, "https://" + host + ".charlesmaus.com"]));
 

@@ -13,7 +13,7 @@ const {context: backend, records} = require("../verify-sessions.cjs");
 const email = "launcher-browser@example.com", newcomer = "launcher-new@example.com";
 const today = backend.planningDay_();
 const invited = ["cal", "checklist", "messaging", "schedule", "forms", "boxoffice", "motivation", "sites", "cars", "focus", "countdowns", "memories", "home", "recipes", "money", "planning", "meetings",
-  "school", "flashcards", "projects", "resume", "games", "booth", "document", "spreadsheet", "presentation", "pdf", "video", "diagrams", "citations", "files", "spaces", "inventory", "checkout", "letters", "shop", "photo", "audio", "podcast", "scanner"];
+  "school", "flashcards", "projects", "resume", "games", "booth", "document", "spreadsheet", "presentation", "pdf", "video", "diagrams", "citations", "files", "spaces", "inventory", "checkout", "letters", "shop", "photo", "audio", "podcast", "beats", "scanner"];
 records.set(backend.platformUserKey_(email), JSON.stringify({email, ...Object.fromEntries(invited.map(app => [app + "Invited", true]))}));
 records.set(backend.platformUserKey_(newcomer), JSON.stringify({email: newcomer, calInvited: true}));
 records.set(backend.checklistKey_(email), JSON.stringify([{id: crypto.randomUUID(), title: "Return library books", due: today, done: false}]));
