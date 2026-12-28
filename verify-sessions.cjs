@@ -43,7 +43,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Projects.js", "Planning.js", "School.js", "Everyday.js", "Recipes.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Cars.js", "Checkout.js", "Flashcards.js", "Forms.js", "Focus.js", "Countdowns.js", "Sessions.js"]) {
+for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Projects.js", "Planning.js", "School.js", "Everyday.js", "Recipes.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Cars.js", "Checkout.js", "Letters.js", "Flashcards.js", "Forms.js", "BoxOffice.js", "Shop.js", "Focus.js", "Countdowns.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 // Stands in for the storage service (storage/worker.js). storage/test.mjs repeats these calls on the real one.
@@ -66,7 +66,7 @@ Object.defineProperty(context, "UrlFetchApp", { configurable: true, set: value =
 } }) });
 const verifier = crypto.randomBytes(32).toString("hex");
 const state = crypto.createHash("sha256").update(verifier).digest("hex");
-const fixtureApps = ["cal", "checklist", "messaging", "schedule", "files", "planning", "money", "spaces", "home", "recipes", "cars", "inventory", "checkout"];
+const fixtureApps = ["cal", "checklist", "messaging", "schedule", "files", "planning", "money", "spaces", "home", "recipes", "cars", "inventory", "checkout", "letters"];
 function inviteFixture(email) {
   const key = context.platformUserKey_(email);
   const account = JSON.parse(records.get(key) || JSON.stringify({email}));
@@ -639,6 +639,115 @@ console.log("Passed: Car care reminders, log, Money link, limits and account iso
   assert.ok(!cloud.has(context.checkoutPrefix_("gone@example.com") + drillId));
   assert.deepEqual(lend("delete", { id: chairsId, revision: now(chairsId).revision }).items, []);
   console.log("Passed: Checkout loans, returns, counts, limits, Today and account isolation.");
+}
+// Letters to file
+{
+  const owner = "space-owner@example.com";
+  const open = target => call({ app: "login", token: ownerLogin, action: "app-session", value: { target } }).token;
+  const ownerKey = context.platformUserKey_(owner);
+  records.set(ownerKey, JSON.stringify({ ...JSON.parse(records.get(ownerKey)), emailInvited: true }));
+  const session = open("letters"), emailSession = open("email");
+  const file = (action, value) => call({ app: "letters", token: session, action: action === "account" ? action : "letters-" + action, value });
+  const mail = (action, value) => call({ app: "email", token: emailSession, action: "letters-" + action, value });
+  const day = count => context.planningShift_(today, count);
+  const due = token => call({ app: "login", token, action: "letters-due" });
+  const now = id => file("list").items.find(item => item.id === id);
+  assert.equal(file("account").email, owner);
+  const id = crypto.randomUUID();
+  const lease = { id, title: "Lease", topic: "Home", from: "Landlord", day: day(-30), notes: "Two years",
+    files: [{ id: "drive_file-1", name: "Lease.pdf", type: "application/pdf" }], remind: { day: day(-1), note: "Renew", repeat: "monthly" } };
+  const first = file("save", lease);
+  assert.equal(first.items.length, 1);
+  // Trying again after a lost answer changes nothing.
+  assert.equal(file("save", lease).items[0].revision, first.items[0].revision);
+  assert.match(file("save", { ...lease, title: "Other" }).error, /another device/);
+  assert.deepEqual(due(ownerLogin).items, [{ id, title: "Lease", note: "Renew", day: day(-1) }]);
+  assert.match(call({ app: "login", token: ownerLogin, action: "letters-list" }).error, /./);
+  const fresh = changes => ({ ...now(id), ...changes });
+  for (const [bad, message] of [[{ title: " " }, /required/], [{ topic: "" }, /required/], [{ day: "2026-02-30" }, /valid date/], [{ remind: { day: "soon" } }, /valid date/],
+    [{ remind: { day: today, repeat: "hourly" } }, /how often/], [{ files: [{ id: "../x", name: "x", type: "a/b" }] }, /couldn’t be added/],
+    [{ files: Array(11).fill(lease.files[0]) }, /up to 10 files/], [{ files: "x" }, /up to 10 files/]]) assert.match(file("save", fresh(bad)).error, message);
+  assert.match(file("save", { ...lease, id: "x" }).error, /valid letter/);
+  assert.match(file("other", { id }).error, /Invalid Letters/);
+  // A repeating reminder moves past today, and a single one goes away.
+  file("done", { id, revision: now(id).revision });
+  assert.ok(now(id).remind.day > today);
+  assert.deepEqual(due(ownerLogin).items.length, now(id).remind.day <= day(4) ? 1 : 0);
+  assert.match(file("done", { id, revision: "old" }).error, /another device/);
+  file("save", fresh({ remind: { day: "2024-01-31", repeat: "yearly" } }));
+  file("done", { id, revision: now(id).revision });
+  assert.match(now(id).remind.day, /-01-31$/);
+  file("save", fresh({ remind: { day: "2026-01-31", repeat: "monthly" } }));
+  file("done", { id, revision: now(id).revision });
+  assert.equal(now(id).remind.anchor, 31);
+  file("save", fresh({ notes: "Changed" }));
+  assert.equal(now(id).remind.anchor, 31);
+  file("save", fresh({ remind: { day: day(4) } }));
+  file("done", { id, revision: now(id).revision });
+  assert.equal(now(id).remind, undefined);
+  // Emails arrive from Email, with their words kept apart from the list.
+  const letter = crypto.randomUUID(), words = "Your policy \"A\" renews.\n" + "é".repeat(30000);
+  const email = { id: letter, title: "Policy", topic: "home", from: "Insurer", day: today, files: [], mail: "18c2f0aa11bb22cc", text: words, cut: true };
+  assert.deepEqual(mail("save", email), { saved: true });
+  assert.deepEqual(mail("save", email), { saved: true });
+  assert.deepEqual(mail("topics", { mail: email.mail }), { topics: ["Home"], filed: { id: letter, topic: "Home" } });
+  assert.equal(mail("topics", {}).filed, undefined);
+  assert.match(mail("save", { ...email, id: crypto.randomUUID() }).error, /already filed/);
+  assert.match(mail("save", { ...email, id: crypto.randomUUID(), mail: "a b" }).error, /valid email/);
+  assert.match(mail("list").error, /./);
+  assert.match(mail("delete", { id: letter, revision: now(letter).revision }).error, /./);
+  assert.ok(!JSON.stringify(file("list")).includes("policy"));
+  assert.equal(file("text", { id: letter }).text, words.trim());
+  assert.deepEqual(file("search", { query: "RENEWS" }).ids, [letter]);
+  assert.deepEqual(file("search", { query: "zebra" }).ids, []);
+  // Editing keeps what came from the email.
+  file("save", { ...now(letter), title: "Car policy", topic: "Insurance", mail: "ffffffffffffffff", text: "x" });
+  assert.deepEqual([now(letter).mail, now(letter).cut, file("text", { id: letter }).text.length], [email.mail, true, words.length]);
+  // Renaming a topic moves its letters, and can join another topic.
+  assert.deepEqual(file("topic", { from: "Home", to: "house" }).items.map(item => item.topic).sort(), ["Insurance", "house"]);
+  assert.deepEqual(file("topic", { from: "house", to: "House" }).items.map(item => item.topic).sort(), ["House", "Insurance"]);
+  assert.deepEqual(file("topic", { from: "House", to: "insurance" }).items.map(item => item.topic), ["Insurance", "Insurance"]);
+  // Other people see nothing, and need an invitation.
+  const guestLogin = signIn("letters-guest@example.com", "letters").token;
+  const guest = (action, value) => call({ app: "letters", token: guestLogin, action: "letters-" + action, value });
+  assert.deepEqual(guest("list").items, []);
+  assert.equal(guest("text", { id: letter }).text, "");
+  assert.deepEqual(guest("search", { query: "renews" }).ids, []);
+  assert.deepEqual(guest("delete", { id: letter }).items, []);
+  assert.ok(now(letter));
+  const guestKey = context.platformUserKey_("letters-guest@example.com");
+  records.set(guestKey, JSON.stringify({ ...JSON.parse(records.get(guestKey)), lettersInvited: false, emailInvited: true }));
+  assert.match(guest("list").error, /invite-only/);
+  const guestEmail = signIn("letters-guest@example.com", "email").token;
+  records.set(guestKey, JSON.stringify({ ...JSON.parse(records.get(guestKey)), lettersInvited: false }));
+  assert.match(call({ app: "email", token: guestEmail, action: "letters-topics" }).error, /invite-only/);
+  storageDown = true;
+  assert.match(file("list").error, /reached right now/);
+  storageDown = false;
+  // The limits on letters and on space.
+  const store = context.cloudStore_(), prefix = context.letterPrefix_(owner);
+  const filler = (index, extra) => [prefix + "filler" + index, JSON.stringify({ id: "filler" + index, title: "F", topic: "F", from: "", day: today, notes: "", files: [], ...extra })];
+  store.setProperties(Object.fromEntries(Array.from({ length: 498 }, (_, index) => filler(index))));
+  assert.match(file("save", { ...lease, id: crypto.randomUUID() }).error, /up to 500/);
+  store.update({ removePrefix: [prefix + "filler"] });
+  store.setProperties(Object.fromEntries([filler(0, { notes: "x".repeat(400000) })]));
+  assert.match(file("save", { ...lease, id: crypto.randomUUID() }).error, /is full/);
+  store.setProperties(Object.fromEntries([filler(0, { words: 1990000 })]));
+  assert.match(mail("save", { ...email, id: crypto.randomUUID(), mail: "18c2f0aa11bb22cd" }).error, /no room for more emails/);
+  store.update({ removePrefix: [prefix + "filler"] });
+  // Deleting a letter, or an account, takes the email's words too.
+  assert.match(file("delete", { id: letter, revision: "old" }).error, /another device/);
+  file("delete", { id: letter, revision: now(letter).revision });
+  assert.ok(![...cloud.keys()].some(key => key.includes(letter)));
+  mail("save", email);
+  assert.ok(cloud.has(context.letterTextPrefix_(owner) + letter));
+  for (const name of ["letterPrefix_", "letterTextPrefix_"]) cloud.set(context[name]("gone@example.com") + id, "{}");
+  context.platformDeletePrivateData_(context.PropertiesService.getScriptProperties(), "Gone@example.com");
+  assert.ok(![context.letterPrefix_, context.letterTextPrefix_].some(name => cloud.has(name("gone@example.com") + id)));
+  for (const item of file("list").items) file("delete", { id: item.id, revision: item.revision });
+  assert.deepEqual(file("list").items, []);
+  records.set(ownerKey, JSON.stringify({ ...JSON.parse(records.get(ownerKey)), emailInvited: false }));
+  console.log("Passed: Letters to file topics, reminders, filed emails, search, limits, Today and account isolation.");
 }
 const cookSession = call({ app: "login", token: ownerLogin, action: "app-session", value: { target: "recipes" } });
 const cook = (action, value) => call({ app: "recipes", token: cookSession.token, action, value });
@@ -1772,8 +1881,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","scanner","photo","video","audio","podcast","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","scanner","photo","video","audio","podcast","diagrams","citations"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","boxoffice","email","motivation","sites","inventory","checkout","letters","shop","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","scanner","photo","video","audio","podcast","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","boxoffice","email","motivation","sites","inventory","checkout","letters","shop","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","scanner","photo","video","audio","podcast","diagrams","citations"].map(id=>[id,everyApp]))};
 fullDesign.menu.brand = '"A": "light":';
 assert.deepEqual(admin("layout-save",{layout:fullDesign}).layout,fullDesign);
 // Only a design too long for one property is stored with short setting names.
@@ -2409,6 +2518,51 @@ assert.deepEqual(formOpen(formGrant, { check: true }), {});
 assert.deepEqual(admin("delete", { email: formOwner, confirm: formOwner }), {});
 assert.deepEqual(formOpen(formGrant, { check: true }), { gone: true, email: formOwner });
 console.log("Passed: Forms access for its owner, and forms that stay open while the owner is signed out.");
+
+// Box office keeps events and tickets in its own service (boxoffice/worker.js) and asks here who may use it.
+for (const [app, action, name] of [["boxoffice", "boxoffice-open", "Box office"]]) {
+  const maker = app + "-owner@example.com";
+  assert.match(signIn(maker, app).error, /invite-only/);
+  assert.equal(admin("invites", { email: maker, [app + "Invited"]: true }).error, undefined);
+  const token = signIn(maker, app).token;
+  const { grant } = call({ app, token, action: "account" });
+  const open = (token = grant, value, phone) => call({ app, token, action, value, phone });
+  assert.deepEqual(open(), {});
+  assert.match(open(token).error, /Sign in/);
+  for (const other of ["forms", "boxoffice", "login", "checklist"]) assert.match(call({ app: other, token: grant, action: "account" }).error, /Sign in/);
+  assert.match(call({ app: app === "forms" ? "boxoffice" : "forms", token: grant, action: app === "forms" ? "boxoffice-open" : "form-open" }).error, /Sign in/);
+  assert.match(call({ app, token, action: "list" }).error, new RegExp("Invalid " + name));
+  assert.equal(admin("pause", { apps: [app], phoneApps: [] }).error, undefined);
+  assert.match(open().error, /turned off on computers/);
+  assert.deepEqual(open(grant, undefined, true), {});
+  admin("pause", { apps: [], phoneApps: [] });
+  assert.equal(admin("invites", { email: maker, [app + "Invited"]: false }).error, undefined);
+  assert.match(open().error, /available/);
+  assert.deepEqual(open(grant, { check: true }), {});
+  assert.deepEqual(admin("delete", { email: maker, confirm: maker }), {});
+  assert.deepEqual(open(grant, { check: true }), { gone: true, email: maker });
+}
+console.log("Passed: Box office access for its owner, and events that stay open while the owner is signed out.");
+// Shop keeps shops and orders in its own service (shop/worker.js) and asks here who may use it.
+const shopOwner = "shop-owner@example.com";
+assert.match(signIn(shopOwner, "shop").error, /invite-only/);
+assert.equal(admin("invites", { email: shopOwner, shopInvited: true }).error, undefined);
+const shopToken = signIn(shopOwner, "shop").token;
+const { grant: shopGrant } = call({ app: "shop", token: shopToken, action: "account" });
+const shopOpen = (token = shopGrant, value, phone) => call({ app: "shop", token, action: "shop-open", value, phone });
+assert.deepEqual(shopOpen(), {});
+for (const token of [shopToken, formGrant]) assert.match(shopOpen(token).error, /Sign in/);
+for (const app of ["shop", "forms", "login"]) assert.match(call({ app, token: shopGrant, action: "account" }).error, /Sign in/);
+assert.match(call({ app: "shop", token: shopToken, action: "list" }).error, /Invalid Shop/);
+assert.equal(admin("pause", { apps: ["shop"], phoneApps: [] }).error, undefined);
+assert.match(shopOpen().error, /turned off on computers/);
+assert.deepEqual(shopOpen(shopGrant, undefined, true), {});
+admin("pause", { apps: [], phoneApps: [] });
+assert.equal(admin("invites", { email: shopOwner, shopInvited: false }).error, undefined);
+assert.match(shopOpen().error, /available/);
+assert.deepEqual(admin("delete", { email: shopOwner, confirm: shopOwner }), {});
+assert.deepEqual(shopOpen(shopGrant, { check: true }), { gone: true, email: shopOwner });
+console.log("Passed: Shop access for its owner, and shops that stay open while the owner is signed out.");
 
 // When the store that every app shares is full, people can still sign in, use what they have and sign out,
 // and the owner can still open Administration to make room.

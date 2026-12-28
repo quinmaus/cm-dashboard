@@ -42,6 +42,7 @@ function lock(error) {
   id("messages").replaceChildren();
   id("message").textContent = "Select a message to read it.";
   if (id("composer").open) id("composer").close();
+  if (id("filer").open) id("filer").close();
   replyTo = undefined;
   status.textContent = error.message;
 }
@@ -174,11 +175,15 @@ async function openMessage(messageId) {
   archive.textContent = "Archive";
   archive.hidden = !message.labelIds?.includes("INBOX");
   archive.onclick = () => changeMessage(message, archive, "archive");
+  const file = document.createElement("button");
+  file.textContent = "File this email";
+  file.hidden = !window.cmAppAccess?.letters;
+  file.onclick = () => fileMessage(message, body);
   const back = document.createElement("button");
   back.className = "mail-back";
   back.textContent = "‹ Back to messages";
   back.onclick = leaveReader;
-  id("message").replaceChildren(back, title, sender, body, reply, " ", archive, " ", remove, " ", original);
+  id("message").replaceChildren(back, title, sender, body, reply, " ", file, " ", archive, " ", remove, " ", original);
   showReader();
 }
 
@@ -333,6 +338,99 @@ id("send").onsubmit = async event => {
     id("send-status").textContent = error.message;
   } finally { button.disabled = false; }
 };
+
+// ---- Letters to file ----
+
+const lettersLink = (letter, text) => {
+  const link = document.createElement("a");
+  link.href = "https://letters.charlesmaus.com/?" + new URLSearchParams({ letter });
+  link.textContent = text;
+  return link;
+};
+
+// Files that came with an email. Pictures that are part of its text are left out.
+function attachments(part) {
+  const about = name => part.headers?.find(item => item.name.toLowerCase() === name)?.value || "";
+  if (part.filename && part.body?.attachmentId && !(/^inline/i.test(about("content-disposition")) && about("content-id"))) return [part];
+  return (part.parts || []).flatMap(attachments);
+}
+
+// The words of an email. A request to CM Apps has a size limit, so a very long one is cut.
+function wordsOf(body) {
+  const words = body.innerText.replace(/\u00a0/g, " ").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  let text = words;
+  while (JSON.stringify(text).length > 48000) text = text.slice(0, Math.floor(text.length * Math.min(.95, 48000 / JSON.stringify(text).length)));
+  return { text, cut: text.length < words.length };
+}
+
+let filing;
+async function fileMessage(message, body) {
+  const form = id("file-form"), files = attachments(message.payload || {});
+  // Trying again after a lost answer uses the same ID, so nothing is filed twice.
+  const current = filing = { message, letter: crypto.randomUUID(), files, saved: new Map(), ...wordsOf(body), busy: false };
+  form.reset();
+  form.elements.title.value = header(message, "subject").trim().slice(0, 120);
+  id("file-status").textContent = "";
+  id("file-topics").replaceChildren();
+  const list = id("file-attachments");
+  list.hidden = !files.length;
+  list.querySelectorAll("label").forEach(label => label.remove());
+  files.forEach((part, index) => {
+    const label = document.createElement("label"), box = document.createElement("input");
+    Object.assign(box, { type: "checkbox", name: "file", value: String(index), checked: index < 10 });
+    label.append(box, part.filename);
+    list.append(label);
+  });
+  id("filer").showModal();
+  form.elements.topic.focus();
+  try {
+    const { topics, filed } = await cmSession.request("letters-topics", { mail: message.id });
+    if (filing !== current) return;
+    id("file-topics").append(...topics.map(topic => new Option("", topic)));
+    if (filed) id("file-status").replaceChildren("This email is already filed under " + filed.topic + ". ", lettersLink(filed.id, "Open it"));
+  } catch (error) { if (filing === current) id("file-status").textContent = error.message; }
+}
+
+id("file-form").onsubmit = async event => {
+  event.preventDefault();
+  const current = filing, form = event.currentTarget, note = id("file-status");
+  if (current.busy) return;
+  const data = new FormData(form), chosen = data.getAll("file").map(Number);
+  if (chosen.length > 10) { note.textContent = "Choose up to 10 files."; return; }
+  current.busy = true;
+  const buttons = form.querySelectorAll("button");
+  for (const control of buttons) control.disabled = true;
+  note.textContent = chosen.length ? "Saving to Google Drive…" : "Filing…";
+  try {
+    if (chosen.length) {
+      const drive = await import("./letters-drive.js");
+      await drive.connect();
+      for (const index of chosen) {
+        if (current.saved.has(index)) continue;
+        const part = current.files[index];
+        const { data: raw } = await gmail("messages/" + encodeURIComponent(current.message.id) + "/attachments/" + encodeURIComponent(part.body.attachmentId));
+        const bytes = Uint8Array.from(atob(raw.replace(/-/g, "+").replace(/_/g, "/")), char => char.charCodeAt(0));
+        current.saved.set(index, await drive.upload(new File([bytes], part.filename, { type: part.mimeType })));
+      }
+      note.textContent = "Filing…";
+    }
+    const date = new Date(Number(current.message.internalDate));
+    const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(number => String(number).padStart(2, "0")).join("-");
+    await cmSession.request("letters-save", { id: current.letter, title: data.get("title"), topic: data.get("topic"), notes: data.get("notes"),
+      from: displayName(header(current.message, "from")).slice(0, 120), day, files: chosen.map(index => current.saved.get(index)),
+      remind: data.get("remind") ? { day: data.get("remind"), note: data.get("todo") } : null,
+      mail: current.message.id, text: current.text, cut: current.cut });
+    id("filer").close();
+    status.replaceChildren("Filed under " + data.get("topic").trim() + ". ", lettersLink(current.letter, "Open it in Letters to file"));
+  } catch (error) {
+    note.textContent = error.message;
+  } finally {
+    current.busy = false;
+    for (const control of buttons) control.disabled = false;
+  }
+};
+id("filer").addEventListener("cancel", event => { if (filing?.busy) event.preventDefault(); });
+id("close-filer").onclick = () => id("filer").close();
 
 id("sign-in").onclick = () => cmSession.start().catch(report);
 id("logout").onclick = async () => {
