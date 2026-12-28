@@ -15,20 +15,21 @@
   <script src="phone-home.js?v=launcher" defer></script>
   <script src="card-pages.js?v=school" defer></script>
   <script src="today.js?v=launcher" defer></script>
-  <script src="spaces.js?v=launcher" defer></script>
+  <script src="spaces.js?v=meetings" defer></script>
   <script src="planning.js?v=phone-home" defer></script>
   <script src="school.js" defer></script>
-  <script src="everyday.js?v=checkout" defer></script>
+  <script src="everyday.js?v=meetings" defer></script>
   <script src="countdown-dates.js" defer></script>
   <script src="countdowns.js" defer></script>
+  <script src="memories.js" defer></script>
   <script src="files.js?v=launcher" defer></script>
   <script src="launcher-apps.js?v=scoreboard" defer></script>
-  <script src="launcher.js?v=launcher" defer></script>
+  <script src="launcher.js?v=memories" defer></script>
   <script src="login.js?v=launcher" defer></script>
   <link rel="stylesheet" href="theme.css?v=workspace">
-  <link rel="stylesheet" href="dashboard-layout.css?v=launcher">
+  <link rel="stylesheet" href="dashboard-layout.css?v=memories">
   <link rel="stylesheet" href="launcher.css?v=launcher">
-  <link rel="stylesheet" href="appearance.css?v=announcement-links">
+  <link rel="stylesheet" href="appearance.css?v=letters">
 </head>
 <body>
   <header class="site-header">
@@ -107,6 +108,14 @@
           <h2><a href="https://countdowns.charlesmaus.com/">Countdowns</a></h2>
           <ul id="countdowns-soon"></ul>
         </div>
+        <div id="memories-today" data-requires-app="memories" hidden>
+          <h2><a href="https://memories.charlesmaus.com/">Today’s good moment</a></h2>
+          <form id="memories-form">
+            <input name="text" maxlength="600" required autocomplete="off" aria-label="One good thing from today" placeholder="One good thing from today">
+            <button>Put it in the jar</button>
+          </form>
+          <p id="memories-note" role="status"></p>
+        </div>
         <div id="school-today" data-requires-app="school" hidden>
           <h2>School work</h2>
           <p><a href="https://school.charlesmaus.com/">Open School</a></p>
@@ -117,7 +126,7 @@
           <p><a href="https://notes.charlesmaus.com/">Open Notes &amp; Routines</a></p>
           <ul id="planning-due"></ul>
         </div>
-        <ul id="everyday-today" aria-label="Bills, maintenance and errands"></ul>
+        <ul id="everyday-today" aria-label="Bills, maintenance, errands and to-dos from meetings"></ul>
         <details><summary>Coming soon</summary><ul id="today-soon"></ul></details>
       </section>
     </dialog>
@@ -202,7 +211,7 @@
         <form id="search-form" class="workspace-form">
           <label>Search <input name="query" type="search" maxlength="100" required></label>
           <label>Scope <select name="scope"><option value="all">All accessible</option><option value="personal">Personal</option></select></label>
-          <label>App <select name="type"><option value="all">All apps</option><option>Task</option><option>Event</option><option>Message</option><option>Poll</option><option>Space</option><option>Note</option><option>School</option><option>Project</option><option>Card</option></select></label>
+          <label>App <select name="type"><option value="all">All apps</option><option>Task</option><option>Event</option><option>Message</option><option>Poll</option><option>Space</option><option>Note</option><option>School</option><option>Project</option><option>Card</option><option>Meeting</option></select></label>
           <label>Day <input name="day" type="date"></label>
           <label>Task status <select name="status"><option value="all">Any status</option><option value="open">Open</option><option value="completed">Completed</option></select></label>
           <button>Search</button>

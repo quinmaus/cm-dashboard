@@ -426,6 +426,68 @@ async function tables() {
   await ivy.getByText(/won!|tied!/).waitFor();
 }
 
+// Two Truths and a Lie, with a guest.
+async function lies() {
+  const ora = await person("ora"), pat = await person("pat", { phone: true }), quy = await person("quy", { theme: "dark", guest: true });
+  await ora.goto(site);
+  await button(ora, "Start Two Truths and a Lie").click();
+  const link = await ora.getByLabel("Link to this game").inputValue();
+  await pat.goto(link);
+  await ora.getByText("You need at least 3 players. 2 here so far.").waitFor();
+  assert.ok(await button(ora, "Start game").isDisabled());
+  await quy.goto(link);
+  await quy.getByRole("textbox", { name: "Your name", exact: true }).fill("Quy");
+  await button(quy, "Join game").click();
+  await button(ora, "Start game").click();
+  const people = [ora, pat, quy];
+  const written = [["I grew up on a farm", "I can juggle four things", "I’ve met an astronaut"], ["I have a twin", "I was in a parade", "I speak three languages"], ["I once missed a flight by a minute because I was buying a sandwich and stopped to pet a dog", "I collect stamps", "<b>I climbed a volcano</b>"]];
+  for (const [index, page] of people.entries()) {
+    await page.getByText("Write two truths and a lie about yourself").waitFor();
+    for (const [box, name] of ["First truth", "Second truth", "The lie"].entries()) await page.getByRole("textbox", { name }).fill(written[index][box]);
+    if (index === 1) { await shot(pat, "phone-truths-write"); await fits(pat); }
+    if (index === 2) {
+      // Others being ready doesn't clear what someone is writing, and a finished sheet can still change.
+      await button(ora, "Change mine").click();
+      await ora.getByRole("textbox", { name: "The lie" }).fill("I’ve been to the moon");
+      await button(ora, "I’m ready").click();
+      await ora.getByText("Waiting for Quy.").waitFor();
+      written[0][2] = "I’ve been to the moon";
+      assert.equal(await quy.getByRole("textbox", { name: "The lie" }).inputValue(), written[2][2]);
+    }
+    await button(page, "I’m ready").click();
+  }
+  for (let turn = 1; turn <= 3; turn++) {
+    await ora.getByText("Person " + turn + " of 3").waitFor();
+    const texts = await ora.locator(".statements button span").allTextContents();
+    const author = written.findIndex(items => items.includes(texts[0]));
+    assert.deepEqual([...texts].sort(), [...written[author]].sort());
+    const lie = texts.indexOf(written[author][2]);
+    const [right, wrong] = [0, 1, 2].filter(index => index !== author);
+    assert.equal(await people[right].locator(".statements .lie").count(), 0);
+    await people[author].getByText("Can they spot your lie?").waitFor();
+    assert.equal(await ora.locator(".turn.yours").count(), 0);
+    assert.equal(await ora.locator(".players li").evaluateAll(list => list.findIndex(item => item.classList.contains("now"))), author, "The wrong person is marked");
+    if (turn === 1) { await shot(people[author], "truths-author"); await shot(people[right], "truths-guess"); }
+    await people[right].locator(".statements button").nth(lie).click();
+    await people[right].getByText("Your choice").waitFor();
+    if (turn === 1) { await people[right].reload(); await people[right].getByText("Your choice").waitFor(); }
+    await people[wrong].locator(".statements button").nth((lie + 1) % 3).click();
+    await people[right].getByText("You found it! 1 of 2 people found the lie.").waitFor();
+    await people[wrong].getByText("You were fooled.").waitFor();
+    if (turn === 1) { await shot(pat, "phone-truths-show"); await shot(ora, "computer-truths-show"); await shot(quy, "computer-truths-show-dark"); }
+    await fits(pat);
+    if (turn < 3) await ora.getByText("Person " + (turn + 1) + " of 3").waitFor({ timeout: 20000 });
+  }
+  await ora.getByText("Everyone’s lies").waitFor({ timeout: 20000 });
+  assert.equal(await ora.locator(".all-lies p").count(), 3);
+  await shot(pat, "phone-truths-end");
+  assert.equal((await ora.locator(".players strong").allTextContents()).reduce((sum, value) => sum + Number(value), 0), 6);
+  // A new game starts with empty boxes.
+  await button(ora, "Play again").click();
+  await pat.getByText("Write two truths and a lie about yourself").waitFor();
+  assert.equal(await pat.getByRole("textbox", { name: "First truth" }).inputValue(), "");
+}
+
 // Playing from a link without an account.
 async function guests() {
   const lia = await person("lia"), max = await person("max", { phone: true, guest: true }), ned = await person("ned", { guest: true });
@@ -451,7 +513,8 @@ async function guests() {
   await max.locator(".place").waitFor();
   await max.reload();
   await max.getByText("Max (you)").waitFor();
-  await playOn([lia, max], [".place .open"], 9);
+  // Some presses miss while the board redraws, so there is room for more than nine.
+  await playOn([lia, max], [".place .open"], 30);
   await lia.getByText(/won!|It’s a draw/).waitFor();
   assert.equal(await button(max, "Play again").count(), 0, "A guest can start a game");
   await button(max, "Leave game").tap();
@@ -652,7 +715,7 @@ async function more() {
   await button(desk, "All games").click();
   await desk.getByText("Best 3", { exact: true }).waitFor();
   await button(desk, "Words").click();
-  assert.equal(await desk.locator(".game-card:visible").count(), 5);
+  assert.equal(await desk.locator(".game-card:visible").count(), 6);
   await button(phone, "All games").tap();
   await button(phone, "Arcade").tap();
   await shot(phone, "phone-hub-arcade");
@@ -675,7 +738,7 @@ async function busy() {
   await page.getByText("Still trying to reach the game server").waitFor({ timeout: 20000 });
 }
 
-const parts = { solo, turns, timed, access, tables, guests, more, busy };
+const parts = { solo, turns, timed, access, tables, guests, more, busy, lies };
 const results = await Promise.allSettled(Object.entries(parts).filter(([name]) => !process.argv[2] || process.argv.slice(2).includes(name)).map(async ([name, part]) => {
   try { await part(); console.log("Passed: " + name); }
   catch (error) { console.log("FAILED: " + name + "\n" + error.stack.split("\n").slice(0, 14).join("\n")); throw error; }

@@ -1,0 +1,96 @@
+.meetings { width: 100%; max-width: 78rem; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem); }
+.meetings-heading, .meetings-tools, .meetings-top { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; justify-content: space-between; }
+.meetings-actions { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
+.meetings h1 { margin: .35em 0; }
+.meetings:has(#meeting-view:not([hidden])) > .meetings-heading { display: none; }
+.meetings-tools { margin-block: .65rem 1rem; }
+#search-field { flex: 0 1 20rem; display: grid; }
+.meetings #search-field #search { width: 100%; max-width: none; }
+.meetings-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#status:empty, #editor-status:empty, #editor-note:empty, #meeting-people:empty { display: none; }
+.meetings .card { min-width: 0; padding: 1rem; }
+.meetings .card :is(h2, h3) { margin: 0; font-size: 1.15rem; }
+.meetings :is(ul, ol) { margin: 0; padding: 0; list-style: none; }
+.meetings .late { color: #b3261e; font-weight: 600; }
+[data-theme="dark"] .meetings .late { color: #ffaaaa; }
+
+/* Every meeting */
+#blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: .85rem; align-items: start; }
+#blocks li, #earlier-list li { display: flex; gap: .75rem; align-items: flex-start; padding-block: .65rem; }
+#blocks li + li, #earlier-list li + li { border-top: 1px solid var(--line); }
+#blocks li > div, #earlier-list li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#blocks li p, #earlier-list li p { margin: .15rem 0 0; }
+#blocks li.covered strong, #earlier-list li.covered strong { color: var(--muted); text-decoration: line-through; }
+#blocks .card > p { margin-bottom: 0; }
+.meetings-choice { display: flex; gap: .35rem; }
+.meetings-choice button { min-height: 2.2rem; padding: .2rem .7rem; font-size: .9rem; }
+.meetings-choice [aria-pressed="true"] { color: var(--accent); background: var(--soft); border-color: var(--accent); }
+.meetings li input[type="checkbox"] { flex: none; width: 1.2rem; height: 1.2rem; margin: .2rem 0 0; }
+
+/* One meeting */
+#meeting-view { max-width: 60rem; margin-inline: auto; }
+#meeting-title { margin: .4rem 0 .5rem; font: 400 clamp(1.7rem, 4vw, 2.6rem)/1.1 var(--display); overflow-wrap: anywhere; }
+#meeting-view > p { margin: .15rem 0; }
+#meeting-view > .meetings-actions { margin-block: 1rem; }
+#meeting-view > .card { margin-top: .85rem; }
+#agenda-total { color: var(--muted); }
+#topics > li { padding-block: .85rem; }
+#topics > li + li { border-top: 1px solid var(--line); }
+.topic-top { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.topic-top > input[type="checkbox"], #actions input[type="checkbox"] { margin: 0; }
+.topic-top > [aria-label="Topic"] { flex: 1 1 14rem; font-weight: 650; }
+.topic-time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.topic-minutes { display: flex; gap: .35rem; align-items: center; color: var(--muted); }
+.topic-minutes input { width: 4rem; text-align: end; }
+.topic-move { display: flex; gap: .35rem; }
+.meetings textarea { display: block; width: 100%; line-height: 1.5; resize: none; overflow: hidden; }
+#topics textarea { margin-top: .5rem; }
+/* The words look like a page to write on until they're pointed at. */
+#meeting-view li :is(input:not([type="checkbox"]), textarea) { border-color: transparent; background: transparent; }
+#meeting-view li :is(input:not([type="checkbox"]), textarea):is(:hover, :focus) { border-color: var(--line); background: var(--surface); }
+#meeting-view #topics textarea { border-color: var(--line); }
+#meeting-view li.covered [maxlength="160"] { color: var(--muted); text-decoration: line-through; }
+#meeting-view li button { padding-inline: .7rem; font-weight: 500; }
+#meeting-view li.late input[type="date"] { color: #b3261e; font-weight: 600; }
+[data-theme="dark"] #meeting-view li.late input[type="date"] { color: #ffaaaa; }
+#meeting-view li.highlight { outline: 2px solid var(--focus); outline-offset: .2rem; border-radius: .25rem; }
+#decisions > li, #actions > li { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding-block: .35rem; }
+#decisions textarea { flex: 1; width: auto; }
+#actions [aria-label="To-do"] { flex: 3 1 14rem; }
+#actions [aria-label="Who does it"] { flex: 1 1 9rem; }
+.meetings-date { display: flex; gap: .4rem; align-items: center; color: var(--muted); }
+.meetings-add { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .65rem; }
+.meetings-add [name="title"] { flex: 3 1 14rem; }
+.meetings-add [name="who"] { flex: 1 1 9rem; }
+#saving { position: fixed; inset-block-end: 1rem; inset-inline-end: 1rem; z-index: 5; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
+  max-width: calc(100% - 2rem); padding: .4rem .9rem; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 2rem; box-shadow: var(--shadow); }
+#saving.failed { padding: .75rem 1rem; color: var(--ink); border-color: #b3261e; border-radius: var(--radius); }
+
+#editor { width: min(38rem, calc(100% - 2rem)); }
+#editor-form { display: grid; gap: .85rem; }
+#editor-form :is(h2, p) { margin: 0; }
+#editor-form label { display: grid; gap: .3rem; min-width: 0; }
+.meetings-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
+.meetings .danger { margin-inline-start: auto; color: #b3261e; }
+[data-theme="dark"] .meetings .danger { color: #ffaaaa; }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .meetings { padding-block: .5rem 5rem; }
+  .meetings h1 { margin: .4rem 0; }
+  .meetings-tools > *, #search-field { flex: 1 1 100%; }
+  #all-meetings { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  #meeting-view > .meetings-actions > * { flex: 1 1 40%; text-align: center; }
+  .topic-top > [aria-label="Topic"] { flex-basis: calc(100% - 2.5rem); }
+  .topic-minutes input { width: 3.4rem; padding-inline: .4rem; }
+  .topic-move { margin-inline-start: auto; }
+  #actions > li { padding-block: .65rem; }
+  #actions > li + li { border-top: 1px solid var(--line); }
+  #actions [aria-label="To-do"] { flex-basis: calc(100% - 2.5rem); }
+  #actions [aria-label="Who does it"] { flex-basis: 100%; }
+  #actions .meetings-date { flex: 1; }
+  .meetings-add > * { flex: 1 1 100%; }
+  .meetings-add .meetings-date input { flex: 1; }
+  .meetings-actions > button { flex: 1; }
+  .meetings .danger { flex: 1 1 100%; margin: 0; }
+}

@@ -32,28 +32,38 @@ its existing subdomain under `charlesmaus.com`.
 | email | quinmaus/cm-dashboard | email-pages/ |
 | inventory | quinmaus/cm-dashboard | inventory-pages/ |
 | checkout | quinmaus/cm-dashboard | checkout-pages/ |
+| shop | quinmaus/cm-dashboard | shop-pages/ |
 | cars | quinmaus/cm-dashboard | cars-pages/ |
 | money | quinmaus/cm-dashboard | money-pages/ |
 | notes | quinmaus/cm-dashboard | notes-pages/ |
+| meetings | quinmaus/cm-dashboard | meetings-pages/ |
 | flashcards | quinmaus/cm-dashboard | flashcards-pages/ |
 | errands | quinmaus/cm-dashboard | errands-pages/ |
 | recipes | quinmaus/cm-dashboard | recipes-pages/ |
 | focus | quinmaus/cm-dashboard | focus-pages/ |
 | projects | quinmaus/cm-dashboard | projects-pages/ |
+| resume | quinmaus/cm-dashboard | resume-pages/ |
 | countdowns | quinmaus/cm-dashboard | countdowns-pages/ |
+| memories | quinmaus/cm-dashboard | memories-pages/ |
 | citations | quinmaus/cm-dashboard | citations-pages/ |
 | games | quinmaus/cm-dashboard | games-pages/ |
 | scoreboard | quinmaus/cm-dashboard | scoreboard-pages/ |
+| serving | quinmaus/cm-dashboard | serving-pages/ |
+| booth | quinmaus/cm-dashboard | booth-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
 | forms | quinmaus/cm-dashboard | forms-pages/ |
+| boxoffice | quinmaus/cm-dashboard | boxoffice-pages/ |
 | school | quinmaus/cm-dashboard | school-pages/ |
 | sites | quinmaus/cm-dashboard | sites-pages/ |
 | diagrams | quinmaus/cm-dashboard | diagrams-pages/ |
 | pdf | quinmaus/cm-dashboard | pdf-pages/ |
+| scanner | quinmaus/cm-dashboard | scanner-pages/ |
 | photo | quinmaus/cm-dashboard | photo-pages/ |
 | video | quinmaus/cm-dashboard | video-pages/ |
 | audio | quinmaus/cm-dashboard | audio-pages/ |
+| podcast | quinmaus/cm-dashboard | podcast-pages/ |
+| beats | quinmaus/cm-dashboard | beats-pages/ |
 
 Login, Calendar, Checklist and Messaging use GitHub Pages.
 Document, Spreadsheet and Presentation each have a Git-connected Cloudflare Pages
@@ -85,23 +95,38 @@ and an authenticated Wrangler session to run
 Verify the preview, then repeat with `-Branch main`. The Files gateway
 and Apps Script backend have separate release processes.
 
+Now serving has its own Git-connected project too: `cm-serving` publishes `serving-pages` at serving.charlesmaus.com.
 Games has its own Git-connected project, `cm-games`. It has no build command and publishes
 `games-pages` as it is, at games.charlesmaus.com. Push changes to `main` to release them.
 PDF tools works the same way: `cm-pdf` publishes `pdf-pages` at pdf.charlesmaus.com.
 Projects does too: `cm-projects` publishes `projects-pages` at projects.charlesmaus.com.
 So does Countdowns: `cm-countdowns` publishes `countdowns-pages` at countdowns.charlesmaus.com.
+Memory jar does too: `cm-memories` publishes `memories-pages` at memories.charlesmaus.com.
 Video does too: `cm-video` publishes `video-pages` at video.charlesmaus.com.
-Photo editor does too: `cm-photo` publishes `photo-pages` at photo.charlesmaus.com.
+Scanner does too: `cm-scanner` publishes `scanner-pages` at scanner.charlesmaus.com.
+So does Photo editor: `cm-photo` publishes `photo-pages` at photo.charlesmaus.com.
 So does Audio studio: `cm-audio` publishes `audio-pages` at audio.charlesmaus.com.
+Podcast does too: `cm-podcast-app` publishes `podcast-pages` at podcast.charlesmaus.com.
+Beat maker does too: `cm-beats` publishes `beats-pages` at beats.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
 Checkout does too: `cm-checkout` publishes `checkout-pages` at checkout.charlesmaus.com.
 Scoreboard does too: `cm-scoreboard` publishes `scoreboard-pages` at scoreboard.charlesmaus.com.
+Resume builder does too: `cm-resume` publishes `resume-pages` at resume.charlesmaus.com.
+Meeting notes does too: `cm-meetings` publishes `meetings-pages` at meetings.charlesmaus.com.
+So does Shop: `cm-shop` publishes `shop-pages` at shop.charlesmaus.com.
+Box office does too: `cm-boxoffice` publishes `boxoffice-pages` at boxoffice.charlesmaus.com.
+Letters to file does too: `cm-letters` publishes `letters-pages` at letters.charlesmaus.com.
 And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.charlesmaus.com.
 
 ## Games
 
 `games-pages/` is the app and `play/` is its server, a separate Worker at play.charlesmaus.com that
 runs group games and keeps scores. See `play/README.md` for how it works, testing and release.
+
+## Now serving
+
+`serving-pages/` is the app and `serving/` is its server, a separate Worker at serving-api.charlesmaus.com that
+keeps the lines. People join a line without an account. See `serving/README.md` for how it works, testing and release.
 
 ## Administrator permissions
 
@@ -140,6 +165,30 @@ Release: the Worker (`npx wrangler deploy --config forms/wrangler.jsonc`), the s
 with its router, the domain, and `forms-pages` in the build command above. Test with `npm ci` and
 `npm test` in `forms/`.
 
+## Box office
+
+People with the Box office invitation make events at boxoffice.charlesmaus.com, and anyone with an event's
+link takes free tickets without an account. There are no payments. Events, guests and tickets live in their
+own Worker, `boxoffice/` (cm-boxoffice-api at boxoffice-api.charlesmaus.com). Each event is one Durable
+Object, so tickets can't be oversold or used twice. Apps Script only confirms who is signed in, and whether
+the event's owner may still use Box office (`apps-script/BoxOffice.js`). Turning Box office off, or taking it
+away from the owner, closes their events, tickets and doors within a minute. Deleting an account erases its
+events within a day.
+
+A guest's tickets belong to a random key that their browser keeps; the ticket link carries it after the `#`,
+which browsers never send to a server. The door link carries the event's door key the same way, needs no
+account, and shows names but not email addresses. The door page keeps the guest list in memory, so without a
+connection it checks tickets against that list and sends the check-ins later. Two doors that are both offline
+can each let in the same ticket; the page says so when they reconnect. A ticket's QR code holds only its
+10-character code. Event times are kept as the clock at the event shows them, with its time zone.
+
+`boxoffice-pages/qrcode.js` is the copy from Sites, and `jsqr.js` is jsQR 1.4.0 (Apache 2.0), used where the
+browser can't read QR codes itself, such as on an iPhone. Limits: 100 events per person, 2,000 tickets per event.
+
+Release: the Worker (`npx wrangler deploy --config boxoffice/wrangler.jsonc`), the session API,
+the sign-in service (`auth/`), then the frontends and the `cm-boxoffice` Pages project. Test with
+`npm ci` and `npm test` in `boxoffice/`, with Playwright installed.
+
 ## Scoreboard
 
 People with the Scoreboard invitation keep score at scoreboard.charlesmaus.com. A TV opens `/tv`, where someone types
@@ -167,7 +216,7 @@ Release: the session API and sign-in page, the sign-in service (`auth/`), the Wo
 The owner, Level 4, or anyone with the Layout manager level or a mix that includes it, designs the apps in Administration: menu, look and page sections. Publishing
 stores the design in the Apps Script property `platform.layout` (`apps-script/Layout.js`),
 with the phone design in `platform.layout.phone` (phones use the computer design until one is
-published). A design too long for one property is stored with short setting names, which `layoutRead_`
+published). A design too long for one property is stored with short looks, which `layoutRead_`
 turns back. Every app applies the design through `cmLayout` in `docs/appearance.js`. Copy
 `docs/appearance.js` and `docs/appearance.css` unchanged to every `*-pages` folder and to
 the Calendar, Checklist and Messaging repositories. A new movable section needs an entry in
@@ -298,6 +347,24 @@ fflate 0.8.4 and two handwriting fonts, with their licenses.
 
 Run `node verify-pdf.mjs`. Release the sign-in service (`auth/`), then the session API, then the frontends.
 
+## Scanner
+
+`scanner-pages/` turns photos of paper into a PDF in the browser. Nothing is stored in Apps Script.
+
+- `paper.js` finds the paper, flattens it and cleans it up. It has no libraries, and runs in `paper-worker.js`.
+  Finding looks for four straight edges around the largest, lightest area. Cleaning divides the page by the
+  color of the bare paper around each spot, which takes out shadows and tints.
+- `engine.js` opens photos and makes finished pages. A page is a photo, four corners, a turn and a look, so
+  nothing is lost when one of them changes. `pdf-file.js` writes the PDF.
+- `camera.js` is the live camera, and `scanner.js` is the page.
+- `keep.js` keeps unsaved scans in the browser for seven days. `scan-drive.js` saves in the person's Google
+  Drive, marked with the app property `cmApp=scan`. PDF tools lists them too, because both apps share Drive access.
+
+`google-drive.js` is a copy of `auth/google-drive.js`. Browsers keep `paper-worker.js` and `paper.js`, so change
+the `?v=` tags in `engine.js`, `paper-worker.js` and `index.html` with them.
+
+Run `node verify-scanner.mjs`. Release the sign-in service (`auth/`), then the session API, then the frontends.
+
 ## Photo editor
 
 `photo-pages/` crops, adjusts, writes on and cuts out photos in the browser. Nothing is stored in Apps
@@ -358,14 +425,39 @@ use it, so what is heard is what is saved. `clean.js` takes background noise out
 Drive and keeps mixes in the browser for thirty days. A `.cmaudio` project file holds the tracks and the
 sounds as they were opened. `google-drive.js` is a copy of `auth/google-drive.js`.
 
-Use in Video (`to-video.js`) opens video.charlesmaus.com with `?from=audio` and passes a WAV from tab to
-tab with `postMessage`. Video sends `cm-audio-ready` until it gets `cm-audio`, then answers `cm-audio-done`
-or `cm-audio-error`. Change both apps together.
+Use in Video and Use in Podcast (`hand-over.js`) open that app with `?from=audio` and pass the sound from tab
+to tab with `postMessage`: a WAV for Video, a 128 kbps MP3 for Podcast. The app sends `cm-audio-ready` until it
+gets `cm-audio`, then answers `cm-audio-done` or `cm-audio-error`. Change all three apps together.
 
 `audio-pages/vendor/` holds unchanged copies of mediabunny and @mediabunny/mp3-encoder 1.66.8 (MPL 2.0),
 with their licenses. The second one includes the LAME MP3 encoder (LGPL).
 
 Run `node verify-audio.mjs`, which needs ffmpeg. Add part of a test's name to run only that one. Release
+the sign-in service (`auth/`), then the session API, then the frontends.
+
+## Podcast
+
+People make podcasts at podcast.charlesmaus.com (`podcast-pages/`). The episodes are stored by a separate Worker,
+which shows the public pages and feeds at `listen.charlesmaus.com`. See `podcast/README.md` for its safety rules,
+limits and release order.
+
+## Beat maker
+
+`beats-pages/` makes loops and songs. `beat.js` says what a beat is, checks files that are opened, and
+turns a beat into sound. Playing (`player.js`) and saving (`make.js`) both use its `Engine`, so what is
+heard is what is saved. `sounds.js` makes every drum and instrument from math, so there are no recordings
+to license. `starters.js` holds the ready-made beats. Nothing is stored in Apps Script.
+
+`keep.js` saves each beat as a `.cmbeat` file (JSON, app property `cmApp=beat`) in the person's Google
+Drive, and keeps changes in the browser until Drive has them. If a beat also changed on another device,
+both copies are kept. `google-drive.js` is a copy of `auth/google-drive.js`, and `vendor/` is the same as
+in `audio-pages/`.
+
+Use in Audio studio (`to-audio.js`) opens audio.charlesmaus.com with `?from=beats` and passes one or more
+WAV files from tab to tab with `postMessage` (`cm-beats-ready`, `cm-beats`, then `cm-beats-done` or
+`cm-beats-error`). Change both apps together.
+
+Run `node verify-beats.mjs`, which needs ffmpeg. Add part of a test's name to run only that one. Release
 the sign-in service (`auth/`), then the session API, then the frontends.
 
 ## Diagrams
@@ -392,6 +484,18 @@ holiday, add it there and to `COUNTDOWN_HOLIDAYS`.
 
 Run `node verify-sessions.cjs`, and `node auth/countdowns-test.mjs` after installing `document-pages`. Release the
 sign-in service (`auth/`), then the session API, then the frontends.
+
+## Memory jar
+
+`memories-pages/` is memories.charlesmaus.com. `apps-script/Memories.js` keeps one record per person and year in the
+shared storage service, and each photo in a record of its own. A photo is shrunk in the browser to at most 100 KB.
+A moment can be changed on its own day, and a missed one can be added the day after, in Denver time. After that the
+backend answers only with how many moments a jar holds, until December 31 of its year. Then they unfold one at a time,
+and `memories-open` remembers which ones have been. Nobody else gets a person's moments, and Search leaves them out.
+Today asks for the day's moment with `memories-today` and saves it with `memories-save` (`docs/memories.js`).
+
+Run `node verify-sessions.cjs`, and `node auth/memories-test.mjs` after installing `document-pages`.
+Release: the session API, the sign-in service (`auth/`), then the frontends.
 
 ## Phones
 
@@ -463,6 +567,45 @@ can change or delete it later. Today asks for `cars-due` and lists what is due w
 
 Release: the session API, the sign-in service (`auth/`), then the frontends.
 
+## Home Inventory
+
+`inventory-pages/` is inventory.charlesmaus.com. `apps-script/Inventory.js` keeps one record per item, one for the
+rooms with their shelves and slots, and one with the last 200 changes, all in the shared storage service. A person can
+use 500 KB. An item has a count for each slot it is in, and `loose` for the ones in no slot. Items from before there
+were slots were in Script Properties; they move over by themselves the first time their owner opens the app.
+Counts change only through `inventory-stock` and `inventory-audit`, whose `op` id makes a repeated request count once.
+
+Barcodes come from a handheld scanner (fast typing that ends with Enter), the camera or typing, and all of them end
+up in `scanned` in `inventory.js`. `zxing.js` and `zxing_reader.wasm` read the camera's picture and are unchanged files
+from the npm package zxing-wasm 3.1.9 (MIT license). `labels.js` prints Code 128 labels on sheets of 30.
+
+Run `node verify-sessions.cjs`, and `node auth/inventory-test.mjs` after installing `document-pages`.
+Release: the session API, then the frontend right after it, because the old page can't save with the new API.
+
+## Photo booth
+
+People with the Photo booth invitation make booths for parties at booth.charlesmaus.com. `booth-pages/main.js`
+opens one of four pages: the booth maker (`booth.js`), the booth on an iPad (`?booth=`, `kiosk.js`), a guest's
+strip (`?strip=`, `phone.js`) and the party wall (`?wall=`, `wall.js`). The last three need no account. Each
+link holds the booth's id and its own key, so a strip's link never opens the booth or another strip.
+
+Booths and strips live in their own Worker, `booth/` (cm-booth-api at booth-api.charlesmaus.com). Each booth is
+one Durable Object. A person has 250 MB and 50 booths, a booth has 500 strips, and all of Photo booth stops at
+750 MB, because Cloudflare's free plan has 5 GB for every CM Apps service together. Strips stay until the owner
+deletes them. Apps Script only confirms who is signed in, and whether a booth's owner may still use Photo booth
+(`apps-script/Booth.js`). Turning the app off, or taking it away from the owner, stops their links within a
+minute. Deleting an account erases its booths within a day.
+
+The booth keeps finished strips in the browser until they are sent, so it works without internet once it is
+open. Themes, layouts and filters are in `strip.js`, stickers in `props.js` and dares in `dares.js`. New theme,
+layout, filter or dare set names also go in `booth/model.js`, and new themes in App manager's list in
+`appearance.js`. A change to `booth/` needs the Worker published first.
+
+Release: the Worker (`npx wrangler deploy --config booth/wrangler.jsonc`), the sign-in service (`auth/`), the
+session API and the sign-in page (`Code.js` changed), then the frontends, with a new `?v=` tag for `appearance.js`
+in every app. A new site also needs a Git-connected Pages project, cm-booth, with the output folder `booth-pages`,
+no build command, and the domain. Test with `npm ci` and `npm test` in `booth/`.
+
 ## Checkout
 
 `checkout-pages/` is checkout.charlesmaus.com, for things people lend out. It has nothing to do with payments.
@@ -473,6 +616,65 @@ is late or due back within 4 days with the bills and errands.
 
 Run `node verify-sessions.cjs`, and `node auth/checkout-test.mjs` after installing `document-pages`.
 Release: the session API, the sign-in service (`auth/`), then the frontends.
+
+## Resume builder
+
+`resume-pages/` is resume.charlesmaus.com. `apps-script/Resume.js` keeps a person's details in one record in the
+shared storage service, and each resume (up to 30) in another that says how to show them. Every change saves by itself.
+`designs.js` lays a resume out as pages of text and shapes, and the preview, the printout and the PDF (`pdf.js`) are
+all drawn from those pages. Text is measured and placed without kerning, so the browser and the PDF agree. To add a
+design, add it to `designs` and `compose` there and to `RESUME_CHOICES` in `Resume.js`.
+
+`resume-pages/vendor/` holds unchanged copies of @cantoo/pdf-lib 2.11.1, @pdf-lib/fontkit 1.1.1, Open Sans and
+PT Serif, with their licenses. The fonts cover Latin, Greek (Open Sans only) and Cyrillic letters; for others, the app
+suggests printing instead.
+
+Run `node verify-sessions.cjs`, and `node auth/resume-test.mjs` after installing `document-pages`.
+Release: the session API, the sign-in service (`auth/`), then the frontends.
+
+## Meeting notes
+
+`meetings-pages/` is meetings.charlesmaus.com. `apps-script/Meetings.js` keeps each meeting, with its agenda,
+decisions and to-dos, in one record in the shared storage service: under its creator, or under the Group Space it's
+shared with, whose members can all change it and get the app. A person or a space can use 300 KB. Each topic,
+decision and to-do is saved by itself, and `meetingMerge_` keeps both versions when two people type in the same
+notes, so there are no conflict messages. A follow-up copies the topics that weren't covered. Open to-dos stay in
+their own meeting, and the follow-up shows them because both have the same `series`. Today asks for `meetings-due`
+and lists the person's own to-dos due within 4 days with the bills and errands.
+
+Run `node verify-sessions.cjs`, and `node auth/meetings-test.mjs` after installing `document-pages`.
+Release: the session API, the sign-in service (`auth/`), then the frontends.
+
+## Shop
+
+People with the Shop invitation make order pages at shop.charlesmaus.com, such as for a bake sale. Anyone with a
+shop's link can order without an account. There are no online payments: buyers pay in person, and the owner marks each order
+paid and picked up. Shops, photos and orders live in their own Worker, `shop/` (cm-shop-api at
+shop-api.charlesmaus.com). Each shop is one Durable Object, so two people can't buy the same last item. An order keeps
+the names and prices of the moment it was placed. Canceling an order puts its items back on sale. Apps Script only
+confirms who is signed in, and whether a shop's owner may still use Shop (`apps-script/Shop.js`). Turning Shop off, or
+taking it away from the owner, closes their shops to the public within a minute. Deleting an account erases its shops
+within a day. Limits: 50 shops per person, and 100 items and 3,000 orders per shop.
+
+Release: the Worker (`npx wrangler deploy --config shop/wrangler.jsonc`), the session API,
+the sign-in service (`auth/`), then the frontends. Test with `npm ci` and `npm test` in `shop/`.
+
+## Letters to file
+
+`letters-pages/` is letters.charlesmaus.com, for important emails and papers kept by topic, with reminders.
+`apps-script/Letters.js` keeps each letter in one record in the shared storage service, and the words of a filed
+email in a second one, so the list stays small. A person can have 500 letters, 400 KB of details and 2 million
+characters of email. An email over about 48,000 characters is cut, and the letter says so.
+PDFs, photos and attachments go to a "Letters to file" folder in the person's Google Drive, marked with the app
+property `cmApp=letters`. Deleting a letter leaves its files there.
+
+"File this email" in Email may only ask for topics and save new letters. `email-pages/` has its own copies of
+`letters-drive.js` and `google-drive.js`; copy them again after a change. Today asks for `letters-due` and lists
+reminders up to 4 days ahead. Another app can hand over a file it saved in Drive by opening
+`https://letters.charlesmaus.com/?file=` with the file's Drive ID.
+
+Run `node verify-sessions.cjs`, and `node auth/letters-test.mjs` after installing `document-pages`.
+Release: the sign-in service (`auth/`), the session API and the sign-in page, then the frontends.
 
 ## Phase 2 release
 

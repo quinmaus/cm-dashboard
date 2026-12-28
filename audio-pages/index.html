@@ -6,13 +6,13 @@
   <meta name="referrer" content="no-referrer">
   <title>Audio studio | CM Apps</title>
   <link rel="stylesheet" href="theme.css">
-  <link rel="stylesheet" href="appearance.css?v=announcement-links">
-  <link rel="stylesheet" href="audio.css?v=audio">
+  <link rel="stylesheet" href="appearance.css?v=letters">
+  <link rel="stylesheet" href="audio.css?v=beats">
   <script type="importmap">{ "imports": { "mediabunny": "./vendor/mediabunny.min.mjs" } }</script>
   <script src="config.js" defer></script>
   <script src="session.js?v=devices" defer></script>
   <script src="appearance.js?v=scoreboard" defer></script>
-  <script type="module" src="audio.js?v=audio"></script>
+  <script type="module" src="audio.js?v=beats"></script>
 </head>
 <body>
   <header class="site-header">
@@ -32,6 +32,7 @@
     <button type="button" id="sign-in" hidden>Sign in with Google</button>
     <p id="status" role="status"></p>
     <div id="home" hidden>
+      <div class="card" id="waiting" role="status" hidden></div>
       <section class="card" id="start-audio" aria-labelledby="start-heading">
         <h2 id="start-heading">What do you want to do?</h2>
         <div class="starts" id="starts"></div>
@@ -57,6 +58,7 @@
             <button type="button" class="primary" id="download">Download sound</button>
             <button type="button" id="save-drive">Save to Google Drive</button>
             <button type="button" id="to-video">Use in Video</button>
+            <button type="button" id="to-podcast">Use in Podcast</button>
             <p id="save-note"></p>
             <button type="button" id="save-project">Download project</button>
             <p>A project keeps every track, so you can open it here later or on another computer.</p>
