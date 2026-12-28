@@ -114,7 +114,7 @@ function doPost(event) {
   let response;
   try {
     const raw = event && event.postData && event.postData.contents;
-    // Flashcard decks, resume details, filed emails, notes, meeting notes and recipe steps of up to 4,000 characters, reading schedules and the Layout manager's two designs are longer; everything else stays under 4 KB.
+    // Flashcard decks, resume details, filed emails, notes, meeting notes and recipe steps of up to 4,000 characters, reading schedules, audits of a full inventory slot and the Layout manager's two designs are longer; everything else stays under 4 KB.
     // An announcement can carry a picture.
     // So can a moment in the Memory jar.
     if (!raw || raw.length > (raw.includes('"platform-admin-announcement-') ? 5500000 : raw.includes('"memories-save"') ? MEMORY_REQUEST_LIMIT : 61440)) throw new Error("Invalid request.");
@@ -124,7 +124,7 @@ function doPost(event) {
       : ["platform-admin-announcement-send", "platform-admin-announcement-edit"].includes(action) ? 5500000
       // A filed email brings its words along.
       : app === "email" && action === "letters-save" ? 61440
-      : { flashcards: 61440, resume: 61440, memories: MEMORY_REQUEST_LIMIT, letters: 12288, planning: 12288, projects: 12288, recipes: 12288, school: 20480, meetings: 20480 }[app] || 4096;
+      : { flashcards: 61440, resume: 61440, memories: MEMORY_REQUEST_LIMIT, letters: 12288, planning: 12288, projects: 12288, recipes: 12288, school: 20480, meetings: 20480, inventory: 20480 }[app] || 4096;
     if (raw.length > limit) throw new Error("Invalid request.");
     if (!["login", "checklist", "messaging", "schedule", "forms", "boxoffice", "cal", "email", "motivation", "sites", "inventory", "checkout", "letters", "shop", "cars", "focus", "countdowns", "memories", "money", "home", "recipes", "planning", "meetings", "school", "flashcards", "projects", "resume", "games", "document", "spreadsheet", "presentation", "pdf", "scanner", "photo", "video", "audio", "podcast", "diagrams", "citations"].includes(app)) throw new Error("Invalid application.");
     if (typeof action !== "string") throw new Error("Invalid request.");

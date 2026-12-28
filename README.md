@@ -514,6 +514,21 @@ can change or delete it later. Today asks for `cars-due` and lists what is due w
 
 Release: the session API, the sign-in service (`auth/`), then the frontends.
 
+## Home Inventory
+
+`inventory-pages/` is inventory.charlesmaus.com. `apps-script/Inventory.js` keeps one record per item, one for the
+rooms with their shelves and slots, and one with the last 200 changes, all in the shared storage service. A person can
+use 500 KB. An item has a count for each slot it is in, and `loose` for the ones in no slot. Items from before there
+were slots were in Script Properties; they move over by themselves the first time their owner opens the app.
+Counts change only through `inventory-stock` and `inventory-audit`, whose `op` id makes a repeated request count once.
+
+Barcodes come from a handheld scanner (fast typing that ends with Enter), the camera or typing, and all of them end
+up in `scanned` in `inventory.js`. `zxing.js` and `zxing_reader.wasm` read the camera's picture and are unchanged files
+from the npm package zxing-wasm 3.1.9 (MIT license). `labels.js` prints Code 128 labels on sheets of 30.
+
+Run `node verify-sessions.cjs`, and `node auth/inventory-test.mjs` after installing `document-pages`.
+Release: the session API, then the frontend right after it, because the old page can't save with the new API.
+
 ## Checkout
 
 `checkout-pages/` is checkout.charlesmaus.com, for things people lend out. It has nothing to do with payments.

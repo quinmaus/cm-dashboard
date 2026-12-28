@@ -689,9 +689,11 @@ console.log("Passed: Car care reminders, log, Money link, limits and account iso
   assert.match(cv("get").error, /reached right now/);
   storageDown = false;
   const prefix = context.resumePrefix_("space-owner@example.com");
-  for (let index = 0; index < 29; index++) cloud.set(prefix + "r.filler" + index, JSON.stringify({ id: "f", created: index }));
+  // Through the storage service, because storage/test.mjs repeats these calls on the real one.
+  const store = context.cloudStore_();
+  store.setProperties(Object.fromEntries(Array.from({ length: 29 }, (_, index) => [prefix + "r.filler" + index, JSON.stringify({ id: "f", created: index })])));
   assert.match(cv("save", { ...resume, id: crypto.randomUUID() }).error, /up to 30/);
-  for (const key of [...cloud.keys()]) if (key.startsWith(prefix + "r.filler")) cloud.delete(key);
+  store.update({ removePrefix: [prefix + "r.filler"] });
   assert.match(cv("delete", { id: resume.id, revision: "old" }).error, /another device/);
   assert.deepEqual(cv("delete", { id: resume.id, revision: made.revision }), {});
   assert.deepEqual(cv("delete", { id: resume.id, revision: made.revision }), {});
@@ -699,7 +701,7 @@ console.log("Passed: Car care reminders, log, Money link, limits and account iso
   cloud.set(context.resumePrefix_("gone@example.com") + "details", "{}");
   context.platformDeletePrivateData_(context.PropertiesService.getScriptProperties(), "Gone@example.com");
   assert.ok(!cloud.has(context.resumePrefix_("gone@example.com") + "details"));
-  cloud.delete(prefix + "details");
+  store.deleteProperty(prefix + "details");
   console.log("Passed: Resume builder details, resumes, limits and account isolation.");
 }
 // Letters to file
@@ -1528,17 +1530,92 @@ admin("invites",{email:inventoryEmail,inventoryInvited:true,filesInvited:true,ho
 const inventoryHub = signIn(inventoryEmail,"login",false).token;
 const inventorySession = call({app:"login",token:inventoryHub,action:"app-session",value:{target:"inventory"}});
 const inventory = (action,value) => call({app:"inventory",token:inventorySession.token,action:"inventory-"+action,value});
-const inventoryItem = {id:crypto.randomUUID(),revision:null,title:"Toolbox",location:"Garage",category:"Tools",notes:"Top shelf",quantity:1};
+const inventoryItem = {id:crypto.randomUUID(),revision:null,title:"Toolbox",location:"Garage",category:"Tools",notes:"Top shelf",count:1};
 assert.match(inventory("save",{...inventoryItem,file:"https://example.com/manual"}).error,/files.charlesmaus.com/);
-assert.deepEqual(inventory("save",{...inventoryItem,file:"https://files.charlesmaus.com/library/manual"}),{});
+assert.equal(inventory("save",{...inventoryItem,file:"https://files.charlesmaus.com/library/manual"}).items.length,1);
 const storedInventory = inventory("list").items[0];
 assert.equal(storedInventory.title,"Toolbox");
-assert.equal(storedInventory.location,"Garage");
-assert.match(inventory("save",inventoryItem).error,/changed/);
+assert.equal(storedInventory.loose,1);
+assert.equal(inventory("save",inventoryItem).items.length,1); // The same new item again, after a lost answer.
+assert.match(inventory("save",{...inventoryItem,title:"Other"}).error,/changed/);
 const otherInventory = signIn("owner@example.com","inventory").token;
 assert.deepEqual(call({app:"inventory",token:otherInventory,action:"inventory-list"}).items,[]);
-assert.deepEqual(inventory("delete",{id:storedInventory.id,revision:storedInventory.revision}),{});
-assert.deepEqual(inventory("list").items,[]);
+{
+  // Rooms, shelves and slots.
+  const uuid = () => crypto.randomUUID();
+  const room = uuid(), garage = uuid(), shelf = uuid(), slotIds = [uuid(),uuid(),uuid()];
+  assert.equal(inventory("place-save",{kind:"room",id:room,name:"Kitchen"}).places.rooms[0].name,"Kitchen");
+  inventory("place-save",{kind:"room",id:garage,name:"Garage"});
+  const pantry = {kind:"shelf",id:shelf,parent:room,name:"Pantry",slots:slotIds};
+  assert.match(inventory("place-save",{...pantry,parent:uuid()}).error,/Choose a room/);
+  assert.match(inventory("place-save",{...pantry,slots:Array.from({length:51},uuid)}).error,/up to 50/);
+  inventory("place-save",pantry);
+  const kitchen = inventory("place-save",pantry).places.rooms[0]; // Twice, as after a lost answer.
+  assert.deepEqual(kitchen.shelves[0].slots.map(slot=>slot.name),["Slot 1","Slot 2","Slot 3"]);
+  const slotCodes = kitchen.shelves[0].slots.map(slot=>slot.code);
+  assert.ok(new Set(slotCodes).size===3 && slotCodes.every(code=>/^S-[2-9A-HJKMNP-Z]{6}$/.test(code)));
+  // Barcodes: 12 and 13 digits are the same product, and each one belongs to a single thing.
+  const soup = {id:uuid(),revision:null,title:"Soup",barcodes:["0012345678905"," 012345678905"],count:4,slot:slotIds[0]};
+  const find = id => inventory("list").items.find(item=>item.id===id);
+  assert.equal(inventory("save",soup).error,undefined);
+  assert.deepEqual([find(soup.id).barcodes,find(soup.id).slots,find(soup.id).loose],[["012345678905"],{[slotIds[0]]:4},0]);
+  assert.match(inventory("save",{id:uuid(),title:"Beans",barcodes:["012345678905"],count:1}).error,/belongs to Soup/);
+  assert.match(inventory("save",{id:uuid(),title:"Beans",barcodes:[slotCodes[1].toLowerCase()],count:1}).error,/Kitchen › Pantry › Slot 2/);
+  assert.match(inventory("save",{id:uuid(),title:"Beans",count:1.5}).error,/how many/);
+  assert.match(inventory("place-save",{kind:"slot",id:slotIds[1],name:"Slot 2",code:"012345678905"}).error,/belongs to Soup/);
+  assert.equal(inventory("place-save",{kind:"slot",id:slotIds[1],name:"Top left",code:"STICKER 7"}).places.rooms[0].shelves[0].slots[1].code,"STICKER 7");
+  // Adding, moving and removing. Trying again after a lost answer counts once.
+  const op = uuid();
+  inventory("stock",{op,id:soup.id,count:2,to:slotIds[1]});
+  inventory("stock",{op,id:soup.id,count:2,to:slotIds[1]});
+  assert.deepEqual(find(soup.id).slots,{[slotIds[0]]:4,[slotIds[1]]:2});
+  assert.match(inventory("stock",{op:uuid(),id:soup.id,count:3,from:slotIds[1]}).error,/Only 2 are in this slot/);
+  assert.match(inventory("stock",{op:uuid(),id:soup.id,count:1,from:""}).error,/None/);
+  assert.match(inventory("stock",{op:uuid(),id:soup.id,count:1,to:uuid()}).error,/slot was deleted/);
+  assert.match(inventory("stock",{op:uuid(),id:soup.id,count:0,to:""}).error,/from 1/);
+  assert.match(inventory("stock",{op:uuid(),id:soup.id,count:1}).error,/two different/);
+  assert.match(inventory("stock",{op:uuid(),id:uuid(),count:1,to:""}).error,/item was deleted/);
+  inventory("stock",{op:uuid(),id:soup.id,count:2,from:slotIds[1],to:""});
+  inventory("stock",{op:uuid(),id:soup.id,count:1,from:""});
+  assert.deepEqual([find(soup.id).slots,find(soup.id).loose],[{[slotIds[0]]:4},1]);
+  // An audit replaces the counts, including things that weren't listed, and keeps the difference.
+  const audited = inventory("audit",{op:uuid(),slot:slotIds[0],counts:{[soup.id]:3,[storedInventory.id]:1}});
+  assert.equal(audited.places.rooms[0].shelves[0].slots[0].checked,context.planningDay_());
+  assert.deepEqual(audited.log.slice(0,2).map(({title,was,count})=>[title,was,count]),[["Toolbox",0,1],["Soup",4,3]]);
+  assert.equal(inventory("audit",{op:uuid(),slot:slotIds[0],counts:{[soup.id]:3}}).log[0].item,undefined);
+  assert.match(inventory("audit",{op:uuid(),slot:slotIds[0],counts:{[soup.id]:-1}}).error,/from 0/);
+  assert.match(inventory("audit",{op:uuid(),slot:"",counts:{}}).error,/Choose a slot/);
+  // A shelf can move to another room, and deleting it keeps what was on it.
+  const moved = inventory("place-save",{...pantry,parent:garage,slots:[uuid()]}).places.rooms;
+  assert.deepEqual(moved.map(one=>one.shelves.length),[0,1]);
+  assert.equal(moved[1].shelves[0].slots[3].name,"Slot 4");
+  inventory("place-delete",{id:garage});
+  assert.deepEqual([find(soup.id).slots,find(soup.id).loose,find(storedInventory.id).loose],[{},4,2]);
+  assert.deepEqual(inventory("list").places.rooms.map(one=>one.name),["Kitchen"]);
+  storageDown = true;
+  assert.match(inventory("list").error,/reached right now/);
+  storageDown = false;
+  inventory("delete",{id:soup.id,revision:find(soup.id).revision});
+  inventory("place-delete",{id:room});
+  // Items from before there were shelves move to the storage service once, with their count.
+  const oldId = uuid(), oldKey = context.inventoryPrefix_(inventoryEmail)+oldId;
+  records.set(oldKey,JSON.stringify({id:oldId,revision:"old",title:"Ladder",location:"Shed",category:"",notes:"",file:"",maintenanceId:"",quantity:3}));
+  storageDown = true;
+  assert.match(inventory("list").error,/reached right now/);
+  assert.ok(records.has(oldKey));
+  storageDown = false;
+  inventory("list");
+  assert.ok(!records.has(oldKey));
+  assert.deepEqual([find(oldId).loose,find(oldId).location,find(oldId).barcodes],[3,"Shed",[]]);
+  assert.equal(inventory("save",{...find(oldId),title:"Tall ladder"}).items.find(item=>item.id===oldId).loose,3);
+  inventory("delete",{id:oldId,revision:find(oldId).revision});
+  cloud.set(context.inventoryPrefix_("gone@example.com")+"places","{}");
+  context.platformDeletePrivateData_(context.PropertiesService.getScriptProperties(),"Gone@example.com");
+  assert.ok(!cloud.has(context.inventoryPrefix_("gone@example.com")+"places"));
+}
+const lastInventory = inventory("list").items[0];
+assert.deepEqual(inventory("delete",{id:lastInventory.id,revision:lastInventory.revision}).items,[]);
+context.cloudStore_().update({removePrefix:[context.inventoryPrefix_(inventoryEmail)]});
 admin("invites",{email:inventoryEmail,inventoryInvited:false});
 assert.match(inventory("list").error,/invite-only/);
 const documentUser = "document-user@example.com";
