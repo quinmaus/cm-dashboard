@@ -2017,9 +2017,9 @@ assert.equal(retryRequest.note,"New reason");
 
   // The limits, and an unreachable storage service.
   const prefix = context.meetingPrefix_(leadEmail);
-  cloud.set(prefix + "filler", JSON.stringify({ title: "F", topics: [], decisions: [], actions: [], people: "x".repeat(299000) }));
+  context.cloudStore_().setProperty(prefix + "filler", JSON.stringify({ title: "F", topics: [], decisions: [], actions: [], people: "x".repeat(299000) }));
   assert.match(put("topics", { id: second.id, notes: "x".repeat(3000) }, { base: { notes: "" } }).error, /no room left/);
-  cloud.delete(prefix + "filler");
+  context.cloudStore_().deleteProperty(prefix + "filler");
   assert.equal(put("topics", { id: second.id, notes: "\n".repeat(4000) }, { base: { notes: "" } }).error, undefined);
   storageDown = true;
   assert.match(lead.due().error, /reached right now/);
