@@ -57,6 +57,14 @@
 .countdown-days { color: var(--accent); font-size: 1.5rem; line-height: 1.25; }
 .countdown-days small { font-size: .9rem; }
 .countdown-icon { grid-area: 1 / 2; font-size: 1.25rem; }
+#memories-today { margin-block: 1rem; }
+#memories-today h2 { margin-block: 0 .75rem; }
+#memories-today h2 a { color: inherit; text-decoration: none; }
+#memories-today h2 a:hover { text-decoration: underline; }
+#memories-form { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; }
+#memories-form input { flex: 1 1 14rem; }
+#memories-note { margin: .6rem 0 0; }
+#memories-note:empty { display: none; }
 .countdown-title { grid-column: 1 / -1; font-weight: 650; }
 #countdowns-soon a > small { grid-column: 1 / -1; }
 [data-temporary-restriction] > :not(h2, h3, .restriction-notice) { display: none !important; }
@@ -154,7 +162,7 @@
   #today-date { color: var(--muted); font-weight: 600; }
   .today-actions { order: 1; justify-content: flex-end; font-size: .9rem; }
   .today-grid { gap: .75rem; }
-  .today-grid section, #countdowns-today, #planning-today, #school-today, #everyday-today, .today > details, .preview-extra {
+  .today-grid section, #countdowns-today, #memories-today, #planning-today, #school-today, #everyday-today, .today > details, .preview-extra {
     padding: .85rem 1rem;
     border: 1px solid var(--line);
     border-radius: 1rem;
