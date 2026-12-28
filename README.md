@@ -51,6 +51,7 @@ its existing subdomain under `charlesmaus.com`.
 | sites | quinmaus/cm-dashboard | sites-pages/ |
 | diagrams | quinmaus/cm-dashboard | diagrams-pages/ |
 | pdf | quinmaus/cm-dashboard | pdf-pages/ |
+| scanner | quinmaus/cm-dashboard | scanner-pages/ |
 | photo | quinmaus/cm-dashboard | photo-pages/ |
 | video | quinmaus/cm-dashboard | video-pages/ |
 | audio | quinmaus/cm-dashboard | audio-pages/ |
@@ -91,7 +92,8 @@ PDF tools works the same way: `cm-pdf` publishes `pdf-pages` at pdf.charlesmaus.
 Projects does too: `cm-projects` publishes `projects-pages` at projects.charlesmaus.com.
 So does Countdowns: `cm-countdowns` publishes `countdowns-pages` at countdowns.charlesmaus.com.
 Video does too: `cm-video` publishes `video-pages` at video.charlesmaus.com.
-Photo editor does too: `cm-photo` publishes `photo-pages` at photo.charlesmaus.com.
+Scanner does too: `cm-scanner` publishes `scanner-pages` at scanner.charlesmaus.com.
+So does Photo editor: `cm-photo` publishes `photo-pages` at photo.charlesmaus.com.
 So does Audio studio: `cm-audio` publishes `audio-pages` at audio.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
 Checkout does too: `cm-checkout` publishes `checkout-pages` at checkout.charlesmaus.com.
@@ -145,7 +147,7 @@ with its router, the domain, and `forms-pages` in the build command above. Test 
 The owner, Level 4, or anyone with the Layout manager level or a mix that includes it, designs the apps in Administration: menu, look and page sections. Publishing
 stores the design in the Apps Script property `platform.layout` (`apps-script/Layout.js`),
 with the phone design in `platform.layout.phone` (phones use the computer design until one is
-published). A design too long for one property is stored with short setting names, which `layoutRead_`
+published). A design too long for one property is stored with short looks, which `layoutRead_`
 turns back. Every app applies the design through `cmLayout` in `docs/appearance.js`. Copy
 `docs/appearance.js` and `docs/appearance.css` unchanged to every `*-pages` folder and to
 the Calendar, Checklist and Messaging repositories. A new movable section needs an entry in
@@ -275,6 +277,24 @@ from the removed pages left inside. `google-drive.js` is a copy of `auth/google-
 fflate 0.8.4 and two handwriting fonts, with their licenses.
 
 Run `node verify-pdf.mjs`. Release the sign-in service (`auth/`), then the session API, then the frontends.
+
+## Scanner
+
+`scanner-pages/` turns photos of paper into a PDF in the browser. Nothing is stored in Apps Script.
+
+- `paper.js` finds the paper, flattens it and cleans it up. It has no libraries, and runs in `paper-worker.js`.
+  Finding looks for four straight edges around the largest, lightest area. Cleaning divides the page by the
+  color of the bare paper around each spot, which takes out shadows and tints.
+- `engine.js` opens photos and makes finished pages. A page is a photo, four corners, a turn and a look, so
+  nothing is lost when one of them changes. `pdf-file.js` writes the PDF.
+- `camera.js` is the live camera, and `scanner.js` is the page.
+- `keep.js` keeps unsaved scans in the browser for seven days. `scan-drive.js` saves in the person's Google
+  Drive, marked with the app property `cmApp=scan`. PDF tools lists them too, because both apps share Drive access.
+
+`google-drive.js` is a copy of `auth/google-drive.js`. Browsers keep `paper-worker.js` and `paper.js`, so change
+the `?v=` tags in `engine.js`, `paper-worker.js` and `index.html` with them.
+
+Run `node verify-scanner.mjs`. Release the sign-in service (`auth/`), then the session API, then the frontends.
 
 ## Photo editor
 
@@ -463,8 +483,8 @@ confirms who is signed in, and whether a shop's owner may still use Shop (`apps-
 taking it away from the owner, closes their shops to the public within a minute. Deleting an account erases its shops
 within a day. Limits: 50 shops per person, and 100 items and 3,000 orders per shop.
 
-Release: the Worker (`npx wrangler deploy --config shop/wrangler.jsonc`), the session API, the sign-in page
-(`Code.js`), the sign-in service (`auth/`), then the frontends. Test with `npm ci` and `npm test` in `shop/`.
+Release: the Worker (`npx wrangler deploy --config shop/wrangler.jsonc`), the session API,
+the sign-in service (`auth/`), then the frontends. Test with `npm ci` and `npm test` in `shop/`.
 
 ## Phase 2 release
 
