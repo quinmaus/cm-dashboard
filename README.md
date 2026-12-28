@@ -42,6 +42,7 @@ its existing subdomain under `charlesmaus.com`.
 | recipes | quinmaus/cm-dashboard | recipes-pages/ |
 | focus | quinmaus/cm-dashboard | focus-pages/ |
 | projects | quinmaus/cm-dashboard | projects-pages/ |
+| resume | quinmaus/cm-dashboard | resume-pages/ |
 | countdowns | quinmaus/cm-dashboard | countdowns-pages/ |
 | memories | quinmaus/cm-dashboard | memories-pages/ |
 | citations | quinmaus/cm-dashboard | citations-pages/ |
@@ -105,6 +106,7 @@ Podcast does too: `cm-podcast-app` publishes `podcast-pages` at podcast.charlesm
 Beat maker does too: `cm-beats` publishes `beats-pages` at beats.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
 Checkout does too: `cm-checkout` publishes `checkout-pages` at checkout.charlesmaus.com.
+Resume builder does too: `cm-resume` publishes `resume-pages` at resume.charlesmaus.com.
 Meeting notes does too: `cm-meetings` publishes `meetings-pages` at meetings.charlesmaus.com.
 So does Shop: `cm-shop` publishes `shop-pages` at shop.charlesmaus.com.
 Box office does too: `cm-boxoffice` publishes `boxoffice-pages` at boxoffice.charlesmaus.com.
@@ -533,6 +535,21 @@ can change or delete it later. Today asks for `cars-due` and lists what is due w
 
 Release: the session API, the sign-in service (`auth/`), then the frontends.
 
+## Home Inventory
+
+`inventory-pages/` is inventory.charlesmaus.com. `apps-script/Inventory.js` keeps one record per item, one for the
+rooms with their shelves and slots, and one with the last 200 changes, all in the shared storage service. A person can
+use 500 KB. An item has a count for each slot it is in, and `loose` for the ones in no slot. Items from before there
+were slots were in Script Properties; they move over by themselves the first time their owner opens the app.
+Counts change only through `inventory-stock` and `inventory-audit`, whose `op` id makes a repeated request count once.
+
+Barcodes come from a handheld scanner (fast typing that ends with Enter), the camera or typing, and all of them end
+up in `scanned` in `inventory.js`. `zxing.js` and `zxing_reader.wasm` read the camera's picture and are unchanged files
+from the npm package zxing-wasm 3.1.9 (MIT license). `labels.js` prints Code 128 labels on sheets of 30.
+
+Run `node verify-sessions.cjs`, and `node auth/inventory-test.mjs` after installing `document-pages`.
+Release: the session API, then the frontend right after it, because the old page can't save with the new API.
+
 ## Checkout
 
 `checkout-pages/` is checkout.charlesmaus.com, for things people lend out. It has nothing to do with payments.
@@ -542,6 +559,21 @@ are suggested, but the two apps don't change each other's records. Today asks fo
 is late or due back within 4 days with the bills and errands.
 
 Run `node verify-sessions.cjs`, and `node auth/checkout-test.mjs` after installing `document-pages`.
+Release: the session API, the sign-in service (`auth/`), then the frontends.
+
+## Resume builder
+
+`resume-pages/` is resume.charlesmaus.com. `apps-script/Resume.js` keeps a person's details in one record in the
+shared storage service, and each resume (up to 30) in another that says how to show them. Every change saves by itself.
+`designs.js` lays a resume out as pages of text and shapes, and the preview, the printout and the PDF (`pdf.js`) are
+all drawn from those pages. Text is measured and placed without kerning, so the browser and the PDF agree. To add a
+design, add it to `designs` and `compose` there and to `RESUME_CHOICES` in `Resume.js`.
+
+`resume-pages/vendor/` holds unchanged copies of @cantoo/pdf-lib 2.11.1, @pdf-lib/fontkit 1.1.1, Open Sans and
+PT Serif, with their licenses. The fonts cover Latin, Greek (Open Sans only) and Cyrillic letters; for others, the app
+suggests printing instead.
+
+Run `node verify-sessions.cjs`, and `node auth/resume-test.mjs` after installing `document-pages`.
 Release: the session API, the sign-in service (`auth/`), then the frontends.
 
 ## Meeting notes

@@ -79,8 +79,14 @@ async function begin(page, name = "Blank") { await page.locator(".start-open", {
 const row = (page, name) => page.locator("#grid .row", { has: page.locator(".name", { hasText: new RegExp("^" + name + "$") }) });
 const cell = (page, name, step) => row(page, name).locator('[data-step="' + step + '"]');
 const line = (page, name) => row(page, name).locator("button[data-step]").evaluateAll(nodes => nodes.map(node => node.dataset.level || ".").join(""));
-async function finish(page, { what = "loop", times = "1", kind = "wav" } = {}) {
+// The menu sets its choices just after it opens, so wait for that before choosing.
+async function openSave(page) {
+  await page.evaluate(() => { const menu = document.getElementById("save"); window.saveOpen = new Promise(done => menu.addEventListener("toggle", done, { once: true })); });
   await page.locator("#save > summary").click();
+  await page.evaluate(() => window.saveOpen.then(() => {}));
+}
+async function finish(page, { what = "loop", times = "1", kind = "wav" } = {}) {
+  await openSave(page);
   await page.locator("#what").selectOption(what);
   if (what === "loop") await page.locator("#times").selectOption(times);
   await page.locator("#kind").selectOption(kind);
@@ -245,7 +251,7 @@ const tests = {
     await cell(page, "my clap", 2).click();
     const own = await finish(page);
     near(own.hits[0], .25, .004, "own sound lands on its square"); assert.equal(own.hits.length, 1);
-    const [saved] = await Promise.all([page.waitForEvent("download"), page.locator("#save > summary").click().then(() => page.locator("#save-file").click())]);
+    const [saved] = await Promise.all([page.waitForEvent("download"), openSave(page).then(() => page.locator("#save-file").click())]);
     copyFileSync(await saved.path(), files + "/mine.cmbeat");
     writeFileSync(files + "/notes.wav", "not a sound");
     await page.locator("#sample-chooser").setInputFiles(files + "/notes.wav"); await idle(page);
@@ -312,7 +318,7 @@ const tests = {
     const side = `const ask = setInterval(() => opener.postMessage({ type: "cm-beats-ready" }, "https://beats.charlesmaus.com"), 200);
       addEventListener("message", ({ data }) => { if (data.type !== "cm-beats") return; clearInterval(ask); opener.postMessage({ type: "cm-beats-error", id: data.id, message: "Audio studio is full." }, "https://beats.charlesmaus.com"); });`;
     const { page } = await newPage(browser, { studio: side });
-    await begin(page, "House"); await page.locator("#save > summary").click();
+    await begin(page, "House"); await openSave(page);
     await Promise.all([page.waitForEvent("popup"), page.locator("#to-audio").click()]);
     await page.locator("#editor-status", { hasText: "Audio studio is full." }).waitFor();
     ok("a problem in Audio studio is shown");
@@ -320,7 +326,7 @@ const tests = {
     const { context, page: maker } = await newPage(browser, { studio: "real" }), problems = [];
     await context.addInitScript(() => { const add = Worklet.prototype.addModule; Worklet.prototype.addModule = async function (url) { return add.call(this, URL.createObjectURL(await (await fetch(url)).blob())); }; });
     const hand = async apart => {
-      await maker.locator("#save > summary").click(); await maker.locator("#what").selectOption("loop"); await maker.locator("#apart").setChecked(apart);
+      await openSave(maker); await maker.locator("#what").selectOption("loop"); await maker.locator("#apart").setChecked(apart);
       const [studio] = await Promise.all([maker.waitForEvent("popup"), maker.locator("#to-audio").click()]);
       studio.setDefaultTimeout(20000); studio.on("pageerror", error => problems.push(error.stack));
       await maker.locator("#editor-status", { hasText: "Your beat is in the Audio studio tab." }).waitFor({ timeout: 60000 });
@@ -365,7 +371,7 @@ const tests = {
       const wide = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
       assert.ok(wide[0] <= wide[1], "nothing sticks out sideways: " + wide);
       assert.ok((await page.locator("#work").boundingBox()).height > 300, "the squares have room");
-      await page.locator("#save > summary").click();
+      await openSave(page);
       const menu = await page.locator(".save-menu").boundingBox();
       assert.ok(menu.x >= 0 && menu.x + menu.width <= wide[1]);
       if (shots) await page.screenshot({ path: shots + "/" + name + "-finish.png" });
