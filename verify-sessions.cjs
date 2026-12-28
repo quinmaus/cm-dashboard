@@ -1447,7 +1447,18 @@ assert.equal(call({app:"pdf",token:pdfToken,action:"account"}).email,pdfUser);
 assert.match(call({app:"pdf",token:pdfToken,action:"share-invite",value:{emails:["x@example.com"]}}).error,/Invalid Pdf/);
 admin("invites",{email:pdfUser,pdfInvited:false});
 assert.match(call({app:"pdf",token:pdfToken,action:"account"}).error,/invite-only/);
-// Photo editor works the same way.
+// Scanner works the same way.
+const scannerUser = "scanner-user@example.com";
+const scannerHub = signIn(scannerUser,"login",false).token;
+const scannerApp = () => call({app:"login",token:scannerHub,action:"app-session",value:{target:"scanner"}});
+assert.match(scannerApp().error,/invite-only/);
+assert.deepEqual(admin("invites",{email:scannerUser,scannerInvited:true}),{});
+const scannerToken = scannerApp().token;
+assert.equal(call({app:"scanner",token:scannerToken,action:"account"}).email,scannerUser);
+assert.match(call({app:"scanner",token:scannerToken,action:"share-invite",value:{emails:["x@example.com"]}}).error,/Invalid Scanner/);
+admin("invites",{email:scannerUser,scannerInvited:false});
+assert.match(call({app:"scanner",token:scannerToken,action:"account"}).error,/invite-only/);
+// So does Photo editor.
 const photoUser = "photo-user@example.com";
 const photoHub = signIn(photoUser,"login",false).token;
 const photoApp = () => call({app:"login",token:photoHub,action:"app-session",value:{target:"photo"}});
@@ -1761,12 +1772,30 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","photo","video","audio","podcast","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","photo","video","audio","podcast","diagrams","citations"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","scanner","photo","video","audio","podcast","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","email","motivation","sites","inventory","checkout","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","scanner","photo","video","audio","podcast","diagrams","citations"].map(id=>[id,everyApp]))};
 fullDesign.menu.brand = '"A": "light":';
 assert.deepEqual(admin("layout-save",{layout:fullDesign}).layout,fullDesign);
 // Only a design too long for one property is stored with short setting names.
 assert.ok(records.get("platform.layout").length<=8800&&!records.get("platform.layout").includes('"accent":'));
+// There is room for 25 more apps with a long id, name and look each.
+{
+  const many = JSON.parse(JSON.stringify(fullDesign));
+  const every = { light: { accent: "#a1b2c3", page: "#fedcba", surface: "#cccccc", ink: "#dddddd" }, dark: { accent: "#eeeeee", page: "#ffffff", surface: "#012345", ink: "#6789ab" },
+    font: "mono", headings: "system", size: "larger", corners: "square", shadow: "strong", width: "full" };
+  for (let index = 0; index < 25; index++) { many.menu.names["longname" + index] = "x".repeat(30); many.apps["longname" + index] = { look: every }; }
+  const packed = context.layoutPack_(many);
+  assert.ok(packed.length <= 8800);
+  assert.deepEqual(JSON.parse(JSON.stringify(context.layoutUnpack_(packed))), many);
+  // Every setting comes back by itself, and an app can have a setting with the name of a color.
+  for (const look of [{ dark: { ink: "#cdefcd" } }, { light: { page: "#c0ffee" }, width: "narrow" }, { headings: "mono" }]) {
+    const one = { ...many, look, apps: { ...many.apps, login: { look, order: { page: ["ink"] }, options: { size: "small" }, notice: "\"A\": C112233" } } };
+    assert.deepEqual(JSON.parse(JSON.stringify(context.layoutUnpack_(context.layoutPack_(one)))), one);
+  }
+}
+// Designs stored the earlier way still open.
+assert.deepEqual(JSON.parse(JSON.stringify(context.layoutUnpack_('{"look":{"A":{"C":"#112233"},"B":{"F":"#445566"},"G":"rounded"},"apps":{"cal":{"look":{"K":"none"}},"money":{"notice":"Hi"}}}'))),
+  {look:{light:{accent:"#112233"},dark:{ink:"#445566"},font:"rounded"},apps:{cal:{look:{shadow:"none"}},money:{notice:"Hi"}}});
 const roomy = {...fullDesign,menu:{...fullDesign.menu,names:{...fullDesign.menu.names}},apps:Object.fromEntries(Object.entries(fullDesign.apps).map(([id,app])=>[id,{...app,notice:"x".repeat(200)}]))};
 assert.match(admin("layout-save",{layout:roomy}).error,/too many separate settings/);
 assert.deepEqual(admin("layout-undo").layout,savedDesign.layout);
@@ -2080,6 +2109,7 @@ for (const folder of fs.readdirSync(".").filter(name => fs.existsSync(name + "/a
 }
 assert.equal(fs.readFileSync("diagrams-pages/google-drive.js", "utf8"), fs.readFileSync("auth/google-drive.js", "utf8"), "Copy auth/google-drive.js to diagrams-pages");
 assert.equal(fs.readFileSync("pdf-pages/google-drive.js", "utf8"), fs.readFileSync("auth/google-drive.js", "utf8"), "Copy auth/google-drive.js to pdf-pages");
+assert.equal(fs.readFileSync("scanner-pages/google-drive.js", "utf8"), fs.readFileSync("auth/google-drive.js", "utf8"), "Copy auth/google-drive.js to scanner-pages");
 assert.equal(fs.readFileSync("countdowns-pages/countdown-dates.js", "utf8"), fs.readFileSync("docs/countdown-dates.js", "utf8"), "Copy docs/countdown-dates.js to countdowns-pages");
 // Countdowns: what each person counts down to, and the dates worked out in the browser.
 const datesPage = vm.createContext({ window: {}, Intl, Date });
