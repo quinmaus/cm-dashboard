@@ -4,7 +4,7 @@ import * as library from "./library.js";
 import * as engine from "./engine.js";
 import * as recorder from "./recorder.js";
 import { player as createPlayer } from "./player.js";
-import { handOver, openVideo } from "./to-video.js";
+import { handOver, openApp } from "./hand-over.js";
 import { RATE, CELL, LEAST, plan, total, lengthOf, endOf, clipsOn, soundOf, free, trimmed, split, closeGap, cutSilences, evenVolume, exact, clock, readClock } from "./mix.js";
 
 const byId = id => document.getElementById(id);
@@ -685,7 +685,7 @@ byId("save").ontoggle = () => {
 kind.onchange = () => { work.format = kind.value; showEstimate(); };
 function showEstimate() {
   const length = total(work.clips);
-  for (const id of ["download", "save-drive", "to-video", "save-project"]) byId(id).disabled = !length;
+  for (const id of ["download", "save-drive", "to-video", "to-podcast", "save-project"]) byId(id).disabled = !length;
   byId("save-note").textContent = length ? clock(length, false) + " long, about " + library.megabytes(length * (kind.value === "mp3" ? 24000 : RATE * 4)) + "." : "Add or record a sound first.";
 }
 
@@ -698,8 +698,8 @@ function progress(share, text) {
 byId("making-cancel").onclick = () => making?.abort();
 makingDialog.oncancel = event => { event.preventDefault(); making?.abort(); };
 // Makes the finished sound, unless the same one was just made, then hands it on.
-async function finished(type, use) {
-  const mine = work, edits = work.edits, key = edits + type;
+async function finished(type, use, bitrate) {
+  const mine = work, edits = work.edits, key = edits + type + (bitrate || "");
   player.pause();
   clearTimeout(timer);
   making = new AbortController();
@@ -708,7 +708,7 @@ async function finished(type, use) {
   progress(0, "Starting…");
   makingDialog.showModal();
   try {
-    if (mine.done?.key !== key) mine.done = { key, blob: await engine.make(plan(mine), type, share => progress(share, Math.floor(share * 100) + "%"), signal) };
+    if (mine.done?.key !== key) mine.done = { key, blob: await engine.make(plan(mine), type, share => progress(share, Math.floor(share * 100) + "%"), signal, bitrate) };
     const result = await use(mine.done.blob, safe(mine.title) + "." + type, signal);
     window.cmConfetti?.rain();
     // Changes made since are still unsaved.
@@ -734,18 +734,21 @@ byId("save-drive").onclick = () => {
     });
   });
 };
-byId("to-video").onclick = () => {
+function handTo(app, type, bitrate) {
   closeSave();
   // Opened first, because browsers only allow a new tab right after a click.
-  const video = openVideo();
-  if (!video) return say("Your browser blocked the Video tab. Allow popups for this site and try again.", true);
-  run("", () => finished("wav", async (blob, name, signal) => {
-    byId("making-heading").textContent = "Sending it to Video";
-    progress(1, "Waiting for Video in the other tab. If it asks you to sign in, do that there.");
-    await handOver(video, blob, bare(name), signal);
-    return "Your sound is in the Video tab.";
-  })).finally(video.stop);
-};
+  const other = openApp(app);
+  if (!other) return say("Your browser blocked the " + app + " tab. Allow popups for this site and try again.", true);
+  run("", () => finished(type, async (blob, name, signal) => {
+    byId("making-heading").textContent = "Sending it to " + app;
+    progress(1, "Waiting for " + app + " in the other tab. If it asks you to sign in, do that there.");
+    await handOver(other, blob, bare(name), signal);
+    return "Your sound is in the " + app + " tab.";
+  }, bitrate)).finally(other.stop);
+}
+byId("to-video").onclick = () => handTo("Video", "wav");
+// A usual size for podcasts, so episodes download quickly and more of them fit.
+byId("to-podcast").onclick = () => handTo("Podcast", "mp3", 128000);
 byId("save-project").onclick = () => {
   closeSave();
   const name = safe(work.title) + ".cmaudio";
@@ -946,7 +949,7 @@ cmSession.load().then(session => {
     status.textContent = "This browser can’t edit sound. Use a current version of Chrome, Edge, Safari or Firefox.";
     return;
   }
-  cmSession.navigationAccess().then(access => { if (access && !access.appAccess.video) byId("to-video").hidden = true; });
+  cmSession.navigationAccess().then(access => { for (const app of ["video", "podcast"]) if (access && !access.appAccess[app]) byId("to-" + app).hidden = true; });
   return showHome();
 }).catch(error => {
   status.textContent = error.message;

@@ -391,6 +391,20 @@ const tests = {
     ok("a problem in Video is shown here");
     assert.deepEqual([...page.errors, ...refused.page.errors], []);
   },
+  async "Use in Podcast"(browser, ok) {
+    const { page, context } = await newPage(browser);
+    await context.route("https://podcast.charlesmaus.com/**", route => route.fulfill({ contentType: "text/html", body: "<title>Podcast</title><script>" + videoSide("cm-audio-done") + "</script>" }));
+    await open(page, sample("episode one.wav", tone(500), { seconds: 20 }));
+    await page.locator("#save > summary").click();
+    const [podcast] = await Promise.all([context.waitForEvent("page"), page.locator("#to-podcast").click()]);
+    await page.locator("#editor-status", { hasText: "in the Podcast tab" }).waitFor();
+    assert.equal(podcast.url(), "https://podcast.charlesmaus.com/?from=audio");
+    const [got] = await podcast.evaluate(() => window.got);
+    assert.deepEqual([got.name, got.type], ["episode one", "audio/mpeg"]);
+    near(got.size, 20 * 16000, 8000, "128 kbps");
+    assert.deepEqual(page.errors, []);
+    ok("Use in Podcast hands over a 128 kbps MP3");
+  },
   async "the real Video page"(browser, ok) {
     const { page, context } = await newPage(browser, { video: "real" });
     await open(page, sample("theme tune.wav", tone(500), { seconds: 3 }));
