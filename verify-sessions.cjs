@@ -43,7 +43,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Projects.js", "Planning.js", "School.js", "Everyday.js", "Recipes.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Cars.js", "Checkout.js", "Resume.js", "Meetings.js", "Letters.js", "Flashcards.js", "Forms.js", "GuestBook.js", "Booth.js", "BoxOffice.js", "Shop.js", "Focus.js", "Countdowns.js", "Memories.js", "Sessions.js"]) {
+for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Projects.js", "Planning.js", "School.js", "Everyday.js", "Recipes.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Cars.js", "Checkout.js", "Resume.js", "Meetings.js", "Letters.js", "Flashcards.js", "Forms.js", "GuestBook.js", "Scoreboard.js", "Booth.js", "BoxOffice.js", "Shop.js", "Focus.js", "Countdowns.js", "Memories.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 // Stands in for the storage service (storage/worker.js). storage/test.mjs repeats these calls on the real one.
@@ -2167,8 +2167,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","boxoffice","email","motivation","sites","inventory","checkout","letters","shop","cars","focus","countdowns", "guestbook", "memories","home","recipes","money","planning","meetings","school","flashcards","projects","resume","games", "serving", "booth","document","spreadsheet","presentation","pdf","scanner","photo","video","audio","podcast","beats","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","boxoffice","email","motivation","sites","inventory","checkout","letters","shop","cars","focus","countdowns", "guestbook", "memories","home","recipes","money","planning","meetings","school","flashcards","projects","resume","games", "serving", "booth","document","spreadsheet","presentation","pdf","scanner","photo","video","audio","podcast","beats","diagrams","citations"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","boxoffice","email","motivation","sites","inventory","checkout","letters","shop","cars","focus","countdowns", "guestbook", "memories","home","recipes","money","planning","meetings","school","flashcards","projects","resume","games", "scoreboard", "serving", "booth","document","spreadsheet","presentation","pdf","scanner","photo","video","audio","podcast","beats","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","boxoffice","email","motivation","sites","inventory","checkout","letters","shop","cars","focus","countdowns", "guestbook", "memories","home","recipes","money","planning","meetings","school","flashcards","projects","resume","games", "scoreboard", "serving", "booth","document","spreadsheet","presentation","pdf","scanner","photo","video","audio","podcast","beats","diagrams","citations"].map(id=>[id,everyApp]))};
 fullDesign.menu.brand = '"A": "light":';
 assert.deepEqual(admin("layout-save",{layout:fullDesign}).layout,fullDesign);
 // Only a design too long for one property is stored with short setting names.
@@ -2910,6 +2910,22 @@ assert.deepEqual(admin("delete", { email: boothOwner, confirm: boothOwner }), {}
 assert.deepEqual(boothOpen(boothGrant, { check: true }), { gone: true, email: boothOwner });
 console.log("Passed: Photo booth access for its owner, and booths that work while the owner is signed out.");
 
+// Scoreboard keeps scores in its own service (scoreboard/worker.js) and asks here who may use it.
+const scoreboardOwner = "scoreboard-owner@example.com";
+assert.match(signIn(scoreboardOwner, "scoreboard").error, /invite-only/);
+assert.equal(admin("invites", { email: scoreboardOwner, scoreboardInvited: true }).error, undefined);
+const scoreboardToken = signIn(scoreboardOwner, "scoreboard").token;
+const { grant: scoreboardGrant } = call({ app: "scoreboard", token: scoreboardToken, action: "account" });
+const scoreboardOpen = (token = scoreboardGrant, value) => call({ app: "scoreboard", token, action: "scoreboard-open", value });
+assert.deepEqual(scoreboardOpen(), {});
+for (const wrong of [scoreboardToken, formGrant]) assert.match(scoreboardOpen(wrong).error, /Sign in/);
+for (const app of ["scoreboard", "login"]) assert.match(call({ app, token: scoreboardGrant, action: "account" }).error, /Sign in/);
+assert.match(call({ app: "scoreboard", token: scoreboardToken, action: "list" }).error, /Invalid Scoreboard/);
+assert.equal(admin("invites", { email: scoreboardOwner, scoreboardInvited: false }).error, undefined);
+assert.match(scoreboardOpen().error, /available/);
+assert.deepEqual(admin("delete", { email: scoreboardOwner, confirm: scoreboardOwner }), {});
+assert.deepEqual(scoreboardOpen(scoreboardGrant, { check: true }), { gone: true, email: scoreboardOwner });
+console.log("Passed: Scoreboard access for the owner of a scoreboard.");
 // Guest book keeps books and pages in its own service (guestbook/worker.js) and asks here who may use it.
 const bookOwner = "book-owner@example.com";
 assert.match(signIn(bookOwner, "guestbook").error, /invite-only/);

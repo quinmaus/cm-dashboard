@@ -48,6 +48,7 @@ its existing subdomain under `charlesmaus.com`.
 | memories | quinmaus/cm-dashboard | memories-pages/ |
 | citations | quinmaus/cm-dashboard | citations-pages/ |
 | games | quinmaus/cm-dashboard | games-pages/ |
+| scoreboard | quinmaus/cm-dashboard | scoreboard-pages/ |
 | serving | quinmaus/cm-dashboard | serving-pages/ |
 | booth | quinmaus/cm-dashboard | booth-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
@@ -111,6 +112,7 @@ Podcast does too: `cm-podcast-app` publishes `podcast-pages` at podcast.charlesm
 Beat maker does too: `cm-beats` publishes `beats-pages` at beats.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
 Checkout does too: `cm-checkout` publishes `checkout-pages` at checkout.charlesmaus.com.
+Scoreboard does too: `cm-scoreboard` publishes `scoreboard-pages` at scoreboard.charlesmaus.com.
 Resume builder does too: `cm-resume` publishes `resume-pages` at resume.charlesmaus.com.
 Meeting notes does too: `cm-meetings` publishes `meetings-pages` at meetings.charlesmaus.com.
 So does Shop: `cm-shop` publishes `shop-pages` at shop.charlesmaus.com.
@@ -188,6 +190,28 @@ browser can't read QR codes itself, such as on an iPhone. Limits: 100 events per
 Release: the Worker (`npx wrangler deploy --config boxoffice/wrangler.jsonc`), the session API,
 the sign-in service (`auth/`), then the frontends and the `cm-boxoffice` Pages project. Test with
 `npm ci` and `npm test` in `boxoffice/`, with Playwright installed.
+
+## Scoreboard
+
+People with the Scoreboard invitation keep score at scoreboard.charlesmaus.com. A TV opens `/tv`, where someone types
+the scoreboard's 6-digit code, or `?screen=<id>` directly. Anyone with that link can watch. `?help=<id>#<secret>`
+lets someone keep score without an account. The owner can turn that link off and get a new one.
+
+Scoreboards live in their own Worker, `scoreboard/` (cm-scoreboard-api at scoreboard-api.charlesmaus.com). Each one is
+a Durable Object that tells every open page about each tap over a WebSocket. `scoreboard-pages/rules.js` holds the
+rules of every game. The Worker and the scorekeeper's page both use it, so a tap shows right away and counts the same
+on the service. Every tap has its own id. The page keeps taps made without a connection and sends them again later,
+and the Worker counts each id once. Undo goes back through the last 100 taps, but not past a change of settings.
+Clocks aren't sent every second: pages get the time a clock was started and count from there.
+
+Apps Script only confirms who is signed in and whether an owner may still use the app (`apps-script/Scoreboard.js`).
+Turning Scoreboard off, or taking it away from the owner, stops new TVs and helpers within a minute. Pages that are
+already open stay until they reconnect. Deleting an account erases its scoreboards within a day. An account can have
+50 scoreboards, and each can have 40 players or teams and 1,000 open pages.
+
+Release: the session API and sign-in page, the sign-in service (`auth/`), the Worker
+(`npx wrangler deploy --config scoreboard/wrangler.jsonc`), then the frontends. Test with `npm ci` and `npm test` in
+`scoreboard/`.
 
 ## Guest book
 
