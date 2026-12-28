@@ -1,5 +1,5 @@
-const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "forms", "files", "email", "motivation", "sites",
-  "planning", "school", "flashcards", "projects", "money", "spaces", "home", "recipes", "inventory", "checkout", "letters", "cars", "focus", "countdowns", "games", "document", "spreadsheet", "presentation", "pdf", "scanner", "photo", "video", "audio", "diagrams", "citations", "search"];
+const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "forms", "boxoffice", "files", "email", "motivation", "sites",
+  "planning", "school", "flashcards", "projects", "money", "spaces", "home", "recipes", "inventory", "checkout", "letters", "shop", "cars", "focus", "countdowns", "games", "document", "spreadsheet", "presentation", "pdf", "scanner", "photo", "video", "audio", "diagrams", "citations", "search"];
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
 const PLATFORM_AUDIT_PREFIX = "platform.audit.";
