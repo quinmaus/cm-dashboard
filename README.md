@@ -42,6 +42,7 @@ its existing subdomain under `charlesmaus.com`.
 | focus | quinmaus/cm-dashboard | focus-pages/ |
 | projects | quinmaus/cm-dashboard | projects-pages/ |
 | countdowns | quinmaus/cm-dashboard | countdowns-pages/ |
+| memories | quinmaus/cm-dashboard | memories-pages/ |
 | citations | quinmaus/cm-dashboard | citations-pages/ |
 | games | quinmaus/cm-dashboard | games-pages/ |
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
@@ -93,6 +94,7 @@ Games has its own Git-connected project, `cm-games`. It has no build command and
 PDF tools works the same way: `cm-pdf` publishes `pdf-pages` at pdf.charlesmaus.com.
 Projects does too: `cm-projects` publishes `projects-pages` at projects.charlesmaus.com.
 So does Countdowns: `cm-countdowns` publishes `countdowns-pages` at countdowns.charlesmaus.com.
+Memory jar does too: `cm-memories` publishes `memories-pages` at memories.charlesmaus.com.
 Video does too: `cm-video` publishes `video-pages` at video.charlesmaus.com.
 Scanner does too: `cm-scanner` publishes `scanner-pages` at scanner.charlesmaus.com.
 So does Photo editor: `cm-photo` publishes `photo-pages` at photo.charlesmaus.com.
@@ -425,6 +427,18 @@ holiday, add it there and to `COUNTDOWN_HOLIDAYS`.
 
 Run `node verify-sessions.cjs`, and `node auth/countdowns-test.mjs` after installing `document-pages`. Release the
 sign-in service (`auth/`), then the session API, then the frontends.
+
+## Memory jar
+
+`memories-pages/` is memories.charlesmaus.com. `apps-script/Memories.js` keeps one record per person and year in the
+shared storage service, and each photo in a record of its own. A photo is shrunk in the browser to at most 100 KB.
+A moment can be changed on its own day, and a missed one can be added the day after, in Denver time. After that the
+backend answers only with how many moments a jar holds, until December 31 of its year. Then they unfold one at a time,
+and `memories-open` remembers which ones have been. Nobody else gets a person's moments, and Search leaves them out.
+Today asks for the day's moment with `memories-today` and saves it with `memories-save` (`docs/memories.js`).
+
+Run `node verify-sessions.cjs`, and `node auth/memories-test.mjs` after installing `document-pages`.
+Release: the session API, the sign-in service (`auth/`), then the frontends.
 
 ## Phones
 

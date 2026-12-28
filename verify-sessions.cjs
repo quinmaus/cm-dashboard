@@ -43,7 +43,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Projects.js", "Planning.js", "School.js", "Everyday.js", "Recipes.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Cars.js", "Checkout.js", "Letters.js", "Flashcards.js", "Forms.js", "BoxOffice.js", "Shop.js", "Focus.js", "Countdowns.js", "Sessions.js"]) {
+for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Projects.js", "Planning.js", "School.js", "Everyday.js", "Recipes.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Cars.js", "Checkout.js", "Letters.js", "Flashcards.js", "Forms.js", "BoxOffice.js", "Shop.js", "Focus.js", "Countdowns.js", "Memories.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 // Stands in for the storage service (storage/worker.js). storage/test.mjs repeats these calls on the real one.
@@ -1881,8 +1881,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","boxoffice","email","motivation","sites","inventory","checkout","letters","shop","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","scanner","photo","video","audio","podcast","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","boxoffice","email","motivation","sites","inventory","checkout","letters","shop","cars","focus","countdowns","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","scanner","photo","video","audio","podcast","diagrams","citations"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","schedule","forms","boxoffice","email","motivation","sites","inventory","checkout","letters","shop","cars","focus","countdowns", "memories","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","scanner","photo","video","audio","podcast","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","schedule","forms","boxoffice","email","motivation","sites","inventory","checkout","letters","shop","cars","focus","countdowns", "memories","home","recipes","money","planning","school","flashcards","projects","games","document","spreadsheet","presentation","pdf","scanner","photo","video","audio","podcast","diagrams","citations"].map(id=>[id,everyApp]))};
 fullDesign.menu.brand = '"A": "light":';
 assert.deepEqual(admin("layout-save",{layout:fullDesign}).layout,fullDesign);
 // Only a design too long for one property is stored with short setting names.
@@ -2324,6 +2324,94 @@ assert.match(call({ app: "login", token: countdownsHub, action: "countdowns-list
 admin("delete", { email: countdownsEmail, confirm: countdownsEmail });
 assert.equal(records.has(countdownsRecord), false);
 console.log("Passed: Countdowns dates, holidays, due dates from other apps, Today, access and size limits.");
+
+// Memory jar: a moment a day, sealed until December 31.
+{
+  const email = "memories-user@example.com";
+  assert.match(signIn(email, "memories", false).error, /invite-only/);
+  admin("invites", { email, memoriesInvited: true });
+  const token = signIn(email, "memories", false).token, hub = signIn(email, "login").token;
+  const jar = (action, value) => call({ app: "memories", token, action: "memories-" + action, value });
+  const today = value => call({ app: "login", token: hub, action: value ? "memories-save" : "memories-today", value });
+  const realDay = context.planningDay_;
+  let now = "2026-12-29";
+  context.planningDay_ = () => now;
+  const photo = "/9j/" + "A".repeat(100000);
+  assert.equal(call({ app: "memories", token, action: "account" }).email, email);
+  assert.deepEqual(jar("list"), { today: now, yesterday: "2026-12-28", missed: true, moment: null, jars: [] });
+  assert.deepEqual(today(), { today: now, added: false, count: 0, opened: null });
+  for (const bad of [{ text: " " }, { text: "x".repeat(601) }, { day: "2026-12-30" }, { day: "2026-12-27" }, { day: "__proto__" }, { photo: "<svg>" }, { photo: "/9j/" + "A".repeat(140000) }, { photo: 5 }]) {
+    assert.ok(jar("save", { day: now, text: "Fine", ...bad }).error, JSON.stringify(bad).slice(0, 60));
+  }
+  assert.deepEqual(jar("list").jars, []);
+  assert.deepEqual(jar("save", { day: now, text: " Snow day ", photo }).moment, { text: "Snow day", photo: true });
+  assert.equal(jar("photo", { day: now }).photo, photo);
+  // Changing the words keeps the photo.
+  assert.deepEqual(jar("save", { day: now, text: "Big snow day" }).moment, { text: "Big snow day", photo: true });
+  assert.deepEqual(jar("save", { day: now, text: "Big snow day", photo: null }).moment, { text: "Big snow day", photo: false });
+  assert.equal(jar("photo", { day: now }).photo, null);
+  jar("save", { day: now, text: "Big snow day", photo });
+  // Yesterday's can be added once. A second try with the same words is a lost reply.
+  const missed = { day: "2026-12-28", text: "Pancakes" };
+  assert.equal(jar("save", missed).missed, false);
+  assert.equal(jar("save", missed).error, undefined);
+  assert.match(jar("save", { ...missed, text: "Waffles" }).error, /already in the jar/);
+  assert.match(jar("delete", { day: missed.day }).error, /sealed/);
+  // The next day it's sealed, and no answer has its words.
+  now = "2026-12-30";
+  const sealed = jar("list");
+  assert.deepEqual(sealed.jars, [{ year: "2026", count: 2, open: false }]);
+  assert.ok(!JSON.stringify(sealed).includes("snow"));
+  for (const [action, value] of [["year", { year: "2026" }], ["photo", { day: "2026-12-29" }], ["open", { year: "2026", days: ["2026-12-29"] }], ["delete", { day: "2026-12-29" }]]) {
+    assert.match(jar(action, value).error, /sealed/, action);
+  }
+  assert.equal(today({ day: now, text: "From Today" }).moment.text, "From Today");
+  assert.deepEqual(today(), { today: now, added: true, count: 3, opened: null });
+  assert.equal(jar("delete", { day: now }).moment, null);
+  jar("save", { day: now, text: "Movie night" });
+  // December 31.
+  now = "2026-12-31";
+  assert.deepEqual(jar("list").jars, [{ year: "2026", count: 3, open: true, folded: 3 }]);
+  assert.deepEqual(jar("year", { year: "2026" }).moments.map(item => [item.day.slice(8), item.text, item.photo, item.open]),
+    [["28", "Pancakes", false, false], ["29", "Big snow day", true, false], ["30", "Movie night", false, false]]);
+  assert.equal(jar("photo", { day: "2026-12-29" }).photo, photo);
+  assert.deepEqual(jar("open", { year: "2026", days: ["2026-12-28", "2026-01-01"] }).jar, { year: "2026", count: 3, open: true, folded: 2 });
+  assert.ok(jar("open", { year: "2026", days: ["__proto__"] }).error);
+  assert.equal(today().opened.folded, 2);
+  jar("save", { day: now, text: "Fireworks" });
+  // A new year starts an empty jar. The old one stays open, and leaves Today after two weeks.
+  now = "2027-01-01";
+  assert.deepEqual([jar("list").jars[0].folded, today().count, today().added], [3, 0, false]);
+  jar("save", { day: now, text: "New start" });
+  assert.deepEqual(jar("list").jars.map(item => [item.year, item.count, item.open]), [["2027", 1, false], ["2026", 4, true]]);
+  now = "2027-01-14";
+  assert.equal(today().opened.year, "2026");
+  now = "2027-01-15";
+  assert.equal(today().opened, null);
+  assert.equal(jar("delete", { day: "2026-12-29" }).jars[1].count, 3);
+  assert.equal([...cloud.keys()].filter(key => key.startsWith("memoryphotos.")).length, 0);
+  for (const { day } of jar("year", { year: "2026" }).moments) jar("delete", { day });
+  assert.deepEqual(jar("list").jars.map(item => item.year), ["2027"]);
+  // A full year of the longest moments still fits in one record of the storage service.
+  const longest = Object.fromEntries(Array.from({ length: 366 }, (_, index) => [context.planningShift_("2028-01-01", index), { text: "学".repeat(600), photo: true, open: true }]));
+  assert.ok(Buffer.byteLength(JSON.stringify(longest)) < 1000000);
+  // Nobody else can read it, Today can't open it, and other apps don't take long requests.
+  assert.match(call({ app: "login", token: hub, action: "memories-year", value: { year: "2026" } }).error, /./);
+  assert.ok(call({ app: "login", token: hub, action: "memories-save", value: { day: now, text: "Photo", photo } }).error);
+  admin("invites", { email: "memories-other@example.com", memoriesInvited: true });
+  assert.deepEqual(call({ app: "memories", token: signIn("memories-other@example.com", "memories", false).token, action: "memories-list" }).jars, []);
+  storageDown = true;
+  assert.match(jar("save", { day: now, text: "Lost" }).error, /reached right now/);
+  storageDown = false;
+  jar("save", { day: now, text: "Last", photo });
+  admin("invites", { email, memoriesInvited: false });
+  assert.match(jar("list").error, /invite-only/);
+  assert.match(today().error, /invite-only/);
+  admin("delete", { email, confirm: email });
+  assert.ok(![...cloud.keys()].some(key => key.startsWith(context.memoriesPrefix_(email)) || key.startsWith(context.memoryPhotosPrefix_(email))));
+  context.planningDay_ = realDay;
+  console.log("Passed: Memory jar days, photos, sealing, opening, Today, access and size limits.");
+}
 // Focus: the timer is kept on the server, and finished time counts toward a class, a task or a name.
 const focusEmail = "focus-user@example.com";
 assert.match(signIn(focusEmail, "focus", false).error, /invite-only/);

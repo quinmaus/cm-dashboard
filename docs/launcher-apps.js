@@ -19,6 +19,7 @@ window.cmLauncherApps = {
   cars: { about: "Service, gas and reminders", words: "vehicle mileage maintenance oil gas", icon: "M3 12l2-5h14l2 5v6H3zM3 12h18M6 18v2M18 18v2M7 15h.01M17 15h.01" },
   focus: { about: "Study timer", words: "pomodoro time study concentrate", icon: "M12 6a7.5 7.5 0 1 0 0 15a7.5 7.5 0 0 0 0-15M12 13V9.5M9.5 3h5M12 3v3" },
   countdowns: { about: "Days until what’s next", words: "birthdays holidays days dates", icon: "M7 3h10M7 21h10M8 3c0 5 8 6 8 9s-8 4-8 9M16 3c0 5-8 6-8 9s8 4 8 9" },
+  memories: { about: "A good moment a day, for year’s end", words: "journal diary gratitude happy year memory photo", icon: "M7 3h10v3H7zM8 6c0 2-3 2.5-3 5v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8c0-2.5-3-3-3-5M12 17.5c-2-1.4-3-2.4-3-3.6a1.5 1.5 0 0 1 3-.4a1.5 1.5 0 0 1 3 .4c0 1.2-1 2.2-3 3.6z" },
   home: { about: "Errands and home maintenance", words: "house chores shopping maintenance", icon: "M4 11l8-7l8 7v9H4zM10 20v-6h4v6" },
   recipes: { about: "Recipes, meals and shopping", words: "food cooking dinner groceries meal plan", icon: "M6 3v7M4 3v4a2 2 0 0 0 4 0V3M6 10v11M17 3c-2.5 1-3 4-3 6.5V13h3zM17 13v8" },
   money: { about: "Bills, spending and savings", words: "budget payments subscriptions finance", icon: "M3 7h18v11H3zM12 10a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5M6 10h.01M18 15h.01" },
