@@ -1,0 +1,71 @@
+.memories { --notes-1: #f6d98b; --notes-2: #f3b8a6; --notes-3: #b9d9c3; --notes-4: #b7cfe8; --notes-5: #dcc5e6; --paper-ink: #2f2a22;
+  max-width: 72rem; width: 100%; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+.memories h1 { margin: .35em 0; }
+.memories-heading, .memories-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.memories-heading { justify-content: space-between; }
+.memories :is(#status, #moment-status, #note-status, #opened-about):empty { display: none; }
+#workspace { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1.5rem; align-items: stretch; }
+#workspace > .card { padding: clamp(1rem, 2.5vw, 1.75rem); }
+.memories .card :is(h2, p) { margin: 0; }
+.memories img { display: block; max-width: 100%; max-height: 22rem; border-radius: .6rem; }
+
+#moment-form, #saved { display: grid; gap: .85rem; }
+#moment-form textarea { width: 100%; resize: vertical; font-size: 1.1rem; }
+#photo { display: grid; gap: .6rem; justify-items: start; margin: 0; }
+#saved-text { margin: 0; padding: 1rem 1.25rem; border-radius: .3rem; background: var(--notes-1); color: var(--paper-ink); font-size: 1.1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+#missed { margin-top: 1.25rem !important; padding-top: 1rem; border-top: 1px solid var(--line); }
+#missed button { margin-inline-start: .4rem; }
+
+.memories-now { display: grid; justify-items: center; align-content: center; gap: .35rem; text-align: center; }
+#now-jar { width: min(15rem, 80%); margin-block: .5rem; }
+.memory-jar { display: block; width: 100%; height: auto; }
+.memory-jar .glass { fill: var(--soft); stroke: var(--accent); stroke-width: 3; }
+.memory-jar .lid { fill: var(--accent); }
+.memory-jar .shine { fill: none; stroke: var(--surface); stroke-width: 5; stroke-linecap: round; opacity: .75; }
+.memory-jar .fold { fill: none; stroke: #0003; stroke-width: 1; }
+#now-count { color: var(--ink); font-size: 1.15rem; font-weight: 650; }
+#now-open { margin-top: .6rem; }
+
+.memories-shelf { grid-column: 1 / -1; }
+#shelf { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+#shelf button { display: grid; justify-items: center; gap: .15rem; width: 9rem; padding: 1rem; background: var(--surface); border-radius: var(--radius); }
+#shelf .memory-jar { width: 5rem; }
+#shelf small { font-weight: 400; }
+
+#opened > .memories-heading { margin-top: 1rem; }
+#opened h2 { margin: 0; font-size: 1.75rem; }
+#opened h2:focus { outline: none; }
+#folded { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: .85rem; margin: 1.25rem 0; padding: 0; list-style: none; }
+#folded:empty { display: none; }
+#folded button { width: 100%; aspect-ratio: 1.25; min-height: 0; border: 0; border-radius: .2rem; box-shadow: 0 2px 5px #0003;
+  background-image: linear-gradient(90deg, transparent 49.5%, #0002 49.5% 50.5%, transparent 50.5%), linear-gradient(transparent 49%, #0002 49% 51%, #ffffff40 51%);
+  transform: rotate(var(--turn)); }
+#folded button, #folded button:hover:not(:disabled) { background-color: var(--note); }
+#folded button:hover { transform: rotate(0) scale(1.05); }
+#months h3 { margin: 1.75rem 0 .75rem; }
+#months ul { columns: 17rem; column-gap: 1rem; margin: 0; padding: 0; list-style: none; }
+#months li { break-inside: avoid; margin-bottom: 1rem; }
+#months li button { display: grid; gap: .5rem; width: 100%; height: auto; padding: 1rem 1.1rem; border: 0; border-radius: .3rem; box-shadow: 0 2px 5px #0002;
+  color: var(--paper-ink); font-weight: 400; text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
+#months li button, #months li button:hover:not(:disabled) { background: var(--note); }
+#months small { color: inherit; font-weight: 650; opacity: .8; }
+
+#note { width: min(32rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.75rem; border: 0; background: var(--note); color: var(--paper-ink); }
+#note[open] { display: grid; gap: 1rem; animation: unfold .45s ease-out; }
+#note :is(h2, p) { margin: 0; color: inherit; }
+#note-text { font-size: 1.25rem; white-space: pre-wrap; }
+#note-delete { margin-inline-start: auto; }
+@keyframes unfold { from { transform: perspective(60rem) rotateX(-80deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #note[open] { animation: none; } }
+
+@media (max-width: 52rem) { #workspace { grid-template-columns: minmax(0, 1fr); } }
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .memories { padding-block: .5rem 2rem; }
+  .memories h1 { margin: .4rem 0; }
+  #workspace { gap: 1rem; }
+  #now-jar { width: 11rem; }
+  #shelf button { width: calc(50vw - 1.6rem); }
+  #folded { grid-template-columns: repeat(auto-fill, minmax(4.2rem, 1fr)); gap: .65rem; }
+  #note { padding: 1.25rem; }
+}
