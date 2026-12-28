@@ -6,7 +6,7 @@ const userForm = byId("user-policy");
 const roleForm = byId("administrator-form");
 const email = userForm.elements.email;
 const status = byId("admin-status");
-const apps = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms", files: "Files",
+const apps = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", forms: "Forms", boxoffice: "Box office", files: "Files",
   email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", school: "School", flashcards: "Flashcards", projects: "Projects", money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", recipes: "Recipes & Meals",
   inventory: "Home Inventory", checkout: "Checkout", shop: "Shop", cars: "Car care", focus: "Focus", countdowns: "Countdowns", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", scanner: "Scanner", photo: "Photo editor", video: "Video", audio: "Audio studio", diagrams: "Diagrams", citations: "Citations", search: "Search" };
 let accounts = [];

@@ -8,6 +8,7 @@ window.cmLauncherApps = {
   messaging: { about: "Private messages", words: "messaging chat inbox", icon: "M4 5h16v11H11l-4 4v-4H4zM8 9h8M8 12h5" },
   schedule: { about: "Find a time together", words: "polls availability group meeting", icon: "M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M12 8v4l3 2" },
   forms: { about: "Surveys, sign-ups and quizzes", words: "questions answers survey poll", icon: "M6 3h12v18H6zM9 8h.01M12 8h3M9 12h.01M12 12h3M9 16h.01M12 16h3" },
+  boxoffice: { about: "Free event tickets to scan", words: "tickets events door scan qr guests party", icon: "M3 7h18v3.5a1.7 1.7 0 0 0 0 3.4V17H3v-3.1a1.7 1.7 0 0 0 0-3.4zM14 7v2M14 11v2M14 15v2" },
   email: { about: "Your Gmail", words: "mail gmail inbox", icon: "M3 6h18v13H3zM3 7l9 7l9-7" },
   motivation: { about: "Points for tasks", words: "rewards goals points store", icon: "M12 3.5l2.6 5.4l5.9.8l-4.3 4.1l1 5.9l-5.2-2.9l-5.2 2.9l1-5.9L3.5 9.7l5.9-.8z" },
   sites: { about: "Make public web pages", words: "website webpage publish qr code", icon: "M3 5h18v14H3zM3 9h18M6 7h.01M9 7h.01M7 13h5M7 16h8" },

@@ -47,6 +47,7 @@ its existing subdomain under `charlesmaus.com`.
 | motivation | quinmaus/cm-dashboard | motivation-pages/ |
 | schedule | quinmaus/cm-dashboard | schedule-pages/ |
 | forms | quinmaus/cm-dashboard | forms-pages/ |
+| boxoffice | quinmaus/cm-dashboard | boxoffice-pages/ |
 | school | quinmaus/cm-dashboard | school-pages/ |
 | sites | quinmaus/cm-dashboard | sites-pages/ |
 | diagrams | quinmaus/cm-dashboard | diagrams-pages/ |
@@ -98,6 +99,7 @@ So does Audio studio: `cm-audio` publishes `audio-pages` at audio.charlesmaus.co
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
 Checkout does too: `cm-checkout` publishes `checkout-pages` at checkout.charlesmaus.com.
 So does Shop: `cm-shop` publishes `shop-pages` at shop.charlesmaus.com.
+Box office does too: `cm-boxoffice` publishes `boxoffice-pages` at boxoffice.charlesmaus.com.
 And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.charlesmaus.com.
 
 ## Games
@@ -141,6 +143,30 @@ Release: the Worker (`npx wrangler deploy --config forms/wrangler.jsonc`), the s
 (`auth/`), the session API, then the frontends. A new site also needs the cm-forms Pages project
 with its router, the domain, and `forms-pages` in the build command above. Test with `npm ci` and
 `npm test` in `forms/`.
+
+## Box office
+
+People with the Box office invitation make events at boxoffice.charlesmaus.com, and anyone with an event's
+link takes free tickets without an account. There are no payments. Events, guests and tickets live in their
+own Worker, `boxoffice/` (cm-boxoffice-api at boxoffice-api.charlesmaus.com). Each event is one Durable
+Object, so tickets can't be oversold or used twice. Apps Script only confirms who is signed in, and whether
+the event's owner may still use Box office (`apps-script/BoxOffice.js`). Turning Box office off, or taking it
+away from the owner, closes their events, tickets and doors within a minute. Deleting an account erases its
+events within a day.
+
+A guest's tickets belong to a random key that their browser keeps; the ticket link carries it after the `#`,
+which browsers never send to a server. The door link carries the event's door key the same way, needs no
+account, and shows names but not email addresses. The door page keeps the guest list in memory, so without a
+connection it checks tickets against that list and sends the check-ins later. Two doors that are both offline
+can each let in the same ticket; the page says so when they reconnect. A ticket's QR code holds only its
+10-character code. Event times are kept as the clock at the event shows them, with its time zone.
+
+`boxoffice-pages/qrcode.js` is the copy from Sites, and `jsqr.js` is jsQR 1.4.0 (Apache 2.0), used where the
+browser can't read QR codes itself, such as on an iPhone. Limits: 100 events per person, 2,000 tickets per event.
+
+Release: the Worker (`npx wrangler deploy --config boxoffice/wrangler.jsonc`), the session API,
+the sign-in service (`auth/`), then the frontends and the `cm-boxoffice` Pages project. Test with
+`npm ci` and `npm test` in `boxoffice/`, with Playwright installed.
 
 ## Layout manager
 

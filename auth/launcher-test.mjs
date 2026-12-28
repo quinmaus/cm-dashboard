@@ -12,7 +12,7 @@ const {chromium} = createRequire(root + "document-pages/package.json")("playwrig
 const {context: backend, records} = require("../verify-sessions.cjs");
 const email = "launcher-browser@example.com", newcomer = "launcher-new@example.com";
 const today = backend.planningDay_();
-const invited = ["cal", "checklist", "messaging", "schedule", "forms", "motivation", "sites", "cars", "focus", "countdowns", "home", "recipes", "money", "planning",
+const invited = ["cal", "checklist", "messaging", "schedule", "forms", "boxoffice", "motivation", "sites", "cars", "focus", "countdowns", "home", "recipes", "money", "planning",
   "school", "flashcards", "projects", "games", "document", "spreadsheet", "presentation", "pdf", "video", "diagrams", "citations", "files", "spaces", "inventory", "checkout", "shop", "photo", "audio", "scanner"];
 records.set(backend.platformUserKey_(email), JSON.stringify({email, ...Object.fromEntries(invited.map(app => [app + "Invited", true]))}));
 records.set(backend.platformUserKey_(newcomer), JSON.stringify({email: newcomer, calInvited: true}));
