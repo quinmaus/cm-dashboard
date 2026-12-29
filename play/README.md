@@ -19,7 +19,7 @@ the live-collaboration server in `live/`, and uses none of the Apps Script stora
 - **Solo games** run in the browser, so their scores are the person's own word. Unfinished ones stay on
   the device, except today's word.
 
-`rules.js` runs every group game and lists what a game provides. `boards.js` and `chess.js` hold the newer ones, and
+`rules.js` runs every group game and lists what a game provides. `boards.js`, `chess.js` and `truths.js` hold the newer ones, and
 `turns.js` what they share. Their screens are in `games-pages/group.js` and `games-pages/boards.js`. Solo games
 are in `solo.js`, `arcade.js`, `puzzles.js` and `cards.js`. A new solo game with a best score also goes in `BESTS` in
 `worker.js`. When a file in `games-pages/` changes, change every `?v=` for it in `index.html`.
@@ -34,7 +34,7 @@ are in `solo.js`, `arcade.js`, `puzzles.js` and `cards.js`. A new solo game with
     node play/test.mjs
 
 Run the last one in a second terminal. It plays every game in a browser, with a stand-in for sign-in. Name
-parts to run only those: `solo`, `more`, `turns`, `tables`, `timed`, `guests`, `busy` or `access`. `SHOTS=folder` saves screenshots, and
+parts to run only those: `solo`, `more`, `turns`, `tables`, `timed`, `guests`, `lies`, `busy` or `access`. `SHOTS=folder` saves screenshots, and
 `PLAYWRIGHT` can point to a Playwright install other than the one in `document-pages/`.
 
 ## Release

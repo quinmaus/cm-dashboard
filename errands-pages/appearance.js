@@ -4,14 +4,14 @@
 // Every app shares this file, so copy it unchanged to each *-pages folder.
 window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
-  const links = { today: "Apps", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", kiosk: "Kiosk", forms: "Forms",
-    email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", checkout: "Checkout", cars: "Car care", focus: "Focus", countdowns: "Countdowns", home: "Home & Errands", recipes: "Recipes", money: "Money",
-    planning: "Notes", school: "School", flashcards: "Flashcards", projects: "Projects", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", photo: "Photo editor", video: "Video", audio: "Audio studio", diagrams: "Diagrams", citations: "Citations" };
+  const links = { today: "Apps", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", kiosk: "Kiosk", forms: "Forms", boxoffice: "Box office",
+    email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", checkout: "Checkout", letters: "Letters to file", shop: "Shop", cars: "Car care", focus: "Focus", countdowns: "Countdowns", memories: "Memory jar", home: "Home & Errands", recipes: "Recipes", money: "Money",
+    planning: "Notes", meetings: "Meeting notes", school: "School", flashcards: "Flashcards", projects: "Projects", resume: "Resume builder", games: "Games", scoreboard: "Scoreboard", serving: "Now serving", booth: "Photo booth", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", scanner: "Scanner", photo: "Photo editor", video: "Video", audio: "Audio studio", podcast: "Podcast", beats: "Beat maker", diagrams: "Diagrams", citations: "Citations" };
   const addLink = "Quick Add";
   const moreLink = "More";
   const suiteLink = "Suite";
   // The apps under Suite in the original design.
-  const suiteApps = ["document", "spreadsheet", "presentation", "pdf", "photo", "video", "audio"];
+  const suiteApps = ["document", "spreadsheet", "presentation", "pdf", "scanner", "photo", "video", "audio", "podcast", "beats"];
   const fonts = {
     system: 'system-ui, -apple-system, "Segoe UI", sans-serif',
     humanist: 'Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", sans-serif',
@@ -46,6 +46,7 @@ window.cmLayout = (() => {
         { id: "waiting", title: "Waiting on me", find: '[aria-labelledby="today-waiting-title"]' }] },
       { id: "extras", title: "Below the Today cards", within: "#today", blocks: [
         { id: "countdowns", title: "Countdowns", find: "#countdowns-today" },
+        { id: "memories", title: "Today’s good moment", find: "#memories-today" },
         { id: "school", title: "School work", find: "#school-today" },
         { id: "reminders", title: "Reminders and routines", find: "#planning-today" },
         { id: "everyday", title: "Bills, maintenance and errands", find: "#everyday-today" },
@@ -72,6 +73,9 @@ window.cmLayout = (() => {
     forms: [{ id: "page", title: "Page", within: "#library", blocks: [
       { id: "start", title: "Start a form", find: "#start", fixed: true },
       { id: "forms", title: "Your forms", find: "#forms", fixed: true }] }],
+    boxoffice: [{ id: "page", title: "Page", within: "#library", blocks: [
+      { id: "coming", title: "Your events", find: "#coming", fixed: true },
+      { id: "past", title: "Past events", find: "#past" }] }],
     email: [{ id: "page", title: "Page", within: ".mail-columns", blocks: [
       { id: "list", title: "Message list", find: '[aria-label="Messages"]', fixed: true },
       { id: "reader", title: "Open message", find: "#message", fixed: true }] }],
@@ -86,10 +90,16 @@ window.cmLayout = (() => {
       { id: "mine", title: "Your pages", find: "#mine", fixed: true },
       { id: "all", title: "Everyone’s published pages (owner only)", find: "#all", fixed: true }] }],
     inventory: [],
+    shop: [{ id: "page", title: "Page", within: "#library", blocks: [
+      { id: "start", title: "Start a shop", find: "#start", fixed: true },
+      { id: "shops", title: "Your shops", find: "#shops", fixed: true }] }],
     checkout: [{ id: "page", title: "Page", within: "#blocks", blocks: [
       { id: "out", title: "Out now", find: '[data-block="out"]', fixed: true },
       { id: "things", title: "Your things", find: '[data-block="things"]' },
       { id: "returned", title: "Returned", find: '[data-block="returned"]' }] }],
+    letters: [{ id: "page", title: "Page", within: "#blocks", blocks: [
+      { id: "reminders", title: "Reminders", find: '[data-block="reminders"]' },
+      { id: "letters", title: "Your letters", find: '[data-block="letters"]', fixed: true }] }],
     cars: [{ id: "page", title: "Page", within: "#blocks", blocks: [
       { id: "reminders", title: "Coming up", find: '[data-block="reminders"]' },
       { id: "costs", title: "Costs and mileage", find: '[data-block="costs"]' },
@@ -106,6 +116,10 @@ window.cmLayout = (() => {
       { id: "coming", title: "Coming up", find: ".countdowns-coming", fixed: true },
       { id: "due", title: "Due dates", find: ".countdowns-due" },
       { id: "past", title: "Past", find: ".countdowns-past" }] }],
+    memories: [{ id: "page", title: "Page", within: "#workspace", blocks: [
+      { id: "write", title: "Today’s good moment", find: ".memories-write", fixed: true },
+      { id: "jar", title: "This year’s jar", find: ".memories-now", fixed: true },
+      { id: "shelf", title: "Past years", find: ".memories-shelf", fixed: true }] }],
     home: [{ id: "page", title: "Page", within: "#items", blocks: [
       { id: "meal", title: "Meal plan", find: '[data-block="meal"]' },
       { id: "maintenance", title: "Maintenance", find: '[data-block="maintenance"]' },
@@ -123,6 +137,10 @@ window.cmLayout = (() => {
     planning: [{ id: "page", title: "Page", within: "#workspace", blocks: [
       { id: "due", title: "Needs attention", find: ".notes-due" },
       { id: "lists", title: "Notes, reminders, routines and checklists", find: ".notes-tabs, .notes-panel", fixed: true }] }],
+    meetings: [{ id: "page", title: "Page", within: "#blocks", blocks: [
+      { id: "coming", title: "Coming up", find: '[data-block="coming"]', fixed: true },
+      { id: "open", title: "Who does what next", find: '[data-block="open"]' },
+      { id: "past", title: "Past meetings", find: '[data-block="past"]', fixed: true }] }],
     school: [{ id: "page", title: "Page", within: "#blocks", blocks: [
       { id: "work", title: "Work", find: '[data-block="work"]', fixed: true },
       { id: "today", title: "Today’s classes", find: '[data-block="today"]' },
@@ -132,16 +150,29 @@ window.cmLayout = (() => {
       { id: "solo", title: "Play solo", find: "#solo-games" },
       { id: "group", title: "Play with others", find: "#group-games" },
       { id: "name", title: "Your name in games", find: "#you" }] }],
+    booth: [{ id: "page", title: "Page", within: "#library", blocks: [
+      { id: "booths", title: "Your booths", find: "#booths", fixed: true },
+      { id: "start", title: "How it works", find: "#how" }] }],
+    serving: [{ id: "page", title: "Page", within: "#library", blocks: [
+      { id: "start", title: "Start a line", find: "#start", fixed: true },
+      { id: "lines", title: "Your lines", find: "#lines", fixed: true }] }],
+    scoreboard: [{ id: "page", title: "Page", within: "#library", blocks: [
+      { id: "start", title: "New scoreboard", find: "#start", fixed: true },
+      { id: "boards", title: "Your scoreboards", find: "#boards", fixed: true }] }],
     flashcards: [{ id: "page", title: "Page", within: "#library", blocks: [
       { id: "due", title: "Ready to study", find: ".cards-due" },
       { id: "decks", title: "Your decks", find: ".cards-decks", fixed: true }] }],
     projects: [{ id: "page", title: "Project list", within: "#project-list", blocks: [
       { id: "personal", title: "Your private projects", find: '[data-block="personal"]' },
       { id: "shared", title: "Shared projects", find: '[data-block="shared"]' }] }],
+    resume: [],
     document: [], spreadsheet: [], presentation: [],
     pdf: [{ id: "page", title: "Page", within: "#home", blocks: [
       { id: "start", title: "What do you want to do?", find: "#start-pdf", fixed: true },
       { id: "saved", title: "Your PDFs", find: "#saved-pdfs", fixed: true }] }],
+    scanner: [{ id: "page", title: "Page", within: "#home", blocks: [
+      { id: "start", title: "Scan paper", find: "#start-scan", fixed: true },
+      { id: "saved", title: "Your scans", find: "#saved-scans", fixed: true }] }],
     photo: [{ id: "page", title: "Page", within: "#home", blocks: [
       { id: "start", title: "Open a photo", find: "#start-photo", fixed: true },
       { id: "saved", title: "Your photos", find: "#saved-photos", fixed: true }] }],
@@ -151,6 +182,12 @@ window.cmLayout = (() => {
     audio: [{ id: "page", title: "Page", within: "#home", blocks: [
       { id: "start", title: "What do you want to do?", find: "#start-audio", fixed: true },
       { id: "saved", title: "Your sounds", find: "#saved-audio", fixed: true }] }],
+    podcast: [{ id: "page", title: "Page", within: "#library", blocks: [
+      { id: "mine", title: "Your podcasts", find: "#mine", fixed: true },
+      { id: "all", title: "Everyone’s published podcasts (owner only)", find: "#all", fixed: true }] }],
+    beats: [{ id: "page", title: "Page", within: "#home", blocks: [
+      { id: "saved", title: "Your beats", find: "#saved-beats", fixed: true },
+      { id: "start", title: "Start a beat", find: "#start-beat", fixed: true }] }],
     diagrams: [{ id: "page", title: "Page", within: "#gallery", blocks: [
       { id: "start", title: "Start a diagram", find: "#new-diagram", fixed: true },
       { id: "saved", title: "Your diagrams", find: "#saved-diagrams", fixed: true }] }],
@@ -183,6 +220,9 @@ window.cmLayout = (() => {
     forms: [
       { id: "order", title: "Form order", normal: "changed", choices: { changed: "Last changed first", name: "Name" } },
       { id: "answers", title: "Answers show", normal: "summary", choices: { summary: "Summary first", people: "Each person first" } }],
+    boxoffice: [
+      { id: "limit", title: "New events have", normal: "50", choices: { 25: "25 tickets", 50: "50 tickets", 100: "100 tickets", 200: "200 tickets" } },
+      { id: "each", title: "Each person can take", normal: "4", choices: { 1: "1 ticket", 2: "2 tickets", 4: "4 tickets", 10: "10 tickets" } }],
     email: [
       { id: "count", title: "Messages loaded at a time", normal: "15", choices: { 10: "10", 15: "15", 25: "25" } }],
     motivation: [
@@ -191,9 +231,16 @@ window.cmLayout = (() => {
       { id: "color", title: "New pages start in", normal: "green", choices: { green: "Green", blue: "Blue", purple: "Purple", pink: "Pink", red: "Red", orange: "Orange", gray: "Gray" } }],
     inventory: [
       { id: "order", title: "Item order", normal: "name", choices: { name: "Name", location: "Location", category: "Category" } }],
+    shop: [
+      { id: "order", title: "Shop order", normal: "changed", choices: { changed: "Last changed first", name: "Name" } },
+      { id: "show", title: "Orders show", normal: "todo", choices: { todo: "To pick up first", unpaid: "Not paid first", every: "All orders" } },
+      { id: "contact", title: "New shops ask for a phone number or email", normal: "required", choices: { required: "Yes, and it’s needed", optional: "Yes, but it’s optional", none: "No" } }],
     checkout: [
       { id: "days", title: "New loans are due back", normal: "14", choices: { 7: "In 1 week", 14: "In 2 weeks", 30: "In 30 days", none: "Not set" } },
       { id: "order", title: "“Out now” order", normal: "due", choices: { due: "Due date", who: "Person" } }],
+    letters: [
+      { id: "order", title: "Letter order", normal: "day", choices: { day: "Newest first", name: "Name" } },
+      { id: "remind", title: "New letters remind you", normal: "none", choices: { none: "Not set", 7: "In 1 week", 30: "In 30 days" } }],
     cars: [
       { id: "money", title: "“Add to Money” starts", normal: "on", choices: { on: "On", off: "Off" } },
       { id: "period", title: "Costs cover", normal: "year", choices: { year: "This year", twelve: "The past 12 months", all: "All time" } }],
@@ -215,21 +262,37 @@ window.cmLayout = (() => {
     planning: [
       { id: "tab", title: "Opens on", normal: "note", choices: { note: "Notes", reminder: "Reminders", routine: "Routines", checklist: "Checklists" } },
       { id: "every", title: "New routines repeat every", normal: "7", choices: { 1: "Day", 7: "7 days", 14: "14 days", 30: "30 days" } }],
+    meetings: [
+      { id: "minutes", title: "New topics get", normal: "10", choices: { 5: "5 minutes", 10: "10 minutes", 15: "15 minutes", 0: "No time" } },
+      { id: "open", title: "“Who does what next” starts with", normal: "mine", choices: { mine: "Yours", all: "Everyone’s" } }],
     school: [
       { id: "kind", title: "New work is", normal: "homework", choices: { homework: "Homework", reading: "Reading", quiz: "A quiz", test: "A test", project: "A project" } },
       { id: "grades", title: "Grades show", normal: "percent", choices: { percent: "Percent", letter: "Percent and letter", hidden: "Nothing" } },
       { id: "done", title: "Finished work starts", normal: "hidden", choices: { hidden: "Hidden", shown: "Shown" } }],
     games: [
       { id: "level", title: "Solo games start at", normal: "easy", choices: { easy: "Easy", medium: "Medium", hard: "Hard" } }],
+    booth: [
+      { id: "theme", title: "New booths start with", normal: "classic", choices: { classic: "Classic", disco: "Disco", birthday: "Birthday", garden: "Garden", film: "Film", comic: "Comic", space: "Space", winter: "Winter" } }],
+    serving: [
+      { id: "size", title: "New lines ask for group sizes", normal: "off", choices: { off: "No", on: "Yes" } }],
+    scoreboard: [
+      { id: "game", title: "New scoreboards start as", normal: "basketball", choices: { basketball: "Basketball", football: "Football", soccer: "Soccer", hockey: "Hockey",
+        volleyball: "Volleyball", paddle: "Table tennis or pickleball", baseball: "Baseball or softball", simple: "Two teams, any game", list: "Game night" } }],
     flashcards: [
       { id: "round", title: "Cards in a round", normal: "20", choices: { 10: "10", 20: "20", 50: "50", all: "All" } },
       { id: "side", title: "Studying shows first", normal: "front", choices: { front: "The front", back: "The back" } },
       { id: "quiz", title: "Quizzes start as", normal: "choice", choices: { choice: "Multiple choice", typed: "Typed answers" } }],
     projects: [
       { id: "columns", title: "New projects start with", normal: "three", choices: { three: "To do, In progress, Done", two: "To do, Done" } }],
+    resume: [
+      { id: "paper", title: "New resumes are for", normal: "letter", choices: { letter: "Letter paper (US)", a4: "A4 paper" } },
+      { id: "size", title: "New resumes use", normal: "medium", choices: { small: "Small text", medium: "Medium text", large: "Large text" } }],
     document: [], spreadsheet: [], presentation: [],
     pdf: [
       { id: "ink", title: "Ink to start with", normal: "black", choices: { black: "Black", blue: "Blue" } }],
+    scanner: [
+      { id: "look", title: "New pages look", normal: "color", choices: { color: "Color", gray: "Gray", bw: "Black & white", photo: "Like the original photo" } },
+      { id: "paper", title: "PDF pages are", normal: "match", choices: { match: "The size of the paper", letter: "Letter", a4: "A4" } }],
     photo: [
       { id: "size", title: "Finished photos are", normal: "same", choices: { same: "Full size", 1920: "Medium, 1920 pixels at most", 1280: "Small, 1280 pixels at most" } },
       { id: "words", title: "New text looks", normal: "shadow", choices: { shadow: "With a shadow", plain: "Plain", outline: "With an outline", box: "On a box" } }],
@@ -239,6 +302,10 @@ window.cmLayout = (() => {
     audio: [
       { id: "format", title: "Finished sounds are", normal: "mp3", choices: { mp3: "MP3, smaller", wav: "WAV, best quality" } },
       { id: "recording", title: "Recordings start as", normal: "voice", choices: { voice: "Talking", music: "Singing or music" } }],
+    podcast: [
+      { id: "color", title: "New podcasts start in", normal: "green", choices: { green: "Green", blue: "Blue", purple: "Purple", pink: "Pink", red: "Red", orange: "Orange", gray: "Gray" } }],
+    beats: [
+      { id: "format", title: "Finished sounds are", normal: "mp3", choices: { mp3: "MP3, smaller", wav: "WAV, best quality" } }],
     diagrams: [
       { id: "line", title: "New arrows are", normal: "elbow", choices: { elbow: "Square corners", curve: "Curved", straight: "Straight" } },
       { id: "snap", title: "Line shapes up while moving them", normal: "on", choices: { on: "On", off: "Off" } }],
@@ -1062,9 +1129,9 @@ window.cmConfetti = (() => {
     const requestForm = document.getElementById("invite-request-form");
     const requestFeedback = document.getElementById("invite-request-feedback");
     const requestNotice = document.getElementById("invite-request-notice");
-    const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", kiosk: "Kiosk", forms: "Forms",
-      files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", school: "School", flashcards: "Flashcards", projects: "Projects",
-      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", recipes: "Recipes & Meals", inventory: "Home Inventory", checkout: "Checkout", cars: "Car care", focus: "Focus", countdowns: "Countdowns", games: "Games", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", photo: "Photo editor", video: "Video", audio: "Audio studio", diagrams: "Diagrams", citations: "Citations" };
+    const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", kiosk: "Kiosk", forms: "Forms", boxoffice: "Box office",
+      files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", meetings: "Meeting notes", school: "School", flashcards: "Flashcards", projects: "Projects", resume: "Resume builder",
+      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", recipes: "Recipes & Meals", inventory: "Home Inventory", checkout: "Checkout", letters: "Letters to file", shop: "Shop", cars: "Car care", focus: "Focus", countdowns: "Countdowns", memories: "Memory jar", games: "Games", scoreboard: "Scoreboard", serving: "Now serving", booth: "Photo booth", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", scanner: "Scanner", photo: "Photo editor", video: "Video", audio: "Audio studio", podcast: "Podcast", beats: "Beat maker", diagrams: "Diagrams", citations: "Citations" };
     let appRequests = [];
     let openedFromLink = false;
     function showRejectionNotice() {
