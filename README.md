@@ -44,9 +44,11 @@ its existing subdomain under `charlesmaus.com`.
 | projects | quinmaus/cm-dashboard | projects-pages/ |
 | resume | quinmaus/cm-dashboard | resume-pages/ |
 | countdowns | quinmaus/cm-dashboard | countdowns-pages/ |
+| guestbook | quinmaus/cm-dashboard | guestbook-pages/ |
 | memories | quinmaus/cm-dashboard | memories-pages/ |
 | citations | quinmaus/cm-dashboard | citations-pages/ |
 | games | quinmaus/cm-dashboard | games-pages/ |
+| songs | quinmaus/cm-dashboard | songs-pages/ |
 | scoreboard | quinmaus/cm-dashboard | scoreboard-pages/ |
 | serving | quinmaus/cm-dashboard | serving-pages/ |
 | booth | quinmaus/cm-dashboard | booth-pages/ |
@@ -102,6 +104,7 @@ Games has its own Git-connected project, `cm-games`. It has no build command and
 PDF tools works the same way: `cm-pdf` publishes `pdf-pages` at pdf.charlesmaus.com.
 Projects does too: `cm-projects` publishes `projects-pages` at projects.charlesmaus.com.
 So does Countdowns: `cm-countdowns` publishes `countdowns-pages` at countdowns.charlesmaus.com.
+Guest book does too: `cm-guestbook` publishes `guestbook-pages` at guestbook.charlesmaus.com.
 Memory jar does too: `cm-memories` publishes `memories-pages` at memories.charlesmaus.com.
 Video does too: `cm-video` publishes `video-pages` at video.charlesmaus.com.
 Scanner does too: `cm-scanner` publishes `scanner-pages` at scanner.charlesmaus.com.
@@ -118,6 +121,7 @@ Meeting notes does too: `cm-meetings` publishes `meetings-pages` at meetings.cha
 So does Shop: `cm-shop` publishes `shop-pages` at shop.charlesmaus.com.
 Box office does too: `cm-boxoffice` publishes `boxoffice-pages` at boxoffice.charlesmaus.com.
 Letters to file does too: `cm-letters` publishes `letters-pages` at letters.charlesmaus.com.
+Song requests does too: `cm-songs` publishes `songs-pages` at songs.charlesmaus.com.
 And so does Recipes & Meals: `cm-recipes` publishes `recipes-pages` at recipes.charlesmaus.com.
 
 ## Games
@@ -236,6 +240,49 @@ already open stay until they reconnect. Deleting an account erases its scoreboar
 Release: the session API and sign-in page, the sign-in service (`auth/`), the Worker
 (`npx wrangler deploy --config scoreboard/wrangler.jsonc`), then the frontends. Test with `npm ci` and `npm test` in
 `scoreboard/`.
+
+## Guest book
+
+People with the Guest book invitation make books at guestbook.charlesmaus.com. Guests sign them at
+guestbook.charlesmaus.com/sign/?book=<id>, usually on a shared iPad, without an account: a note, a drawing or
+a voice message. Books and pages live in their own Worker, `guestbook/` (cm-guestbook-api at
+guestbook-api.charlesmaus.com), with one Durable Object for each book. Apps Script only confirms who is signed
+in, and whether a book's owner may still use Guest book (`apps-script/GuestBook.js`). Turning Guest book off, or
+taking it away from the owner, closes their books within a minute. Deleting an account erases its books within a day.
+
+`guestbook-pages/sign/` leaves out the shared menu and announcements, because the iPad may be signed in to the
+owner's account. A signed page is stored on the device first (`waiting.js`) and sent with its own key, so a lost
+connection neither loses a page nor adds it twice. Pages still waiting when a book is closed stay on the device
+until it opens again. Drawings are stored as strokes, never as uploaded pictures. Ink colors are stored by their
+position in `inks` in `book.js`, so only add new ones at the end, and raise `INKS` in `guestbook/model.js` too.
+
+Limits: 50 books per person, 1,000 pages and 100 MB per book, and 2 minutes per voice message (about 1 MB). All
+books of everyone together may hold 250 MB, because every app shares the account's storage allowance. That is
+`TOTAL_MB` in `guestbook/wrangler.jsonc`; raise it there and redeploy the Worker.
+
+Release: the Worker (`npx wrangler deploy --config guestbook/wrangler.jsonc`), the session API, the sign-in
+page, the sign-in service (`auth/`), then the frontends and the `cm-guestbook` Pages project. Test with
+`npm ci` and `npm test` in `guestbook/`, with Playwright installed.
+
+## Song requests
+
+People with the Song requests invitation run events at songs.charlesmaus.com. Guests open `?event=<id>` from a
+QR code, without an account, to ask for songs and vote. `?screen=<id>` is the page for a TV. The app keeps the
+list and doesn't play music.
+
+Events live in their own Worker, `songs/` (cm-songs-api at songs-api.charlesmaus.com). Each event is one Durable
+Object, which holds its songs and votes and tells every open page about changes over a WebSocket, at most once
+a second. `songs/model.js` decides when two ways of typing a song are the same one. Guests never get anyone's
+name or note; only the DJ's page does. Apps Script only confirms who is signed in and whether an event's owner may
+still use the app (`apps-script/Songs.js`). Turning Song requests off, or taking it away from the owner, stops
+requests within a minute. Deleting an account erases its events within a day.
+
+Votes and blocks go by browser, so someone who clears their browser counts as a new guest. The setting that holds
+songs for the DJ's OK is the answer to serious misuse. An event holds 300 waiting songs, 1,500 songs in all and
+1,000 open pages, and an account can have 50 events.
+
+Release: the session API and sign-in page, the sign-in service (`auth/`), the Worker
+(`npx wrangler deploy --config songs/wrangler.jsonc`), then the frontends. Test with `npm ci` and `npm test` in `songs/`.
 
 ## Layout manager
 
