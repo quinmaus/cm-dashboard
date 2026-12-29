@@ -1,5 +1,5 @@
-const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "forms", "files", "email", "motivation", "sites",
-  "planning", "school", "flashcards", "projects", "money", "spaces", "home", "recipes", "inventory", "checkout", "cars", "focus", "countdowns", "games", "songs", "document", "spreadsheet", "presentation", "pdf", "photo", "video", "audio", "diagrams", "citations", "search"];
+const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "forms", "boxoffice", "files", "email", "motivation", "sites",
+  "planning", "meetings", "school", "flashcards", "projects", "resume", "money", "spaces", "home", "recipes", "inventory", "checkout", "letters", "shop", "cars", "focus", "countdowns", "memories", "games", "songs", "scoreboard", "serving", "booth", "document", "spreadsheet", "presentation", "pdf", "scanner", "photo", "video", "audio", "podcast", "beats", "diagrams", "citations", "search"];
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
 const PLATFORM_AUDIT_PREFIX = "platform.audit.";
@@ -605,7 +605,7 @@ function platformShareInvite_(claims, value) {
 // exists first, so a made-up link opens nothing.
 function platformLinkInvite_(claims, value) {
   const { target, live } = value || {};
-  if (!["document", "spreadsheet", "presentation", "games", "songs"].includes(target) || !/^[a-f0-9-]{36}$/.test(live || "")) {
+  if (!["document", "spreadsheet", "presentation", "games"].includes(target) || !/^[a-f0-9-]{36}$/.test(live || "")) {
     throw new Error("This link is invalid.");
   }
   if (platformCanUse_(claims.email, target, claims)) return {};
@@ -685,7 +685,7 @@ function platformDeletePrivateData_(store, email) {
   // Boards shared with a Group Space stay with the space.
   const records = store.getProperties();
   const boards = projectBoards_(records).filter(board => board.owner === normalized && !board.space);
-  cloudStore_().update({ removePrefix: [flashcardsPrefix_(normalized), carPrefix_(normalized), checkoutPrefix_(normalized), schoolPrefix_(normalized), schoolFormulasKey_(normalized), recipePrefix_(normalized), shoppingKey_(normalized),
+  cloudStore_().update({ removePrefix: [flashcardsPrefix_(normalized), carPrefix_(normalized), memoriesPrefix_(normalized), memoryPhotosPrefix_(normalized), checkoutPrefix_(normalized), inventoryPrefix_(normalized), meetingPrefix_(normalized), letterPrefix_(normalized), letterTextPrefix_(normalized), resumePrefix_(normalized), schoolPrefix_(normalized), schoolFormulasKey_(normalized), recipePrefix_(normalized), shoppingKey_(normalized),
     ...boards.map(board => projectCardPrefix_(board.id))] });
   schoolForget_(normalized);
   const addresses = [...new Set([email, normalized])];
