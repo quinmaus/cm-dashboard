@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en" data-app="podcast">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Podcast | CM Apps</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css?v=letters">
+  <link rel="stylesheet" href="podcast.css?v=podcast">
+  <script src="config.js" defer></script>
+  <script src="session.js?v=devices" defer></script>
+  <script src="appearance.js?v=compare" defer></script>
+  <script src="podcast.js?v=podcast" type="module"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Apps</a>
+        <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
+  <main class="podcast">
+    <header class="podcast-row spread">
+      <h1>Podcast</h1>
+      <button type="button" id="sign-out" hidden>Sign out</button>
+    </header>
+    <button type="button" id="sign-in" hidden>Sign in with Google</button>
+    <p id="waiting" class="podcast-waiting" role="status" hidden></p>
+    <p id="status" role="status"></p>
+
+    <div id="library" hidden>
+      <section id="mine" class="card" aria-labelledby="mine-heading">
+        <div class="podcast-row spread">
+          <h2 id="mine-heading">Your podcasts</h2>
+          <button type="button" class="primary" id="new">New podcast</button>
+        </div>
+        <ul id="shows" class="podcast-list"></ul>
+        <p id="space" class="podcast-small"></p>
+      </section>
+      <section id="all" class="card" aria-labelledby="all-heading" hidden>
+        <h2 id="all-heading">Everyone’s published podcasts</h2>
+        <p>Only you can see this list. Taking a podcast down closes its page, feed and sounds until you allow it again.</p>
+        <ul id="all-shows" class="podcast-list"></ul>
+        <p id="all-space" class="podcast-small"></p>
+      </section>
+    </div>
+
+    <div id="show" hidden>
+      <p><button type="button" id="back">← All podcasts</button></p>
+      <section class="card" aria-labelledby="show-title">
+        <div class="podcast-head">
+          <div class="podcast-cover" id="cover"></div>
+          <div>
+            <h2 id="show-title"></h2>
+            <p id="show-state"></p>
+            <p id="show-link" class="podcast-row" hidden><a target="_blank" rel="noopener"></a> <button type="button" id="copy-link">Copy link</button> <button type="button" id="copy-feed">Copy feed</button></p>
+            <div class="podcast-row">
+              <button type="button" class="primary" id="publish">Publish podcast</button>
+              <button type="button" id="edit">Edit details</button>
+              <button type="button" id="see">Preview</button>
+              <button type="button" id="unpublish" hidden>Take down</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="card" aria-labelledby="episodes-heading">
+        <div class="podcast-row spread">
+          <h2 id="episodes-heading">Episodes</h2>
+          <button type="button" class="primary" id="new-episode">New episode</button>
+        </div>
+        <ul id="episodes" class="podcast-list"></ul>
+        <p id="show-space" class="podcast-small"></p>
+      </section>
+      <details class="card" id="directories">
+        <summary>Get it on Apple Podcasts and Spotify</summary>
+        <ol>
+          <li>In Edit details, add a cover and a contact email, and turn on “Let search engines and podcast apps list this podcast”.</li>
+          <li>Publish the podcast with at least one episode, then choose Copy feed.</li>
+          <li>Paste the feed at <a href="https://podcastsconnect.apple.com/" target="_blank" rel="noopener">Apple Podcasts Connect</a> or <a href="https://creators.spotify.com/" target="_blank" rel="noopener">Spotify for Creators</a>. You need an account there, and they decide what they list.</li>
+        </ol>
+        <p>You only do this once. New episodes show up there by themselves, usually within a day.</p>
+      </details>
+      <button type="button" id="delete">Delete podcast</button>
+    </div>
+
+    <dialog id="details" aria-labelledby="details-heading">
+      <form id="details-form">
+        <h2 id="details-heading">New podcast</h2>
+        <label>Name <input name="title" maxlength="120" required autocomplete="off"></label>
+        <label>Who makes it <input name="author" maxlength="80" autocomplete="off" placeholder="Your name or your group’s"></label>
+        <label>Description <textarea name="description" rows="4" maxlength="3000"></textarea></label>
+        <div id="cover-field">
+          <strong>Cover</strong>
+          <div class="podcast-row">
+            <div class="podcast-cover small" id="cover-preview"></div>
+            <label class="podcast-file">Choose a picture<input type="file" id="cover-file" class="visually-hidden" accept="image/*"></label>
+            <button type="button" id="cover-remove">Remove</button>
+          </div>
+          <small>It’s cropped to a square. One that is at least 1400 pixels wide looks best.</small>
+        </div>
+        <div class="podcast-pair">
+          <label>Topic <select name="category"></select></label>
+          <label>Language <select name="language"></select></label>
+          <label>Page color <select name="color"></select></label>
+        </div>
+        <div>
+          <label for="details-email">Contact email (optional)</label>
+          <input id="details-email" name="email" type="email" maxlength="254" autocomplete="off" aria-describedby="email-hint">
+          <small id="email-hint">Spotify uses it to check that the podcast is yours. Anyone can read it in the feed.</small>
+        </div>
+        <label class="podcast-check"><input type="checkbox" name="explicit"> It has swearing or adult topics</label>
+        <label class="podcast-check"><input type="checkbox" name="listed"> Let search engines and podcast apps list this podcast</label>
+        <p id="details-status" role="status"></p>
+        <div class="podcast-row"><button>Save</button><button type="button" data-close>Cancel</button></div>
+      </form>
+    </dialog>
+    <dialog id="episode" aria-labelledby="episode-heading">
+      <form id="episode-form">
+        <h2 id="episode-heading">New episode</h2>
+        <label>Title <input name="title" maxlength="120" required autocomplete="off"></label>
+        <label>Notes <textarea name="notes" rows="5" maxlength="4000" placeholder="What it’s about, who is in it, and links"></textarea></label>
+        <div>
+          <strong>Sound</strong>
+          <p id="sound-name"></p>
+          <audio id="sound-player" controls preload="metadata" hidden></audio>
+          <div class="podcast-row">
+            <label class="podcast-file">Choose a sound<input type="file" id="sound-file" class="visually-hidden" accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a"></label>
+          </div>
+          <small>MP3 or M4A, up to 100 MB. To record one, use <a href="https://audio.charlesmaus.com/" target="_blank" rel="noopener">Audio studio</a>, then choose Save and Use in Podcast.</small>
+        </div>
+        <div id="sending" hidden>
+          <progress max="1" value="0" aria-label="Sending the sound"></progress>
+          <p>Sending the sound. Keep this tab open.</p>
+        </div>
+        <p id="episode-status" role="status"></p>
+        <div class="podcast-row"><button value="publish" id="episode-publish">Publish</button><button value="save" class="plain" id="episode-save">Save as draft</button><button type="button" data-close>Cancel</button></div>
+      </form>
+    </dialog>
+    <dialog id="publishing" aria-labelledby="publishing-heading">
+      <form id="publishing-form">
+        <h2 id="publishing-heading">Publish this podcast</h2>
+        <p>Anyone with the link can listen, without signing in. Episodes that are drafts stay private.</p>
+        <label>Address <span class="podcast-address"><span>listen.charlesmaus.com/</span><input name="slug" maxlength="50" required autocomplete="off" autocapitalize="none" spellcheck="false"></span></label>
+        <small>Pick one you’ll keep. A new address breaks old links, and podcast apps stop getting new episodes.</small>
+        <p id="publishing-status" role="status"></p>
+        <div class="podcast-row"><button>Publish</button><button type="button" data-close>Cancel</button></div>
+      </form>
+    </dialog>
+    <dialog id="preview" aria-labelledby="preview-heading">
+      <div class="podcast-row spread"><h2 id="preview-heading">Preview</h2><button type="button" data-close>Close</button></div>
+      <p>This is the page people will see. Sounds play once it’s published.</p>
+      <!-- No scripts can run in here. -->
+      <iframe title="Preview of your podcast page" sandbox="allow-same-origin"></iframe>
+    </dialog>
+  </main>
+</body>
+</html>

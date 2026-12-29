@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en" data-app="scoreboard">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Scoreboard | CM Apps</title>
+  <script>
+    // TVs, people watching and helpers see no side bar. Set this before the page is drawn.
+    for (const [name, kind] of [["tv", "code-page"], ["screen", "screen-page"], ["help", "helper-page"]]) {
+      if (new URLSearchParams(location.search).has(name)) document.documentElement.classList.add("public-page", kind);
+    }
+  </script>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css?v=letters">
+  <link rel="stylesheet" href="scoreboard.css?v=1">
+  <script src="config.js" defer></script>
+  <script src="session.js?v=devices" defer></script>
+  <script src="appearance.js?v=compare" defer></script>
+  <script type="module" src="scoreboard.js?v=1"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Apps</a>
+        <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
+  <main class="scores">
+    <section id="home" hidden>
+      <header class="scores-heading">
+        <h1>Scoreboard</h1>
+        <button type="button" id="sign-out" hidden>Sign out</button>
+      </header>
+      <button type="button" id="sign-in" hidden>Sign in with Google</button>
+      <p id="status" role="status"></p>
+      <div id="library" hidden>
+        <section class="card" id="start" aria-labelledby="start-heading">
+          <h2 id="start-heading">New scoreboard</h2>
+          <form id="new-board" class="scores-form">
+            <label>Game <select name="game"></select></label>
+            <div class="scores-pair" id="new-teams">
+              <label>First team <input name="first" maxlength="40" autocomplete="off" placeholder="Home"></label>
+              <label>Second team <input name="second" maxlength="40" autocomplete="off" placeholder="Guest"></label>
+            </div>
+            <label id="new-list" hidden>Players or teams, one on each line <textarea name="list" rows="5" maxlength="2000"></textarea></label>
+            <label>Name (optional) <input name="name" maxlength="80" autocomplete="off" placeholder="Friday’s game"></label>
+            <div class="scores-actions"><button type="submit" class="primary">Create scoreboard</button></div>
+          </form>
+        </section>
+        <section class="card" id="boards" aria-labelledby="boards-heading">
+          <h2 id="boards-heading">Your scoreboards</h2>
+          <ul id="board-list" class="scores-list"></ul>
+        </section>
+      </div>
+      <p class="scores-tv-link"><a href="?tv">Open a scoreboard on this screen with a TV code</a></p>
+    </section>
+    <section id="board" hidden aria-labelledby="board-title"></section>
+    <section id="public" hidden></section>
+    <dialog id="dialog" aria-labelledby="dialog-heading"></dialog>
+  </main>
+</body>
+</html>

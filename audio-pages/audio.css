@@ -25,6 +25,9 @@
 .files small { color: var(--muted); font-weight: 400; }
 .row-link { padding-inline: .5rem; }
 
+#waiting { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; }
+#waiting p { flex: 1 1 18rem; margin: 0; color: var(--ink); }
+
 /* An open mix fills the window */
 :root[data-editing] body { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
 :root[data-editing] .site-header { max-height: 100dvh; overflow-y: auto; }

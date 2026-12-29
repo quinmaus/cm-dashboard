@@ -1,0 +1,120 @@
+.serving { max-width: 74rem; width: 100%; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem); }
+.serving h1 { margin: .35em 0; outline: 0; }
+#desk-title { margin: .1em 0; font-size: clamp(1.8rem, 5vw, 3rem); min-width: 0; }
+.serving-heading, .serving-actions, .serving-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.serving-heading { justify-content: space-between; }
+#desk .serving-heading { justify-content: start; margin-block-end: .6rem; }
+.serving .card { min-width: 0; padding: clamp(1rem, 3vw, 1.4rem); margin-block: 1rem; }
+.serving .card > h2:first-child { margin-top: 0; }
+.serving p[role="status"]:empty { display: none; }
+.serving-list { list-style: none; margin: 0; padding: 0; }
+.serving-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem; padding-block: .8rem; border-top: 1px solid var(--line); }
+.serving-list li:first-child { border: 0; }
+.serving-list li > div:first-child { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.serving-list a { font-weight: 650; }
+.serving-list p { margin: .1rem 0 0; font-size: .92rem; }
+.serving-list .serving-none { color: var(--muted); }
+.serving-number { color: var(--accent); font-variant-numeric: tabular-nums; }
+.serving-badge { flex: none; padding: .05rem .65rem; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: .88rem; font-weight: 600; }
+.serving-badge.on { color: var(--accent); background: var(--soft); border-color: var(--accent); }
+.serving-row { align-items: end; }
+.serving-field { display: grid; gap: .3rem; flex: 1 1 11rem; min-width: 0; font-weight: 600; font-size: .95rem; }
+.serving-field :is(input, textarea) { width: 100%; font-weight: 400; font-size: 1rem; }
+.serving-size { flex: 0 1 6rem; }
+.serving-check { display: flex; align-items: start; gap: .6rem; }
+.serving-check input { flex: none; margin-top: .3rem; }
+.serving-check small { display: block; }
+.serving-desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 1rem; align-items: start; }
+#desk.loading :is(.serving-desk, #desk-actions, #desk-state) { display: none; }
+#called strong { font-size: 1.35rem; }
+#next { width: 100%; min-height: 4rem; margin-top: .75rem; font-size: 1.25rem; overflow-wrap: anywhere; }
+#next:disabled { cursor: default; }
+#add-form { margin-top: .75rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+#recent-box { margin-top: 1rem; }
+
+#dialog { width: min(32rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.4rem; overflow-y: auto; }
+#dialog h2 { margin-top: 0; }
+.serving-settings { display: grid; gap: .9rem; }
+.serving-settings p { margin: 0; }
+.serving-help { font-size: .92rem; }
+.serving-sign { text-align: center; }
+.serving-sign-name { margin: 0 0 .5rem; color: var(--ink); font: 400 1.6rem/1.2 var(--display); }
+.serving-sign-tip { margin: .5rem 0; }
+.serving-code { width: min(17rem, 100%); margin: 0 auto; overflow: hidden; border-radius: .75rem; background: #fff; }
+.serving-code svg { display: block; width: 100%; height: auto; }
+.serving-link { text-align: center; user-select: all; overflow-wrap: anywhere; }
+
+/* People in line, and the big screen. */
+.visit-page body { display: block; }
+.visit-page :is(.site-header, .app-notice, .site-banners) { display: none; }
+.visit-page .serving { display: grid; min-height: 100vh; min-height: 100dvh; max-width: 32rem; padding: 1rem max(1rem, env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+#visit { align-self: center; min-width: 0; }
+.visit-card { display: grid; gap: .8rem; padding: clamp(1.25rem, 6vw, 2rem); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.visit-card :is(h1, p) { margin: 0; }
+.visit-card h1 { font-size: clamp(1.9rem, 9vw, 2.8rem); }
+.visit-card button { min-height: 3.25rem; font-size: 1.1rem; }
+.visit-boxes { display: grid; gap: .9rem; }
+.visit-again { padding: .7rem .9rem; color: var(--ink); background: var(--soft); border-radius: .6rem; }
+.visit-ticket { text-align: center; }
+.visit-line { font-weight: 650; }
+.visit-label { font-size: 1.1rem; }
+.visit-number { color: var(--accent); font-size: clamp(5rem, 32vw, 9rem); font-weight: 750; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.visit-place { color: var(--ink); font-size: 1.5rem; font-weight: 700; }
+.visit-tip { font-size: .92rem; }
+.visit-card .visit-leave { justify-self: center; min-height: 2.75rem; font-size: 1rem; color: var(--muted); }
+.visit-lost { margin: .8rem 0 0; text-align: center; }
+.visit-called body { background: var(--accent); }
+.visit-called .visit-label { color: var(--accent); font-size: 1.9rem; font-weight: 750; line-height: 1.2; }
+.visit-called .visit-lost { color: #fff; }
+
+.screen-page .serving { max-width: none; padding: clamp(1rem, 3vmin, 3rem); }
+.screen-page #visit { align-self: stretch; display: grid; }
+.screen-page .visit-card { align-self: center; justify-self: center; }
+.screen { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(13rem, 26vw, 28rem); gap: 2vmin 4vmin; }
+.screen > :is(header, footer) { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 2rem; }
+.screen :is(h1, h2, p) { margin: 0; }
+.screen h1 { font-size: clamp(1.8rem, 6vmin, 5rem); }
+.screen h2 { font-size: clamp(1.1rem, 3.4vmin, 3rem); }
+.screen-tools { display: flex; gap: .6rem; }
+.screen-now { display: grid; grid-template-rows: auto minmax(0, 1fr); padding: 3vmin; text-align: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.screen-numbers { display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; gap: 2vmin 6vmin; }
+.screen-numbers p { display: grid; }
+.screen-numbers strong { color: var(--accent); font-size: clamp(5rem, 40vmin, 36rem); font-weight: 750; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.screen-numbers:is([data-count="2"], [data-count="3"], [data-count="4"]) strong { font-size: clamp(4rem, 22vmin, 20rem); }
+.screen-numbers:not([data-count="0"], [data-count="1"], [data-count="2"], [data-count="3"], [data-count="4"]) strong { font-size: clamp(3rem, 14vmin, 12rem); }
+.screen-numbers span { color: var(--ink); font-size: clamp(1.3rem, 5vmin, 4rem); overflow-wrap: anywhere; }
+.screen-numbers .screen-quiet { flex-basis: 100%; font-size: clamp(1.5rem, 6vmin, 5rem); }
+.screen aside { display: grid; align-content: start; gap: 3vmin; min-width: 0; text-align: center; }
+.screen-join .serving-code { width: 100%; max-width: 42vmin; margin-top: 1vmin; }
+.screen-next { list-style: none; display: grid; gap: .6vmin; margin: 1vmin 0 0; padding: 0; font-size: clamp(1.2rem, 4vmin, 3.4rem); }
+.screen-next li { display: flex; gap: .6em; justify-content: center; min-width: 0; }
+.screen-next span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.screen > footer { font-size: clamp(1.1rem, 3.2vmin, 2.6rem); }
+.screen-count { margin-inline-start: auto !important; }
+@media (prefers-reduced-motion: no-preference) {
+  .screen-numbers .fresh { animation: called .6s ease-in-out 4; }
+  @keyframes called { 50% { transform: scale(1.08); } }
+}
+@media (max-aspect-ratio: 1/1) {
+  .screen { grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); }
+  .screen aside { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: start; }
+}
+
+@media (max-width: 56rem) { .serving-desk { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  #desk-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .serving-list li > .serving-actions { width: 100%; }
+  .serving-list li > .serving-actions > button { flex: 1; }
+}
+
+/* "Print a sign" prints only the code. */
+@media print {
+  body:has(#dialog[open]) > .site-header, body:has(#dialog[open]) main > :not(#dialog), #dialog > :not(.serving-sign) { display: none !important; }
+  body { background: #fff; }
+  #dialog::backdrop { display: none; }
+  #dialog[open] { position: static; width: 100%; max-width: none; max-height: none; border: 0; box-shadow: none; }
+  #dialog .serving-code { width: 14cm; }
+  .serving-sign-name { font-size: 44pt; color: #000; }
+  .serving-sign-tip { font-size: 28pt; color: #000; }
+}

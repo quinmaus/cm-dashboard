@@ -254,6 +254,19 @@
 .games .sheet button { width: 100%; min-width: 0; min-height: 1.9rem; padding: 0; border-style: dashed; border-color: var(--accent); color: var(--accent); }
 .sheet .total { background: var(--soft); font-weight: 750; }
 
+/* Two Truths and a Lie */
+.truth-form { display: grid; gap: .8rem; width: min(34rem, 100%); margin-top: .4rem; padding: 1.1rem; }
+.truth-form label { display: grid; gap: .3rem; font-weight: 700; }
+.truth-form textarea { width: 100%; min-height: 0; resize: vertical; font-weight: 400; }
+.truth-form .lie { padding-top: .8rem; border-top: 1px solid var(--line); color: var(--bad); }
+.statements { display: grid; gap: .7rem; width: min(34rem, 100%); }
+.games .statements button { display: grid; justify-items: start; gap: .25rem; width: 100%; min-height: 4rem; padding: .8rem 1rem; color: var(--ink); font-size: 1.1rem; font-weight: 550; line-height: 1.4; text-align: start; white-space: normal; overflow-wrap: anywhere; opacity: 1; }
+.games .statements .chosen { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.games .statements .lie { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
+.statements em { color: var(--accent); font-size: .92rem; font-style: normal; font-weight: 750; } .statements .lie em { color: var(--bad); }
+.statements small { color: var(--muted); font-weight: 500; }
+.all-lies { width: min(34rem, 100%); } .all-lies p { margin: .4rem 0; overflow-wrap: anywhere; }
+
 /* Playing cards */
 .games :is(button, span).playing-card { position: relative; display: block; flex: none; width: var(--card, 4.4rem); min-width: 0; min-height: 0; aspect-ratio: 5 / 7; padding: 0; border: 1px solid #b9c2bc; border-radius: calc(var(--card, 4.4rem) * .09); background: #fffefa; color: #1b2522; box-shadow: 0 1px 2px #0003; line-height: 1; user-select: none; touch-action: manipulation; }
 .games .playing-card.red { color: #c02f22; }
@@ -366,7 +379,7 @@
   #play .back { width: 2.75rem; margin-bottom: -2.75rem; padding: 0; z-index: 1; }
   #play .back span { display: none; }
   #play > h2, .room-head { min-height: 2.75rem; margin: 0 3rem .4rem; }
-  .room-head h2 { margin: 0; }
+  .room-head h2 { margin: 0; line-height: 1.05; text-align: center; }
   #play > h2 { display: grid; place-items: center; }
   .turn { margin-bottom: .5rem; }
   .players { gap: .35rem; margin-bottom: .6rem; }

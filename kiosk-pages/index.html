@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" data-app="kiosk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <!-- A kiosk can show pages from Forms and Sites. Links on them that lead anywhere else stay closed. -->
+  <meta http-equiv="Content-Security-Policy" content="frame-src https://forms.charlesmaus.com https://pages.charlesmaus.com">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Kiosk">
+  <title>Kiosk | CM Apps</title>
+  <script>
+    // Visitors see no menu. Set this before the page is drawn.
+    if (new URLSearchParams(location.search).has("kiosk")) document.documentElement.classList.add("device-page");
+  </script>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css?v=letters">
+  <link rel="stylesheet" href="kiosk.css?v=1">
+  <script src="config.js" defer></script>
+  <script src="session.js?v=devices" defer></script>
+  <script src="appearance.js?v=compare" defer></script>
+  <script src="common.js?v=1" defer></script>
+  <script src="device.js?v=1" defer></script>
+  <script src="kiosk.js?v=1" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Apps</a>
+        <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
+  <main class="desk">
+    <section id="home">
+      <header class="desk-heading">
+        <h1>Kiosk</h1>
+        <button type="button" id="sign-out" hidden>Sign out</button>
+      </header>
+      <button type="button" id="sign-in" hidden>Sign in with Google</button>
+      <p id="status" role="status"></p>
+      <div id="library" hidden>
+        <section class="card" id="kiosks" aria-labelledby="kiosks-heading">
+          <div class="desk-heading">
+            <h2 id="kiosks-heading">Your kiosks</h2>
+            <button type="button" id="new-kiosk" class="primary">New kiosk</button>
+          </div>
+          <ul id="kiosk-list" class="desk-list"></ul>
+        </section>
+      </div>
+    </section>
+    <section id="editor" hidden aria-labelledby="editor-title">
+      <p><a href="./" id="back">← All kiosks</a></p>
+      <header class="desk-heading">
+        <h2 id="editor-title" tabindex="-1"></h2>
+        <span id="editor-state" class="desk-badge"></span>
+      </header>
+      <div class="desk-actions" id="editor-actions"></div>
+      <p id="editor-status" role="status"></p>
+      <div class="desk-tabs" role="tablist" aria-label="Parts of this kiosk">
+        <button type="button" role="tab" id="tab-pages" aria-controls="panel" data-tab="pages">Set up</button>
+        <button type="button" role="tab" id="tab-visitors" aria-controls="panel" data-tab="visitors">Visitors</button>
+        <button type="button" role="tab" id="tab-device" aria-controls="panel" data-tab="device">iPad</button>
+      </div>
+      <div id="panel" role="tabpanel"></div>
+    </section>
+    <dialog id="dialog" aria-labelledby="dialog-heading"></dialog>
+  </main>
+  <div id="device" hidden></div>
+</body>
+</html>

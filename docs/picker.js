@@ -7,6 +7,7 @@
     spreadsheet: { view: "SPREADSHEETS", type: "application/vnd.google-apps.spreadsheet", title: "Choose a Google Sheet" },
     presentation: { view: "PRESENTATIONS", type: "application/vnd.google-apps.presentation", title: "Choose a Google Slides file" },
     pdf: { view: "PDFS", type: "application/pdf", title: "Choose a PDF" },
+    letters: { view: "DOCS", type: "application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,image/gif", title: "Choose a PDF or photo" },
     compare: { view: "DOCS", type: "application/vnd.google-apps.document,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf,text/plain", title: "Choose a document" },
     photo: { view: "DOCS_IMAGES", title: "Choose a photo" },
     video: { view: "DOCS_VIDEOS", title: "Choose a video" },
