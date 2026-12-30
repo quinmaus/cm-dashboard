@@ -103,7 +103,7 @@ function sharedSignIn_(action, value) {
   if (action === "auth-visitor") return platformVisitor_(store, email);
   if (action === "auth-access") return { ...platformAppAccess_(email), sidebar: sidebarRead_(store, email) };
   if (action === "auth-session") {
-    if (!["login", "checklist", "messaging", "walkie", "schedule", "kiosk", "forms", "boxoffice", "cal", "email", "motivation", "sites", "signs", "inventory", "checkout", "letters", "shop", "cars", "focus", "countdowns", "guestbook", "memories", "money", "home", "recipes", "planning", "meetings", "school", "flashcards", "projects", "albums", "resume", "games", "songs", "scoreboard", "serving", "booth", "document", "spreadsheet", "presentation", "pdf", "convert", "scanner", "compare", "photo", "palettes", "video", "audio", "podcast", "beats", "diagrams", "citations"].includes(claims.app) || !claims.parent) throw new Error("Invalid application.");
+    if (!["login", "checklist", "messaging", "walkie", "schedule", "kiosk", "forms", "drop", "boxoffice", "cal", "email", "motivation", "sites", "signs", "inventory", "checkout", "letters", "shop", "cars", "focus", "countdowns", "guestbook", "memories", "money", "home", "recipes", "planning", "meetings", "school", "flashcards", "projects", "albums", "resume", "games", "songs", "scoreboard", "serving", "booth", "document", "spreadsheet", "presentation", "pdf", "convert", "scanner", "compare", "photo", "palettes", "video", "audio", "podcast", "beats", "diagrams", "citations"].includes(claims.app) || !claims.parent) throw new Error("Invalid application.");
     if (claims.app === "cal" && claims.invite) calendarLinkSignIn_(email, claims.invite);
     return newAppSession_(email, claims.app, Math.min(claims.until, Date.now() + 8 * 60 * 60 * 1000), claims.parent);
   }
@@ -126,7 +126,7 @@ function doPost(event) {
       : app === "email" && action === "letters-save" ? 61440
       : { flashcards: 61440, resume: 61440, memories: MEMORY_REQUEST_LIMIT, letters: 12288, planning: 12288, projects: 12288, recipes: 12288, school: 20480, meetings: 20480, inventory: 20480 }[app] || 4096;
     if (raw.length > limit) throw new Error("Invalid request.");
-    if (!["login", "checklist", "messaging", "walkie", "schedule", "kiosk", "forms", "boxoffice", "cal", "email", "motivation", "sites", "signs", "inventory", "checkout", "letters", "shop", "cars", "focus", "countdowns", "guestbook", "memories", "money", "home", "recipes", "planning", "meetings", "school", "flashcards", "projects", "albums", "resume", "games", "songs", "scoreboard", "serving", "booth", "document", "spreadsheet", "presentation", "pdf", "convert", "scanner", "compare", "photo", "palettes", "video", "audio", "podcast", "beats", "diagrams", "citations"].includes(app)) throw new Error("Invalid application.");
+    if (!["login", "checklist", "messaging", "walkie", "schedule", "kiosk", "forms", "drop", "boxoffice", "cal", "email", "motivation", "sites", "signs", "inventory", "checkout", "letters", "shop", "cars", "focus", "countdowns", "guestbook", "memories", "money", "home", "recipes", "planning", "meetings", "school", "flashcards", "projects", "albums", "resume", "games", "songs", "scoreboard", "serving", "booth", "document", "spreadsheet", "presentation", "pdf", "convert", "scanner", "compare", "photo", "palettes", "video", "audio", "podcast", "beats", "diagrams", "citations"].includes(app)) throw new Error("Invalid application.");
     if (typeof action !== "string") throw new Error("Invalid request.");
     if (app === "schedule" && ["poll-read", "poll-submit"].includes(action)) {
       const pollClaims = token ? verifySession_(token, app) : undefined;
@@ -137,6 +137,7 @@ function doPost(event) {
       return sessionResponse_(scheduleRequest_(action, value, pollClaims));
     }
     if (app === "forms" && action === "form-open") return sessionResponse_(formsOpen_(token, value));
+    if (app === "drop" && action === "drop-open") return sessionResponse_(dropOpen_(token, value));
     if (app === "albums" && action === "albums-open") return sessionResponse_(albumsOpen_(token, value));
     if (app === "kiosk" && action === "kiosk-open") return sessionResponse_(kioskOpen_(token, value));
     if (app === "kiosk" && action === "kiosk-station") return sessionResponse_(stationRequest_(token, value));
@@ -219,7 +220,7 @@ function doPost(event) {
       } else if (action === "app-session") {
         const target = value?.target;
         if (app !== "login" || !claims.sid || typeof isChecklistApi_ !== "function" || !isChecklistApi_() ||
-            !["checklist", "messaging", "walkie", "schedule", "kiosk", "forms", "boxoffice", "cal", "email", "motivation", "sites", "signs", "inventory", "checkout", "letters", "shop", "cars", "focus", "countdowns", "guestbook", "memories", "money", "home", "recipes", "planning", "meetings", "school", "flashcards", "projects", "albums", "resume", "games", "songs", "scoreboard", "serving", "booth", "document", "spreadsheet", "presentation", "pdf", "convert", "scanner", "compare", "photo", "palettes", "video", "audio", "podcast", "beats", "diagrams", "citations"].includes(target)) throw new Error("Invalid app session request.");
+            !["checklist", "messaging", "walkie", "schedule", "kiosk", "forms", "drop", "boxoffice", "cal", "email", "motivation", "sites", "signs", "inventory", "checkout", "letters", "shop", "cars", "focus", "countdowns", "guestbook", "memories", "money", "home", "recipes", "planning", "meetings", "school", "flashcards", "projects", "albums", "resume", "games", "songs", "scoreboard", "serving", "booth", "document", "spreadsheet", "presentation", "pdf", "convert", "scanner", "compare", "photo", "palettes", "video", "audio", "podcast", "beats", "diagrams", "citations"].includes(target)) throw new Error("Invalid app session request.");
         checklistSession_(claims, action);
         if (target === "presentation" && value.challenge !== undefined) {
           if (!/^[a-f0-9]{64}$/.test(value.challenge)) throw new Error("Start sign-in from Presentation again.");
@@ -385,6 +386,10 @@ function doPost(event) {
         if (!["account", "signout"].includes(action)) throw new Error("Invalid Shared album action.");
         checklistSession_(claims, action);
         response = action === "account" ? { email: claims.email, grant: albumsGrant_(claims.email) } : {};
+      } else if (app === "drop") {
+        if (!["account", "signout"].includes(action)) throw new Error("Invalid File drop action.");
+        checklistSession_(claims, action);
+        response = action === "account" ? { email: claims.email, grant: dropGrant_(claims.email) } : {};
       } else if (app === "forms") {
         if (!["account", "signout"].includes(action)) throw new Error("Invalid Forms action.");
         checklistSession_(claims, action);

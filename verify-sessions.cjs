@@ -43,7 +43,7 @@ const context = vm.createContext({
   },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: value => ({ setMimeType: () => JSON.parse(value) }) }
 });
-for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Projects.js", "Planning.js", "School.js", "Everyday.js", "Recipes.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Palettes.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Cars.js", "Checkout.js", "Resume.js", "Meetings.js", "Letters.js", "Flashcards.js", "Forms.js", "Albums.js", "Kiosk.js", "Station.js", "Songs.js", "GuestBook.js", "Scoreboard.js", "Booth.js", "BoxOffice.js", "Shop.js", "Focus.js", "Countdowns.js", "Memories.js", "Sessions.js"]) {
+for (const file of ["Storage.js", "ChecklistStore.js", "ChecklistAdmin.js", "Messaging.js", "Schedule.js", "Calendar.js", "Spaces.js", "Projects.js", "Planning.js", "School.js", "Everyday.js", "Recipes.js", "Files.js", "PlatformAdmin.js", "Layout.js", "Palettes.js", "Announcements.js", "Suggestions.js", "Motivation.js", "Inventory.js", "Cars.js", "Checkout.js", "Resume.js", "Meetings.js", "Letters.js", "Flashcards.js", "Forms.js", "Drop.js", "Albums.js", "Kiosk.js", "Station.js", "Songs.js", "GuestBook.js", "Scoreboard.js", "Booth.js", "BoxOffice.js", "Shop.js", "Focus.js", "Countdowns.js", "Memories.js", "Sessions.js"]) {
   vm.runInContext(fs.readFileSync("apps-script/" + file, "utf8"), context);
 }
 // Stands in for the storage service (storage/worker.js). storage/test.mjs repeats these calls on the real one.
@@ -2278,8 +2278,8 @@ for (const bad of [null,[],{css:"x"},{look:{light:{accent:"red;}"}}},{look:{font
 }
 const colors = {accent:"#112233",page:"#112233",surface:"#112233",ink:"#112233"};
 const everyApp = {look:{light:colors,dark:colors,font:"rounded",headings:"rounded",size:"normal",corners:"normal",shadow:"normal",width:"narrow"}};
-const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","walkie","schedule","kiosk","forms","boxoffice","email","motivation","sites","signs","inventory","checkout","letters","shop","cars","focus","countdowns", "guestbook", "memories","home","recipes","money","planning","meetings","school","flashcards","projects","albums","resume","games", "songs", "scoreboard", "serving", "booth","document","spreadsheet","presentation","pdf","convert","scanner","compare","photo","palettes","video","audio","podcast","beats","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
-  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","walkie","schedule","kiosk","forms","boxoffice","email","motivation","sites","signs","inventory","checkout","letters","shop","cars","focus","countdowns", "guestbook", "memories","home","recipes","money","planning","meetings","school","flashcards","projects","albums","resume","games", "songs", "scoreboard", "serving", "booth","document","spreadsheet","presentation","pdf","convert","scanner","compare","photo","palettes","video","audio","podcast","beats","diagrams","citations"].map(id=>[id,everyApp]))};
+const fullDesign = {menu:{names:Object.fromEntries(["cal","checklist","messaging","walkie","schedule","kiosk","forms","drop","boxoffice","email","motivation","sites","signs","inventory","checkout","letters","shop","cars","focus","countdowns", "guestbook", "memories","home","recipes","money","planning","meetings","school","flashcards","projects","albums","resume","games", "songs", "scoreboard", "serving", "booth","document","spreadsheet","presentation","pdf","convert","scanner","compare","photo","palettes","video","audio","podcast","beats","diagrams","citations"].map(id=>[id,"x".repeat(30)]))},
+  look:everyApp.look,apps:Object.fromEntries(["login","cal","checklist","messaging","walkie","schedule","kiosk","forms","drop","boxoffice","email","motivation","sites","signs","inventory","checkout","letters","shop","cars","focus","countdowns", "guestbook", "memories","home","recipes","money","planning","meetings","school","flashcards","projects","albums","resume","games", "songs", "scoreboard", "serving", "booth","document","spreadsheet","presentation","pdf","convert","scanner","compare","photo","palettes","video","audio","podcast","beats","diagrams","citations"].map(id=>[id,everyApp]))};
 fullDesign.menu.brand = '"A": "light":';
 assert.deepEqual(admin("layout-save",{layout:fullDesign}).layout,fullDesign);
 // Only a design too long for one property is stored with short setting names.
@@ -3005,6 +3005,26 @@ assert.deepEqual(formOpen(formGrant, { check: true }), {});
 assert.deepEqual(admin("delete", { email: formOwner, confirm: formOwner }), {});
 assert.deepEqual(formOpen(formGrant, { check: true }), { gone: true, email: formOwner });
 console.log("Passed: Forms access for its owner, and forms that stay open while the owner is signed out.");
+// File drop keeps links and files in its own service (drop/worker.js) and asks here who may use it.
+const dropOwner = "drop-owner@example.com";
+assert.match(signIn(dropOwner, "drop").error, /invite-only/);
+assert.equal(admin("invites", { email: dropOwner, dropInvited: true }).error, undefined);
+const dropToken = signIn(dropOwner, "drop").token;
+const { grant: dropGrant } = call({ app: "drop", token: dropToken, action: "account" });
+const dropOpen = (token = dropGrant, value, phone) => call({ app: "drop", token, action: "drop-open", value, phone });
+assert.deepEqual(dropOpen(), {});
+for (const token of [dropToken, formGrant]) assert.match(dropOpen(token).error, /Sign in/);
+for (const app of ["drop", "forms", "login"]) assert.match(call({ app, token: dropGrant, action: "account" }).error, /Sign in/);
+assert.match(call({ app: "drop", token: dropToken, action: "list" }).error, /Invalid File drop/);
+assert.equal(admin("pause", { apps: ["drop"], phoneApps: [] }).error, undefined);
+assert.match(dropOpen().error, /turned off on computers/);
+assert.deepEqual(dropOpen(dropGrant, undefined, true), {});
+admin("pause", { apps: [], phoneApps: [] });
+assert.equal(admin("invites", { email: dropOwner, dropInvited: false }).error, undefined);
+assert.match(dropOpen().error, /available/);
+assert.deepEqual(admin("delete", { email: dropOwner, confirm: dropOwner }), {});
+assert.deepEqual(dropOpen(dropGrant, { check: true }), { gone: true, email: dropOwner });
+console.log("Passed: File drop access for its owner, and links that stay open while the owner is signed out.");
 // Shared album keeps albums and photos in its own service (albums/worker.js) and works the same way.
 const albumsOwner = "albums-owner@example.com";
 assert.match(signIn(albumsOwner, "albums").error, /invite-only/);

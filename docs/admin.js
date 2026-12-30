@@ -6,7 +6,7 @@ const userForm = byId("user-policy");
 const roleForm = byId("administrator-form");
 const email = userForm.elements.email;
 const status = byId("admin-status");
-const apps = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", walkie: "Walkie-talkie", schedule: "Schedule", kiosk: "Kiosk", forms: "Forms", boxoffice: "Box office", files: "Files",
+const apps = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", walkie: "Walkie-talkie", schedule: "Schedule", kiosk: "Kiosk", forms: "Forms", drop: "File drop", boxoffice: "Box office", files: "Files",
   email: "Email", motivation: "Motivation", sites: "Sites", signs: "Digital signs", planning: "Notes & Routines", meetings: "Meeting notes", school: "School", flashcards: "Flashcards", projects: "Projects", albums: "Shared album", resume: "Resume builder", money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", recipes: "Recipes & Meals",
   inventory: "Home Inventory", checkout: "Checkout", letters: "Letters to file", shop: "Shop", cars: "Car care", focus: "Focus", countdowns: "Countdowns", guestbook: "Guest book", memories: "Memory jar", games: "Games", songs: "Song requests", scoreboard: "Scoreboard", serving: "Now serving", booth: "Photo booth", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", convert: "File converter", scanner: "Scanner", compare: "Compare", photo: "Photo editor", palettes: "Color palettes", video: "Video", audio: "Audio studio", podcast: "Podcast", beats: "Beat maker", diagrams: "Diagrams", citations: "Citations", search: "Search" };
 let accounts = [];

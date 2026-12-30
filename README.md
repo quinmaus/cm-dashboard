@@ -34,6 +34,7 @@ its existing subdomain under `charlesmaus.com`.
 | checkout | quinmaus/cm-dashboard | checkout-pages/ |
 | shop | quinmaus/cm-dashboard | shop-pages/ |
 | cars | quinmaus/cm-dashboard | cars-pages/ |
+| drop | quinmaus/cm-dashboard | drop-pages/ |
 | money | quinmaus/cm-dashboard | money-pages/ |
 | notes | quinmaus/cm-dashboard | notes-pages/ |
 | meetings | quinmaus/cm-dashboard | meetings-pages/ |
@@ -124,6 +125,7 @@ Podcast does too: `cm-podcast-app` publishes `podcast-pages` at podcast.charlesm
 Beat maker does too: `cm-beats` publishes `beats-pages` at beats.charlesmaus.com.
 Car care does too: `cm-cars` publishes `cars-pages` at cars.charlesmaus.com.
 Checkout does too: `cm-checkout` publishes `checkout-pages` at checkout.charlesmaus.com.
+So does File drop: `cm-drop` publishes `drop-pages` at drop.charlesmaus.com.
 Kiosk does too: `cm-kiosk` publishes `kiosk-pages` at kiosk.charlesmaus.com.
 Scoreboard does too: `cm-scoreboard` publishes `scoreboard-pages` at scoreboard.charlesmaus.com.
 Resume builder does too: `cm-resume` publishes `resume-pages` at resume.charlesmaus.com.
@@ -313,6 +315,28 @@ songs for the DJ's OK is the answer to serious misuse. An event holds 300 waitin
 
 Release: the session API and sign-in page, the sign-in service (`auth/`), the Worker
 (`npx wrangler deploy --config songs/wrangler.jsonc`), then the frontends. Test with `npm ci` and `npm test` in `songs/`.
+
+## File drop
+
+People with the File drop invitation make links at drop.charlesmaus.com. Anyone with a link can send files
+without an account, and never sees what others sent. A link can have a password, instructions and a closing
+date. The owner downloads files or saves them to a "File drop" folder in their own Google Drive.
+
+Files wait in their own Worker, `drop/` (cm-drop-api at drop-api.charlesmaus.com), for 30 days after they
+arrive. Each account has one Durable Object with its links and files, so its limit can't be passed by two people
+sending at once, and one more adds up what everyone's files take. Browsers send files in 1 MB pieces, so a lost
+connection carries on where it stopped. An unfinished delivery is deleted after 2 hours. Files only leave
+the Worker as plain bytes for the signed-in owner, and never have an address that a browser could open. They
+aren't scanned for viruses; the page warns about types that can run a program.
+
+Limits: 20 files per delivery, 30 links per person, and, in MB, `FILE_MB`, `PERSON_MB` and `TOTAL_MB` in
+`drop/wrangler.jsonc`. To change those three, edit them and publish the Worker again. Everyone's apps share
+5 GB on Cloudflare's free plan. Apps Script only confirms who is signed in, and whether an owner may still use File
+drop (`apps-script/Drop.js`). Turning File drop off, or taking it away from the owner, closes their links within
+a minute. Deleting an account erases its links and files within a day.
+
+Release: the Worker (`npx wrangler deploy --config drop/wrangler.jsonc`), the session API, the sign-in page
+(`Code.js`), the sign-in service (`auth/`), then the frontends. Test with `npm ci` and `npm test` in `drop/`.
 
 ## Layout manager
 

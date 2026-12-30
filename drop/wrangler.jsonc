@@ -1,0 +1,15 @@
+{
+  "name": "cm-drop-api",
+  "main": "worker.js",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": false, "preview_urls": false,
+  "routes": [{"pattern":"drop-api.charlesmaus.com","custom_domain":true}],
+  "vars": {
+    "SITE": "https://drop.charlesmaus.com",
+    "SESSION_API": "https://script.google.com/macros/s/AKfycbzHj6mff2HxpQTSHO4qmQvIqGlRCOw0NQjPd42V8uOvBmL95gfUST5zplGjKAOi0ajF/exec",
+    // The most waiting files, in MB. Every app shares 5 GB on Cloudflare's free plan.
+    "FILE_MB": 25, "PERSON_MB": 100, "TOTAL_MB": 500
+  },
+  "durable_objects":{"bindings":[{"name":"BOXES","class_name":"Box"},{"name":"LINKS","class_name":"Link"},{"name":"METER","class_name":"Meter"}]},
+  "migrations":[{"tag":"v1","new_sqlite_classes":["Box","Link","Meter"]}]
+}
