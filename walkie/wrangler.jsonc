@@ -1,0 +1,14 @@
+{
+  "name": "cm-walkie-api",
+  "main": "worker.js",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": false, "preview_urls": false,
+  "routes": [{"pattern": "walkie-api.charlesmaus.com", "custom_domain": true}],
+  "vars": {
+    "SITE": "https://walkie.charlesmaus.com",
+    "SESSION_API": "https://script.google.com/macros/s/AKfycbzHj6mff2HxpQTSHO4qmQvIqGlRCOw0NQjPd42V8uOvBmL95gfUST5zplGjKAOi0ajF/exec",
+    "SAVED_LIMIT": 100000000
+  },
+  "durable_objects": {"bindings": [{"name": "CHANNELS", "class_name": "Channel"}, {"name": "PEOPLE", "class_name": "Person"}, {"name": "LEDGER", "class_name": "Ledger"}]},
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["Channel", "Person", "Ledger"]}]
+}

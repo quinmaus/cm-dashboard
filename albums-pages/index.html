@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en" data-app="albums">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Shared album | CM Apps</title>
+  <script>
+    // Guests see no sidebar. Set this before the page is drawn.
+    if (/[?&](album|screen)=/.test(location.search)) document.documentElement.classList.add("album-show");
+  </script>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css?v=drop">
+  <link rel="stylesheet" href="albums.css?v=1">
+  <link rel="stylesheet" href="show.css?v=1">
+  <script src="config.js" defer></script>
+  <script src="session.js?v=devices" defer></script>
+  <script src="appearance.js?v=drop" defer></script>
+  <script type="module" src="main.js?v=1"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Apps</a>
+        <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
+  <main class="albums">
+    <section id="home">
+      <header class="album-heading">
+        <h1>Shared album</h1>
+        <button type="button" id="sign-out" hidden>Sign out</button>
+      </header>
+      <button type="button" id="sign-in" hidden>Sign in with Google</button>
+      <p id="status" role="status"></p>
+      <div id="library" hidden>
+        <section id="albums" aria-labelledby="albums-heading">
+          <div class="album-heading">
+            <h2 id="albums-heading">Your albums</h2>
+            <button type="button" class="primary" id="new-album">New album</button>
+          </div>
+          <ul id="album-list" class="album-list"></ul>
+          <p id="room"></p>
+        </section>
+        <section class="card" id="how" aria-labelledby="how-heading">
+          <h2 id="how-heading">How it works</h2>
+          <ol>
+            <li>Make an album for your event.</li>
+            <li>Send guests the link, or print the code and put it on the tables.</li>
+            <li>Everyone adds photos from their own phone. Nobody needs an account.</li>
+            <li>Watch them arrive here or on a big screen, then download them all.</li>
+          </ol>
+        </section>
+      </div>
+    </section>
+    <section id="editor" hidden aria-labelledby="editor-title">
+      <p><a href="./" id="back">← All albums</a></p>
+      <header class="album-heading start">
+        <h2 id="editor-title"></h2>
+        <span id="editor-state" class="album-badge" hidden></span>
+      </header>
+      <div class="album-actions" id="editor-actions"></div>
+      <div class="album-tabs" role="tablist" aria-label="Parts of this album">
+        <button type="button" role="tab" id="tab-photos" aria-controls="panel" data-tab="photos">Photos</button>
+        <button type="button" role="tab" id="tab-share" aria-controls="panel" data-tab="share">Share</button>
+        <button type="button" role="tab" id="tab-settings" aria-controls="panel" data-tab="settings">Settings</button>
+      </div>
+      <p id="editor-status" role="status"></p>
+      <div id="panel" role="tabpanel"></div>
+    </section>
+    <section id="show" hidden></section>
+    <dialog id="dialog" aria-labelledby="dialog-heading"></dialog>
+  </main>
+  <div id="sign" aria-hidden="true"></div>
+</body>
+</html>

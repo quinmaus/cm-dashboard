@@ -1,0 +1,88 @@
+.signs { max-width: 78rem; width: 100%; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem); }
+.signs h1 { margin: .35em 0; outline: 0; }
+#editor h1 { margin: .1em 0; font-size: clamp(1.8rem, 5vw, 3rem); min-width: 0; }
+.signs-heading, .signs-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.signs-heading { justify-content: space-between; }
+.signs-heading h2 { margin: 0; }
+.signs .card { min-width: 0; padding: clamp(1rem, 3vw, 1.4rem); margin-block: 1rem; }
+.signs p[role="status"]:empty { display: none; }
+.signs-list { list-style: none; margin: .5rem 0 0; padding: 0; }
+.signs-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; padding-block: .8rem; border-top: 1px solid var(--line); }
+.signs-list li:first-child { border: 0; }
+.signs-list li > div:first-child { flex: 1 1 14rem; min-width: 0; }
+.signs-list a, .signs-what a { font-weight: 650; overflow-wrap: anywhere; }
+.signs-list p, .signs-grid p, .signs-what p { margin: .1rem 0 0; font-size: .92rem; }
+.signs .signs-none { display: block; color: var(--muted); }
+.signs-badge { flex: none; width: fit-content; margin: 0; padding: .05rem .65rem; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: .88rem; font-weight: 600; }
+.signs-badge.on { color: var(--accent); background: var(--soft); border-color: var(--accent); }
+.signs-notice { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin-top: .9rem; padding: .8rem 1rem; background: var(--soft); border: 1px solid var(--accent); border-radius: .75rem; }
+.signs-notice > div { flex: 1 1 14rem; min-width: 0; }
+.signs-notice p { margin: 0; overflow-wrap: anywhere; }
+.signs-grid { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: 1.2rem; margin: 1rem 0 0; padding: 0; }
+.signs-grid li { min-width: 0; }
+.signs-grid a { display: grid; gap: .5rem; text-decoration: none; overflow-wrap: anywhere; }
+.signs-grid a:hover strong { text-decoration: underline; }
+
+/* A sign is drawn at full size inside, and scaled down. */
+.signs-preview { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: .6rem; background: #000; box-shadow: 0 0 0 1px var(--line); }
+.signs-preview.turned { aspect-ratio: 9 / 16; }
+
+.signs-top { margin-bottom: .6rem; }
+.signs-unsaved { color: var(--muted); font-size: .92rem; }
+.signs-edit { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1.4rem; align-items: start; }
+.signs-show { position: sticky; top: 1rem; display: grid; gap: .8rem; margin-top: 1rem; }
+.signs-show .signs-preview.turned { width: min(100%, 42vh); margin: 0 auto; }
+.signs-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; }
+.signs-form :is(p, h2, ol) { margin: 0; }
+.signs-form ol { padding-left: 1.3rem; color: var(--muted); }
+.signs-form ol strong { color: var(--ink); overflow-wrap: anywhere; }
+.signs-field { display: grid; gap: .3rem; flex: 1 1 6rem; min-width: 0; font-weight: 600; font-size: .95rem; }
+.signs-field :is(input, textarea, select) { width: 100%; font-weight: 400; font-size: 1rem; }
+.signs-field input[type="color"] { padding: .2rem; }
+.signs-row { display: flex; flex-wrap: wrap; gap: .8rem; }
+.signs-check { display: flex; align-items: center; gap: .6rem; min-height: 2rem; }
+.signs-code { font-size: 1.6rem !important; font-weight: 700 !important; letter-spacing: .15em; text-align: center; text-transform: uppercase; }
+.signs-sections { display: grid; gap: .9rem; }
+.signs-sections > button { justify-self: start; }
+.signs-sections fieldset { display: grid; gap: .6rem; min-width: 0; margin: 0; padding: .9rem; border: 1px solid var(--line); border-radius: .75rem; }
+.signs-sections fieldset > button { justify-self: start; }
+.signs-line { display: flex; flex-wrap: wrap; gap: .4rem; }
+.signs-line input { flex: 1 1 9rem; }
+.signs-item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 7rem) auto; padding-bottom: .6rem; border-bottom: 1px solid var(--line); }
+.signs-item .signs-note { grid-row: 2; grid-column: 1 / -1; }
+.signs-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.6rem, 1fr)); gap: .6rem; }
+.signs .signs-theme { display: grid; justify-items: center; gap: .15rem; min-height: 3.4rem; padding: .4rem; font-size: 1.1rem; }
+.signs-theme i { width: 1.6rem; height: .35rem; border-radius: 1rem; }
+.signs .signs-theme[aria-pressed="true"] { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.signs-playlist { list-style: none; margin: .8rem 0; padding: 0; }
+.signs-playlist li { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; padding-block: .8rem; border-top: 1px solid var(--line); }
+.signs-playlist .signs-preview { flex: none; width: 8.5rem; }
+.signs-playlist .signs-preview.turned { width: 4.2rem; }
+.signs-what { flex: 1 1 11rem; min-width: 0; }
+.signs-seconds { display: flex; align-items: center; gap: .4rem; color: var(--muted); }
+.signs-seconds input { width: 5rem; }
+.signs-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3rem; }
+.signs-day { display: grid; justify-items: center; gap: .2rem; padding: .5rem 0; border: 1px solid var(--line); border-radius: .5rem; font-size: .88rem; font-weight: 600; }
+
+#dialog { width: min(40rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.4rem; overflow-y: auto; }
+#dialog h2 { margin-top: 0; overflow-wrap: anywhere; }
+.signs-starts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(10.5rem, 100%), 1fr)); gap: .8rem; margin-bottom: 1rem; }
+.signs-starts > button { display: grid; align-content: start; gap: .35rem; min-width: 0; padding: .6rem; text-align: left; overflow-wrap: anywhere; }
+.signs-starts span { color: var(--muted); font-size: .88rem; font-weight: 400; }
+
+@media (max-width: 56rem) {
+  .signs-edit { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  /* The preview stays in view while typing. */
+  .signs-show { z-index: 2; top: var(--bar, 0px); margin: 0 -1rem; padding: .6rem 1rem; background: var(--page); }
+  .signs-show .signs-preview { width: min(100%, 48vh); margin: 0 auto; }
+  .signs-show .signs-preview.turned { width: min(100%, 24vh); }
+}
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .signs-playlist li > .signs-actions { width: 100%; }
+  .signs-playlist li > .signs-actions > button { flex: 1; }
+  .signs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem .8rem; }
+  .signs-starts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .signs-show .signs-preview { width: min(100%, 38vh); }
+}

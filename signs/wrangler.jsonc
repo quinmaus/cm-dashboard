@@ -1,0 +1,15 @@
+{
+  "name": "cm-signs-api",
+  "main": "worker.js",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": false, "preview_urls": false,
+  "routes": [{"pattern":"signs-api.charlesmaus.com","custom_domain":true}],
+  "vars": {
+    "SITE": "https://signs.charlesmaus.com",
+    "SESSION_API": "https://script.google.com/macros/s/AKfycbzHj6mff2HxpQTSHO4qmQvIqGlRCOw0NQjPd42V8uOvBmL95gfUST5zplGjKAOi0ajF/exec",
+    // Room for everyone's pictures together. The account's storage is shared by every app, so check it before raising this.
+    "PICTURES_MB": 250
+  },
+  "durable_objects":{"bindings":[{"name":"STUDIOS","class_name":"Studio"},{"name":"FRONT","class_name":"Front"}]},
+  "migrations":[{"tag":"v1","new_sqlite_classes":["Studio","Front"]}]
+}

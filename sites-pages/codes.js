@@ -124,7 +124,7 @@ export function setUpCodes({ PUBLIC, el, button, api, busy, confirmFirst, friend
     byId("code-heading").textContent = code ? "QR code" : "New QR code";
     // A saved code has no Wi-Fi choice, because Wi-Fi codes aren't saved.
     kind.querySelector('[value="wifi"]').hidden = kind.querySelector('[value="wifi"]').disabled = Boolean(code);
-    const choices = start && !pages.some(({ id }) => id === start.id) ? [start, ...pages] : pages;
+    const choices = start ? [start, ...pages.filter(({ id }) => id !== start.id)] : pages;
     page.replaceChildren(new Option("Choose a page", ""), ...choices.map(({ id, title, live }) => new Option(title + (live ? "" : " (not published)"), id)));
     kind.value = code?.site || start ? "page" : "link";
     name.value = code?.name || start?.title || "";

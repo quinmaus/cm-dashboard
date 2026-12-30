@@ -2,6 +2,7 @@ import { BACKGROUNDS, COLORS, cleanPage, drawBody, drawStyles, FONTS, imagesIn, 
 import { TEMPLATES } from "./templates.js";
 import * as connection from "./google-drive.js";
 import { choosePhoto } from "./photo-insert.js";
+import { mostColorful } from "./colors.js";
 import { setUpCodes } from "./codes.js";
 
 const PUBLIC = "https://pages.charlesmaus.com";
@@ -199,6 +200,7 @@ async function openPage(id) {
     drawSections();
     drawPreview(true);
     loadPictures();
+    loadPalettes();
     const address = "?page=" + id;
     if (location.search !== address) history.pushState(null, "", address);
   } catch (error) {
@@ -313,14 +315,84 @@ function selectFor(title, choices, value, update) {
   return label;
 }
 
+// Palettes from the Color palettes app. The page keeps a copy, so changing or deleting one doesn't change the page.
+let palettes = [];
+async function loadPalettes() {
+  try { ({ palettes } = await cmSession.request("palettes-list")); }
+  // Someone without Color palettes only sees the built-in colors.
+  catch { return; }
+  if (!page || palettes.length === 0 && !page.palette) return;
+  const typing = byId("settings").contains(document.activeElement);
+  if (!typing) drawSettings(); else drawColorChoices();
+}
+const sameColors = (one, other) => one.colors.join() === other?.colors.join();
+
+function drawColorChoices() {
+  const box = byId("color-choices");
+  const label = el("label", "Color ");
+  const select = el("select");
+  const group = (title, choices) => {
+    const options = el("optgroup");
+    options.label = title;
+    options.append(...choices);
+    return options;
+  };
+  const builtIn = Object.entries(COLORS).map(([id, choice]) => new Option(choice.title, id));
+  const mine = palettes.map((palette, index) => new Option(palette.name, "palette-" + index));
+  const chosen = page.palette ? palettes.findIndex(palette => sameColors(palette, page.palette)) : -1;
+  if (page.palette && chosen < 0) mine.unshift(new Option("This page’s palette", "kept"));
+  select.append(...mine.length ? [group("Built in", builtIn), group("Your palettes", mine)] : builtIn);
+  select.value = !page.palette ? page.color : chosen < 0 ? "kept" : "palette-" + chosen;
+  select.onchange = () => {
+    if (select.value.startsWith("palette-")) {
+      const { colors } = palettes[select.value.slice(8)];
+      page.palette = { colors: [...colors], main: colors.indexOf(mostColorful(colors)) };
+    } else if (select.value !== "kept") {
+      page.color = select.value;
+      delete page.palette;
+    }
+    changed(true);
+    drawColorChoices();
+    byId("color-choices").querySelector("select").focus();
+  };
+  label.append(select);
+  box.replaceChildren(label);
+  const more = byId("palette-main");
+  more.hidden = !page.palette;
+  more.replaceChildren();
+  if (!page.palette) return;
+  const main = el("div", undefined, "sites-swatches");
+  main.setAttribute("role", "group");
+  main.setAttribute("aria-label", "Color for links and buttons");
+  main.append(...page.palette.colors.map((color, index) => {
+    const swatch = button("", () => {
+      page.palette.main = index;
+      changed(true);
+      main.childNodes.forEach((other, position) => other.setAttribute("aria-pressed", String(position === index)));
+    });
+    swatch.style.background = color;
+    swatch.title = color;
+    swatch.setAttribute("aria-label", color);
+    swatch.setAttribute("aria-pressed", String(index === page.palette.main));
+    return swatch;
+  }));
+  more.append(el("span", "Color for links and buttons", "sites-label"), main,
+    el("small", "Colors get slightly darker or lighter where text would be hard to read."));
+}
+
 function drawSettings() {
   const row = el("div", undefined, "sites-choices");
   const set = name => value => { page[name] = value; changed(true); };
-  row.append(selectFor("Color", COLORS, page.color, set("color")), selectFor("Background", BACKGROUNDS, page.background, set("background")),
+  const colors = el("div", undefined, "sites-field");
+  colors.id = "color-choices";
+  const main = el("div", undefined, "sites-field");
+  main.id = "palette-main";
+  row.append(colors, selectFor("Background", BACKGROUNDS, page.background, set("background")),
     selectFor("Lettering", FONTS, page.font, set("font")));
   byId("settings").replaceChildren(
     fieldFor("title", { title: "Page name", limit: 80, hint: "Shown in the browser tab and when someone shares the link." }, page.title, set("title")),
-    fieldFor("description", { title: "Short description", limit: 200, hint: "Shown under the name when someone shares the link." }, page.description, set("description")), row);
+    fieldFor("description", { title: "Short description", limit: 200, hint: "Shown under the name when someone shares the link." }, page.description, set("description")), row, main);
+  drawColorChoices();
 }
 
 // Shrinks the picture in the browser. Drawing it again also removes where and when it was taken.

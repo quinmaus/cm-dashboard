@@ -1,5 +1,5 @@
-const PLATFORM_APPS = ["cal", "checklist", "messaging", "schedule", "forms", "drop", "files", "email", "motivation", "sites",
-  "planning", "school", "flashcards", "projects", "money", "spaces", "home", "recipes", "inventory", "checkout", "cars", "focus", "countdowns", "games", "document", "spreadsheet", "presentation", "pdf", "photo", "video", "audio", "diagrams", "citations", "search"];
+const PLATFORM_APPS = ["cal", "checklist", "messaging", "walkie", "schedule", "kiosk", "forms", "drop", "boxoffice", "files", "email", "motivation", "sites", "signs",
+  "planning", "meetings", "school", "flashcards", "projects", "albums", "resume", "money", "spaces", "home", "recipes", "inventory", "checkout", "letters", "shop", "cars", "focus", "countdowns", "guestbook", "memories", "games", "songs", "scoreboard", "serving", "booth", "document", "spreadsheet", "presentation", "pdf", "convert", "scanner", "compare", "photo", "palettes", "video", "audio", "podcast", "beats", "diagrams", "citations", "search"];
 const PLATFORM_USER_PREFIX = "platform.user.";
 const PLATFORM_PAUSED_KEY = "platform.paused";
 const PLATFORM_AUDIT_PREFIX = "platform.audit.";
@@ -601,18 +601,25 @@ function platformShareInvite_(claims, value) {
   return {};
 }
 
-// Opening the link to a live file grants its app. Ask the live server whether the file
-// exists first, so a made-up link opens nothing.
+// Opening the link to a live file, game or walkie-talkie channel grants its app. Ask its server whether it
+// exists first, so a made-up link opens nothing. A Group Space's channel is only for the space's members.
 function platformLinkInvite_(claims, value) {
-  const { target, live } = value || {};
-  if (!["document", "spreadsheet", "presentation", "games"].includes(target) || !/^[a-f0-9-]{36}$/.test(live || "")) {
+  const { target, live, space } = value || {};
+  const id = target === "walkie" && space ? space : live;
+  if (!["document", "spreadsheet", "presentation", "games", "walkie"].includes(target) || !/^[a-f0-9-]{36}$/.test(id || "")) {
     throw new Error("This link is invalid.");
   }
   if (platformCanUse_(claims.email, target, claims)) return {};
-  const code = UrlFetchApp.fetch(target === "games" ? "https://play.charlesmaus.com/room/" + live : "https://live.charlesmaus.com/" + target + "/" + live,
-    { muteHttpExceptions: true, followRedirects: false }).getResponseCode();
-  if (code === 404) throw new Error(target === "games" ? "This game is no longer available. Ask for a new link." : "This shared file is no longer available. Ask the owner for a new link.");
-  if (code !== 204) throw new Error("Could not check this link. Try again.");
+  if (target === "walkie" && space) {
+    platformAccess_(claims.email, "spaces", claims);
+    spaceRequire_(spaceGet_(PropertiesService.getScriptProperties(), id), claims.email);
+  } else {
+    const server = { games: "https://play.charlesmaus.com/room/", walkie: "https://walkie-api.charlesmaus.com/channel/" }[target] || "https://live.charlesmaus.com/" + target + "/";
+    const code = UrlFetchApp.fetch(server + id, { muteHttpExceptions: true, followRedirects: false }).getResponseCode();
+    if (code === 404) throw new Error({ games: "This game is no longer available. Ask for a new link.", walkie: "This channel is no longer available. Ask for a new link." }[target]
+      || "This shared file is no longer available. Ask the owner for a new link.");
+    if (code !== 204) throw new Error("Could not check this link. Try again.");
+  }
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
@@ -685,7 +692,7 @@ function platformDeletePrivateData_(store, email) {
   // Boards shared with a Group Space stay with the space.
   const records = store.getProperties();
   const boards = projectBoards_(records).filter(board => board.owner === normalized && !board.space);
-  cloudStore_().update({ removePrefix: [flashcardsPrefix_(normalized), carPrefix_(normalized), checkoutPrefix_(normalized), schoolPrefix_(normalized), schoolFormulasKey_(normalized), recipePrefix_(normalized), shoppingKey_(normalized),
+  cloudStore_().update({ removePrefix: [flashcardsPrefix_(normalized), carPrefix_(normalized), palettesPrefix_(normalized), memoriesPrefix_(normalized), memoryPhotosPrefix_(normalized), checkoutPrefix_(normalized), inventoryPrefix_(normalized), meetingPrefix_(normalized), letterPrefix_(normalized), letterTextPrefix_(normalized), resumePrefix_(normalized), schoolPrefix_(normalized), schoolFormulasKey_(normalized), recipePrefix_(normalized), shoppingKey_(normalized),
     ...boards.map(board => projectCardPrefix_(board.id))] });
   schoolForget_(normalized);
   const addresses = [...new Set([email, normalized])];

@@ -43,7 +43,10 @@
 .sites small:empty { display: none; }
 .sites small.wrong { color: #a4282c; }
 [data-theme="dark"] .sites small.wrong { color: #ffaaaa; }
-.sites-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .7rem; }
+.sites-choices { display: grid; align-items: start; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .7rem; }
+.sites-swatches { display: flex; flex-wrap: wrap; gap: .4rem; }
+.sites .sites-swatches button { width: 2.65rem; min-height: 2.65rem; padding: 0; border: 1px solid var(--line); border-radius: 50%; }
+.sites .sites-swatches button[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 2px; }
 .sites-choices label, .sites-add label { display: grid; gap: .3rem; font-weight: 600; }
 .sites-add { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; }
 .sites-add label { flex: 1 1 12rem; }

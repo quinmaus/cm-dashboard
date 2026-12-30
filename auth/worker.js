@@ -11,14 +11,14 @@ const FLOW = "__Host-cm-flow-";
 const scopeUrl = "https://www.googleapis.com/auth/";
 // The Google permission behind each feature, and the sites that may use it.
 const NEEDS = {
-  drive: {scope: "drive.file", apps: ["document", "spreadsheet", "presentation", "pdf", "photo", "video", "audio", "diagrams", "citations", "flashcards", "forms", "drop", "sites", "login"]},
+  drive: {scope: "drive.file", apps: ["document", "spreadsheet", "presentation", "pdf", "scanner", "compare", "photo", "video", "audio", "beats", "diagrams", "citations", "flashcards", "forms", "drop", "sites", "letters", "email", "login"]},
   calendar: {scope: "calendar.events.owned", apps: ["cal"]},
   send: {scope: "gmail.send", apps: ["login", "messaging"]},
   mail: {scope: "gmail.modify", apps: ["email"]}
 };
-const hosts = {login: "login", cal: "cal", checklist: "checklist", messaging: "messaging", schedule: "schedule", forms: "forms", drop: "drop",
-  email: "email", motivation: "motivation", sites: "sites", inventory: "inventory", checkout: "checkout", cars: "cars", focus: "focus", countdowns: "countdowns", money: "money", home: "errands", recipes: "recipes",
-  planning: "notes", school: "school", flashcards: "flashcards", projects: "projects", games: "games", document: "document", spreadsheet: "spreadsheet", presentation: "presentation", pdf: "pdf", photo: "photo", video: "video", audio: "audio", diagrams: "diagrams",
+const hosts = {login: "login", cal: "cal", checklist: "checklist", messaging: "messaging", walkie: "walkie", schedule: "schedule", kiosk: "kiosk", forms: "forms", drop: "drop", boxoffice: "boxoffice",
+  email: "email", motivation: "motivation", sites: "sites", signs: "signs", inventory: "inventory", checkout: "checkout", letters: "letters", shop: "shop", cars: "cars", focus: "focus", countdowns: "countdowns", guestbook: "guestbook", memories: "memories", money: "money", home: "errands", recipes: "recipes",
+  planning: "notes", meetings: "meetings", school: "school", flashcards: "flashcards", projects: "projects", albums: "albums", resume: "resume", games: "games", songs: "songs", scoreboard: "scoreboard", serving: "serving", booth: "booth", document: "document", spreadsheet: "spreadsheet", presentation: "presentation", pdf: "pdf", convert: "convert", scanner: "scanner", compare: "compare", photo: "photo", palettes: "palettes", video: "video", audio: "audio", podcast: "podcast", beats: "beats", diagrams: "diagrams",
   citations: "citations"};
 const origins = Object.fromEntries(Object.entries(hosts).map(([app, host]) => [app, "https://" + host + ".charlesmaus.com"]));
 
