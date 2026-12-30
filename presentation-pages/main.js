@@ -5,6 +5,7 @@ import {catchUp,holdDraft,notice,offline,onConnection} from '../offline/client.j
 import {model,updateText,Y} from './model.js';
 import {layout,shape,text,themes,fonts,font,ordered,uid,paint,clamp,picture,compress,output,hit} from './deck.js';
 import {retext} from './text.js';
+import {slideColors} from '../palettes-pages/colors.js';
 import {restore} from './embedded-fonts.js';
 import * as drive from './drive.js';
 import {chooseDiagram} from '../diagrams-pages/insert.js';
@@ -18,7 +19,9 @@ import './style.css';
 
 const root=document.getElementById('root'), $=id=>document.getElementById(id);
 const make=(tag,txt)=>{const n=document.createElement(tag);if(txt!=null)n.textContent=txt;return n};
-let stop,doc,m,page,selected,editing,drag,prefix,key,linked,queued,theme=0,dirty=false,timer,frame,locked=false,rev=0,showIndex=0,remote,account,thumbs=new Map();
+let stop,doc,m,page,selected,editing,drag,prefix,key,linked,queued,theme=0,palette,dirty=false,timer,frame,locked=false,rev=0,showIndex=0,remote,account,thumbs=new Map();
+// The colors in use: a palette from Color palettes, saved with the deck, or one of the built-in themes.
+const look=()=>palette||themes[theme];
 const name=()=>((roomId?doc.getMap('meta').get('title'):$('name').value)||'').trim()||'Untitled presentation';
 const current=()=>m.pages.get(page);
 const objects=()=>m.items(page);
@@ -51,7 +54,7 @@ function changed(remote=false){
 async function save(){
   if(roomId||locked)return;
   clearTimeout(timer);const r=rev;
-  await set(key,{title:name(),slides:m.slides(),time:Date.now(),linked,queued,theme});
+  await set(key,{title:name(),slides:m.slides(),time:Date.now(),linked,queued,theme,palette});
   if(rev===r){dirty=false;$('state').textContent='Saved on this device'}
 }
 async function open(data={},id){
@@ -60,9 +63,9 @@ async function open(data={},id){
   // Another tab may be sending this draft to Google Drive. Wait, then use its result.
   const held=holdDraft(next);
   if(id){await held;data=await get(id)||data;if(locked)return}
-  $('dialog').close();doc?.destroy();doc=new Y.Doc();key=next;linked=data.linked;queued=data.queued;theme=data.theme||0;
+  $('dialog').close();doc?.destroy();doc=new Y.Doc();key=next;linked=data.linked;queued=data.queued;theme=data.theme||0;palette=safeTheme(data.palette);
   $('name').value=data.title||'Untitled presentation';$('state').textContent=id?'Saved on this device':'On this device';
-  m=model(doc,data.slides||[layout('Cover',theme)],changed);choose(m.list()[0][0]);
+  m=model(doc,data.slides||[layout('Cover',look())],changed);choose(m.list()[0][0]);
   if(!id&&data.slides)changed();
   if(queued&&!offline())sendWaiting();
 }
@@ -188,21 +191,46 @@ function pointers(){
 function layouts(){
   const d=panel('New slide'),wrap=make('div');wrap.className='choices';d.append(wrap);
   for(const name of ['Cover','Title & body','Two columns','Section','Quote','Blank']){
-    const slide=layout(name,theme),b=btn(wrap,name,null,()=>{d.close();insert(slide)});
+    const slide=layout(name,look()),b=btn(wrap,name,null,()=>{d.close();insert(slide)});
     const c=make('canvas');b.prepend(c);paint(c,slide,null,352);
   }
 }
-function palettes(){
+// A shared deck's theme comes from someone else, so check it before drawing with it.
+function safeTheme(value){
+  return Array.isArray(value)&&value.length===5&&value.slice(1).every(c=>/^#[\da-f]{6}$/i.test(c))?[String(value[0]).slice(0,60),...value.slice(1)]:undefined;
+}
+function useTheme(next,i=0){
+  const old=look();
+  doc.transact(()=>{
+    function recolor(map,k){const j=old.indexOf(map.get(k));if(j>0)map.set(k,next[j])}
+    recolor(current(),'bg');objects().forEach(o=>recolor(o,'fill'));
+  });
+  theme=i;palette=themes.includes(next)?undefined:next;
+  if(roomId)doc.transact(()=>{const meta=doc.getMap('meta');meta.set('theme',theme);if(palette)meta.set('palette',palette);else meta.delete('palette')});
+  changed();$('dialog').close();
+}
+function themeMenu(){
   const d=panel('Theme');d.append(make('p','Choose colors for new slides and recolor matching elements on this slide.'));
-  for(const [i,p] of themes.entries()){
-    const b=btn(row(),p[0],null,()=>{
-      doc.transact(()=>{
-        function recolor(map,k){const j=themes[theme].indexOf(map.get(k));if(j>0)map.set(k,p[j])}
-        recolor(current(),'bg');objects().forEach(o=>recolor(o,'fill'));
-      });theme=i;if(roomId)doc.getMap('meta').set('theme',i);changed();d.close();
-    });
-    for(const c of p.slice(1)){const sample=make('span');sample.style.cssText='width:24px;height:24px;border-radius:50%;background:'+c;b.append(sample)}
-  }
+  const choice=(p,run)=>{
+    const b=btn(row(),p[0],null,run);
+    if(p.join()===look().join())b.setAttribute('aria-pressed','true');
+    for(const c of p.slice(1)){const sample=make('span');sample.style.cssText='width:24px;height:24px;border-radius:50%;border:1px solid #0002;background:'+c;b.append(sample)}
+  };
+  for(const [i,p] of themes.entries())choice(p,()=>useTheme(p,i));
+  if(offline())return;
+  const heading=make('h3','Your palettes'),note=make('p','Loading…');d.append(heading,note);
+  window.cmSession.request('palettes-list').then(({palettes})=>{
+    if(!d.contains(note))return;
+    note.textContent=palettes.length?'Colors may be slightly darker or lighter, so text stays readable.':'';
+    for(const p of palettes)choice([p.name,...slideColors(p.colors)],()=>useTheme([p.name,...slideColors(p.colors)]));
+    const more=make('a',palettes.length?'Open Color palettes':'Make one in Color palettes');
+    more.href='https://palettes.charlesmaus.com/';more.target='_blank';more.rel='noopener';more.style.color='var(--accent)';d.append(more);
+  }).catch(e=>{
+    if(!d.contains(note))return;
+    // Someone without Color palettes only sees the built-in themes.
+    if(/invite-only|unavailable|restricted/i.test(e.message)){heading.remove();note.remove()}
+    else note.textContent='Your palettes can’t be reached right now. Close this and try again.';
+  });
 }
 function present(i,step=1){
   const slides=m.slides(),d=$('show');
@@ -248,7 +276,7 @@ function keysDown(e){
   if(e.target.matches('input,textarea,select,[contenteditable]'))return;
   if(ctrl&&k==='z'){e.preventDefault();if(e.shiftKey)m.history.redo();else m.history.undo()}
   else if(ctrl&&k==='y'){e.preventDefault();m.history.redo()}
-  else if(ctrl&&k==='m'){e.preventDefault();insert(layout('Title & body',theme))}
+  else if(ctrl&&k==='m'){e.preventDefault();insert(layout('Title & body',look()))}
   else if(ctrl&&k==='d'){e.preventDefault();duplicate()}
   else if(k==='F5'){e.preventDefault();present(0)}
   else if(k==='Escape'){selected=null;render()}
@@ -441,7 +469,7 @@ function ui(host){
     btn(top,'New',Plus,()=>open());btn(top,'Open',FolderOpen,drafts);btn(top,'Save',Save,save,true);
     btn(top,'Google Drive',Cloud,driveMenu);
     shareButton(top,async()=>{
-      await save();const data={title:name(),slides:m.slides(),theme};
+      await save();const data={title:name(),slides:m.slides(),theme,palette};
       if(new TextEncoder().encode(JSON.stringify(data)).length>1300000)throw Error('This deck is too large to share live. Reduce image sizes or split it into smaller decks.');
       return data;
     });
@@ -449,14 +477,14 @@ function ui(host){
   btn(top,'Export',Download,exportsMenu);btn(top,'Remote',Smartphone,remotePanel).title='Run the slideshow from your phone';btn(top,'Present',Play,()=>present(0)).className='prime';
   btn(bar,'Undo',Undo2,()=>m.history.undo(),true).id='undo';btn(bar,'Redo',Redo2,()=>m.history.redo(),true).id='redo';
   bar.append(make('i'));
-  btn(bar,'Text',Type,()=>{add(text('Your text',180,190,580,120,36,current().get('bg')===themes[theme][1]?themes[theme][2]:themes[theme][1]));begin()});
+  btn(bar,'Text',Type,()=>{add(text('Your text',180,190,580,120,36,current().get('bg')===look()[1]?look()[2]:look()[1]));begin()});
   btn(bar,'Image',ImagePlus,()=>$('image').click());
   btn(bar,'Photo',Images,async()=>{const picked=await choosePhoto(connection);if(picked&&!locked)await imageFile(picked.blob)}).title='Insert a photo from Photo editor';
   btn(bar,'Diagram',Workflow,async()=>{const picked=await chooseDiagram(connection);if(picked&&!locked)await imageFile(picked.blob)}).title='Insert a diagram from the Diagrams app';
-  btn(bar,'Rectangle',Square,()=>add(shape('rect',290,166,350,200,themes[theme][3])),true);
-  btn(bar,'Ellipse',Circle,()=>add(shape('circle',350,140,260,260,themes[theme][4])),true);
+  btn(bar,'Rectangle',Square,()=>add(shape('rect',290,166,350,200,look()[3])),true);
+  btn(bar,'Ellipse',Circle,()=>add(shape('circle',350,140,260,260,look()[4])),true);
   bar.append(make('i'));
-  btn(bar,'Theme',Palette,palettes);
+  btn(bar,'Theme',Palette,themeMenu);
   const bg=make('input');bg.id='bg';bg.type='color';bg.title='Slide background';bg.onchange=()=>doc.transact(()=>{current().set('bg',bg.value);current().delete('bgFill')});bar.append(bg);
   const object=make('div');object.id='object';object.className='line';bar.append(object);
   object.innerHTML='<i></i><input type="color" id="fill" title="Object color"><div class="line" id="format"><select id="family" aria-label="Font"></select><input id="size" type="number" min="6" max="240" aria-label="Font size"></div>';
@@ -495,10 +523,10 @@ export async function mount(email){
       doc=shared;ui(host);m=model(doc,seed?.slides,changed);choose(m.list()[0]?.[0]);
       // Everyone in a shared deck uses the same theme for new slides and objects.
       const meta=doc.getMap('meta');
-      if(seed&&!meta.has('theme'))meta.set('theme',seed.theme||0);
-      const follow=()=>{theme=meta.get('theme')||0};follow();meta.observe(follow);
+      if(seed&&!meta.has('theme')){meta.set('theme',seed.theme||0);if(seed.palette)meta.set('palette',seed.palette)}
+      const follow=()=>{theme=meta.get('theme')||0;palette=safeTheme(meta.get('palette'))};follow();meta.observe(follow);
     },async title=>{
-      await set(prefix+uid(),{title,slides:m.slides(),time:Date.now(),theme});
+      await set(prefix+uid(),{title,slides:m.slides(),time:Date.now(),theme,palette});
       alert('Saved on this device. Open the local copy from My files to save to Google Drive.');
     });
   }else{

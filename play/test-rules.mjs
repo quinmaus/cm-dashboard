@@ -14,7 +14,8 @@ assert.equal(markGuess("speed", "erase"), "10110");
 assert.equal(new Set(answers).size, answers.length);
 assert.ok(answers.every(isWord) && !isWord("zzzzz"));
 
-for (const kind of Object.keys(GAMES)) assert.match(start(room(kind, 1), 0), /at least 2/);
+for (const kind of Object.keys(GAMES)) assert.match(start(room(kind, 1), 0), new RegExp("at least " + GAMES[kind].min));
+assert.match(start(room("truths", 2), 0), /at least 3/);
 
 // Four in a Row: across, up, both diagonals, a full column, turns and a draw.
 let four = play("four", 2);
@@ -235,4 +236,51 @@ assert.match(move(dice, 0, { roll: true }, 0), /No rolls/);
 const eights = play("eights", 3);
 assert.ok(!("hands" in view(eights, 0)) && view(eights, 0).hand.length === 5 && !view(eights, -1).hand.length);
 assert.ok(view(play("pairs", 2), 0).cards.every(face => face === -1));
+// Two Truths and a Lie: hidden until everyone has chosen, then a point for finding the lie or fooling someone.
+const liars = room("truths", 4);
+for (const player of liars.players) player.online = true;
+start(liars, 0);
+const sheet = name => ({ truths: [name + " one", name + " two"], lie: name + "  lie " });
+assert.match(move(liars, 0, { truths: ["a", ""], lie: "b" }, 0), /all three/);
+assert.match(move(liars, 0, { truths: ["Same", "same"], lie: "b" }, 0), /different/);
+assert.match(move(liars, 0, { lie: "b" }, 0), /two truths/);
+for (const index of [0, 1, 2]) move(liars, index, sheet("p" + index), 0);
+assert.equal(liars.game.step, "write");
+assert.ok(!JSON.stringify(view(liars, 3)).includes("p0"), "Someone's writing is showing early");
+// The last person has lost their connection, so the time runs out without them.
+liars.players[3].online = false;
+move(liars, 2, sheet("p2"), 0);
+assert.deepEqual([liars.game.step, liars.until], ["write", 30000]);
+timer(liars, 1000);
+assert.deepEqual([liars.game.step, liars.game.order.length, liars.game.order.includes(3)], ["guess", 3, false]);
+for (let turn = 0; turn < 3; turn++) {
+  const { author } = liars.game;
+  const { items, lie } = liars.game.sheets[author];
+  assert.equal(items[lie], "p" + author + " lie");
+  const [right, wrong] = [0, 1, 2].filter(index => index !== author);
+  assert.deepEqual([view(liars, right).lie, view(liars, -1).lie, view(liars, author).lie], [-1, -1, lie]);
+  assert.match(move(liars, author, { vote: 0 }, 0), /your lie/);
+  assert.match(move(liars, right, { vote: 3 }, 0), /Choose/);
+  const before = liars.players.map(({ score }) => score);
+  move(liars, right, { vote: lie }, 0);
+  assert.match(move(liars, right, { vote: 0 }, 0), /already/);
+  assert.deepEqual(view(liars, author).votes, {}, "A choice is showing early");
+  move(liars, wrong, { vote: (lie + 1) % 3 }, 0);
+  assert.equal(liars.game.step, "show");
+  assert.deepEqual([right, author, wrong].map(index => liars.players[index].score - before[index]), [1, 1, 0]);
+  assert.equal(view(liars, right).lie, lie);
+  timer(liars, 0);
+}
+assert.deepEqual([liars.phase, view(liars, 0).all.length], ["done", 3]);
+// Nobody writes anything, and a writer who leaves is skipped.
+const quiet = play("truths", 3);
+timer(quiet, 0);
+assert.deepEqual([quiet.phase, quiet.winners], ["done", []]);
+const five = room("truths", 5);
+for (const player of five.players) player.online = true;
+start(five, 0);
+for (const index of [0, 1, 2, 3, 4]) move(five, index, sheet("r" + index), 0);
+const gone = five.game.author;
+leave(five, gone, 0);
+assert.ok(five.phase === "play" && five.game.author !== gone && five.game.step === "guess");
 console.log("Passed: the rules, scores, chess positions, hidden words, timers and leaving in every group game.");

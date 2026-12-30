@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Screen | Digital signs</title>
+  <!-- Browsers keep scripts for four hours. Change every ?v= here and in sw.js when one changes, so that they never mix. -->
+  <link rel="stylesheet" href="sign.css?v=1">
+  <link rel="stylesheet" href="tv.css?v=1">
+  <script src="config.js" defer></script>
+  <script src="draw.js?v=1" defer></script>
+  <script src="tv.js?v=1" defer></script>
+</head>
+<body>
+  <div id="stage"></div>
+  <div id="notice" role="alert" hidden><p></p></div>
+  <main id="setup">
+    <p class="tv-brand">CM Apps Digital signs</p>
+    <h1 id="heading">Starting…</h1>
+    <p id="code" aria-live="polite"></p>
+    <p id="help"></p>
+  </main>
+  <div id="tools" hidden>
+    <span id="name"></span>
+    <button type="button" id="full">Full screen</button>
+    <button type="button" id="forget">Disconnect</button>
+  </div>
+</body>
+</html>

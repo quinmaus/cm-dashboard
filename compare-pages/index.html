@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en" data-app="compare">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="referrer" content="no-referrer">
+  <title>Compare | CM Apps</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css?v=palettes">
+  <link rel="stylesheet" href="compare.css?v=compare">
+  <script src="config.js" defer></script>
+  <script src="session.js?v=devices" defer></script>
+  <script src="appearance.js?v=albums" defer></script>
+  <script type="module" src="compare.js?v=compare"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Apps</a>
+        <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
+  <main class="compare">
+    <header class="home-heading">
+      <h1>Compare</h1>
+      <button type="button" id="sign-out" hidden>Sign out</button>
+    </header>
+    <button type="button" id="sign-in" hidden>Sign in with Google</button>
+    <p id="status" role="status"></p>
+    <div id="home" hidden>
+      <section class="card" id="start-compare" aria-labelledby="start-heading">
+        <h2 id="start-heading">See what changed between two versions</h2>
+        <div class="versions" id="versions"></div>
+        <p id="home-status" role="status"></p>
+        <div class="go">
+          <button type="button" class="primary" id="compare">Compare</button>
+          <button type="button" id="clear" hidden>Start over</button>
+        </div>
+        <p class="private">Choose Word files, PDFs, Google Docs or plain text. They’re compared in this browser, and CM Apps never stores them.</p>
+      </section>
+    </div>
+    <section id="result" aria-label="What changed" hidden>
+      <div class="result-top">
+        <button type="button" id="back" title="Back" aria-label="Back to choosing versions">←</button>
+        <div class="steps">
+          <button type="button" id="earlier" title="Previous change (P)" aria-label="Previous change">↑</button>
+          <span id="place" aria-live="polite"></span>
+          <button type="button" id="later" title="Next change (N)" aria-label="Next change">↓</button>
+        </div>
+        <div class="views" id="views" role="group" aria-label="View">
+          <button type="button" data-view="side">Side by side</button>
+          <button type="button" data-view="one">One column</button>
+        </div>
+        <details class="menu" id="options">
+          <summary>Options</summary>
+          <div class="menu-body">
+            <label><input type="checkbox" data-option="hide"> Hide what stayed the same</label>
+            <label><input type="checkbox" data-option="capitals"> Ignore capital letters</label>
+            <label><input type="checkbox" data-option="punctuation"> Ignore punctuation</label>
+            <label><input type="checkbox" data-option="spaces"> Ignore extra spaces</label>
+            <label id="formatting-option"><input type="checkbox" data-option="formatting"> Show formatting changes</label>
+            <button type="button" id="swap">Swap the two versions</button>
+          </div>
+        </details>
+        <details class="menu" id="save">
+          <summary class="button-like">Save</summary>
+          <div class="menu-body">
+            <button type="button" class="primary" id="word">Download for Word</button>
+            <p>Every change is marked, so you can accept or reject each one. The layout is simplified, and pictures aren’t included.</p>
+            <button type="button" id="print">Print or save as PDF</button>
+          </div>
+        </details>
+      </div>
+      <div class="scroll" id="scroll" tabindex="-1">
+        <div class="summary"><p id="total"></p><p id="notes"></p></div>
+        <div class="names" id="names"></div>
+        <div id="rows"></div>
+      </div>
+    </section>
+    <input type="file" id="chooser" accept=".docx,.docm,.dotx,.pdf,.txt,.md,.markdown,.csv,text/plain" multiple hidden>
+  </main>
+
+  <dialog id="drive" aria-labelledby="drive-heading">
+    <div class="drive-top"><h2 id="drive-heading">Google Drive</h2><button type="button" id="drive-close" aria-label="Close">✕</button></div>
+    <input type="search" id="drive-search" placeholder="Search these documents" aria-label="Search these documents">
+    <ul id="drive-files" class="files"></ul>
+    <p id="drive-status" role="status"></p>
+    <button type="button" id="drive-pick">Find another file in Google Drive…</button>
+  </dialog>
+</body>
+</html>

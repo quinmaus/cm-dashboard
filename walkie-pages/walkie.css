@@ -1,0 +1,60 @@
+.walkie { max-width: 70rem; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem); --live: #b3261e; --hearing: #a8570c; }
+[data-theme="dark"] .walkie { --live: #ff8f86; --hearing: #ffb066; }
+.walkie h1 { margin: .45em 0 .2em; }
+.walkie.on-channel > h1, .walkie.on-channel > .cm-appearance { display: none; }
+.walkie p[role="status"]:empty { display: none; }
+#hub { display: grid; gap: 2rem; margin-top: 1rem; }
+#hub h2 { margin: 0 0 .75rem; }
+#hub section > p { margin: -.4rem 0 .9rem; }
+#hub form { display: flex; flex-wrap: wrap; gap: .6rem; }
+#hub form input { flex: 0 1 22rem; }
+.channel-list { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
+.channel-list li { display: flex; align-items: center; gap: .6rem; padding: .6rem .6rem .6rem 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: .75rem; }
+.channel-list span { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+
+#open h2 { margin: .8rem 0 .4rem; font: 400 2.1rem/1.1 var(--display); letter-spacing: -.03em; }
+#open h3 { margin: 0 0 .5rem; font-size: 1rem; }
+.connection { margin: 0 0 .5rem; }
+.deck { display: grid; gap: 1.5rem; margin-top: 1rem; }
+.side { display: grid; gap: 1rem; align-content: start; min-width: 0; }
+.walkie .card { padding: 1rem; }
+.walkie .card > p { margin: 0 0 .7rem; font-size: .95rem; }
+.row { display: flex; flex-wrap: wrap; gap: .6rem; }
+.row + .row { margin-top: .6rem; }
+.row input, .row select { flex: 1 1 11rem; }
+summary { font-weight: 700; }
+details[open] > summary { margin-bottom: .7rem; }
+.check { display: flex; align-items: baseline; gap: .6rem; margin: .8rem 0; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.handset { display: grid; justify-items: center; align-content: start; gap: 1rem; }
+.turn-on { text-align: center; max-width: 26rem; }
+.note { min-height: 1.5em; margin: 0; max-width: 26rem; color: var(--ink); font-weight: 650; text-align: center; }
+.walkie .note:empty { display: block; }
+.walkie .talk { --ring: var(--accent); display: grid; align-content: center; justify-items: center; gap: .3rem; width: min(17rem, 72vw); aspect-ratio: 1; margin: 1rem; padding: 1.5rem;
+  border: 0; border-radius: 50%; background: var(--accent); color: #fff; line-height: 1.15; cursor: pointer;
+  box-shadow: 0 0 0 calc(.5rem + var(--level, 0) * 1.3rem) color-mix(in srgb, var(--ring) 26%, transparent); transition: box-shadow .1s, background .15s, transform .1s;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.walkie .talk:hover:not(:disabled) { background: var(--accent-hover); }
+.talk .face { font-size: 1.6rem; font-weight: 750; overflow-wrap: anywhere; pointer-events: none; }
+.talk small { min-height: 1.3em; color: inherit; font-weight: 500; pointer-events: none; }
+.walkie .talk:is([data-state="talking"], [data-state="talking"]:hover) { --ring: var(--live); background: var(--live); transform: scale(.97); }
+.walkie .talk:is([data-state="hearing"], [data-state="hearing"]:hover) { --ring: var(--hearing); background: var(--hearing); cursor: default; }
+.walkie .talk[data-state="off"] { --ring: var(--line); background: var(--line); color: var(--muted); }
+[data-theme="dark"] .walkie .talk:not([data-state="off"]) { color: #13271f; }
+
+.people, .clips { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.people li, .clips li { display: flex; align-items: center; gap: .6rem; min-height: 2.2rem; }
+.people i { width: .7rem; height: .7rem; border-radius: 50%; background: var(--accent); flex: none; }
+.people .talking i { background: var(--live); box-shadow: 0 0 0 .25rem color-mix(in srgb, var(--live) 28%, transparent); }
+.people .talking span { font-weight: 750; }
+.people span { overflow-wrap: anywhere; min-width: 0; }
+.people button { margin-inline-start: auto; }
+.clips { max-height: 21rem; overflow: auto; }
+.clips span { flex: 1; min-width: 0; display: grid; line-height: 1.3; overflow-wrap: anywhere; }
+.clips button:first-child { min-width: 4.2rem; }
+.guest { display: grid; gap: .8rem; max-width: 26rem; margin: 2rem auto; }
+.walkie .guest h2, .walkie .guest p { margin: 0; }
+
+@media (min-width: 60rem) { .deck { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .walkie .talk { transition: none; } }

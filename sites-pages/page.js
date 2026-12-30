@@ -2,6 +2,8 @@
 // serves the published page (sites/worker.js) both use this file, so they always match.
 // Everything a person types is escaped here, and a page can't hold HTML, scripts or forms.
 
+import { pageColors } from "./colors.js";
+
 export const COLORS = {
   green: { title: "Green", light: "#19594a", dark: "#8bd6bd" },
   blue: { title: "Blue", light: "#1d4f91", dark: "#9cc4f5" },
@@ -81,6 +83,13 @@ function cleanFields(fields, value) {
 
 const pick = (table, value, normal) => Object.hasOwn(table, value) ? value : normal;
 
+// A palette from Color palettes, and the position of its color for links and buttons. The page keeps its own copy.
+function cleanPalette(value) {
+  const colors = Array.isArray(value?.colors) ? value.colors : [];
+  if (colors.length < 2 || colors.length > 10 || !colors.every(color => typeof color === "string" && /^#[0-9a-f]{6}$/.test(color))) return;
+  return { colors: [...colors], main: Number.isInteger(value.main) && colors[value.main] ? value.main : 0 };
+}
+
 // Copies only known settings, so nothing else is ever stored or shown.
 export function cleanPage(value) {
   if (!value || typeof value !== "object" || !Array.isArray(value.sections)) throw new Error("This page is invalid.");
@@ -100,6 +109,8 @@ export function cleanPage(value) {
       return { kind: section.kind, ...cleanFields(SECTIONS[section.kind].fields, section) };
     })
   };
+  const palette = cleanPalette(value.palette);
+  if (palette) page.palette = palette;
   if (imagesIn(page).length > LIMITS.images) throw new Error("A page can have up to " + LIMITS.images + " pictures.");
   return page;
 }
@@ -192,10 +203,11 @@ export function drawBody(page, address) {
 
 export function drawStyles(page) {
   const dark = page.background === "dark";
-  const accent = COLORS[page.color][dark ? "dark" : "light"];
-  const [back, card, ink, muted] = dark ? ["#15191c", "#20262a", "#eef1f2", "#b6c0c5"]
+  const mine = page.palette && pageColors(page.palette, page.background);
+  const accent = mine ? mine.accent : COLORS[page.color][dark ? "dark" : "light"];
+  const [back, card, ink, muted] = mine ? [mine.back, mine.card, mine.ink, mine.muted] : dark ? ["#15191c", "#20262a", "#eef1f2", "#b6c0c5"]
     : [page.background === "tint" ? `color-mix(in srgb, ${accent} 9%, #fff)` : "#fff", page.background === "tint" ? "#fff" : `color-mix(in srgb, ${accent} 6%, #fff)`, "#1c2326", "#566166"];
-  return `:root{color-scheme:${dark ? "dark" : "light"};--accent:${accent};--back:${back};--card:${card};--ink:${ink};--muted:${muted};--line:color-mix(in srgb,var(--ink) 16%,transparent);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  return `:root{color-scheme:${dark ? "dark" : "light"};--accent:${accent};--second:${mine ? mine.second : accent};--back:${back};--card:${card};--ink:${ink};--muted:${muted};--line:color-mix(in srgb,var(--ink) 16%,transparent);-webkit-text-size-adjust:100%;text-size-adjust:100%}
 *{box-sizing:border-box}
 body{margin:0;background:var(--back);color:var(--ink);font:1.075rem/1.65 ${FONTS[page.font].stack};overflow-wrap:break-word}
 main{max-width:46rem;margin:auto;padding:clamp(1.5rem,6vw,4rem) clamp(1rem,5vw,2rem)}
@@ -227,7 +239,7 @@ details{background:var(--card);border-radius:.8rem;padding:.9rem 1.1rem}
 details+details{margin-top:.6rem}
 summary{cursor:pointer;font-weight:650}
 details p:first-of-type{margin-top:.7rem}
-blockquote{margin:0;padding:1.4rem 1.6rem;background:var(--card);border-inline-start:4px solid var(--accent);border-radius:.4rem;font-size:1.2rem}
+blockquote{margin:0;padding:1.4rem 1.6rem;background:var(--card);border-inline-start:4px solid var(--second);border-radius:.4rem;font-size:1.2rem}
 blockquote footer{color:var(--muted);font-size:1rem}
 .made{max-width:46rem;margin:auto;padding:1rem clamp(1rem,5vw,2rem) 2rem;color:var(--muted);font-size:.85rem;text-align:center}
 @media(max-width:32rem){.lines li{grid-template-columns:minmax(0,1fr)}}`;

@@ -1,0 +1,52 @@
+.letters { max-width: 78rem; width: 100%; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+.letters-heading, .letters-actions, .letters-tools { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; justify-content: space-between; }
+.letters-actions { justify-content: flex-start; }
+.letters-tools { margin-block: .65rem 1rem; }
+.letters h1 { margin: .35em 0; }
+#editor label, #search-field { display: grid; gap: .3rem; min-width: 0; }
+.letters .card { min-width: 0; padding: 1rem; }
+.letters .card h2 { margin: 0; font-size: 1.15rem; }
+#search-field { flex: 0 1 20rem; }
+#search { width: 100%; max-width: none; box-sizing: border-box; }
+.letters-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.letters-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem; align-items: start; }
+.letters-top { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; margin-bottom: .5rem; }
+.letters-grid ul { list-style: none; margin: 0; padding: 0; }
+.letters-grid li { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; justify-content: space-between; padding-block: .65rem; }
+.letters-grid li + li { border-top: 1px solid var(--line); }
+.letters-grid li > div:first-child { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.letters-grid li p { margin: .15rem 0 0; }
+.letters-grid li .letters-notes { color: var(--muted); white-space: pre-wrap; }
+.letters-grid li.soon .letters-when { color: var(--accent); font-weight: 650; }
+.letters-grid li.overdue .letters-when { color: #b3261e; font-weight: 650; }
+[data-theme="dark"] .letters-grid li.overdue .letters-when { color: #ffaaaa; }
+.letters-more { margin-top: .65rem; }
+#editor { width: min(38rem, calc(100% - 2rem)); }
+#editor-form { display: grid; gap: .75rem; }
+#editor-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; align-items: end; }
+#editor-fields > .wide { grid-column: 1 / -1; }
+#editor-fields p { margin: 0; }
+#editor-status:empty, #status:empty, #feedback:empty { display: none; }
+.letters-email { display: inline-flex; align-items: center; min-height: 2.65rem; padding: .42rem .75rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--surface); font-weight: 650; text-decoration: none; }
+.letters-topics { display: flex; flex-wrap: wrap; gap: .4rem; margin-block: .25rem .5rem; }
+.letters-topics button { min-height: 2.2rem; padding: .2rem .7rem; border-radius: 2rem; overflow-wrap: anywhere; }
+.letters-topics button[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
+.letters-files { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.letters-files li { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; justify-content: space-between; overflow-wrap: anywhere; }
+.letters-files img { display: block; width: 100%; max-height: 24rem; object-fit: contain; object-position: left; border-radius: .4rem; }
+#editor fieldset { min-width: 0; margin: 0; padding: .75rem; border: 1px solid var(--line); border-radius: .6rem; display: grid; gap: .6rem; }
+#reader { width: min(46rem, calc(100% - 2rem)); overflow-wrap: anywhere; }
+#reader h2 { margin-top: 0; }
+#reader h3 { margin: 1rem 0 .35rem; font-size: 1rem; }
+.letters-words { white-space: pre-wrap; color: var(--ink); max-height: 45vh; overflow: auto; padding: .75rem; border: 1px solid var(--line); border-radius: .6rem; }
+#reader > .letters-actions { margin-top: 1rem; }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .letters { padding-block: .5rem 2rem; }
+  .letters h1 { margin: .4rem 0; }
+  .letters-tools > *, #search-field { flex: 1 1 100%; }
+  .letters-grid li .letters-actions { width: 100%; }
+  .letters-grid li .letters-actions > button { flex: 1; }
+  #editor .letters-actions > button { flex: 1; }
+}
