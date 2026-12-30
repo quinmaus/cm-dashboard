@@ -10,7 +10,7 @@ const search = byId("search");
 const pageSize = 20;
 const names = new Intl.Collator("en-US", { numeric: true, sensitivity: "base" });
 const sameName = (a, b) => names.compare(a.trim(), b.trim()) === 0;
-let model, inventory = [], submit, remove, saving = false;
+let model, inventory = [], stock = [], submit, remove, saving = false;
 let shown = { things: pageSize, returned: pageSize };
 let requested = new URLSearchParams(location.search).get("loan");
 
@@ -89,6 +89,9 @@ function show(title, inputs, handler, { save = "Save", onRemove } = {}) {
 
 const saveLoan = (item, loan, changes) => cmSession.request("checkout-loan-save", { ...loan, itemId: item.id, revision: item.revision, ...changes });
 
+// Something in Home Inventory. Lending it takes it out of the slot it is in.
+const inStock = title => stock.find(item => sameName(item.title, title));
+
 // Lends something, or edits a loan. Without an item, any name can be typed, and a new one joins the list.
 function editLoan(item, loan) {
   const id = loan?.id || crypto.randomUUID();
@@ -100,7 +103,7 @@ function editLoan(item, loan) {
     if (!item) suggest(title, unique([...model.items.filter(other => here(other) > 0).map(other => other.title),
       ...inventory.filter(name => name.length <= 80 && !find(name))]));
     const who = field("who", "Who has it?", "text", loan?.who, { required: true, maxLength: 80, autocomplete: "off" }, true);
-    suggest(who, unique(loans.map(entry => entry.loan.who)));
+    suggest(who, unique([...model.people.filter(person => !person.off).map(person => person.name), ...loans.map(entry => entry.loan.who)]));
     const contact = field("contact", "Their phone or email (optional)", "text", loan?.contact, { maxLength: 120, autocomplete: "off" }, true);
     // Someone who borrowed before keeps the same phone or email, unless another one is typed.
     who.onchange = () => {
@@ -109,6 +112,27 @@ function editLoan(item, loan) {
     };
     const count = countField("How many", loan?.count || 1);
     count.parentNode.className = "wide";
+    // Only for a new loan of something in Home Inventory that is in more than one place.
+    const from = el("select");
+    from.name = "from";
+    const fromField = el("label", "Taken from", "wide");
+    fromField.append(from);
+    fields.append(fromField);
+    const linkedPlaces = () => {
+      if (loan) return [];
+      const target = item || find(title.value);
+      if (target && !target.linked) return [];
+      return (target ? stock.find(other => other.id === target.id) : inStock(title.value))?.places || [];
+    };
+    const showPlaces = () => {
+      const places = linkedPlaces(), chosen = from.value;
+      from.replaceChildren(...places.map(place => new Option(place.name + " (" + place.count + ")", place.id)));
+      if (places.some(place => place.id === chosen)) from.value = chosen;
+      else if (places.length) from.value = places.reduce((most, place) => place.count > most.count ? place : most).id;
+      fromField.hidden = places.length < 2;
+      from.disabled = !places.length;
+    };
+    from.onchange = () => available();
     const day = field("day", "Lent on", "date", loan?.day ?? model.today, { required: true, max: model.today });
     const length = cmLayout.setting("days");
     field("due", "Due back (optional)", "date", loan ? loan.due : length === "none" ? "" : cmCalendar.shift(model.today, Number(length)));
@@ -118,17 +142,22 @@ function editLoan(item, loan) {
     left.setAttribute("role", "status");
     fields.append(left);
     const available = () => {
-      const target = item || find(title.value);
+      const target = item || find(title.value), place = linkedPlaces().find(other => other.id === from.value);
+      if (place) {
+        count.max = String(Math.min(1000, place.count));
+        left.textContent = place.count + (place.count === 1 ? " is" : " are") + " in " + place.name + ". Home Inventory changes too.";
+        return;
+      }
       if (!target || loan?.returned) { left.textContent = ""; count.max = "1000"; return; }
       const free = here(target) + (loan ? loan.count : 0);
       count.max = String(Math.max(free, 1));
       left.textContent = free < 1 ? target.title + " is already lent out." : target.count > 1 ? free + " of " + target.count + " can be lent." : "";
     };
-    title.oninput = available;
-    available();
+    title.oninput = () => { showPlaces(); available(); };
+    title.oninput();
   }, data => {
     const target = item || find(data.get("title"));
-    return cmSession.request("checkout-loan-save", { itemId: target?.id || newItem, revision: target?.revision, title: data.get("title"), id,
+    return cmSession.request("checkout-loan-save", { itemId: target?.id || inStock(data.get("title"))?.id || newItem, from: data.get("from") ?? undefined, revision: target?.revision, title: data.get("title"), id,
       who: data.get("who"), contact: data.get("contact"), count: Number(data.get("count")), day: data.get("day"), due: data.get("due"),
       returned: data.get("returned") || "", notes: data.get("notes") });
   }, { save: loan ? "Save" : "Lend it", onRemove: loan && {
@@ -140,17 +169,49 @@ function editLoan(item, loan) {
 function editItem(item) {
   const id = item?.id || crypto.randomUUID();
   show(item ? "Edit thing" : "Add a thing", () => {
-    const title = field("title", "Name", "text", item?.title, { required: true, maxLength: 80, autocomplete: "off" }, true);
+    const title = field("title", "Name", "text", item?.title, { required: true, maxLength: 80, autocomplete: "off", readOnly: Boolean(item?.linked) }, true);
     if (!item) suggest(title, unique(inventory.filter(name => name.length <= 80 && !model.items.some(other => sameName(other.title, name)))));
-    countField("How many do you have?", item?.count || 1).parentNode.className = "wide";
+    if (item?.linked) {
+      const about = el("p", "The name and how many you have come from ", "wide");
+      about.append(link("https://inventory.charlesmaus.com/", "Home Inventory"), ".");
+      fields.append(about);
+    } else countField("How many do you have?", item?.count || 1).parentNode.className = "wide";
     field("notes", "Notes (optional)", "textarea", item?.notes, { maxLength: 600, rows: 3 }, true);
   }, async data => {
     const title = data.get("title");
     if (model.items.some(other => other.id !== id && sameName(other.title, title))) throw new Error("You already have something with this name.");
-    return cmSession.request("checkout-save", { id, revision: item?.revision, title, count: Number(data.get("count")), notes: data.get("notes") });
+    return cmSession.request("checkout-save", { id, revision: item?.revision, title, count: item?.linked ? item.count : Number(data.get("count")), notes: data.get("notes") });
   }, { onRemove: item && {
-    question: "Delete " + item.title + " and its history?" + (lentOut(item).length ? " It’s lent out right now." : ""),
+    question: "Delete " + item.title + " and its history?" + (lentOut(item).length ? " It’s lent out right now." + (item.linked ? " It goes back to its slot in Home Inventory." : "") : item.linked ? " It stays in Home Inventory." : ""),
     run: () => cmSession.request("checkout-delete", { id, revision: item.revision })
+  } });
+}
+
+// Someone who can use the inventory station on the Kiosk iPad.
+function editPerson(person) {
+  const id = person?.id || crypto.randomUUID();
+  const free = () => {
+    const taken = new Set(model.people.map(other => Number(other.number)));
+    let number = 101;
+    while (taken.has(number)) number++;
+    return String(number);
+  };
+  show(person ? "Edit person" : "Add a person", () => {
+    field("name", "Name", "text", person?.name, { required: true, maxLength: 80, autocomplete: "off" }, true);
+    const digits = { inputMode: "numeric", autocomplete: "off" };
+    field("number", "User number", "text", person?.number || free(), { ...digits, required: true, maxLength: 10, pattern: "[0-9]{1,10}", title: "1 to 10 digits" });
+    field("pin", person ? "New PIN (empty keeps the old one)" : "PIN, 4 to 8 digits", "text", "", { ...digits, required: !person, maxLength: 8, pattern: "[0-9]{4,8}", title: "4 to 8 digits" });
+    if (person) {
+      const label = el("label", undefined, "wide checkout-check"), box = el("input");
+      Object.assign(box, { type: "checkbox", name: "on", checked: !person.off });
+      label.append(box, "Can use the station");
+      fields.append(label);
+    }
+    fields.append(el("p", "Write the PIN down now. It can be changed later, but not shown again.", "wide"));
+  }, data => cmSession.request("checkout-person-save", { id, name: data.get("name"), number: data.get("number"), pin: data.get("pin"), off: Boolean(person) && !data.has("on") }),
+  { onRemove: person && {
+    question: "Delete " + person.name + "? What they have checked out stays under Out now.",
+    run: () => cmSession.request("checkout-person-delete", { id })
   } });
 }
 
@@ -236,6 +297,8 @@ function render() {
   const matches = (...texts) => texts.some(text => (text || "").toLowerCase().includes(query));
   const loans = allLoans().filter(({ item, loan }) => matches(item.title, loan.who, loan.notes));
   const byDue = (a, b) => (a.loan.due || "9999").localeCompare(b.loan.due || "9999");
+  const numbers = new Map(model.people.map(person => [person.id, person.number]));
+  const whoLine = loan => loan.who + (numbers.has(loan.person) ? " (" + numbers.get(loan.person) + ")" : "");
   const out = loans.filter(({ loan }) => !loan.returned)
     .sort((a, b) => (cmLayout.setting("order") === "who" ? names.compare(a.loan.who, b.loan.who) : 0) || byDue(a, b));
   const back = loans.filter(({ loan }) => loan.returned).sort((a, b) => b.loan.returned.localeCompare(a.loan.returned));
@@ -246,7 +309,7 @@ function render() {
   list(card("out", "Out now" + (out.length ? " (" + out.length + ")" : "")), out.map(({ item, loan }) => () => {
     const about = item.title + " from " + loan.who;
     const node = row(times(item.title, loan.count), [
-      el("p", loan.who + " has " + (loan.count > 1 ? "them" : "it") + " · since " + longDay(loan.day)),
+      el("p", whoLine(loan) + " has " + (loan.count > 1 ? "them" : "it") + " · since " + longDay(loan.day) + (loan.by ? " · checked out by " + loan.by : "")),
       el("p", dueText(loan), "checkout-due"), loan.notes && el("p", loan.notes, "checkout-notes")], [
       button("Returned", () => giveBack(item, loan), "Mark " + about + " as returned"),
       button("Remind", () => remind(item, loan), "Remind " + loan.who + " about " + item.title),
@@ -271,6 +334,10 @@ function render() {
   [button("Edit", () => editLoan(item, loan), "Edit returned loan of " + item.title + " to " + loan.who)])),
   query ? "Nothing returned matches your search." : "Things that come back are listed here.", "returned");
 
+  byId("people-list").replaceChildren(...model.people.map(person => row(person.name, [el("p", "User number " + person.number + (person.off ? " · turned off" : ""))],
+    [button("Edit", () => editPerson(person), "Edit " + person.name)])));
+  if (!model.people.length) byId("people-list").append(el("li", "Nobody yet. Add yourself first."));
+
   window.cmLayout?.arrange();
   const target = requested && byId("loan-" + requested);
   requested = null;
@@ -282,6 +349,7 @@ function render() {
 
 function update(result) {
   model = result;
+  stock = result.stock;
   if (result.inventory) inventory = result.inventory;
   render();
 }
@@ -330,6 +398,7 @@ byId("remove").onclick = () => { if (remove && window.confirm(remove.question)) 
 editor.addEventListener("cancel", event => { if (saving) event.preventDefault(); });
 byId("cancel").onclick = () => { if (!saving) editor.close(); };
 byId("lend").onclick = () => editLoan();
+byId("add-person").onclick = () => editPerson();
 search.oninput = () => { shown = { things: pageSize, returned: pageSize }; if (model) render(); };
 cmLayout.follow("order", () => { if (model) render(); });
 
@@ -347,6 +416,7 @@ cmSession.load().then(async session => {
   byId("sign-out").hidden = false;
   update(await cmSession.request("checkout-list"));
   byId("workspace").hidden = false;
+  if (location.hash === "#people") byId("people").scrollIntoView();
 }).catch(error => {
   status.replaceChildren(error.message, " ", link("https://login.charlesmaus.com/#invite-request-card", "CM Apps homepage"));
   byId("sign-in").hidden = false;

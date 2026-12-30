@@ -64,6 +64,13 @@ function itemOptions(select, items, first) {
   select.replaceChildren(new Option(first, ""), ...[...items].sort(byTitle).map(item => new Option(item.title, item.id)));
 }
 
+// Who has some of this item, from Checkout. These aren't in the counts.
+const outOf = item => model.out?.[item.id] || [];
+const outText = item => {
+  const count = outOf(item).reduce((sum, loan) => sum + loan.count, 0);
+  return count ? count.toLocaleString() + " checked out" : "";
+};
+
 // ---- Talking to the backend ----
 
 // The same change keeps its id when it is tried again, so a lost answer can't count things twice.
@@ -153,7 +160,7 @@ function renderItems() {
     : "Showing " + matches.length + " of " + plural(model.items.length, "item");
   byId("item-list").replaceChildren(...matches.map(item => el("article", { className: "card" },
     el("h2", {}, button(item.title, () => openPanel("item", item.id), "inventory-link")),
-    el("p", { textContent: [total(item) ? total(item).toLocaleString() + " in total" : "None left", item.category, item.location].filter(Boolean).join(" · ") }),
+    el("p", { textContent: [total(item) ? total(item).toLocaleString() + " in total" : "None left", outText(item), item.category, item.location].filter(Boolean).join(" · ") }),
     placeList(item),
     item.notes && el("p", { textContent: item.notes }),
     el("div", { className: "inventory-actions" }, button("Add", () => openStock({ item: item.id, adding: true })),
@@ -203,13 +210,15 @@ function describe(entry) {
   if (entry.kind === "add") return ["Added " + count + " × " + entry.title, "To " + entry.to];
   if (entry.kind === "remove") return ["Removed " + count + " × " + entry.title, "From " + entry.from];
   if (entry.kind === "move") return ["Moved " + count + " × " + entry.title, "From " + entry.from + " to " + entry.to];
+  if (entry.kind === "out") return ["Checked out " + count + " × " + entry.title, "To " + entry.who + ", from " + entry.from];
+  if (entry.kind === "in") return ["Checked in " + count + " × " + entry.title, "From " + entry.who + ", to " + entry.to];
   if (!entry.item) return ["Audit: everything matched", entry.to];
   return ["Audit: " + entry.title + " was " + entry.was.toLocaleString() + ", now " + count, entry.to];
 }
 function historyLines(entries) {
   return entries.map(entry => {
     const [what, where] = describe(entry);
-    return el("li", {}, el("strong", { textContent: what }), el("span", { textContent: where }), el("small", { textContent: when.format(new Date(entry.at)) }));
+    return el("li", {}, el("strong", { textContent: what }), el("span", { textContent: where }), el("small", { textContent: when.format(new Date(entry.at)) + (entry.by ? " · by " + entry.by : "") }));
   });
 }
 function renderHistory() {
@@ -266,6 +275,7 @@ function itemPanel(item) {
       el("span", { className: "inventory-actions" },
         id ? button("Add", () => openStock({ item: item.id, to: id })) : button("Put away", () => openStock({ item: item.id, from: "loose", adding: true })),
         button("Remove", () => openStock({ item: item.id, from: id || "loose" })))))) : el("p", { textContent: "None left." }),
+    outOf(item).length > 0 && el("p", {}, link("https://checkout.charlesmaus.com/", "Checked out"), ": " + outOf(item).map(({ who, count }) => who + (count > 1 ? " (" + count.toLocaleString() + ")" : "")).join(", ")),
     el("p", { textContent: [item.category, item.location, item.barcodes.length ? "Barcode " + item.barcodes.join(", ") : "No barcode yet"].filter(Boolean).join(" · ") }),
     item.notes && el("p", { className: "inventory-notes", textContent: item.notes }),
     item.file && el("p", {}, Object.assign(link(item.file, "Receipt or manual"), { target: "_blank", rel: "noopener noreferrer" })),
@@ -375,7 +385,7 @@ byId("make-code").onclick = () => {
 byId("new-item").onclick = () => openItem();
 byId("remove").onclick = async () => {
   const count = total(editing);
-  if (window.confirm("Delete " + editing.title + "?" + (count ? " It still has " + count.toLocaleString() + " in your inventory." : "")) &&
+  if (window.confirm("Delete " + editing.title + "?" + (count ? " It still has " + count.toLocaleString() + " in your inventory." : "") + (outText(editing) ? " And " + outText(editing) + "." : "")) &&
       await send(editor, "delete", { id: editing.id, revision: editing.revision })) editor.close();
 };
 form.onsubmit = async event => {

@@ -134,6 +134,55 @@
 .device-ask > div { width: min(30rem, 100%); padding: 2rem; border-radius: 1.2rem; background: #fff; text-align: center; }
 .device-ask h2 { margin: 0; font: 400 2.4rem/1.1 var(--display); }
 
+/* The inventory station. */
+.device .device-hint { min-height: 1.6em; margin: 0 0 .6rem; font-weight: 600; }
+.station-out { margin-inline-start: auto; }
+.device-station .station-tiles { width: min(64rem, 100% - 2rem); margin: 0 auto; padding-block: clamp(1.5rem, 8vh, 5rem); grid-auto-rows: minmax(11rem, 18rem); }
+.device-station button.device-tile { border: 2px solid var(--line); }
+.station-sheet { width: min(58rem, 100% - 2rem); }
+.station-sheet h2 { margin: 0 0 1rem; font: 400 clamp(1.7rem, 4vw, 2.4rem)/1.1 var(--display); }
+.station-item { margin: -.4rem 0 1.2rem; font-weight: 600; overflow-wrap: anywhere; }
+.station-ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.station-ways .device-tile { min-height: 9rem; }
+.station-hint { margin: .8rem 0 1.2rem; color: var(--muted); font-size: 1.05rem; }
+.station-more { margin: .8rem 0 0; color: var(--muted); }
+.station-more:empty { display: none; }
+.station-sheet input { width: 100%; box-sizing: border-box; }
+.station-list { display: grid; align-content: start; gap: .6rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.device .station-list button { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .1rem 1rem; width: 100%; min-height: 4rem; padding: .6rem 1.1rem; border-width: 2px; border-radius: .9rem; text-align: start; font-size: 1.2rem; overflow-wrap: anywhere; }
+.station-list button > * { min-width: 0; }
+.station-list span { color: var(--muted); font-size: 1.05rem; font-weight: 400; }
+.device .station-list button.station-new { border-style: dashed; border-color: var(--band); }
+.station-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr)); gap: 1.5rem; align-items: start; }
+.station-split .station-list { margin: 0; }
+.station-split .device-pin { width: auto; max-width: none; margin: 0; padding: 0; }
+.device .station-scan { margin-block: .8rem .4rem; margin-inline-end: .6rem; }
+.station-facts { margin: 0 0 1.5rem; }
+.station-facts > div { display: grid; grid-template-columns: 10rem minmax(0, 1fr) auto; align-items: center; gap: .2rem 1rem; min-height: 3.9rem; padding-block: .4rem; border-top: 1px solid var(--line); }
+.station-facts > div:first-child { border: 0; }
+.station-facts dt { color: var(--muted); }
+.station-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.station-label { margin: 0 0 .6rem; font-weight: 600; }
+.station-count { display: flex; flex-wrap: wrap; gap: .7rem; margin-block-end: 1.5rem; }
+.device .station-count button { min-width: 4.5rem; min-height: 4.2rem; font-size: 1.5rem; }
+.device .station-count input { width: 7rem; min-height: 4.2rem; font-size: 1.8rem; text-align: center; }
+.station-confirm .device-large { width: 100%; }
+.station-after { display: flex; flex-wrap: wrap; justify-content: center; gap: .8rem; }
+.device .station-after button { min-height: 4rem; padding-inline: 1.6rem; }
+
+/* On touch screens a tapped button would keep its hover color. */
+@media (hover: none) { .device :is(.device-pad button:not(.device-enter), .station-count button, .station-list button):hover { background: #fff; color: var(--ink); } }
+
+.device-page #camera { width: min(44rem, calc(100% - 2rem)); padding: 1rem; border: 0; border-radius: 1.2rem; background: #fff; color: #1c2321; }
+#camera[open] { display: grid; gap: .8rem; }
+.camera-view { position: relative; overflow: hidden; border-radius: .8rem; background: #000; }
+.camera-view video { display: block; width: 100%; height: min(62vh, 32rem); object-fit: cover; }
+.camera-view video.is-front { transform: scaleX(-1); }
+.camera-view span { position: absolute; inset: 30% 8%; border: 3px solid #fff; border-radius: .8rem; box-shadow: 0 0 0 100vmax #0005; }
+#camera-note { margin: 0; font-size: 1.2rem; font-weight: 600; text-align: center; }
+.camera-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .8rem; }
+.device-page #camera button { min-height: 3.6rem; padding-inline: 1.4rem; border-color: #c9d1cd; background: #fff; color: #1c2321; font-size: 1.15rem; }
+
 /* Phones. The size matches "phone" in appearance.js. */
 @media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
   .desk { padding-block: .5rem 2rem; }
@@ -142,6 +191,9 @@
   .desk-open { grid-template-columns: minmax(0, 1fr); }
   .desk-open .desk-qr { width: min(15rem, 100%); }
   .desk-item > select { flex: 1; }
-  .device-tiles { grid-auto-rows: minmax(5.5rem, auto); }
+  .device-tiles, .device-station .station-tiles { grid-auto-rows: minmax(5.5rem, auto); }
+  .station-ways .device-tile { min-height: 7rem; flex-direction: column; align-items: start; }
+  .station-facts > div { grid-template-columns: minmax(0, 1fr) auto; }
+  .station-facts dt { grid-column: 1 / -1; }
   .device button.device-tile { flex-direction: row; align-items: center; justify-content: start; gap: 1rem; font-size: 1.35rem; }
 }

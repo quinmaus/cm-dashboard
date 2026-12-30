@@ -139,6 +139,7 @@ function doPost(event) {
     if (app === "forms" && action === "form-open") return sessionResponse_(formsOpen_(token, value));
     if (app === "albums" && action === "albums-open") return sessionResponse_(albumsOpen_(token, value));
     if (app === "kiosk" && action === "kiosk-open") return sessionResponse_(kioskOpen_(token, value));
+    if (app === "kiosk" && action === "kiosk-station") return sessionResponse_(stationRequest_(token, value));
     if (app === "songs" && action === "songs-open") return sessionResponse_(songsOpen_(token, value));
     if (app === "guestbook" && action === "guestbook-open") return sessionResponse_(guestbookOpen_(token, value));
     if (app === "scoreboard" && action === "scoreboard-open") return sessionResponse_(scoreboardOpen_(token, value));

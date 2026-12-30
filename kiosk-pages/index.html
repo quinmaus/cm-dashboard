@@ -16,13 +16,15 @@
   </script>
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="appearance.css?v=palettes">
-  <link rel="stylesheet" href="kiosk.css?v=1">
+  <link rel="stylesheet" href="kiosk.css?v=2">
   <script src="config.js" defer></script>
   <script src="session.js?v=devices" defer></script>
   <script src="appearance.js?v=albums" defer></script>
-  <script src="common.js?v=1" defer></script>
-  <script src="device.js?v=1" defer></script>
-  <script src="kiosk.js?v=1" defer></script>
+  <script src="common.js?v=2" defer></script>
+  <script src="camera.js?v=1" defer></script>
+  <script src="station.js?v=1" defer></script>
+  <script src="device.js?v=2" defer></script>
+  <script src="kiosk.js?v=2" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -70,5 +72,14 @@
     <dialog id="dialog" aria-labelledby="dialog-heading"></dialog>
   </main>
   <div id="device" hidden></div>
+  <dialog id="camera" aria-label="Scan with the camera">
+    <div class="camera-view"><video muted playsinline aria-label="Camera"></video><span aria-hidden="true"></span></div>
+    <p role="status" id="camera-note"></p>
+    <div class="camera-actions">
+      <button type="button" id="camera-flip">Use the other camera</button>
+      <button type="button" id="camera-light" aria-pressed="false" hidden>Light</button>
+      <button type="button" id="camera-done">Done</button>
+    </div>
+  </dialog>
 </body>
 </html>

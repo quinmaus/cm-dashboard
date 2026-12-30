@@ -12,11 +12,12 @@
 .checkout-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: .85rem; align-items: start; }
 .checkout-grid [data-block="out"] { grid-column: 1 / -1; }
 .checkout-top { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; margin-bottom: .5rem; }
-.checkout-grid ul { list-style: none; margin: 0; padding: 0; }
-.checkout-grid li { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; justify-content: space-between; padding-block: .65rem; }
-.checkout-grid li + li { border-top: 1px solid var(--line); }
-.checkout-grid li > div:first-child { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
-.checkout-grid li p { margin: .15rem 0 0; }
+#people { margin-top: .85rem; }
+.checkout :is(.checkout-grid, #people) ul { list-style: none; margin: 0; padding: 0; }
+:is(.checkout-grid, #people) li { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; justify-content: space-between; padding-block: .65rem; }
+:is(.checkout-grid, #people) li + li { border-top: 1px solid var(--line); }
+:is(.checkout-grid, #people) li > div:first-child { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+:is(.checkout-grid, #people) li p { margin: .15rem 0 0; }
 .checkout-grid li .checkout-notes { color: var(--muted); white-space: pre-wrap; }
 .checkout-grid li.highlight { outline: 2px solid currentColor; outline-offset: .2rem; border-radius: .25rem; }
 .checkout-grid li.soon .checkout-due { color: var(--accent); font-weight: 650; }
@@ -28,6 +29,8 @@
 #editor-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; align-items: end; }
 #editor-fields > .wide { grid-column: 1 / -1; }
 #editor-fields p { margin: 0; }
+#editor-fields .checkout-check { display: flex; align-items: center; gap: .6rem; }
+#editor-fields [hidden] { display: none; }
 #editor-status:empty, #status:empty, #feedback:empty { display: none; }
 
 /* Phones. The size matches "phone" in appearance.js. */

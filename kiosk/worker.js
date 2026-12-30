@@ -9,6 +9,10 @@ const VISIT_LIMIT = 20000;
 // Someone who forgot to sign out stops counting as here after this long, so each morning starts empty.
 const HERE = 16 * 3600000;
 const TRIES = 5, TRY_TIME = 300000;
+// Wrong PINs for all user numbers together, so nobody can go through the numbers one by one.
+const STATION_TRIES = 40;
+// The iPad signs people out much sooner. This is for one that lost its connection.
+const STATION_TIME = 15 * 60000;
 const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const GONE = "This kiosk isn’t available. Check the link with the person who set it up.";
 const uuid = value => {
@@ -67,7 +71,11 @@ const open = {
   "sign-out": (kiosk, value, phone) => kiosk.signOut(value.key, value, phone),
   // These also need the staff PIN.
   staff: (kiosk, value, phone) => kiosk.staff(value.key, value.pin, phone),
-  "staff-out": (kiosk, value, phone) => kiosk.staffOut(value.key, value.pin, value.visit, phone)
+  "staff-out": (kiosk, value, phone) => kiosk.staffOut(value.key, value.pin, value.visit, phone),
+  // The inventory station. Signing in takes a user number and a PIN, and gives a session for the rest.
+  "station-in": (kiosk, value, phone) => kiosk.stationIn(value.key, value, phone),
+  station: (kiosk, value, phone) => kiosk.station(value.key, value, phone),
+  "station-end": (kiosk, value) => kiosk.stationEnd(value.session)
 };
 
 export default {
@@ -284,6 +292,71 @@ export class Kiosk extends DurableObject {
       return {here: this.here(saved)};
     });
   }
+  // ---- The inventory station ----
+
+  // Apps Script keeps the items, the people and their PINs (apps-script/Station.js). This counts wrong PINs, in
+  // storage so a restart doesn't give more tries, and remembers who is signed in.
+  async stationReady(key, phone) {
+    const saved = await this.device(key, phone);
+    if (!saved.kiosk.pages.some(page => page.kind === "station")) throw new Problem("This kiosk doesn’t have an inventory station anymore.", {changed: true, ended: true});
+    return saved;
+  }
+  current(name) {
+    const now = Date.now();
+    return Object.fromEntries(Object.entries(this.kv.get(name) || {}).filter(([, {until}]) => until > now));
+  }
+  stationIn(key, {number, pin}, phone) {
+    return caught(async () => {
+      const saved = await this.stationReady(key, phone);
+      if (typeof number !== "string" || !/^\d{1,10}$/.test(number) || typeof pin !== "string" || !/^\d{1,8}$/.test(pin)) throw new Problem("Enter your user number and your PIN.");
+      const tries = this.current("station-tries"), mine = tries[number]?.count || 0;
+      if (mine >= TRIES || Object.values(tries).reduce((sum, {count}) => sum + count, 0) >= STATION_TRIES) throw new Problem("Too many wrong PINs. Try again in 5 minutes.");
+      // Counted before the answer, so many guesses at once don't get more tries.
+      tries[number] = {count: mine + 1, until: tries[number]?.until || Date.now() + TRY_TIME};
+      this.kv.put("station-tries", tries);
+      let result;
+      const giveBack = all => {
+        const left = this.current("station-tries");
+        if (!left[number]) return;
+        if (all || --left[number].count < 1) delete left[number];
+        this.kv.put("station-tries", left);
+      };
+      try { result = await libraryFor(this.env, saved.owner).station({do: "sign-in", number, pin}, phone); }
+      catch (error) { giveBack(); throw error; }
+      if (result.problem) { giveBack(); throw new Problem(result.problem, result.more); }
+      if (result.wrong) throw new Problem("That user number and PIN don’t match.", {wrong: true});
+      giveBack(true);
+      const session = crypto.randomUUID();
+      this.kv.put("station-sessions", {...this.current("station-sessions"), [session]: {person: result.person.id, until: Date.now() + STATION_TIME}});
+      return {...result, session};
+    });
+  }
+  station(key, value, phone) {
+    return caught(async () => {
+      const saved = await this.stationReady(key, phone);
+      const sessions = this.current("station-sessions");
+      const mine = typeof value.session === "string" && Object.hasOwn(sessions, value.session) ? sessions[value.session] : null;
+      if (!mine) throw new Problem("You were signed out. Sign in again.", {ended: true});
+      mine.until = Date.now() + STATION_TIME;
+      this.kv.put("station-sessions", sessions);
+      if (!["list", "stock", "new", "out", "in"].includes(value.do)) throw new Problem("Choose what to do.");
+      const sent = Object.fromEntries(["do", "op", "count", "from", "to", "title", "barcode", "loan"].map(name => [name, value[name]]));
+      // `id` is the kiosk's.
+      sent.id = value.item;
+      const result = await libraryFor(this.env, saved.owner).station({...sent, person: mine.person}, phone);
+      if (result.problem) throw new Problem(result.problem, result.more);
+      if (result.ended) {
+        await this.stationEnd(value.session);
+        throw new Problem("Your user number was turned off. Ask the person who set this up.", {ended: true});
+      }
+      return result;
+    });
+  }
+  stationEnd(session) {
+    const {[session]: gone, ...rest} = this.current("station-sessions");
+    if (gone) this.kv.put("station-sessions", rest);
+    return {};
+  }
   // Slows down a flood from someone who copied the link. Kept in memory only.
   pace() {
     const now = Date.now();
@@ -319,6 +392,18 @@ export class Library extends DurableObject {
     return true;
   }
   remove(id) { this.sql.exec("DELETE FROM kiosks WHERE id=?", id); }
+
+  // Asks Apps Script to read or change the owner's inventory. A problem comes back as a value.
+  async station(value, phone) {
+    let result;
+    try { result = await sessionApi(this.env, {action: "kiosk-station", token: this.kv.get("grant"), phone, value}, 30000); }
+    catch (error) {
+      console.error(error.message);
+      // It may have been saved. Sending the same change again counts once.
+      return {problem: "The inventory didn’t answer. Try again.", more: {again: true}};
+    }
+    return result.error ? {problem: result.error} : result;
+  }
 
   // The reason people can't use this owner's kiosks, or "".
   async stopped(phone) {

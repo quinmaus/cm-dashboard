@@ -7,12 +7,12 @@
   <title>Checkout | CM Apps</title>
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="appearance.css?v=palettes">
-  <link rel="stylesheet" href="checkout.css">
+  <link rel="stylesheet" href="checkout.css?v=people">
   <script src="config.js" defer></script>
   <script src="session.js?v=devices" defer></script>
   <script src="appearance.js?v=albums" defer></script>
   <script src="calendar-dates.js" defer></script>
-  <script src="checkout.js" defer></script>
+  <script src="checkout.js?v=people" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -39,6 +39,14 @@
       </div>
       <p id="feedback" role="status"></p>
       <div class="checkout-grid" id="blocks"></div>
+      <section class="card" id="people" aria-labelledby="people-heading">
+        <div class="checkout-top">
+          <h2 id="people-heading">People</h2>
+          <button type="button" id="add-person">Add a person</button>
+        </div>
+        <p>These people can use the inventory station on your <a href="https://kiosk.charlesmaus.com/">Kiosk</a> iPad. They enter their user number and PIN first.</p>
+        <ul id="people-list"></ul>
+      </section>
     </section>
     <dialog id="editor" aria-labelledby="editor-heading">
       <form id="editor-form">

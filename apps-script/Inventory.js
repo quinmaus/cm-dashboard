@@ -87,7 +87,34 @@ function inventoryFree_(code, items, places, own) {
   if (place) throw new Error("The barcode " + code + " already belongs to " + place.name + ".");
 }
 
-function inventoryRequest_(claims, action, value) {
+const inventoryCountIn_ = (item, id) => (id ? item.slots[id] : item.loose) || 0;
+const inventoryTotal_ = item => item.loose + Object.values(item.slots).reduce((sum, count) => sum + count, 0);
+
+function inventorySetCount_(item, id, count) {
+  if (!id) item.loose = count;
+  else if (count) item.slots[id] = count;
+  else delete item.slots[id];
+}
+
+// An empty id is for things that aren't in a slot.
+function inventoryTake_(item, id, count) {
+  const here = inventoryCountIn_(item, id);
+  if (count > here) {
+    throw new Error((here ? "Only " + here : "None") + (id ? here === 1 ? " is in this slot." : " are in this slot." : here === 1 ? " isn’t in a slot." : " are outside a slot."));
+  }
+  inventorySetCount_(item, id, here - count);
+}
+
+function inventoryPut_(item, id, count) {
+  inventorySetCount_(item, id, inventoryCount_(inventoryCountIn_(item, id) + count, 1));
+}
+
+const inventorySlotName_ = (places, id) => id ? inventorySlots_(places).find(({ slot }) => slot.id === id)?.name : "Not in a slot";
+
+const inventorySize_ = values => Object.entries(values).reduce((sum, [key, text]) => sum + key.length + text.length, 0);
+
+// `by` is the person at an inventory station (Station.js) who made this change. The owner's own changes have none.
+function inventoryRequest_(claims, action, value, by) {
   value = value || {};
   const actions = ["inventory-list", "inventory-save", "inventory-delete", "inventory-place-save", "inventory-place-delete",
     "inventory-stock", "inventory-audit"];
@@ -98,6 +125,16 @@ function inventoryRequest_(claims, action, value) {
   const prefix = inventoryPrefix_(email);
   const cloud = cloudStore_();
   const properties = store.getProperties();
+  // Things that are checked out are in no slot, so they are listed next to the counts.
+  const lent = checkoutPrefix_(email);
+  const withLoans = platformCanUse_(email, "checkout", claims);
+  const readAll = () => cloud.getProperties(prefix, ...(withLoans ? [lent] : []));
+  const own = all => Object.fromEntries(Object.entries(all).filter(([key]) => key.startsWith(prefix)));
+  let out = {};
+  const readOut = all => {
+    out = Object.fromEntries(checkoutItems_(all, lent).filter(thing => thing.linked)
+      .map(thing => [thing.id, checkoutOut_(thing.loans).map(({ who, count, day }) => ({ who, count, day }))]).filter(([, loans]) => loans.length));
+  };
   const list = records => {
     const files = platformCanUse_(email, "files", claims);
     const home = platformCanUse_(email, "home", claims);
@@ -108,14 +145,20 @@ function inventoryRequest_(claims, action, value) {
       ...item, file: files ? item.file : "", maintenanceId: home ? item.maintenanceId : ""
     })).sort((a, b) => a.title.localeCompare(b.title));
     return { items, places: JSON.parse(records[prefix + "places"] || '{"rooms":[]}'),
-      log: JSON.parse(records[prefix + "log"] || "[]"), files, home, maintenance };
+      log: JSON.parse(records[prefix + "log"] || "[]"), out, files, home, maintenance };
   };
-  if (action === "inventory-list" && !inventoryOldItems_(properties, email).length) return list(cloud.getProperties(prefix));
+  if (action === "inventory-list" && !inventoryOldItems_(properties, email).length) {
+    const all = readAll();
+    readOut(all);
+    return list(own(all));
+  }
 
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const records = cloud.getProperties(prefix);
+    const all = readAll();
+    readOut(all);
+    const records = own(all);
     const old = inventoryOldItems_(store.getProperties(), email);
     if (old.length) inventoryMove_(store, old, cloud, prefix, records);
     if (action === "inventory-list") return list(records);
@@ -123,21 +166,16 @@ function inventoryRequest_(claims, action, value) {
     const places = JSON.parse(records[prefix + "places"] || '{"rooms":[]}');
     const log = JSON.parse(records[prefix + "log"] || "[]");
     const itemKey = item => prefix + "item." + item.id;
-    const slotName = id => id ? inventorySlots_(places).find(({ slot }) => slot.id === id)?.name : "Not in a slot";
-    const countIn = (item, id) => (id ? item.slots[id] : item.loose) || 0;
-    const setCount = (item, id, count) => {
-      if (!id) item.loose = count;
-      else if (count) item.slots[id] = count;
-      else delete item.slots[id];
-    };
-    const note = entry => { log.unshift({ op: value.op, at: new Date().toISOString(), ...entry }); };
+    const slotName = id => inventorySlotName_(places, id);
+    const countIn = inventoryCountIn_, setCount = inventorySetCount_;
+    const note = entry => { log.unshift({ op: value.op, at: new Date().toISOString(), ...entry, ...(by && { by }) }); };
     // Saves everything that changed in one step, so counts and their history always match.
     const write = ({ changed = [], remove = [], withPlaces, withLog }) => {
       const set = {};
       changed.forEach(item => { set[itemKey(item)] = JSON.stringify(item); });
       if (withPlaces) set[prefix + "places"] = JSON.stringify(places);
       if (withLog) set[prefix + "log"] = JSON.stringify(log.slice(0, INVENTORY_LOG_LIMIT));
-      const size = values => Object.entries(values).reduce((sum, [key, text]) => sum + key.length + text.length, 0);
+      const size = inventorySize_;
       const next = { ...records, ...set };
       remove.forEach(key => { delete next[key]; });
       if (size(next) > INVENTORY_PERSON_LIMIT && size(next) > size(records)) {
@@ -168,14 +206,8 @@ function inventoryRequest_(claims, action, value) {
       const from = value.from === undefined ? undefined : mustPlace(value.from);
       const to = value.to === undefined ? undefined : mustPlace(value.to);
       if (from === to) throw new Error("Choose two different places.");
-      if (from !== undefined) {
-        const here = countIn(item, from);
-        if (count > here) {
-          throw new Error((here ? "Only " + here : "None") + (from ? here === 1 ? " is in this slot." : " are in this slot." : here === 1 ? " isn’t in a slot." : " are outside a slot."));
-        }
-        setCount(item, from, here - count);
-      }
-      if (to !== undefined) setCount(item, to, inventoryCount_(countIn(item, to) + count, 1));
+      if (from !== undefined) inventoryTake_(item, from, count);
+      if (to !== undefined) inventoryPut_(item, to, count);
       note({ kind: from === undefined ? "add" : to === undefined ? "remove" : "move", item: item.id, title: item.title, count,
         ...(from !== undefined && { from: slotName(from) }), ...(to !== undefined && { to: slotName(to) }) });
       return write({ changed: [item], withLog: true });

@@ -9,7 +9,7 @@ if (!new URLSearchParams(location.search).has("kiosk")) (() => {
   const dialog = byId("dialog");
   const panel = byId("panel");
   const tabs = ["pages", "visitors", "device"];
-  const kinds = { desk: "Sign-in desk", notice: "Notice", form: "Form", site: "Page from Sites" };
+  const kinds = { desk: "Sign-in desk", notice: "Notice", form: "Form", site: "Page from Sites", station: "Inventory station" };
   const questionKinds = { text: "Short answer", choice: "Pick one", email: "Email address", phone: "Phone number", agree: "Something to agree to" };
   const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), value => "abcdefghijklmnopqrstuvwxyz234567"[value % 32]).join("");
   const newPin = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 10000).padStart(4, "0");
@@ -48,7 +48,8 @@ if (!new URLSearchParams(location.search).has("kiosk")) (() => {
     desk: () => ({ id: newId(), kind: "desk", out: true, thanks: "Please take a seat. Someone will be with you soon.", questions: [{ id: newId(), label: "Who are you here to see?", kind: "text", required: false }] }),
     notice: () => ({ id: newId(), kind: "notice", name: "", text: "" }),
     form: () => ({ id: newId(), kind: "form", name: "", url: "" }),
-    site: () => ({ id: newId(), kind: "site", name: "", url: "" })
+    site: () => ({ id: newId(), kind: "site", name: "", url: "" }),
+    station: () => ({ id: newId(), kind: "station", name: "Inventory" })
   };
   byId("new-kiosk").onclick = () => work(byId("new-kiosk"), "Creating…", async () => {
     current = await api("save", { id: crypto.randomUUID(), revision: null, kiosk: { title: "Front desk", welcome: "Welcome! Please sign in.", color: "green",
@@ -263,6 +264,11 @@ if (!new URLSearchParams(location.search).has("kiosk")) (() => {
       return el("li", { id: "item-" + page.id }, head, el("p", { textContent: "Visitors type their name, then answer your questions." }), list, add,
         check(page, "out", "Visitors sign out when they leave"), labeled("Message after signing in (optional)", input(page, "thanks", { maxLength: 300 })));
     }
+    if (page.kind === "station") {
+      return el("li", { id: "item-" + page.id }, head, el("p", {}, "People check things out and in, and add, move or remove items. The items are the ones in your ", el("a", { href: "https://inventory.charlesmaus.com/", textContent: "Home Inventory" }),
+        ". Everyone enters a user number and PIN, which you set under People in ", el("a", { href: "https://checkout.charlesmaus.com/#people", textContent: "Checkout" }), "."),
+      labeled("Name on the button", input(page, "name", { maxLength: 40 })));
+    }
     return el("li", { id: "item-" + page.id }, head, labeled("Name on the button", input(page, "name", { maxLength: 40, placeholder: { notice: "Such as Wi-Fi or Rules", form: "Such as Give feedback", site: "Such as About us" }[page.kind] })),
       page.kind === "notice" ? labeled("Words on the page", input(page, "text", { maxLength: 5000, rows: 5 }, "textarea"))
         : labeled("Link", input(page, "url", { type: "url", maxLength: 300, placeholder: page.kind === "form" ? "https://forms.charlesmaus.com/?form=…" : "https://pages.charlesmaus.com/…" }),
@@ -283,8 +289,8 @@ if (!new URLSearchParams(location.search).has("kiosk")) (() => {
     const add = el("div", { className: "desk-actions" });
     const draw = focus => {
       list.replaceChildren(...kiosk.pages.map((page, index) => drawPage(kiosk.pages, index, draw)));
-      add.replaceChildren(...(kiosk.pages.length >= 8 ? [] : Object.entries(kinds).filter(([kind]) => kind !== "desk" || !kiosk.pages.some(page => page.kind === "desk"))
-        .map(([kind, name]) => button("Add " + { desk: "a sign-in desk", notice: "a notice", form: "a form", site: "a page from Sites" }[kind], () => {
+      add.replaceChildren(...(kiosk.pages.length >= 8 ? [] : Object.entries(kinds).filter(([kind]) => !["desk", "station"].includes(kind) || !kiosk.pages.some(page => page.kind === kind))
+        .map(([kind, name]) => button("Add " + { desk: "a sign-in desk", notice: "a notice", form: "a form", site: "a page from Sites", station: "an inventory station" }[kind], () => {
           const page = fresh[kind]();
           kiosk.pages.push(page);
           changed();

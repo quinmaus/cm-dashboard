@@ -1,1 +1,1 @@
-{"name":"cm-kiosk-api","private":true,"type":"module","scripts":{"test":"node test.mjs"},"devDependencies":{"miniflare":"4.20260730.0"}}
+{"name":"cm-kiosk-api","private":true,"type":"module","scripts":{"test":"node test.mjs && node station-test.mjs"},"devDependencies":{"miniflare":"4.20260730.0"}}

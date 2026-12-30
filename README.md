@@ -209,6 +209,14 @@ five minutes. Without a connection, sign-ins wait on the iPad and are sent later
 stops counting as here after 16 hours. Visits are erased after the number of days the owner chose. A web page
 can't stop people from leaving the browser, so the app explains how to turn on Guided Access.
 
+An inventory station is a page where people enter their user number and PIN, then check things out and in, or add,
+move and remove items in the kiosk owner's Home Inventory (`kiosk-pages/station.js`, `apps-script/Station.js`). The
+Worker counts wrong PINs, five for each number and 40 in all in five minutes, and keeps the sessions; Apps Script
+trusts the person it names. Only someone signed in there can read the items and the people's names. Every change has
+an `op` id, so sending it again counts once. `camera.js` is Home Inventory's plus a button for the front camera, and
+`zxing.js` and `zxing_reader.wasm` are the same files. An iPad that was already running has to be reloaded once to
+get a new kind of page.
+
 `kiosk-pages/index.html` lets only Forms and Sites open in a frame. Forms gets `&kiosk=1`, which remembers nothing
 between visitors and tells the kiosk when someone is typing or done. Sites allows the frame for pages without a
 password or a list of people. Limits: 20 kiosks per person, 8 pages and 20,000 visits per kiosk.
@@ -775,7 +783,10 @@ no build command, and the domain. Test with `npm ci` and `npm test` in `albums/`
 `checkout-pages/` is checkout.charlesmaus.com, for things people lend out. It has nothing to do with payments.
 `apps-script/Checkout.js` keeps each thing with its loans in one record in the shared storage service. A person
 can have 300 things and 200 KB, and the last 30 returned loans of each thing are kept. Names from Home Inventory
-are suggested, but the two apps don't change each other's records. Today asks for `checkout-due` and lists what
+are suggested, and lending one of those things links it (`linked`, with the same id as the item): each loan remembers
+its slot (`from`), and lending, returning, editing and deleting loans change the item's counts in the same save.
+People, with their user numbers and PINs for the inventory station, are in one more record. PINs are saved only as an
+HMAC with the session secret, so they can be replaced but not shown, and a new session secret would end all of them. Today asks for `checkout-due` and lists what
 is late or due back within 4 days with the bills and errands.
 
 Run `node verify-sessions.cjs`, and `node auth/checkout-test.mjs` after installing `document-pages`.

@@ -48,6 +48,8 @@ function cleanPage(input) {
     return page;
   }
   page.name = text(input?.name, 40, "a name for each page", true);
+  // The inventory station has no settings of its own. Its items are in Home Inventory and its people in Checkout.
+  if (page.kind === "station") return page;
   if (page.kind === "notice") page.text = text(input.text, 5000, "the words on “" + page.name + "”", true);
   else if (Object.hasOwn(LINKS, page.kind)) {
     page.url = text(input.url, 300, "a link for “" + page.name + "”", true).replace(/\/$/, "");
@@ -71,6 +73,7 @@ export function cleanKiosk(input) {
   if (!kiosk.pages.length) throw new Problem("Add at least one page.");
   if (kiosk.pages.length > 8) throw new Problem("A kiosk has up to 8 pages.");
   if (kiosk.pages.filter(page => page.kind === "desk").length > 1) throw new Problem("A kiosk has one sign-in desk.");
+  if (kiosk.pages.filter(page => page.kind === "station").length > 1) throw new Problem("A kiosk has one inventory station.");
   unique(kiosk.pages);
   return kiosk;
 }

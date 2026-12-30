@@ -23,7 +23,7 @@
   // Sign-ins that are waiting for a connection.
   let waiting = [];
   try { waiting = JSON.parse(store.get(waitingName)) || []; } catch { /* Nothing readable was waiting. */ }
-  const call = (action, value) => post(action, { id, key, ...value });
+  const call = (action, value, wait) => post(action, { id, key, ...value }, undefined, wait);
 
   // ---- Drawing ----
 
@@ -43,6 +43,8 @@
   const bar = title => el("header", { className: "device-bar" }, button("← Start over", home, "device-back"), el("h1", { textContent: title, tabIndex: -1, "data-focus": "" }));
   const icons = {
     in: "M10 4h9v16h-9M4 12h10M10 8l4 4l-4 4", out: "M14 4H5v16h9M10 12h10M16 8l4 4l-4 4",
+    box: "M4 8l8-4l8 4v9l-8 4l-8-4zM4 8l8 4l8-4M12 12v9", move: "M4 8h15M15 4l4 4l-4 4M20 16H5M9 12l-4 4l4 4", minus: "M4 4h16v16H4zM8 12h8", plus: "M4 4h16v16H4zM8 12h8M12 8v8",
+    scan: "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8v8M12 8v8M16 8v8", look: "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L21 21",
     notice: "M6 3h12v18H6zM9 8h6M9 12h6M9 16h4", form: "M6 3h12v18H6zM9 8h.01M12 8h3M9 12h.01M12 12h3M9 16h.01M12 16h3", site: "M3 5h18v14H3zM3 9h18M7 13h5M7 16h8"
   };
   function tile(icon, title, onclick) {
@@ -55,9 +57,11 @@
   const say = (title, text, ...actions) => draw("message", el("div", { className: "device-message" }, el("h1", { textContent: title, tabIndex: -1, "data-focus": "" }), el("p", { textContent: text }), ...actions));
 
   function home() {
+    station.end();
     const tiles = kiosk.pages.flatMap(page => page.kind === "desk"
       ? [tile("in", "Sign in", () => signIn(page)), page.out && tile("out", "Sign out", signOut)]
-      : [tile(page.kind, page.name, () => page.kind === "notice" ? notice(page) : frame(page))]).filter(Boolean);
+      : page.kind === "station" ? [tile("box", page.name, station.open)]
+        : icons[page.kind] ? [tile(page.kind, page.name, () => page.kind === "notice" ? notice(page) : frame(page))] : []).filter(Boolean);
     draw("home", el("div", { className: "device-welcome" }, el("h1", { textContent: kiosk.title }), kiosk.welcome && el("p", { textContent: kiosk.welcome })),
       el("div", { className: "device-tiles", role: "group", "aria-label": "Choose one" }, ...tiles),
       el("footer", { className: "device-foot" }, el("span", { className: "device-offline", role: "status" }), button("Staff", staff, "device-staff")));
@@ -193,36 +197,51 @@
 
   // ---- Staff ----
 
-  function staff() {
-    let pin = "";
-    const dots = el("p", { className: "device-dots", role: "status" }), status = el("p", { className: "device-status", role: "alert" });
-    const show = () => { dots.textContent = "•".repeat(pin.length); dots.setAttribute("aria-label", pin.length + (pin.length === 1 ? " digit" : " digits")); };
-    const press = digit => { if (pin.length < 8) pin += digit; status.textContent = ""; show(); };
-    const enter = button("Enter", async () => {
-      if (enter.disabled || !pin) return;
+  // A number pad. `enter` gets what was typed, the line for problems, and whether the pad is still on the screen.
+  // `secret` shows dots, and `hint` says something about what is typed so far.
+  function keypad({ prompt, action, max, secret, problem = "", hint, enter: run }) {
+    let typed = "";
+    const dots = el("p", { className: "device-dots", role: "status" }), status = el("p", { className: "device-status", role: "alert", textContent: problem });
+    const about = hint && el("p", { className: "device-hint", role: "status" });
+    const show = () => {
+      dots.textContent = secret ? "•".repeat(typed.length) : typed;
+      if (secret) dots.setAttribute("aria-label", typed.length + (typed.length === 1 ? " digit" : " digits"));
+      if (hint) about.textContent = hint(typed);
+    };
+    const press = digit => { if (enter.disabled) return; if (typed.length < max) typed += digit; status.textContent = ""; show(); };
+    const enter = button(action, async () => {
+      if (enter.disabled || !typed) return;
       enter.disabled = true;
-      const tried = pin;
-      try {
-        const reply = await call("staff", { pin: tried });
-        if (pad.isConnected) staffPage(tried, reply);
-      } catch (error) {
-        status.textContent = error.offline ? "The PIN can’t be checked without a connection." : error.message;
-        pin = "";
+      const tried = typed;
+      try { await run(tried, status, () => pad.isConnected); }
+      finally {
+        typed = "";
         show();
-        check(error);
-      } finally { enter.disabled = false; }
+        enter.disabled = false;
+      }
     }, "device-enter");
-    const erase = () => { pin = pin.slice(0, -1); show(); };
-    const pad = el("div", { className: "device-sheet device-pin" }, el("p", { textContent: "Enter the staff PIN." }), dots,
+    const erase = () => { if (enter.disabled) return; typed = typed.slice(0, -1); show(); };
+    const pad = el("div", { className: "device-sheet device-pin" }, el("p", { textContent: prompt }), dots, about,
       el("div", { className: "device-pad" }, ..."123456789".split("").map(digit => button(digit, () => press(digit))),
         Object.assign(button("⌫", erase), { ariaLabel: "Delete" }), button("0", () => press("0")), enter), status);
-    draw("page", bar("Staff"), pad);
     keys = pressed => {
       if (!pad.isConnected) return;
       if (/^\d$/.test(pressed.key)) press(pressed.key);
       else if (pressed.key === "Backspace") erase();
       else if (pressed.key === "Enter" && pressed.target.tagName !== "BUTTON") enter.click();
     };
+    return pad;
+  }
+  function staff() {
+    draw("page", bar("Staff"), keypad({ prompt: "Enter the staff PIN.", action: "Enter", max: 8, secret: true, async enter(pin, status, here) {
+      try {
+        const reply = await call("staff", { pin });
+        if (here()) staffPage(pin, reply);
+      } catch (error) {
+        status.textContent = error.offline ? "The PIN can’t be checked without a connection." : error.message;
+        check(error);
+      }
+    } }));
   }
   let keys;
   addEventListener("keydown", pressed => keys?.(pressed));
@@ -244,6 +263,8 @@
     draw("page", bar("Staff"), el("div", { className: "device-sheet" }, out && el("h2", { textContent: "Here now" }), out && list, waiting.length > 0 && el("p", { textContent: (waiting.length === 1 ? "1 sign-in is" : waiting.length + " sign-ins are") + " waiting for a connection. Keep the kiosk open until they’re sent." }), status,
       el("div", { className: "device-staff-actions" }, button("Back to the kiosk", home, "device-large"), button("Close the kiosk", close, "device-close"))));
   }
+
+  const station = cmStation({ draw, home: () => home(), call, check, touch: () => touch(), refresh: () => refresh(), keypad, tile });
 
   // ---- Opening, closing and staying up to date ----
 
@@ -288,6 +309,7 @@
   // A link that stopped working closes the kiosk. Everything else can fix itself.
   function check(error) {
     if (!error.shut && !error.turnedOff) return;
+    station.end();
     kiosk = undefined;
     rev = undefined;
     say("This kiosk isn’t available", error.message, button("Try again", refresh, "device-large"));
@@ -337,6 +359,8 @@
     if (left <= 0) return home();
     if (left > ASK) return;
     if (!asking) {
+      // The camera would cover the question.
+      station.pause();
       asking = el("div", { className: "device-ask", role: "alertdialog", "aria-labelledby": "ask-title" }, el("div", {}, el("h2", { id: "ask-title", textContent: "Still there?" }), el("p"), button("I’m still here", touch, "device-large")));
       host.append(asking);
       asking.querySelector("button").focus();
