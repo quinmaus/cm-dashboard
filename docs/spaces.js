@@ -24,15 +24,15 @@ window.openSpaces = () => {
     return node;
   }
 
-  // Invitations to a game are posted here as messages, so their links open.
+  // Invitations to a game or a walkie-talkie channel are posted here as messages, so their links open.
   function messageText(body) {
     const text = element("p");
-    for (const part of body.split(/(https:\/\/games\.charlesmaus\.com\/\?live=[a-f0-9-]{36})/)) {
-      if (!part.startsWith("https://games.")) {
+    for (const part of body.split(/(https:\/\/(?:games\.charlesmaus\.com\/\?live|walkie\.charlesmaus\.com\/\?(?:live|space))=[a-f0-9-]{36})/)) {
+      if (!/^https:\/\/(games|walkie)\./.test(part)) {
         text.append(part);
         continue;
       }
-      const open = element("a", "Open the game");
+      const open = element("a", part.startsWith("https://games.") ? "Open the game" : "Open the channel");
       open.href = part;
       text.append(open);
     }

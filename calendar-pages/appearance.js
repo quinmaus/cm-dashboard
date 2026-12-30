@@ -4,14 +4,14 @@
 // Every app shares this file, so copy it unchanged to each *-pages folder.
 window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
-  const links = { today: "Apps", cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", kiosk: "Kiosk", forms: "Forms", boxoffice: "Box office",
+  const links = { today: "Apps", cal: "Calendar", checklist: "Checklist", messaging: "Messages", walkie: "Walkie-talkie", schedule: "Schedule", kiosk: "Kiosk", forms: "Forms", boxoffice: "Box office",
     email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", checkout: "Checkout", letters: "Letters to file", shop: "Shop", cars: "Car care", focus: "Focus", countdowns: "Countdowns", guestbook: "Guest book", memories: "Memory jar", home: "Home & Errands", recipes: "Recipes", money: "Money",
-    planning: "Notes", meetings: "Meeting notes", school: "School", flashcards: "Flashcards", projects: "Projects", resume: "Resume builder", games: "Games", songs: "Song requests", scoreboard: "Scoreboard", serving: "Now serving", booth: "Photo booth", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", scanner: "Scanner", compare: "Compare", photo: "Photo editor", palettes: "Color palettes", video: "Video", audio: "Audio studio", podcast: "Podcast", beats: "Beat maker", diagrams: "Diagrams", citations: "Citations" };
+    planning: "Notes", meetings: "Meeting notes", school: "School", flashcards: "Flashcards", projects: "Projects", resume: "Resume builder", games: "Games", songs: "Song requests", scoreboard: "Scoreboard", serving: "Now serving", booth: "Photo booth", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", convert: "File converter", scanner: "Scanner", compare: "Compare", photo: "Photo editor", palettes: "Color palettes", video: "Video", audio: "Audio studio", podcast: "Podcast", beats: "Beat maker", diagrams: "Diagrams", citations: "Citations" };
   const addLink = "Quick Add";
   const moreLink = "More";
   const suiteLink = "Suite";
   // The apps under Suite in the original design.
-  const suiteApps = ["document", "spreadsheet", "presentation", "pdf", "scanner", "compare", "photo", "palettes", "video", "audio", "podcast", "beats"];
+  const suiteApps = ["document", "spreadsheet", "presentation", "pdf", "convert", "scanner", "compare", "photo", "palettes", "video", "audio", "podcast", "beats"];
   const fonts = {
     system: 'system-ui, -apple-system, "Segoe UI", sans-serif',
     humanist: 'Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", sans-serif',
@@ -73,6 +73,11 @@ window.cmLayout = (() => {
       { id: "books", title: "Your books", find: "#books", fixed: true }] }],
     kiosk: [{ id: "page", title: "Page", within: "#library", blocks: [
       { id: "kiosks", title: "Your kiosks", find: "#kiosks", fixed: true }] }],
+    walkie: [{ id: "page", title: "Page", within: "#hub", blocks: [
+      { id: "start", title: "Start a channel", find: "#start", fixed: true },
+      { id: "channels", title: "Your channels", find: "#channels", fixed: true },
+      { id: "spaces", title: "Your Group Spaces", find: "#spaces" },
+      { id: "name", title: "Your name on channels", find: "#you" }] }],
     forms: [{ id: "page", title: "Page", within: "#library", blocks: [
       { id: "start", title: "Start a form", find: "#start", fixed: true },
       { id: "forms", title: "Your forms", find: "#forms", fixed: true }] }],
@@ -173,6 +178,9 @@ window.cmLayout = (() => {
     pdf: [{ id: "page", title: "Page", within: "#home", blocks: [
       { id: "start", title: "What do you want to do?", find: "#start-pdf", fixed: true },
       { id: "saved", title: "Your PDFs", find: "#saved-pdfs", fixed: true }] }],
+    convert: [{ id: "page", title: "Page", within: "#home", blocks: [
+      { id: "add", title: "Change a file to another type", find: "#add-files", fixed: true },
+      { id: "files", title: "Your files", find: "#files", fixed: true }] }],
     scanner: [{ id: "page", title: "Page", within: "#home", blocks: [
       { id: "start", title: "Scan paper", find: "#start-scan", fixed: true },
       { id: "saved", title: "Your scans", find: "#saved-scans", fixed: true }] }],
@@ -232,6 +240,9 @@ window.cmLayout = (() => {
     kiosk: [
       { id: "idle", title: "New kiosks go back to the start after", normal: "60", choices: { 30: "30 seconds", 60: "1 minute", 120: "2 minutes", 300: "5 minutes" } },
       { id: "keep", title: "New kiosks erase visits after", normal: "90", choices: { 7: "7 days", 30: "30 days", 90: "90 days", 365: "1 year" } }],
+    walkie: [
+      { id: "talk", title: "To talk", normal: "hold", choices: { hold: "Hold the button", tap: "Tap to start and stop" } },
+      { id: "beeps", title: "Beeps before and after each message", normal: "on", choices: { on: "On", off: "Off" } }],
     forms: [
       { id: "order", title: "Form order", normal: "changed", choices: { changed: "Last changed first", name: "Name" } },
       { id: "answers", title: "Answers show", normal: "summary", choices: { summary: "Summary first", people: "Each person first" } }],
@@ -305,6 +316,10 @@ window.cmLayout = (() => {
     document: [], spreadsheet: [], presentation: [],
     pdf: [
       { id: "ink", title: "Ink to start with", normal: "black", choices: { black: "Black", blue: "Blue" } }],
+    convert: [
+      { id: "picture", title: "Pictures start as", normal: "jpg", choices: { jpg: "JPG", png: "PNG", pdf: "PDF" } },
+      { id: "sound", title: "Sounds start as", normal: "mp3", choices: { mp3: "MP3", wav: "WAV", m4a: "M4A" } },
+      { id: "paper", title: "PDF pages are", normal: "letter", choices: { letter: "Letter", a4: "A4" } }],
     scanner: [
       { id: "look", title: "New pages look", normal: "color", choices: { color: "Color", gray: "Gray", bw: "Black & white", photo: "Like the original photo" } },
       { id: "paper", title: "PDF pages are", normal: "match", choices: { match: "The size of the paper", letter: "Letter", a4: "A4" } }],
@@ -1151,9 +1166,9 @@ window.cmConfetti = (() => {
     const requestForm = document.getElementById("invite-request-form");
     const requestFeedback = document.getElementById("invite-request-feedback");
     const requestNotice = document.getElementById("invite-request-notice");
-    const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", schedule: "Schedule", kiosk: "Kiosk", forms: "Forms", boxoffice: "Box office",
+    const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", walkie: "Walkie-talkie", schedule: "Schedule", kiosk: "Kiosk", forms: "Forms", boxoffice: "Box office",
       files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", meetings: "Meeting notes", school: "School", flashcards: "Flashcards", projects: "Projects", resume: "Resume builder",
-      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", recipes: "Recipes & Meals", inventory: "Home Inventory", checkout: "Checkout", letters: "Letters to file", shop: "Shop", cars: "Car care", focus: "Focus", countdowns: "Countdowns", guestbook: "Guest book", memories: "Memory jar", games: "Games", songs: "Song requests", scoreboard: "Scoreboard", serving: "Now serving", booth: "Photo booth", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", scanner: "Scanner", compare: "Compare", photo: "Photo editor", palettes: "Color palettes", video: "Video", audio: "Audio studio", podcast: "Podcast", beats: "Beat maker", diagrams: "Diagrams", citations: "Citations" };
+      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", recipes: "Recipes & Meals", inventory: "Home Inventory", checkout: "Checkout", letters: "Letters to file", shop: "Shop", cars: "Car care", focus: "Focus", countdowns: "Countdowns", guestbook: "Guest book", memories: "Memory jar", games: "Games", songs: "Song requests", scoreboard: "Scoreboard", serving: "Now serving", booth: "Photo booth", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", convert: "File converter", scanner: "Scanner", compare: "Compare", photo: "Photo editor", palettes: "Color palettes", video: "Video", audio: "Audio studio", podcast: "Podcast", beats: "Beat maker", diagrams: "Diagrams", citations: "Citations" };
     let appRequests = [];
     let openedFromLink = false;
     function showRejectionNotice() {

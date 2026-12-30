@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en" data-app="convert">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="referrer" content="no-referrer">
+  <title>File converter | CM Apps</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css?v=palettes">
+  <link rel="stylesheet" href="convert.css?v=convert">
+  <script type="importmap">{ "imports": { "mediabunny": "./vendor/mediabunny.min.mjs" } }</script>
+  <script src="config.js" defer></script>
+  <script src="session.js?v=devices" defer></script>
+  <script src="appearance.js?v=palettes" defer></script>
+  <script type="module" src="convert.js?v=convert"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Apps</a>
+        <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
+  <main class="convert">
+    <header class="home-heading">
+      <h1>File converter</h1>
+      <button type="button" id="sign-out" hidden>Sign out</button>
+    </header>
+    <button type="button" id="sign-in" hidden>Sign in with Google</button>
+    <p id="status" role="status"></p>
+    <div id="home" hidden>
+      <section class="card" id="add-files" aria-labelledby="add-heading">
+        <h2 id="add-heading">Change a file to another type</h2>
+        <button type="button" id="choose" class="choose">
+          <span class="choose-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5"/></svg></span>
+          <strong>Choose files</strong>
+          <small id="choose-hint">Or drop them anywhere on this page</small>
+        </button>
+        <dl class="can" id="can">
+          <div><dt>Pictures</dt><dd>JPG, PNG, WebP, GIF, SVG and iPhone photos (HEIC)</dd></div>
+          <div><dt>Sound</dt><dd>MP3, WAV, M4A, OGG, FLAC, or the sound from a video</dd></div>
+          <div><dt>Documents</dt><dd>Word, text, Markdown and web pages</dd></div>
+          <div><dt>Spreadsheets</dt><dd>Excel and CSV</dd></div>
+          <div><dt>PDFs</dt><dd>To pictures or text</dd></div>
+        </dl>
+        <p id="home-status" role="status"></p>
+      </section>
+      <section id="files" aria-label="Your files" hidden>
+        <div id="groups"></div>
+        <div class="actions" id="actions">
+          <button type="button" class="primary" id="go">Convert</button>
+          <button type="button" id="stop" hidden>Stop</button>
+          <button type="button" class="primary" id="all" hidden>Download all (zip)</button>
+          <button type="button" id="clear">Clear the list</button>
+          <span id="progress" role="status"></span>
+        </div>
+      </section>
+      <p class="private">Your files are changed in this browser. They’re never sent to CM Apps, and the originals stay as they are.</p>
+    </div>
+    <input type="file" id="chooser" multiple hidden>
+  </main>
+</body>
+</html>
