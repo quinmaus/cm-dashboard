@@ -6,12 +6,12 @@ window.cmLayout = (() => {
   const cacheKey = "cm-apps.layout";
   const links = { today: "Apps", cal: "Calendar", checklist: "Checklist", messaging: "Messages", walkie: "Walkie-talkie", schedule: "Schedule", kiosk: "Kiosk", forms: "Forms", boxoffice: "Box office",
     email: "Email", motivation: "Motivation", sites: "Sites", inventory: "Home Inventory", checkout: "Checkout", letters: "Letters to file", shop: "Shop", cars: "Car care", focus: "Focus", countdowns: "Countdowns", guestbook: "Guest book", memories: "Memory jar", home: "Home & Errands", recipes: "Recipes", money: "Money",
-    planning: "Notes", meetings: "Meeting notes", school: "School", flashcards: "Flashcards", projects: "Projects", resume: "Resume builder", games: "Games", songs: "Song requests", scoreboard: "Scoreboard", serving: "Now serving", booth: "Photo booth", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", scanner: "Scanner", compare: "Compare", photo: "Photo editor", video: "Video", audio: "Audio studio", podcast: "Podcast", beats: "Beat maker", diagrams: "Diagrams", citations: "Citations" };
+    planning: "Notes", meetings: "Meeting notes", school: "School", flashcards: "Flashcards", projects: "Projects", resume: "Resume builder", games: "Games", songs: "Song requests", scoreboard: "Scoreboard", serving: "Now serving", booth: "Photo booth", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", convert: "File converter", scanner: "Scanner", compare: "Compare", photo: "Photo editor", video: "Video", audio: "Audio studio", podcast: "Podcast", beats: "Beat maker", diagrams: "Diagrams", citations: "Citations" };
   const addLink = "Quick Add";
   const moreLink = "More";
   const suiteLink = "Suite";
   // The apps under Suite in the original design.
-  const suiteApps = ["document", "spreadsheet", "presentation", "pdf", "scanner", "compare", "photo", "video", "audio", "podcast", "beats"];
+  const suiteApps = ["document", "spreadsheet", "presentation", "pdf", "convert", "scanner", "compare", "photo", "video", "audio", "podcast", "beats"];
   const fonts = {
     system: 'system-ui, -apple-system, "Segoe UI", sans-serif',
     humanist: 'Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", sans-serif',
@@ -178,6 +178,9 @@ window.cmLayout = (() => {
     pdf: [{ id: "page", title: "Page", within: "#home", blocks: [
       { id: "start", title: "What do you want to do?", find: "#start-pdf", fixed: true },
       { id: "saved", title: "Your PDFs", find: "#saved-pdfs", fixed: true }] }],
+    convert: [{ id: "page", title: "Page", within: "#home", blocks: [
+      { id: "add", title: "Change a file to another type", find: "#add-files", fixed: true },
+      { id: "files", title: "Your files", find: "#files", fixed: true }] }],
     scanner: [{ id: "page", title: "Page", within: "#home", blocks: [
       { id: "start", title: "Scan paper", find: "#start-scan", fixed: true },
       { id: "saved", title: "Your scans", find: "#saved-scans", fixed: true }] }],
@@ -310,6 +313,10 @@ window.cmLayout = (() => {
     document: [], spreadsheet: [], presentation: [],
     pdf: [
       { id: "ink", title: "Ink to start with", normal: "black", choices: { black: "Black", blue: "Blue" } }],
+    convert: [
+      { id: "picture", title: "Pictures start as", normal: "jpg", choices: { jpg: "JPG", png: "PNG", pdf: "PDF" } },
+      { id: "sound", title: "Sounds start as", normal: "mp3", choices: { mp3: "MP3", wav: "WAV", m4a: "M4A" } },
+      { id: "paper", title: "PDF pages are", normal: "letter", choices: { letter: "Letter", a4: "A4" } }],
     scanner: [
       { id: "look", title: "New pages look", normal: "color", choices: { color: "Color", gray: "Gray", bw: "Black & white", photo: "Like the original photo" } },
       { id: "paper", title: "PDF pages are", normal: "match", choices: { match: "The size of the paper", letter: "Letter", a4: "A4" } }],
@@ -1156,7 +1163,7 @@ window.cmConfetti = (() => {
     const requestNotice = document.getElementById("invite-request-notice");
     const requestNames = { cal: "Calendar", checklist: "Checklist", messaging: "Messages", walkie: "Walkie-talkie", schedule: "Schedule", kiosk: "Kiosk", forms: "Forms", boxoffice: "Box office",
       files: "Files", email: "Email", motivation: "Motivation", sites: "Sites", planning: "Notes & Routines", meetings: "Meeting notes", school: "School", flashcards: "Flashcards", projects: "Projects", resume: "Resume builder",
-      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", recipes: "Recipes & Meals", inventory: "Home Inventory", checkout: "Checkout", letters: "Letters to file", shop: "Shop", cars: "Car care", focus: "Focus", countdowns: "Countdowns", guestbook: "Guest book", memories: "Memory jar", games: "Games", songs: "Song requests", scoreboard: "Scoreboard", serving: "Now serving", booth: "Photo booth", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", scanner: "Scanner", compare: "Compare", photo: "Photo editor", video: "Video", audio: "Audio studio", podcast: "Podcast", beats: "Beat maker", diagrams: "Diagrams", citations: "Citations" };
+      money: "Money Tracker", spaces: "Group Spaces", home: "Home & Errands", recipes: "Recipes & Meals", inventory: "Home Inventory", checkout: "Checkout", letters: "Letters to file", shop: "Shop", cars: "Car care", focus: "Focus", countdowns: "Countdowns", guestbook: "Guest book", memories: "Memory jar", games: "Games", songs: "Song requests", scoreboard: "Scoreboard", serving: "Now serving", booth: "Photo booth", document: "Document", spreadsheet: "Spreadsheet", presentation: "Presentation", pdf: "PDF tools", convert: "File converter", scanner: "Scanner", compare: "Compare", photo: "Photo editor", video: "Video", audio: "Audio studio", podcast: "Podcast", beats: "Beat maker", diagrams: "Diagrams", citations: "Citations" };
     let appRequests = [];
     let openedFromLink = false;
     function showRejectionNotice() {

@@ -43,6 +43,7 @@ window.cmLauncherApps = {
   pdf: { about: "Fill in, sign, merge and split", words: "sign signature form", icon: "M6 3h8l4 4v14H6zM14 3v4h4M8.5 17c2-1 3-6 2-6s-.5 4 5 4.5" },
   scanner: { about: "Turn paper into a PDF", words: "scan document camera photo receipt pdf page", icon: "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M3 12h18M8 8h8M8 16h8" },
   compare: { about: "See what changed between two versions", words: "difference diff document versions changes track redline side", icon: "M4 4h6.5v16H4zM13.5 4H20v16h-6.5zM6.2 8.5h2M6.2 12h2M15.8 8.5h2M15.8 15.5h2" },
+  convert: { about: "Change files to another type", words: "convert heic jpg png mp3 wav word docx xlsx csv pdf format", icon: "M4 9h13l-4-4M20 15H7l4 4" },
   photo: { about: "Crop, adjust and cut out photos", words: "picture image background remove text", icon: "M3 5h18v14H3zM3 16l5-5l4 4l3-3l6 6M15.5 8.5h.01" },
   video: { about: "Edit videos and record", words: "movie film captions screen camera recording trim", icon: "M3 6h12v12H3zM15 11l6-4v10l-6-4z" },
   audio: { about: "Record, trim and mix sound", words: "music voice podcast microphone recording", icon: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" },
