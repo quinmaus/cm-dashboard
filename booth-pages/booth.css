@@ -1,0 +1,82 @@
+.booth { max-width: 74rem; width: 100%; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem); }
+.booth h1 { margin: .35em 0; }
+.booth-heading, .booth-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.booth-heading { justify-content: space-between; }
+.booth-heading.start { justify-content: start; margin-block-end: .6rem; }
+#editor-title { margin: .2rem 0; font: 400 clamp(1.6rem, 4vw, 2.4rem)/1.15 var(--display); overflow-wrap: anywhere; min-width: 0; outline: 0; }
+.booth .card { min-width: 0; padding: clamp(1rem, 3vw, 1.4rem); margin-block: 1rem; }
+.booth .card > :is(h2, h3):first-child { margin-top: 0; }
+.booth :is(#status, #editor-status, dialog p[role="status"]):empty { display: none; }
+#editor-status { margin-block: .75rem; }
+#library > section { margin-block: 1rem 2rem; }
+#how :is(ol, p) { margin-block-end: 0; }
+.booth-list { list-style: none; margin: 1rem 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; }
+.booth-list .card { container-type: inline-size; position: relative; margin: 0; padding: 0; overflow: hidden; }
+.booth-list .booth-none { padding: 1.4rem; grid-column: 1 / -1; }
+.booth-list .card > div:last-child:not(:first-child) { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .7rem; padding: .9rem 1.1rem 1.1rem; }
+.booth-list a { flex-basis: 100%; font-weight: 700; font-size: 1.1rem; overflow-wrap: anywhere; }
+.booth-list a::after { content: ""; position: absolute; inset: 0; }
+.booth-list p { flex: 1; margin: 0; font-size: .95rem; }
+.booth-cover { display: grid; justify-items: center; align-items: center; height: 11rem; overflow: hidden; font-weight: 650; }
+.booth-cover img { align-self: start; width: 7rem; margin-top: 1.4rem; transform: rotate(-5deg); box-shadow: 0 .4rem 1.2rem #0006; }
+.booth-cover img[alt=""]:not([src]) { visibility: hidden; }
+.booth-badge { flex: none; padding: .05rem .65rem; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: .88rem; font-weight: 600; }
+.booth-badge.on { color: var(--accent); background: var(--soft); border-color: var(--accent); }
+.booth-tabs { display: flex; gap: .35rem; margin-top: 1.25rem; border-bottom: 1px solid var(--line); }
+.booth-tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--muted); }
+.booth-tabs [aria-selected="true"] { color: var(--accent); border-color: var(--accent); }
+.booth-delete { color: #a3261d; }
+[data-theme="dark"] .booth-delete { color: #ffaaaa; }
+
+.booth-design { display: grid; grid-template-columns: minmax(0, 1fr) minmax(12rem, 20rem); gap: 1.5rem; }
+.booth-design aside { position: sticky; top: 1rem; align-self: start; display: grid; justify-items: center; margin-top: 1rem; }
+.booth-preview { max-width: 100%; max-height: calc(100vh - 2rem); border-radius: .3rem; box-shadow: 0 .6rem 1.8rem #0004; }
+.booth-field { display: grid; gap: .3rem; min-width: 0; margin-block-end: .85rem; font-weight: 600; font-size: .95rem; }
+.booth-field :is(input, select, textarea) { width: 100%; font-weight: 400; font-size: 1rem; }
+.booth-field textarea { resize: vertical; }
+.booth-check { display: flex; align-items: start; gap: .55rem; margin-block: .6rem 0; }
+.booth-check input { flex: none; width: 1.15rem; height: 1.15rem; margin: .2rem 0 0; }
+.booth-check small { display: block; }
+.booth fieldset { margin: 0 0 1rem; padding: 0; border: 0; min-width: 0; }
+.booth legend { padding: 0; font-weight: 600; font-size: .95rem; }
+.booth fieldset p { margin: .1rem 0 0; font-size: .92rem; }
+.booth-choices { display: flex; flex-wrap: wrap; gap: 0 1.3rem; }
+.booth-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: .75rem; }
+.booth-tiles label { position: relative; display: grid; justify-items: center; align-content: start; gap: .2rem; padding: .5rem; border: 2px solid var(--line); border-radius: .9rem; cursor: pointer; text-align: center; font-weight: 600; font-size: .95rem; }
+.booth-tiles label:has(:checked) { border-color: var(--accent); background: var(--soft); }
+.booth-tiles label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
+.booth-tiles input { position: absolute; opacity: 0; }
+.booth-tiles canvas { height: 6rem; margin-block: .3rem; border: 1px solid var(--line); border-radius: .2rem; }
+.booth-tiles.theme canvas { width: 100%; height: auto; margin: 0; border-radius: .5rem; }
+
+.booth-link { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 1.4rem; align-items: center; }
+.booth-link .qr { width: 100%; }
+.booth-link h3 { margin-top: 0; }
+.booth-link input { width: 100%; margin-block-end: .7rem; }
+.booth-strips { list-style: none; margin: 1rem 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 1.2rem; align-items: end; text-align: center; }
+#panel > .booth-actions { margin-top: 1rem; }
+.booth-strips .booth-none { grid-column: 1 / -1; margin: 0; }
+.booth-strips button { display: block; width: 100%; padding: 0; border: 0; border-radius: .3rem; background: var(--soft); aspect-ratio: var(--ratio); box-shadow: 0 .3rem 1rem #0003; overflow: hidden; transition: transform .15s; }
+.booth-strips button:hover { transform: translateY(-4px) rotate(-1deg); }
+.booth-strips img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.booth-strips img:not([src]) { visibility: hidden; }
+.booth #dialog { width: min(46rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.4rem; overflow-y: auto; }
+#dialog h2 { margin-top: 0; }
+.booth-look { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem; }
+.booth-look > img { aspect-ratio: var(--ratio); height: min(72vh, 40rem); max-width: 100%; object-fit: contain; background: var(--soft); }
+.booth-look > div { flex: 1 1 14rem; display: grid; align-content: start; gap: .9rem; }
+.booth-look p { margin: 0; }
+.booth-look .qr { width: 11rem; }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .booth { padding-block: .5rem 2rem; }
+  .booth h1 { margin: .4rem 0; }
+  .booth-tabs button { flex: 1; padding-inline: .3rem; }
+  .booth-design { grid-template-columns: minmax(0, 1fr); }
+  .booth-design aside { position: static; }
+  .booth-preview { max-height: 34rem; }
+  .booth-link { grid-template-columns: minmax(0, 1fr); }
+  .booth-link .qr { width: 11rem; }
+  .booth-strips { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; }
+}

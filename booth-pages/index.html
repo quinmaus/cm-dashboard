@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en" data-app="booth">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Photo booth | CM Apps</title>
+  <script>
+    // Guests see no sidebar. Set this before the page is drawn.
+    if (/[?&](booth|strip|wall)=/.test(location.search)) document.documentElement.classList.add("booth-show");
+  </script>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css?v=palettes">
+  <link rel="stylesheet" href="booth.css?v=1">
+  <link rel="stylesheet" href="show.css?v=1">
+  <script src="config.js" defer></script>
+  <script src="session.js?v=devices" defer></script>
+  <script src="appearance.js?v=palettes" defer></script>
+  <script type="module" src="main.js?v=1"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Apps</a>
+        <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
+  <main class="booth">
+    <section id="home">
+      <header class="booth-heading">
+        <h1>Photo booth</h1>
+        <button type="button" id="sign-out" hidden>Sign out</button>
+      </header>
+      <button type="button" id="sign-in" hidden>Sign in with Google</button>
+      <p id="status" role="status"></p>
+      <div id="library" hidden>
+        <section id="booths" aria-labelledby="booths-heading">
+          <div class="booth-heading">
+            <h2 id="booths-heading">Your booths</h2>
+            <button type="button" class="primary" id="new-booth">New booth</button>
+          </div>
+          <ul id="booth-list" class="booth-list"></ul>
+          <p id="room"></p>
+        </section>
+        <section class="card" id="how" aria-labelledby="how-heading">
+          <h2 id="how-heading">How it works</h2>
+          <ol>
+            <li>Make a booth for your party and pick how it looks.</li>
+            <li>Open its link on an iPad, tablet or laptop with a camera. Nobody has to sign in on it.</li>
+            <li>Guests take their photos, add stickers, and scan a code to get the strip on their phones.</li>
+            <li>Every strip is saved here for you.</li>
+          </ol>
+        </section>
+      </div>
+    </section>
+    <section id="editor" hidden aria-labelledby="editor-title">
+      <p><a href="./" id="back">← All booths</a></p>
+      <header class="booth-heading start">
+        <h2 id="editor-title" tabindex="-1"></h2>
+        <span id="editor-state" class="booth-badge" hidden></span>
+      </header>
+      <div class="booth-actions" id="editor-actions"></div>
+      <p id="editor-status" role="status"></p>
+      <div class="booth-tabs" role="tablist" aria-label="Parts of this booth">
+        <button type="button" role="tab" id="tab-design" aria-controls="panel" data-tab="design">Design</button>
+        <button type="button" role="tab" id="tab-setup" aria-controls="panel" data-tab="setup">Set up</button>
+        <button type="button" role="tab" id="tab-strips" aria-controls="panel" data-tab="strips">Strips</button>
+      </div>
+      <div id="panel" role="tabpanel"></div>
+    </section>
+    <section id="show" hidden></section>
+    <dialog id="dialog" aria-labelledby="dialog-heading"></dialog>
+  </main>
+</body>
+</html>

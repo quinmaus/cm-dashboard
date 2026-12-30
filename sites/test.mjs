@@ -88,6 +88,8 @@ site = await api(ana, "publish", {id, slug: "nasty-page", revision: 1});
 const shown = await visit("/nasty-page");
 assert.equal(shown.status, 200);
 assert.match(shown.headers.get("Content-Security-Policy"), /^default-src 'none'; style-src 'nonce-/);
+// Only a kiosk may show it inside another page.
+assert.match(shown.headers.get("Content-Security-Policy"), /frame-ancestors https:\/\/kiosk\.charlesmaus\.com$/);
 assert.equal(shown.headers.get("X-Robots-Tag"), "noindex");
 assert.equal(shown.headers.get("Set-Cookie"), null);
 assert.doesNotMatch(await shown.text(), /<script|<img|<form/);
@@ -120,6 +122,7 @@ const door = await visit("/ben-page"), words = await door.text();
 assert.equal(door.status, 401);
 assert.doesNotMatch(words, /Ben|og:|<img|<script/);
 assert.match(door.headers.get("Content-Security-Policy"), /form-action 'self'/);
+assert.match(door.headers.get("Content-Security-Policy"), /frame-ancestors 'none'/);
 assert.equal(door.headers.get("Cache-Control"), "private, no-store");
 assert.equal((await visit("/image/" + image)).status, 404);
 assert.equal((await enter("wrong")).status, 401);
