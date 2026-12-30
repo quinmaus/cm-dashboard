@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" data-app="guestbook">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Guest book | CM Apps</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css?v=palettes">
+  <link rel="stylesheet" href="book.css?v=1">
+  <link rel="stylesheet" href="guestbook.css?v=1">
+  <script src="config.js" defer></script>
+  <script src="session.js?v=devices" defer></script>
+  <script src="appearance.js?v=signs" defer></script>
+  <script type="module" src="guestbook.js?v=1"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Apps</a>
+        <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
+  <main class="guestbook">
+    <section id="home">
+      <header class="book-heading">
+        <h1>Guest book</h1>
+        <button type="button" id="sign-out" hidden>Sign out</button>
+      </header>
+      <button type="button" id="sign-in" hidden>Sign in with Google</button>
+      <p id="status" role="status"></p>
+      <div id="library" hidden>
+        <section class="card" id="start" aria-labelledby="start-heading">
+          <h2 id="start-heading">Start a book</h2>
+          <div class="book-kinds" id="kinds"></div>
+        </section>
+        <section class="card" id="books" aria-labelledby="books-heading">
+          <h2 id="books-heading">Your books</h2>
+          <ul id="book-list" class="book-shelf"></ul>
+        </section>
+      </div>
+    </section>
+    <section id="editor" hidden aria-labelledby="editor-title">
+      <p><a href="./" id="back">← All books</a></p>
+      <header class="book-heading">
+        <h2 id="editor-title" tabindex="-1"></h2>
+        <span id="editor-state" class="book-badge"></span>
+      </header>
+      <div class="book-actions" id="editor-actions"></div>
+      <p id="editor-status" role="status"></p>
+      <div class="book-tabs" role="tablist" aria-label="Parts of this book">
+        <button type="button" role="tab" id="tab-pages" aria-controls="panel" data-tab="pages">Pages</button>
+        <button type="button" role="tab" id="tab-setup" aria-controls="panel" data-tab="setup">Cover and settings</button>
+      </div>
+      <div id="panel" role="tabpanel"></div>
+    </section>
+    <dialog id="dialog" aria-labelledby="dialog-heading"></dialog>
+  </main>
+  <div id="print"></div>
+</body>
+</html>

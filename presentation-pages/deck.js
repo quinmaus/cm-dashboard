@@ -12,8 +12,9 @@ export const color=v=>/^#[\da-f]{6}$/i.test(v)?v:'#153e36';
 export const fonts=['Arial','Georgia','Verdana','Times New Roman','Courier New'];
 export const shape=(kind,x,y,w,h,fill)=>({kind,x,y,w,h,fill});
 export const text=(value,x,y,w,h,size,fill,font='Arial')=>({...shape('text',x,y,w,h,fill),text:value,size,font,align:'left'});
+// t is a position in themes, or a theme made from one of the person's palettes.
 export function layout(type,t=0){
-  const [,ink,paper,mint,gold]=themes[t],dark=['Cover','Section','Quote'].includes(type);
+  const [,ink,paper,mint,gold]=Array.isArray(t)?t:themes[t],dark=['Cover','Section','Quote'].includes(type);
   let items=[];
   if(type==='Cover')items=[
     shape('rect',641,69,125,125,mint),shape('circle',766,69,125,125,gold),

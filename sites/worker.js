@@ -4,6 +4,8 @@ import {DurableObject} from "cloudflare:workers";
 import {cleanPage, COLORS, drawBody, drawStyles, escapeHtml, imagesIn, safeLink, SLUG} from "../sites-pages/page.js";
 
 const EDITOR = "https://sites.charlesmaus.com";
+// The only site that may show a page inside its own. Protected pages never open there.
+const KIOSK = "https://kiosk.charlesmaus.com";
 const UUID = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const RESERVED = ["api", "image", "robots", "favicon", "admin", "login", "signin", "account", "www"];
 const PAGES = 20, CODES = 50, DAY = 86400000;
@@ -20,11 +22,11 @@ const LETTERS = "bcdghjkmnpqrstvwxyz23456789";
 const dayOf = time => new Intl.DateTimeFormat("en-CA", {timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit"}).format(time);
 const library = env => env.LIBRARY.get(env.LIBRARY.idFromName("library"));
 
-function html(title, body, {status = 200, head = "", styles = "", index = false, form = "'none'", cache = "no-cache"} = {}) {
+function html(title, body, {status = 200, head = "", styles = "", index = false, form = "'none'", cache = "no-cache", frames = "'none'"} = {}) {
   const nonce = crypto.randomUUID();
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title>${head}<style nonce="${nonce}">${styles}</style></head><body>${body}</body></html>`, {status, headers: {
     "Content-Type": "text/html;charset=UTF-8", "Cache-Control": cache,
-    "Content-Security-Policy": `default-src 'none'; style-src 'nonce-${nonce}'; img-src 'self'; form-action ${form}; base-uri 'none'; frame-ancestors 'none'`,
+    "Content-Security-Policy": `default-src 'none'; style-src 'nonce-${nonce}'; img-src 'self'; form-action ${form}; base-uri 'none'; frame-ancestors ${frames}`,
     "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", "Cross-Origin-Opener-Policy": "same-origin",
     ...(index ? {} : {"X-Robots-Tag": "noindex"})
   }});
@@ -70,7 +72,7 @@ function published(origin, slug, page, locked) {
     meta("og:title", page.title) + meta("og:description", page.description) + meta("og:type", "website") +
     meta("og:url", origin + "/" + slug) + meta("og:image", image && origin + "/image/" + image);
   return html(page.title, `<main>${drawBody(page, id => "/image/" + id)}</main><p class="made">Made with CM Apps Sites</p>`,
-    {head, styles: drawStyles(page), index: page.search});
+    {head, styles: drawStyles(page), index: page.search, frames: KIOSK});
 }
 
 export default {

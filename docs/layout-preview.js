@@ -2,9 +2,9 @@
 
 // Draws a sample page for the Layout manager, using the same styles and code as the real apps.
 window.showPreview = (() => {
-  const titles = { login: "Apps", cal: "My calendar", checklist: "My checklist", messaging: "Messaging",
-    schedule: "Find a time together", forms: "Forms", email: "Email", motivation: "Motivation", sites: "Sites", signs: "Digital signs", inventory: "Home Inventory", checkout: "Checkout", cars: "Car care", focus: "Focus", countdowns: "Countdowns",
-    home: "Home & Errands", recipes: "Recipes & Meals", money: "Money", planning: "Notes & Routines", school: "School", flashcards: "Flashcards", projects: "Projects", pdf: "PDF tools", scanner: "Scanner", photo: "Photo editor", video: "Video", audio: "Audio studio", diagrams: "Diagrams", citations: "Citations", games: "Games" };
+  const titles = { login: "Apps", cal: "My calendar", checklist: "My checklist", messaging: "Messaging", walkie: "Walkie-talkie",
+    schedule: "Find a time together", kiosk: "Kiosk", forms: "Forms", boxoffice: "Box office", email: "Email", motivation: "Motivation", sites: "Sites", signs: "Digital signs", inventory: "Home Inventory", checkout: "Checkout", letters: "Letters to file", shop: "Shop", cars: "Car care", focus: "Focus", countdowns: "Countdowns", guestbook: "Guest book", memories: "Memory jar",
+    home: "Home & Errands", recipes: "Recipes & Meals", money: "Money", planning: "Notes & Routines", meetings: "Meeting notes", school: "School", flashcards: "Flashcards", projects: "Projects", resume: "Resume builder", pdf: "PDF tools", convert: "File converter", scanner: "Scanner", compare: "Compare", photo: "Photo editor", palettes: "Color palettes", video: "Video", audio: "Audio studio", podcast: "Podcast", beats: "Beat maker", diagrams: "Diagrams", citations: "Citations", games: "Games", songs: "Song requests", scoreboard: "Scoreboard", serving: "Now serving", booth: "Photo booth" };
   const page = document.getElementById("page");
   const navigation = document.querySelector(".site-links");
   document.addEventListener("submit", event => event.preventDefault());

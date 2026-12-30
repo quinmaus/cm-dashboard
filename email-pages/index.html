@@ -6,12 +6,12 @@
   <meta name="referrer" content="no-referrer">
   <title>Email | CM Apps</title>
   <link rel="stylesheet" href="theme.css">
-  <link rel="stylesheet" href="appearance.css?v=scanner">
-  <link rel="stylesheet" href="mail.css?v=mobile">
+  <link rel="stylesheet" href="appearance.css?v=palettes">
+  <link rel="stylesheet" href="mail.css?v=letters">
   <script src="config.js" defer></script>
   <script src="session.js?v=devices" defer></script>
   <script src="appearance.js?v=signs" defer></script>
-  <script src="mail.js?v=app-manager" defer></script>
+  <script src="mail.js?v=letters" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -54,6 +54,21 @@
         <p id="send-status" role="status"></p>
         <button class="primary">Send</button>
         <button type="button" id="close-compose">Close</button>
+      </form>
+    </dialog>
+    <dialog id="filer" aria-labelledby="filer-heading">
+      <form id="file-form">
+        <h2 id="filer-heading">File this email</h2>
+        <label>Name <input name="title" required maxlength="120" autocomplete="off"></label>
+        <label>Topic <input name="topic" required maxlength="40" autocomplete="off" list="file-topics" placeholder="Bank, School, Taxes"></label>
+        <datalist id="file-topics"></datalist>
+        <label>Notes (optional) <textarea name="notes" rows="2" maxlength="1000"></textarea></label>
+        <label>Remind me on (optional) <input name="remind" type="date"></label>
+        <label>What to do (optional) <input name="todo" maxlength="100" autocomplete="off" placeholder="Reply, pay, renew"></label>
+        <fieldset id="file-attachments" hidden><legend>Save in my Google Drive</legend></fieldset>
+        <p id="file-status" role="status"></p>
+        <button class="primary">File it</button>
+        <button type="button" id="close-filer">Cancel</button>
       </form>
     </dialog>
   </main>
