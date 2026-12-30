@@ -212,6 +212,7 @@ function describe(entry) {
   if (entry.kind === "move") return ["Moved " + count + " × " + entry.title, "From " + entry.from + " to " + entry.to];
   if (entry.kind === "out") return ["Checked out " + count + " × " + entry.title, "To " + entry.who + ", from " + entry.from];
   if (entry.kind === "in") return ["Checked in " + count + " × " + entry.title, "From " + entry.who + ", to " + entry.to];
+  if (entry.kind === "change") return [entry.title, ""];
   if (!entry.item) return ["Audit: everything matched", entry.to];
   return ["Audit: " + entry.title + " was " + entry.was.toLocaleString() + ", now " + count, entry.to];
 }

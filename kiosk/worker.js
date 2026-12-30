@@ -339,8 +339,8 @@ export class Kiosk extends DurableObject {
       if (!mine) throw new Problem("You were signed out. Sign in again.", {ended: true});
       mine.until = Date.now() + STATION_TIME;
       this.kv.put("station-sessions", sessions);
-      if (!["list", "stock", "new", "out", "in"].includes(value.do)) throw new Problem("Choose what to do.");
-      const sent = Object.fromEntries(["do", "op", "count", "from", "to", "title", "barcode", "loan"].map(name => [name, value[name]]));
+      if (!["list", "stock", "new", "out", "in", "manage"].includes(value.do)) throw new Problem("Choose what to do.");
+      const sent = Object.fromEntries(["do", "op", "count", "from", "to", "title", "barcode", "loan", "what", "value"].map(name => [name, value[name]]));
       // `id` is the kiosk's.
       sent.id = value.item;
       const result = await libraryFor(this.env, saved.owner).station({...sent, person: mine.person}, phone);

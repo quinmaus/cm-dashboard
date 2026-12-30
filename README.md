@@ -217,7 +217,10 @@ Worker counts wrong PINs, five for each number and 40 in all in five minutes, an
 trusts the person it names. Only someone signed in there can read the items and the people's names. Every change has
 an `op` id, so sending it again counts once. `camera.js` is Home Inventory's plus a button for the front camera, and
 `zxing.js` and `zxing_reader.wasm` are the same files. An iPad that was already running has to be reloaded once to
-get a new kind of page.
+get a new kind of page. `kiosk-pages/manage.js` is the rest of Inventory Control: what the Home Inventory website can do,
+sent as `manage` with the same actions as there. When Home Inventory gets something new, add it there too. Receipt and
+maintenance links stay on the website. Changes to items and places from a station are in the history, with who made them.
+`labels.js` is the same file as in `inventory-pages/`.
 
 `kiosk-pages/index.html` lets only Forms and Sites open in a frame. Forms gets `&kiosk=1`, which remembers nothing
 between visitors and tells the kiosk when someone is typing or done. Sites allows the frame for pages without a
@@ -809,7 +812,8 @@ no build command, and the domain. Test with `npm ci` and `npm test` in `albums/`
 can have 300 things and 200 KB, and the last 30 returned loans of each thing are kept. Names from Home Inventory
 are suggested, and lending one of those things links it (`linked`, with the same id as the item): each loan remembers
 its slot (`from`), and lending, returning, editing and deleting loans change the item's counts in the same save.
-People, with their user numbers and PINs for the inventory station, are in one more record. PINs are saved only as an
+People, with their user numbers and PINs for the inventory station, are in one more record. Someone with `limited` can
+only check things out and in there; `apps-script/Station.js` refuses Inventory Control from them. PINs are saved only as an
 HMAC with the session secret, so they can be replaced but not shown, and a new session secret would end all of them. Today asks for `checkout-due` and lists what
 is late or due back within 4 days with the bills and errands.
 

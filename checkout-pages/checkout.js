@@ -201,6 +201,13 @@ function editPerson(person) {
     const digits = { inputMode: "numeric", autocomplete: "off" };
     field("number", "User number", "text", person?.number || free(), { ...digits, required: true, maxLength: 10, pattern: "[0-9]{1,10}", title: "1 to 10 digits" });
     field("pin", person ? "New PIN (empty keeps the old one)" : "PIN, 4 to 8 digits", "text", "", { ...digits, required: !person, maxLength: 8, pattern: "[0-9]{4,8}", title: "4 to 8 digits" });
+    const access = el("select"), accessField = el("label", "On the iPad they can", "wide");
+    access.name = "access";
+    access.append(new Option("Check out and check in only", "limited"), new Option("Check out, check in, and use Inventory Control", "control"));
+    // The first person is probably the owner.
+    access.value = (person ? person.limited : model.people.length) ? "limited" : "control";
+    accessField.append(access);
+    fields.append(accessField, el("p", "Inventory Control is everything in Home Inventory: adding, moving and removing items, editing and deleting them, and changing rooms, shelves and slots.", "wide"));
     if (person) {
       const label = el("label", undefined, "wide checkout-check"), box = el("input");
       Object.assign(box, { type: "checkbox", name: "on", checked: !person.off });
@@ -208,7 +215,7 @@ function editPerson(person) {
       fields.append(label);
     }
     fields.append(el("p", "Write the PIN down now. It can be changed later, but not shown again.", "wide"));
-  }, data => cmSession.request("checkout-person-save", { id, name: data.get("name"), number: data.get("number"), pin: data.get("pin"), off: Boolean(person) && !data.has("on") }),
+  }, data => cmSession.request("checkout-person-save", { id, name: data.get("name"), number: data.get("number"), pin: data.get("pin"), off: Boolean(person) && !data.has("on"), limited: data.get("access") === "limited" }),
   { onRemove: person && {
     question: "Delete " + person.name + "? What they have checked out stays under Out now.",
     run: () => cmSession.request("checkout-person-delete", { id })
@@ -334,7 +341,7 @@ function render() {
   [button("Edit", () => editLoan(item, loan), "Edit returned loan of " + item.title + " to " + loan.who)])),
   query ? "Nothing returned matches your search." : "Things that come back are listed here.", "returned");
 
-  byId("people-list").replaceChildren(...model.people.map(person => row(person.name, [el("p", "User number " + person.number + (person.off ? " · turned off" : ""))],
+  byId("people-list").replaceChildren(...model.people.map(person => row(person.name, [el("p", "User number " + person.number + (person.limited ? " · check out and in only" : " · Inventory Control too") + (person.off ? " · turned off" : ""))],
     [button("Edit", () => editPerson(person), "Edit " + person.name)])));
   if (!model.people.length) byId("people-list").append(el("li", "Nobody yet. Add yourself first."));
 

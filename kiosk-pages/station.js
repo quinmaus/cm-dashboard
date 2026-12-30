@@ -42,6 +42,7 @@ window.cmStation = ({ draw, home, call, check, touch, refresh, keypad, tile }) =
   // Why this item can't be used for what the person is doing, or "".
   function problemWith(item) {
     if (flow.action === "add") return "";
+    if (flow.known.from !== undefined) return countIn(item, flow.known.from) ? "" : "There’s no " + item.title + " in " + pathOf(flow.known.from) + ".";
     if (flow.action === "in") return loansOf(item).length ? "" : item.title + " isn’t checked out.";
     if (total(item)) return "";
     return loansOf(item).length ? "Every " + item.title + " is checked out." : "There’s no " + item.title + " left in the inventory.";
@@ -103,14 +104,16 @@ window.cmStation = ({ draw, home, call, check, touch, refresh, keypad, tile }) =
   const big = (...tiles) => el("div", { className: "device-tiles station-tiles", role: "group", "aria-label": "Choose one" }, ...tiles);
   function menu() {
     flow = undefined;
-    screen("Hi, " + me.person.name, undefined, undefined, big(tile("box", "Inventory Control", control), tile("out", "Check Out", () => begin("out")), tile("in", "Check In", () => begin("in"))));
+    screen("Hi, " + me.person.name, undefined, undefined, big(...(me.person.control ? [tile("box", "Inventory Control", control)] : []), tile("out", "Check Out", () => begin("out")), tile("in", "Check In", () => begin("in"))));
   }
   function control() {
     flow = undefined;
-    screen("Inventory Control", menu, "Menu", big(tile("move", "Move an item", () => begin("move")), tile("minus", "Remove an item", () => begin("remove")), tile("plus", "Add an item", () => begin("add"))));
+    screen("Inventory Control", menu, "Menu", big(tile("move", "Move an item", () => begin("move")), tile("minus", "Remove an item", () => begin("remove")), tile("plus", "Add an item", () => begin("add")),
+      tile("box", "Items", manage.items), tile("shelf", "Rooms, shelves and slots", manage.rooms), tile("count", "Count a slot", manage.count), tile("clock", "History", manage.history)));
   }
-  function begin(action) {
-    flow = { action, id: crypto.randomUUID() };
+  // `known` is what was already chosen on another screen: { item, from, to }.
+  function begin(action, known = {}) {
+    flow = { action, id: crypto.randomUUID(), known, ...known };
     next();
   }
 
@@ -137,7 +140,7 @@ window.cmStation = ({ draw, home, call, check, touch, refresh, keypad, tile }) =
   // ---- Scan or look up ----
 
   function askItem(problem = "") {
-    Object.assign(flow, { item: undefined, fresh: undefined, who: undefined, loan: undefined, from: undefined, to: undefined });
+    Object.assign(flow, { item: undefined, fresh: undefined, who: undefined, loan: undefined, from: flow.known.from, to: flow.known.to });
     const status = note(problem), list = el("ul", { className: "station-list" });
     const search = el("input", { type: "search", autocomplete: "off", autocorrect: "off", spellcheck: false, enterKeyHint: "search", placeholder: "Name or barcode number", "aria-label": "Name or barcode number" });
     const more = el("p", { className: "station-more" });
@@ -194,7 +197,8 @@ window.cmStation = ({ draw, home, call, check, touch, refresh, keypad, tile }) =
       flow.fresh.title = name.value.trim();
       next();
     } }, el("p", { textContent: barcode ? barcode + " isn’t in the inventory yet. Give it a name to add it." : "Give the new item a name." }),
-    el("label", { className: "device-field" }, "Name", name), el("button", { className: "device-large", textContent: "Next" })));
+    el("label", { className: "device-field" }, "Name", name), el("button", { className: "device-large", textContent: "Next" })),
+    barcode && me.items.length > 0 && button("It’s an item that’s already on the list", () => manage.attach(barcode, id => { flow.fresh = undefined; flow.item = id; next(); }), "station-scan"));
     name.focus();
   }
 
@@ -279,6 +283,7 @@ window.cmStation = ({ draw, home, call, check, touch, refresh, keypad, tile }) =
       if (need === "item") flow.fresh = undefined;
       // Something can't move to where it already is.
       if (need === "from") flow.to = undefined;
+      flow.known = {};
       next();
     }, "station-change"), { ariaLabel: "Change " + { item: "the item", who: "who", loan: "who", from: "where from", to: "where to" }[need] });
     const row = (label, value, need) => el("div", {}, el("dt", { textContent: label }), el("dd", { textContent: value }), need && change(need));
@@ -302,7 +307,8 @@ window.cmStation = ({ draw, home, call, check, touch, refresh, keypad, tile }) =
         // Someone may have started over while this was on its way.
         if (me?.session !== session || !save.isConnected) return;
         me = { ...reply, session };
-        done(many, title, holder, loan, value.to);
+        const left = item && findItem(item.id);
+        done(many, title, holder, loan, value.to, action === "remove" && left && !total(left));
       } catch (error) {
         if (me?.session !== session || !save.isConnected) return;
         sheet.inert = save.disabled = false;
@@ -318,16 +324,40 @@ window.cmStation = ({ draw, home, call, check, touch, refresh, keypad, tile }) =
     step(flow.action === "out" || flow.action === "in" ? actions[action].title + "?" : actions[action].title, sheet);
   }
 
-  function done(many, title, holder, loan, to) {
-    const { action, from } = flow, what = (many > 1 ? number(many) + " × " : "") + title;
+  function done(many, title, holder, loan, to, empty) {
+    const { action, from, fresh, id } = flow, what = (many > 1 ? number(many) + " × " : "") + title;
     const text = action === "out" ? what + " is checked out to " + holder.name + "." : action === "in" ? what + " is back in " + pathOf(to) + "." : action === "move" ? what + " moved to " + pathOf(to) + "."
       : action === "remove" ? what + " was removed from " + pathOf(from) + "." : what + " was added to " + pathOf(to) + ".";
     flow = undefined;
     screen("Done", undefined, undefined, el("div", { className: "device-message", role: "status" }, el("span", { className: "device-check", "aria-hidden": "true", textContent: "✓" }),
-      el("h1", { textContent: { out: "Checked out", in: "Checked in", move: "Moved", remove: "Removed", add: "Added" }[action] }), el("p", { textContent: text.replace(" in " + LOOSE, " in the inventory, not in a slot").replace(" to " + LOOSE, " to the inventory, not in a slot").replace(" from " + LOOSE, "") }),
+      el("h1", { textContent: { out: "Checked out", in: "Checked in", move: "Moved", remove: "Removed", add: "Added" }[action] }), el("p", { textContent: text.replace(" in " + LOOSE, " in the inventory, not in a slot").replace(" to " + LOOSE, " to the inventory, not in a slot").replace(" from " + LOOSE, "") + (empty ? " There are 0 left. Its name and barcode stay on the list, so you can add more later." : "") }),
       el("div", { className: "station-after" }, button({ out: "Check out another", in: "Check in another", move: "Move another", remove: "Remove another", add: "Add another" }[action], () => begin(action), "device-large"),
-        button("Menu", menu), button("Sign out", home))));
+        action === "add" && fresh && button("Add details", () => manage.edit(id)), button("Menu", menu), button("Sign out", home))));
   }
+
+  // The rest of Home Inventory (manage.js). It can use these, but only this file knows who is signed in.
+  const manage = cmManage({
+    get me() { return me; }, screen, note, failed, begin, control, tile, readCode, sameCode, findItem, allSlots, pathOf, countIn, total, placesOf, loansOf, number, byName, day, numberOf,
+    scanWith(run) { onScan = run; }, camera: () => cmCamera.open(scanned),
+    // Saves a change and answers whether it worked. Nothing happens if someone left meanwhile.
+    async save(what, value, status, sheet) {
+      if (sheet.inert) return false;
+      const session = me.session, here = () => me?.session === session && sheet.isConnected;
+      sheet.inert = true;
+      status.textContent = "Saving…";
+      try {
+        const reply = await call("station", { session, do: "manage", what, value }, 40000);
+        if (!here()) return false;
+        me = { ...reply, session };
+        return true;
+      } catch (error) {
+        if (!here()) return false;
+        sheet.inert = false;
+        failed(error, status);
+        return false;
+      }
+    }
+  });
 
   // ---- Scanning ----
 

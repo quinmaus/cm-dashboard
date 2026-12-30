@@ -170,6 +170,33 @@
 .station-after { display: flex; flex-wrap: wrap; justify-content: center; gap: .8rem; }
 .device .station-after button { min-height: 4rem; padding-inline: 1.6rem; }
 
+.station-actions { display: flex; flex-wrap: wrap; gap: .7rem; margin-block: 1.2rem 0; }
+.station-sheet h3 { margin: 1.6rem 0 0; font-size: 1.25rem; }
+.station-notes { white-space: pre-line; overflow-wrap: anywhere; }
+.station-sheet :is(textarea, select) { width: 100%; box-sizing: border-box; min-height: 3.6rem; padding: .7rem 1rem; border: 1px solid var(--line); border-radius: .6rem; background: #fff; color: var(--ink); font: inherit; font-weight: 400; -webkit-user-select: text; user-select: text; }
+.station-rows { display: grid; gap: .5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.station-rows li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; padding-block: .5rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.station-rows li > span:first-child { flex: 1 1 14rem; min-width: 0; }
+.station-rows small { display: block; color: var(--muted); font-size: 1rem; font-weight: 400; }
+.station-rows .station-count { margin: 0; }
+.device .station-rows .station-count :is(button, input) { min-height: 3.6rem; }
+.station-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem; margin-block-end: 1.5rem; }
+.device button.station-delete { color: #a3261d; }
+@page { size: letter; margin: 0; }
+.device-page #labels { display: none; }
+@media print {
+  body.printing-labels { display: block; min-height: 0; padding: 0; background: #fff; }
+  body.printing-labels > :not(#labels) { display: none !important; }
+  .device-page .printing-labels #labels { display: block; }
+  .label-sheet { display: grid; grid-template: repeat(10, 1in) / repeat(3, 2.625in); column-gap: .125in; width: 8.5in; height: 10.99in; padding: .5in .1875in; break-after: page; overflow: hidden; }
+  .label-sheet:last-child { break-after: auto; }
+  .label-sheet > div { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; min-width: 0; padding: .07in .1in; overflow: hidden; color: #000; text-align: center; line-height: 1.15; }
+  .label-sheet strong { font-size: 10pt; }
+  .label-sheet span, .label-sheet small { color: #000; font-size: 7pt; }
+  .label-sheet strong, .label-sheet span, .label-sheet small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .label-sheet svg { width: 100%; height: 100%; min-height: 0; padding-block: .03in; }
+}
+
 /* On touch screens a tapped button would keep its hover color. */
 @media (hover: none) { .device :is(.device-pad button:not(.device-enter), .station-count button, .station-list button):hover { background: #fff; color: var(--ink); } }
 

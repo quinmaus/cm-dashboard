@@ -65,7 +65,9 @@ function checkoutPersonSave_(email, people, value) {
   if (people.some(person => person.id !== id && person.number === number)) throw new Error("Someone else already has the user number " + number + ".");
   if (!before && people.length >= CHECKOUT_PEOPLE_LIMIT) throw new Error("You can have up to " + CHECKOUT_PEOPLE_LIMIT + " people.");
   if ((pin || !before) && !/^\d{4,8}$/.test(pin || "")) throw new Error("Use 4 to 8 digits for the PIN.");
-  const person = { id, number, name, pin: pin ? checkoutPin_(email, id, pin) : before.pin, ...(value.off === true && { off: true }) };
+  // Someone `limited` can check things out and in at the station, but can't use Inventory Control.
+  const limited = typeof value.limited === "boolean" ? value.limited : before?.limited === true;
+  const person = { id, number, name, pin: pin ? checkoutPin_(email, id, pin) : before.pin, ...(value.off === true && { off: true }), ...(limited && { limited }) };
   return [...people.filter(other => other !== before), person];
 }
 
@@ -107,7 +109,7 @@ function checkoutRequest_(claims, action, value) {
   const stockPrefix = inventoryPrefix_(claims.email);
   const withStock = platformCanUse_(claims.email, "inventory", claims);
   const read = () => cloud.getProperties(prefix, ...(withStock ? [stockPrefix] : []));
-  const people = records => checkoutPeople_(records, prefix).map(({ id, number, name, off }) => ({ id, number, name, off: off === true }))
+  const people = records => checkoutPeople_(records, prefix).map(({ id, number, name, off, limited }) => ({ id, number, name, off: off === true, limited: limited === true }))
     .sort((a, b) => a.number.length - b.number.length || a.number.localeCompare(b.number));
   // A linked thing always has the name and the count that Home Inventory has now.
   const result = records => {

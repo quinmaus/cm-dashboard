@@ -169,12 +169,14 @@ function inventoryRequest_(claims, action, value, by) {
     const slotName = id => inventorySlotName_(places, id);
     const countIn = inventoryCountIn_, setCount = inventorySetCount_;
     const note = entry => { log.unshift({ op: value.op, at: new Date().toISOString(), ...entry, ...(by && { by }) }); };
+    // The owner's history also shows what people at a station did to items and places, not only to the counts.
+    const change = text => { if (by) note({ kind: "change", title: text }); };
     // Saves everything that changed in one step, so counts and their history always match.
     const write = ({ changed = [], remove = [], withPlaces, withLog }) => {
       const set = {};
       changed.forEach(item => { set[itemKey(item)] = JSON.stringify(item); });
       if (withPlaces) set[prefix + "places"] = JSON.stringify(places);
-      if (withLog) set[prefix + "log"] = JSON.stringify(log.slice(0, INVENTORY_LOG_LIMIT));
+      if (withLog || by) set[prefix + "log"] = JSON.stringify(log.slice(0, INVENTORY_LOG_LIMIT));
       const size = inventorySize_;
       const next = { ...records, ...set };
       remove.forEach(key => { delete next[key]; });
@@ -235,6 +237,7 @@ function inventoryRequest_(claims, action, value, by) {
     if (action === "inventory-place-save") {
       const { kind, id, parent } = value;
       const name = scheduleText_(value.name, 60);
+      const known = places.rooms.some(room => room.id === id || room.shelves.some(shelf => shelf.id === id || shelf.slots.some(slot => slot.id === id)));
       const shelves = places.rooms.flatMap(room => room.shelves);
       const room = places.rooms.find(other => other.id === (kind === "room" ? id : parent));
       if (kind === "room") {
@@ -268,10 +271,13 @@ function inventoryRequest_(claims, action, value, by) {
         inventoryFree_(code, items, places, id);
         Object.assign(slot, { name, code });
       } else throw new Error("Choose a room, a shelf or a slot.");
+      change((known ? "Changed the " : "Added the ") + kind + " " + name);
       return write({ withPlaces: true });
     }
     // What was in a deleted place stays in the inventory, outside any slot.
     if (action === "inventory-place-delete") {
+      const place = places.rooms.flatMap(room => [room, ...room.shelves.flatMap(shelf => [shelf, ...shelf.slots])]).find(one => one.id === value.id);
+      if (place) change("Deleted " + place.name);
       const gone = inventorySlots_(places).filter(({ room, shelf, slot }) => [room.id, shelf.id, slot.id].includes(value.id));
       const changed = [];
       for (const { slot, name } of gone) {
@@ -299,6 +305,7 @@ function inventoryRequest_(claims, action, value, by) {
       if (previous && !value.revision && previous.title === value.title?.trim() && String(previous.barcodes) === String(barcodes)) return list(records);
       throw new Error("This item changed. Refresh Inventory and try again.");
     }
+    if (action === "inventory-delete") change("Deleted " + previous.title + " for good");
     if (action === "inventory-delete") return write({ remove: [itemKey(previous)] });
     if (!previous && items.length >= INVENTORY_ITEM_LIMIT) {
       throw new Error("You can have up to 1,000 items. Delete one to make room.");
@@ -329,6 +336,7 @@ function inventoryRequest_(claims, action, value, by) {
     }
     // Later changes to the count go through inventory-stock and inventory-audit.
     const first = previous ? 0 : inventoryCount_(value.count, 0);
+    if (previous) change("Edited " + item.title);
     if (first) {
       const slot = mustPlace(value.slot || "");
       setCount(item, slot, first);

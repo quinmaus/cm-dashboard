@@ -24,19 +24,35 @@ function stationRequest_(token, value) {
   }
   if (!person) return { ended: true };
 
-  // What the station shows. Notes, receipts and the history stay with the owner.
+  // What the station shows. Receipts and maintenance records stay with the owner.
   const show = (records = cloud.getProperties(prefix, stockPrefix)) => ({
-    person: { id: person.id, name: person.name, number: person.number },
+    person: { id: person.id, name: person.name, number: person.number, control: !person.limited },
     people: people.map(({ id, name, number }) => ({ id, name, number })),
-    items: inventoryItems_(records, email).map(({ id, title, category, barcodes, loose, slots }) => ({ id, title, category, barcodes, loose, slots }))
+    // Only people with Inventory Control get what they need to look after the items.
+    items: inventoryItems_(records, email).map(({ id, title, category, barcodes, loose, slots, notes, location, revision }) =>
+      ({ id, title, category, barcodes, loose, slots, ...(!person.limited && { notes, location, revision }) }))
       .sort((a, b) => a.title.localeCompare(b.title)),
     places: JSON.parse(records[stockPrefix + "places"] || '{"rooms":[]}'),
+    ...(!person.limited && { log: JSON.parse(records[stockPrefix + "log"] || "[]") }),
     loans: checkoutItems_(records, prefix).filter(thing => thing.linked).flatMap(thing => checkoutOut_(thing.loans)
       .map(({ id, who, person: holder, count, day, from }) => ({ item: thing.id, id, who, person: holder, count, day, from })))
   });
   if (signingIn || action === "list") {
     // Moves items from before there were slots, if the owner hasn't opened Home Inventory since.
     if (signingIn && inventoryOldItems_(PropertiesService.getScriptProperties().getProperties(), email).length) inventoryRequest_(claims, "inventory-list");
+    return show();
+  }
+  if (person.limited && ["stock", "new", "manage"].includes(action)) {
+    throw new Error("You can check things out and in, but not use Inventory Control. Ask the person who set this up.");
+  }
+  // The rest of what the Home Inventory website can do.
+  if (action === "manage") {
+    const { what, value: sent } = value;
+    if (!["save", "delete", "place-save", "place-delete", "audit"].includes(what) || !sent || typeof sent !== "object") throw new Error("Choose what to do.");
+    // Links to the owner's Files and Home & Errands can't be set here, and saving keeps the ones there are.
+    const { file, maintenanceId, count, slot, ...rest } = sent;
+    if (what === "save" && !sent.revision) throw new Error("This item was deleted. Start again.");
+    inventoryRequest_(claims, "inventory-" + what, what === "save" ? rest : sent, person.name);
     return show();
   }
   if (action === "stock" || action === "new") {
