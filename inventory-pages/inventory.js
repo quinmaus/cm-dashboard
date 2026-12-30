@@ -64,6 +64,8 @@ function itemOptions(select, items, first) {
   select.replaceChildren(new Option(first, ""), ...[...items].sort(byTitle).map(item => new Option(item.title, item.id)));
 }
 
+const sameWord = (a, b) => a.toLowerCase() === b.toLowerCase();
+const isKept = item => Boolean(model.lends && item.category?.trim()) && model.kept.some(name => sameWord(name, item.category.trim()));
 // Who has some of this item, from Checkout. These aren't in the counts.
 const outOf = item => model.out?.[item.id] || [];
 const outText = item => {
@@ -123,6 +125,7 @@ function renderPlaces() {
     ...group("Rooms", rooms().map(room => new Option(room.name, "room:" + room.id))),
     ...group("Location notes", notes.map(name => new Option(name, "note:" + name))));
   place.value = [...place.options].some(option => option.value === chosen) ? chosen : "";
+  byId("open-rules").hidden = !model.lends;
   byId("place-field").hidden = !rooms().length && !notes.length;
 }
 
@@ -160,7 +163,7 @@ function renderItems() {
     : "Showing " + matches.length + " of " + plural(model.items.length, "item");
   byId("item-list").replaceChildren(...matches.map(item => el("article", { className: "card" },
     el("h2", {}, button(item.title, () => openPanel("item", item.id), "inventory-link")),
-    el("p", { textContent: [total(item) ? total(item).toLocaleString() + " in total" : "None left", outText(item), item.category, item.location].filter(Boolean).join(" · ") }),
+    el("p", { textContent: [total(item) ? total(item).toLocaleString() + " in total" : "None left", outText(item), item.category, isKept(item) && "Can’t be checked out", item.location].filter(Boolean).join(" · ") }),
     placeList(item),
     item.notes && el("p", { textContent: item.notes }),
     el("div", { className: "inventory-actions" }, button("Add", () => openStock({ item: item.id, adding: true })),
@@ -277,7 +280,7 @@ function itemPanel(item) {
         id ? button("Add", () => openStock({ item: item.id, to: id })) : button("Put away", () => openStock({ item: item.id, from: "loose", adding: true })),
         button("Remove", () => openStock({ item: item.id, from: id || "loose" })))))) : el("p", { textContent: "None left." }),
     outOf(item).length > 0 && el("p", {}, link("https://checkout.charlesmaus.com/", "Checked out"), ": " + outOf(item).map(({ who, count }) => who + (count > 1 ? " (" + count.toLocaleString() + ")" : "")).join(", ")),
-    el("p", { textContent: [item.category, item.location, item.barcodes.length ? "Barcode " + item.barcodes.join(", ") : "No barcode yet"].filter(Boolean).join(" · ") }),
+    el("p", { textContent: [item.category, isKept(item) && "Can’t be checked out", item.location, item.barcodes.length ? "Barcode " + item.barcodes.join(", ") : "No barcode yet"].filter(Boolean).join(" · ") }),
     item.notes && el("p", { className: "inventory-notes", textContent: item.notes }),
     item.file && el("p", {}, Object.assign(link(item.file, "Receipt or manual"), { target: "_blank", rel: "noopener noreferrer" })),
     maintenance && el("p", {}, link("https://errands.charlesmaus.com/?" + new URLSearchParams({ item: maintenance.id }), "Maintenance · " + maintenance.day)),
@@ -384,6 +387,23 @@ byId("make-code").onclick = () => {
   editorStatus("After you save, open the item and choose Print label.");
 };
 byId("new-item").onclick = () => openItem();
+
+// ---- What can't be checked out ----
+
+const rules = byId("rules");
+byId("open-rules").onclick = () => {
+  // The same category typed with other capitals counts as one.
+  const names = new Map([...model.items.map(item => item.category?.trim()).filter(Boolean), ...model.kept].map(name => [name.toLowerCase(), name]));
+  byId("rules-list").replaceChildren(...[...names.values()].sort(collator.compare).map(name => {
+    const count = model.items.filter(item => sameWord(item.category?.trim() || "", name)).length;
+    return el("label", {}, el("input", { type: "checkbox", name: "kept", value: name, checked: model.kept.some(other => sameWord(other, name)) }), el("span", { textContent: name + " (" + plural(count, "item") + ")" }));
+  }), ...(names.size ? [] : [el("p", { textContent: "None of your items has a category yet. Add one under Edit item first." })]));
+  show(rules, rules.querySelector("input"));
+};
+byId("edit-rules").onsubmit = async event => {
+  event.preventDefault();
+  if (await send(rules, "kept-save", { categories: new FormData(event.target).getAll("kept") })) rules.close();
+};
 byId("remove").onclick = async () => {
   const count = total(editing);
   if (window.confirm("Delete " + editing.title + "?" + (count ? " It still has " + count.toLocaleString() + " in your inventory." : "") + (outText(editing) ? " And " + outText(editing) + "." : "")) &&

@@ -119,7 +119,7 @@ function checkoutRequest_(claims, action, value) {
     return { today, people: people(records), items: checkoutItems_(records, prefix).map(item => {
       const own = item.linked && stock.find(other => other.id === item.id);
       return own ? { ...item, title: own.title.slice(0, 80), count: inventoryTotal_(own) + checkoutOut_(item.loans).reduce((sum, loan) => sum + loan.count, 0) } : { ...item, linked: false };
-    }), stock: stock.filter(item => inventoryTotal_(item) > 0).map(item => ({ id: item.id, title: item.title.slice(0, 80), places: [
+    }), stock: stock.filter(item => inventoryTotal_(item) > 0).map(item => ({ id: item.id, title: item.title.slice(0, 80), kept: inventoryKept_(records, claims.email, item), places: [
       ...slots.filter(({ slot }) => item.slots[slot.id]).map(({ slot, name }) => ({ id: slot.id, name, count: item.slots[slot.id] })),
       ...(item.loose ? [{ id: "", name: "Not in a slot", count: item.loose }] : [])] })) };
   };
@@ -212,6 +212,9 @@ function checkoutRequest_(claims, action, value) {
     if (!loan.person) {
       const known = checkoutPeople_(records, prefix).filter(person => checkoutSameName_(person.name, loan.who));
       if (known.length === 1) loan.person = known[0].id;
+    }
+    if (stock && !saved && !loan.returned && inventoryKept_(records, claims.email, stock)) {
+      throw new Error(stock.category + " can’t be checked out. You can change that in Home Inventory, under Checkout rules.");
     }
     // A new thing that is in Home Inventory is linked to it, and leaves the slot that was chosen, or the fullest one.
     const linked = Boolean(stock) && (item ? item.linked === true : true);

@@ -31,7 +31,7 @@ function stationRequest_(token, value) {
     people: people.map(({ id, name, number }) => ({ id, name, number })),
     // Only people with Inventory Control get what they need to look after the items.
     items: inventoryItems_(records, email).map(({ id, title, category, barcodes, loose, slots, notes, location, revision }) =>
-      ({ id, title, category, barcodes, loose, slots, ...(!person.limited && { notes, location, revision }) }))
+      ({ id, title, category, barcodes, loose, slots, ...(inventoryKept_(records, email, { category }) && { kept: true }), ...(!person.limited && { notes, location, revision }) }))
       .sort((a, b) => a.title.localeCompare(b.title)),
     places: JSON.parse(records[stockPrefix + "places"] || '{"rooms":[]}'),
     ...(!person.limited && { log: JSON.parse(records[stockPrefix + "log"] || "[]"),
@@ -110,6 +110,13 @@ function stationRequest_(token, value) {
     // Links to the owner's Files and Home & Errands can't be set here, and saving keeps the ones there are.
     const { file, maintenanceId, count, slot, ...rest } = sent;
     if (what === "save" && !sent.revision) throw new Error("This item was deleted. Start again.");
+    if (what === "save") {
+      // Only the owner decides what can't be checked out, so another category can't be used to get around it.
+      const records = cloud.getProperties(stockPrefix), before = inventoryItems_(records, email).find(other => other.id === sent.id);
+      if (before && inventoryKept_(records, email, before) && !inventoryKept_(records, email, { category: String(sent.category || "") })) {
+        throw new Error("Things in " + before.category + " can’t be checked out, so only the owner can change this category, in Home Inventory.");
+      }
+    }
     inventoryRequest_(claims, "inventory-" + what, what === "save" ? rest : sent, person.name);
     return show();
   }
@@ -144,6 +151,7 @@ function stationRequest_(token, value) {
     };
     let entry;
     if (action === "out") {
+      if (inventoryKept_(records, email, item)) throw new Error(item.title + " can’t be checked out.");
       const holder = people.find(other => other.id === value.to);
       if (!holder) throw new Error("Choose who is taking it.");
       const from = place(value.from);

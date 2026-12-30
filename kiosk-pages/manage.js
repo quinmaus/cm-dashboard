@@ -96,7 +96,7 @@ window.cmManage = kit => {
     const history = (model().log || []).filter(entry => entry.item === id).slice(0, 5);
     sheet("Item", back, "Back", item.title,
       el("dl", { className: "station-facts" }, fact("Here", number(total(item))), loans.length > 0 && fact("Checked out", loans.map(loan => loan.who + (numberOf(loan.person) ? " · " + numberOf(loan.person) : "") + (loan.count > 1 ? " (" + number(loan.count) + ")" : "")).join("\n")),
-        fact("Category", item.category), fact("Location note", item.location), fact("Notes", item.notes), fact("Barcodes", item.barcodes.join("\n") || "None yet")),
+        fact("Category", item.category && item.category + (item.kept ? " · can’t be checked out" : "")), fact("Location note", item.location), fact("Notes", item.notes), fact("Barcodes", item.barcodes.join("\n") || "None yet")),
       places.length > 0 && el("h3", { textContent: "Where it is" }),
       list(...places.map(({ id: slot, path, count }) => slot ? line(path, number(count), () => slotPage(slot, again)) : line(path, number(count) + " · put away", () => begin("move", { item: id, from: "" })))),
       actions(button("Add more", () => begin("add", { item: id }), "device-large"), total(item) > 0 && button("Move", () => begin("move", { item: id })), total(item) > 0 && button("Remove", () => begin("remove", { item: id })),

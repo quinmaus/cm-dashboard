@@ -42,6 +42,7 @@ window.cmStation = ({ draw, home, call, check, touch, refresh, keypad, tile }) =
   // Why this item can't be used for what the person is doing, or "".
   function problemWith(item) {
     if (flow.action === "add") return "";
+    if (flow.action === "out" && item.kept) return item.title + " can’t be checked out.";
     if (flow.known.from !== undefined) return countIn(item, flow.known.from) ? "" : "There’s no " + item.title + " in " + pathOf(flow.known.from) + ".";
     if (flow.action === "in") return loansOf(item).length ? "" : item.title + " isn’t checked out.";
     if (total(item)) return "";
@@ -162,7 +163,7 @@ window.cmStation = ({ draw, home, call, check, touch, refresh, keypad, tile }) =
       list.replaceChildren(...(flow.action === "add" ? [el("li", {}, button(words ? "Add “" + search.value.trim() + "” as a new item" : "It’s a new item", () => fresh(search.value.trim()), "station-new"))] : []),
         ...found.slice(0, SHOWN).map(item => el("li", {}, el("button", { type: "button", onclick: () => choose(item) }, el("strong", { textContent: item.title }), el("span", { textContent: detail(item) })))));
       more.textContent = found.length > SHOWN ? "Type a name to see the other " + number(found.length - SHOWN) + "." : found.length ? ""
-        : usable.length ? "Nothing matches that." : { in: "Nothing is checked out right now.", add: "" }[flow.action] ?? "The inventory is empty.";
+        : usable.length ? "Nothing matches that." : flow.action === "out" && me.items.some(item => item.kept) ? "There’s nothing here to check out." : { in: "Nothing is checked out right now.", add: "" }[flow.action] ?? "The inventory is empty.";
     }
     search.oninput = fill;
     search.onkeydown = pressed => {

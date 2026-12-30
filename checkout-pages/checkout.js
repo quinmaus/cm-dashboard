@@ -100,8 +100,8 @@ function editLoan(item, loan) {
   const find = title => model.items.find(other => sameName(other.title, title));
   show(loan ? "Edit loan" : "Lend something", () => {
     const title = field("title", "What is it?", "text", item?.title, { required: true, maxLength: 80, readOnly: Boolean(item), autocomplete: "off" }, true);
-    if (!item) suggest(title, unique([...model.items.filter(other => here(other) > 0).map(other => other.title),
-      ...inventory.filter(name => name.length <= 80 && !find(name))]));
+    if (!item) suggest(title, unique([...model.items.filter(other => here(other) > 0 && !stock.some(one => one.kept && one.id === other.id)).map(other => other.title),
+      ...inventory.filter(name => name.length <= 80 && !find(name) && !inStock(name)?.kept)]));
     const who = field("who", "Who has it?", "text", loan?.who, { required: true, maxLength: 80, autocomplete: "off" }, true);
     suggest(who, unique([...model.people.filter(person => !person.off).map(person => person.name), ...loans.map(entry => entry.loan.who)]));
     const contact = field("contact", "Their phone or email (optional)", "text", loan?.contact, { maxLength: 120, autocomplete: "off" }, true);
@@ -143,6 +143,10 @@ function editLoan(item, loan) {
     fields.append(left);
     const available = () => {
       const target = item || find(title.value), place = linkedPlaces().find(other => other.id === from.value);
+      if (!loan && (target ? stock.find(other => other.id === target.id) : inStock(title.value))?.kept) {
+        left.textContent = "This can’t be checked out. You can change that in Home Inventory, under Checkout rules.";
+        return;
+      }
       if (place) {
         count.max = String(Math.min(1000, place.count));
         left.textContent = place.count + (place.count === 1 ? " is" : " are") + " in " + place.name + ". Home Inventory changes too.";

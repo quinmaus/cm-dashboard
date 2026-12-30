@@ -256,6 +256,31 @@ assert.ok(log.some(entry => entry.title === "Changed Dana Rivera’s PIN" && ent
 ok(person(people.dana, "Dana Rivera", "102", "", {limited: false}));
 console.log("Passed: people changing their own number and PIN, and managing everyone.");
 
+// Categories that can't be checked out, which only the owner chooses.
+const keep = categories => ask("inventory", "inventory-kept-save", {categories});
+const drill = item(ids.drill);
+const drillOut = ok(await station("out", {item: ids.drill, from: slots[2], to: people.quin, count: 1})).loans.find(loan => loan.item === ids.drill);
+assert.deepEqual(ok(keep([" tools ", "Tools", "Toys"])).kept, ["Tools", "Toys"]);
+for (const bad of [undefined, "Tools", [1], [""], ["x".repeat(61)]]) assert.ok(keep(bad).error);
+assert.deepEqual(ask("inventory", "inventory-list", undefined, other).kept, []);
+now = ok(await station("in", {item: ids.drill, loan: drillOut.id, to: slots[2], count: 1}));
+assert.deepEqual(now.items.filter(one => one.kept).map(one => one.title), ["Cordless drill"]);
+assert.match((await station("out", {item: ids.drill, from: slots[2], to: people.quin, count: 1})).error, /can’t be checked out/);
+const lendDrill = {itemId: ids.drill, id: uuid(), title: "Cordless drill", who: "Sam", count: 1, day: today, revision: thing(ids.drill).revision};
+assert.match(ask("checkout", "checkout-loan-save", lendDrill).error, /Tools can’t be checked out/);
+assert.equal(item(ids.drill).slots[slots[2]], 1);
+assert.match((await manage("save", {...drill, category: "Electronics"})).error, /only the owner/);
+assert.match((await manage("kept-save", {categories: []})).error, /Choose what/);
+ok(await manage("save", {...drill, category: "TOOLS"}));
+ok(await station("stock", {item: ids.drill, from: slots[2], to: "", count: 1}));
+ok(await station("stock", {item: ids.drill, from: "", to: slots[2], count: 1}));
+const {file, maintenanceId, ...plainDrill} = item(ids.drill);
+ok(ask("inventory", "inventory-save", {...plainDrill, category: "Tools"}));
+ok(keep([]));
+const again = ok(await station("out", {item: ids.drill, from: slots[2], to: people.quin, count: 1})).loans.find(loan => loan.item === ids.drill);
+ok(await station("in", {item: ids.drill, loan: again.id, to: slots[2], count: 1}));
+console.log("Passed: categories that can’t be checked out.");
+
 // Turning someone off, or taking an app away from the owner, stops the station.
 let dana = ok(await enter("102", "1357"));
 ok(person(people.dana, "Dana Rivera", "102", "", {off: true}));
@@ -345,6 +370,18 @@ await shot(maker, "add-person");
 await maker.locator("#editor").getByRole("button", {name: "Save"}).click();
 await maker.getByText("User number 104").waitFor();
 
+await maker.goto("https://inventory.charlesmaus.com/");
+await button(maker, "Checkout rules").click();
+await maker.getByLabel("Tools (1 item)").check();
+await shot(maker, "rules");
+await maker.locator("#rules").getByRole("button", {name: "Save"}).click();
+await maker.getByText(/Tools · Can’t be checked out/).waitFor();
+await maker.goto("https://checkout.charlesmaus.com/");
+await maker.locator("#lend").click();
+await maker.getByLabel("What is it?").fill("Cordless drill");
+await maker.getByText("This can’t be checked out.", {exact: false}).waitFor();
+await button(maker, "Cancel").click();
+
 const device = await open(pad);
 await device.clock.install();
 await device.goto(site + "/?kiosk=" + id + "#" + key);
@@ -370,6 +407,12 @@ await scan(device, "0000");
 await device.getByText("0000 isn’t in the inventory. Look it up by name instead.").waitFor();
 await scan(device, slotCode(slots[0]));
 await device.getByText(/That’s the label of/).waitFor();
+await scan(device, "4006381333931");
+await device.getByText("Cordless drill can’t be checked out.").waitFor();
+await shot(device, "kept");
+await button(device, "Look it up").tap();
+assert.equal(await device.locator(".station-list").getByText("Cordless drill").count(), 0);
+ok(keep([]));
 await scan(device, "0194253000001");
 await heading(device, "Who is taking it?");
 await type(device, "555", "Choose");
@@ -727,7 +770,7 @@ await button(maker, "Cancel").click();
 await maker.goto("https://inventory.charlesmaus.com/");
 await maker.getByText("1 checked out").first().waitFor();
 await maker.locator('[data-view="history"]').click();
-await maker.getByText("Checked out 1 × Cordless drill").waitFor();
+await maker.getByText("Checked out 1 × Cordless drill").first().waitFor();
 await maker.getByText("by Quin", {exact: false}).first().waitFor();
 await shot(maker, "history");
 assert.deepEqual(errors, []);

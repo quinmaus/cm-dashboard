@@ -3,6 +3,7 @@
 //   item.<id>  one thing, its barcodes, how many are in each slot and how many are in no slot ("loose")
 //   places     rooms, each with shelves, each with slots. Every slot has a barcode of its own
 //   log        the latest changes to the counts
+//   kept       the names of the categories that can't be checked out
 const INVENTORY_PERSON_LIMIT = 500000;
 const INVENTORY_ITEM_LIMIT = 1000;
 const INVENTORY_COUNT_LIMIT = 100000;
@@ -111,13 +112,19 @@ function inventoryPut_(item, id, count) {
 
 const inventorySlotName_ = (places, id) => id ? inventorySlots_(places).find(({ slot }) => slot.id === id)?.name : "Not in a slot";
 
+// Whether this item is in a category that the owner doesn't let anyone check out. `records` has everything under the owner's prefix.
+function inventoryKept_(records, email, item) {
+  const category = (item.category || "").trim().toLowerCase();
+  return Boolean(category) && JSON.parse(records[inventoryPrefix_(email) + "kept"] || "[]").some(name => name.toLowerCase() === category);
+}
+
 const inventorySize_ = values => Object.entries(values).reduce((sum, [key, text]) => sum + key.length + text.length, 0);
 
 // `by` is the person at an inventory station (Station.js) who made this change. The owner's own changes have none.
 function inventoryRequest_(claims, action, value, by) {
   value = value || {};
   const actions = ["inventory-list", "inventory-save", "inventory-delete", "inventory-place-save", "inventory-place-delete",
-    "inventory-stock", "inventory-audit"];
+    "inventory-stock", "inventory-audit", "inventory-kept-save"];
   if (!actions.includes(action)) throw new Error("Invalid Inventory action.");
   const store = PropertiesService.getScriptProperties();
   const email = claims.email;
@@ -145,7 +152,7 @@ function inventoryRequest_(claims, action, value, by) {
       ...item, file: files ? item.file : "", maintenanceId: home ? item.maintenanceId : ""
     })).sort((a, b) => a.title.localeCompare(b.title));
     return { items, places: JSON.parse(records[prefix + "places"] || '{"rooms":[]}'),
-      log: JSON.parse(records[prefix + "log"] || "[]"), out, files, home, maintenance };
+      log: JSON.parse(records[prefix + "log"] || "[]"), kept: JSON.parse(records[prefix + "kept"] || "[]"), lends: withLoans, out, files, home, maintenance };
   };
   if (action === "inventory-list" && !inventoryOldItems_(properties, email).length) {
     const all = readAll();
@@ -172,8 +179,9 @@ function inventoryRequest_(claims, action, value, by) {
     // The owner's history also shows what people at a station did to items and places, not only to the counts.
     const change = text => { if (by) note({ kind: "change", title: text }); };
     // Saves everything that changed in one step, so counts and their history always match.
-    const write = ({ changed = [], remove = [], withPlaces, withLog }) => {
+    const write = ({ changed = [], remove = [], withPlaces, withLog, kept }) => {
       const set = {};
+      if (kept) set[prefix + "kept"] = JSON.stringify(kept);
       changed.forEach(item => { set[itemKey(item)] = JSON.stringify(item); });
       if (withPlaces) set[prefix + "places"] = JSON.stringify(places);
       if (withLog || by) set[prefix + "log"] = JSON.stringify(log.slice(0, INVENTORY_LOG_LIMIT));
@@ -196,6 +204,11 @@ function inventoryRequest_(claims, action, value, by) {
       return id;
     };
 
+    if (action === "inventory-kept-save") {
+      if (!Array.isArray(value.categories) || value.categories.length > INVENTORY_ITEM_LIMIT) throw new Error("Choose the categories again.");
+      const kept = new Map(value.categories.map(name => scheduleText_(name, 60)).map(name => [name.toLowerCase(), name]));
+      return write({ kept: [...kept.values()] });
+    }
     if (action === "inventory-stock" || action === "inventory-audit") {
       if (!scheduleId_(value.op)) throw new Error("Choose a valid change.");
       // Trying again after a lost answer must not count things twice.
