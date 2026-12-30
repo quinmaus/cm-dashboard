@@ -133,6 +133,7 @@ function spaceRequest_(claims, action, value = {}) {
       spaceSave_(store, space);
       // The space's boards come with it, so its members need Projects.
       if (value.accept && projectBoards_(store.getProperties()).some(board => board.space === space.id)) projectInvite_(store, space.owner, space, [email]);
+      if (value.accept) meetingSpaceJoined_(store, space, email);
       return spaceOverview_(store, email);
     }
     const role = spaceRequire_(space, email);
@@ -268,6 +269,10 @@ function spaceSearch_(store, email, { query, scope = "all", type = "all", status
       add({ id: card.id, projectId: board.id, title: card.title, type: "Card", day: card.due, scope: board.title + " · " + where },
         [card.details, ...(card.checks || []).map(check => check.title)].join("\n"), projectDone_(board, card));
     }
+  }
+  for (const { place, meeting } of meetingVisibleElsewhere_(email)) {
+    if (scope !== "all" && scope !== (place.space ? place.space.id : "personal")) continue;
+    add({ id: meeting.id, title: meeting.title, type: "Meeting", day: meeting.day, scope: place.space ? place.space.title : "Personal" }, meetingText_(meeting));
   }
   for (const space of (platformCanUse_(email, "spaces") ? spaceSpaces_(records) : [])) {
     if (!spaceRole_(space, email) || (scope !== "all" && scope !== space.id)) continue;

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en" data-app="songs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Song requests | CM Apps</title>
+  <script>
+    // Guests and big screens see no side bar. Set this before the page is drawn.
+    for (const [name, kind] of [["event", "guest-page"], ["screen", "screen-page"]]) {
+      if (new URLSearchParams(location.search).has(name)) document.documentElement.classList.add("public-page", kind);
+    }
+  </script>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="appearance.css?v=letters">
+  <link rel="stylesheet" href="songs.css?v=1">
+  <script src="config.js" defer></script>
+  <script src="session.js?v=devices" defer></script>
+  <script src="appearance.js?v=walkie" defer></script>
+  <script type="module" src="songs.js?v=1"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="https://login.charlesmaus.com/"><span class="site-mark" aria-hidden="true">CM</span> CM Apps</a>
+      <nav class="site-links" aria-label="CM Apps">
+        <a href="https://login.charlesmaus.com/">Apps</a>
+        <a class="site-action" hidden href="https://login.charlesmaus.com/?add=1">Quick Add</a>
+      </nav>
+    </div>
+  </header>
+  <main class="songs">
+    <section id="home" hidden>
+      <header class="songs-heading">
+        <h1>Song requests</h1>
+        <button type="button" id="sign-out" hidden>Sign out</button>
+      </header>
+      <button type="button" id="sign-in" hidden>Sign in with Google</button>
+      <p id="status" role="status"></p>
+      <div id="library" hidden>
+        <section class="card" id="start" aria-labelledby="start-heading">
+          <h2 id="start-heading">New event</h2>
+          <form id="new-event" class="songs-inline">
+            <label>Event name <input name="name" maxlength="80" required autocomplete="off" placeholder="Winter dance"></label>
+            <button type="submit" class="primary">Create event</button>
+          </form>
+          <p>Guests scan a code to request songs and vote. They don’t need an account.</p>
+        </section>
+        <section class="card" id="events" aria-labelledby="events-heading">
+          <h2 id="events-heading">Your events</h2>
+          <ul id="event-list" class="songs-list"></ul>
+        </section>
+      </div>
+    </section>
+    <section id="board" hidden aria-labelledby="board-title">
+      <p><a href="./" id="back">← All events</a></p>
+      <header class="songs-heading">
+        <h2 id="board-title" tabindex="-1"></h2>
+        <span id="board-state" class="songs-badge"></span>
+        <span id="board-here" class="songs-here"></span>
+      </header>
+      <div class="songs-actions" id="board-actions"></div>
+      <p id="board-status" role="status"></p>
+      <div class="songs-columns" id="board-columns" hidden>
+        <div>
+          <section class="card songs-now" aria-labelledby="now-heading">
+            <h3 id="now-heading">Now playing</h3>
+            <div id="now"></div>
+          </section>
+          <section class="card" aria-labelledby="next-heading">
+            <h3 id="next-heading">Up next</h3>
+            <ol id="next" class="songs-list"></ol>
+            <form id="add-song" class="songs-inline">
+              <label>Song <input name="title" maxlength="100" required autocomplete="off"></label>
+              <label>Artist <input name="artist" maxlength="100" autocomplete="off"></label>
+              <button type="submit" class="primary">Add</button>
+            </form>
+          </section>
+        </div>
+        <div>
+          <section class="card" id="new-card" aria-labelledby="new-heading" hidden>
+            <h3 id="new-heading">Waiting for your OK</h3>
+            <ul id="new" class="songs-list"></ul>
+          </section>
+          <section class="card" aria-labelledby="requests-heading">
+            <h3 id="requests-heading">Requests</h3>
+            <ul id="requests" class="songs-list"></ul>
+          </section>
+          <details class="card" id="done-card">
+            <summary id="done-heading"></summary>
+            <ul id="done" class="songs-list"></ul>
+          </details>
+        </div>
+      </div>
+    </section>
+    <section id="public" hidden></section>
+    <dialog id="dialog" aria-labelledby="dialog-heading"></dialog>
+  </main>
+  <div id="sign" aria-hidden="true"></div>
+</body>
+</html>

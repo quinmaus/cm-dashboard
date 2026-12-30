@@ -137,13 +137,17 @@ window.cmForms = (() => {
   const { el, button, post, draw, intro, when } = cmForms;
   const host = document.getElementById("answer");
   const storageKey = "cm-forms.answer." + id;
+  // On a kiosk (kiosk-pages/device.js) each visitor starts with an empty form, and nothing is remembered.
+  const kiosk = new URLSearchParams(location.search).has("kiosk");
+  const tell = message => { if (kiosk && parent !== window) parent.postMessage(message, "https://kiosk.charlesmaus.com"); };
   let key;
   let dirty = false;
   document.getElementById("home").hidden = true;
   host.hidden = false;
-  try { key = localStorage.getItem(storageKey); } catch { /* This browser won't remember the answer. */ }
+  if (!kiosk) try { key = localStorage.getItem(storageKey); } catch { /* This browser won't remember the answer. */ }
   key ||= crypto.randomUUID();
   addEventListener("beforeunload", event => { if (dirty) event.preventDefault(); });
+  if (kiosk) for (const name of ["pointerdown", "input", "keydown", "touchmove", "wheel"]) addEventListener(name, () => tell("cm-kiosk.active"), { capture: true, passive: true });
 
   // The design and announcements that every app shows.
   cmSession.request("layout-get").then(({ layout, banners }) => {
@@ -160,7 +164,7 @@ window.cmForms = (() => {
 
   function showForm(form, answers, change) {
     const node = draw(form, { answers, label: change ? "Save changes" : "Send answers", async send(values) {
-      try { localStorage.setItem(storageKey, key); } catch { /* It is still sent. */ }
+      if (!kiosk) try { localStorage.setItem(storageKey, key); } catch { /* It is still sent. */ }
       let receipt;
       try { receipt = await post("submit", { id, key, answers: values }); }
       catch (error) {
@@ -181,6 +185,7 @@ window.cmForms = (() => {
       }
       showReceipt(form, receipt);
       scrollTo(0, 0);
+      tell("cm-kiosk.done");
     } });
     node.addEventListener("input", () => { dirty = true; });
     show(form.title, ...intro(form), form.closes && el("p", { className: "form-help", textContent: "Open until " + when(form.closes) + "." }), node);
@@ -194,7 +199,7 @@ window.cmForms = (() => {
       el("p", { className: "form-text", textContent: receipt.thanks || "Thank you." }),
       el("div", { className: "forms-actions" },
         receipt.answers && form.edit && !closed && button("Change your answers", () => load(true), "primary"),
-        !receipt.once && !closed && button(form.kind === "quiz" ? "Take it again" : "Send another answer", () => {
+        !receipt.once && !closed && !kiosk && button(form.kind === "quiz" ? "Take it again" : "Send another answer", () => {
           key = crypto.randomUUID();
           try { localStorage.removeItem(storageKey); } catch { /* Nothing was remembered. */ }
           load();
