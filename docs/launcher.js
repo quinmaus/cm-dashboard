@@ -219,6 +219,7 @@ window.openHome = session => {
     window.openSchool();
     window.openEveryday();
     window.openCountdowns();
+    window.openMemories();
   });
   cmWindows.first(["files"], window.openFiles);
   cmWindows.start();

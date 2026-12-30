@@ -90,10 +90,10 @@ export function clean(source, progress) {
 
 const breathe = () => new Promise(resolve => { const channel = new MessageChannel(); channel.port1.onmessage = () => { channel.port1.close(); resolve(); }; channel.port2.postMessage(0); });
 const STEP = 188; // Steps of 256 samples, about a second.
-export async function make(made, kind, progress, signal) {
+export async function make(made, kind, progress, signal, bitrate = 192000) {
   const master = new Master(made), pieces = [];
   let encoder;
-  if (kind === "mp3") encoder = await mp3();
+  if (kind === "mp3") encoder = await mp3(bitrate);
   try {
     while (master.at < made.length) {
       if (signal?.aborted) throw new Cancelled();
@@ -106,8 +106,8 @@ export async function make(made, kind, progress, signal) {
   } catch (error) { await encoder?.stop(); throw error; }
   return new Blob([wavHeader(made.length * 4, 2), ...pieces], { type: "audio/wav" });
 }
-async function mp3() {
-  const media = await mediabunny(), settings = { codec: "mp3", bitrate: 192000 };
+async function mp3(bitrate) {
+  const media = await mediabunny(), settings = { codec: "mp3", bitrate };
   if (!await media.canEncodeAudio("mp3", { numberOfChannels: 2, sampleRate: RATE, bitrate: settings.bitrate })) (await import("./vendor/mediabunny-mp3-encoder.min.mjs")).registerMp3Encoder();
   const target = new media.BufferTarget(), output = new media.Output({ format: new media.Mp3OutputFormat(), target }), source = new media.AudioSampleSource(settings);
   output.addAudioTrack(source);

@@ -1,0 +1,84 @@
+.guestbook { max-width: 72rem; width: 100%; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem); }
+.guestbook h1 { margin: .35em 0; }
+.book-heading, .book-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.book-heading { justify-content: space-between; }
+#editor .book-heading { justify-content: start; margin-block-end: .6rem; }
+#editor-title { margin: .2rem 0; font: 400 clamp(1.6rem, 4vw, 2.4rem)/1.15 var(--display); overflow-wrap: anywhere; min-width: 0; outline: 0; }
+.guestbook .card { min-width: 0; padding: clamp(1rem, 3vw, 1.4rem); margin-block: 1rem; }
+.guestbook .card > :is(h2, h3):first-child { margin-top: 0; }
+.guestbook :is(#status, #editor-status, dialog p[role="status"]):empty { display: none; }
+#editor-status { margin-block: .75rem; }
+.book-delete { color: #a3261d; }
+[data-theme="dark"] .book-delete { color: #ffaaaa; }
+.book-badge { flex: none; padding: .05rem .65rem; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: .88rem; font-weight: 600; }
+.book-badge.on { color: var(--accent); background: var(--soft); border-color: var(--accent); }
+
+.book-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: .75rem; }
+.book-kinds button { display: flex; align-items: center; gap: .75rem; padding: .75rem .9rem; text-align: start; }
+.book-swatch { flex: none; width: 1.8rem; height: 2.4rem; background: var(--cloth); border-radius: .15rem .35rem .35rem .15rem; box-shadow: inset .25rem 0 #0002, 0 0 0 1px #0002; }
+.book-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 1.75rem 1.5rem; margin: 0; padding: 0; list-style: none; }
+.book-shelf a { display: block; text-decoration: none; }
+.book-shelf strong { overflow-wrap: anywhere; }
+.book-shelf a > strong { display: block; margin-top: .9rem; }
+.book-shelf a:hover .cover { transform: translateY(-.2rem); }
+.book-shelf .cover { transition: transform .2s; }
+.book-shelf p { margin: .3rem 0 0; font-size: .92rem; }
+.book-empty { grid-column: 1 / -1; color: var(--muted); }
+
+.book-tabs { display: flex; gap: .35rem; margin-top: 1.25rem; border-bottom: 1px solid var(--line); }
+.book-tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--muted); }
+.book-tabs [aria-selected="true"] { color: var(--accent); border-color: var(--accent); }
+.book-field { display: grid; gap: .3rem; min-width: 0; margin-block-end: .85rem; font-weight: 600; font-size: .95rem; }
+.book-field :is(input, select, textarea) { width: 100%; font-weight: 400; font-size: 1rem; }
+.book-field textarea { resize: vertical; }
+.book-short { width: min(14rem, 100%); margin-top: .85rem; }
+.book-check { display: flex; align-items: center; gap: .55rem; padding-block: .3rem; }
+.book-check input { width: 1.15rem; height: 1.15rem; }
+.book-design { display: grid; grid-template-columns: minmax(0, 1fr) minmax(12rem, 19rem); align-items: start; gap: 1.5rem 2rem; }
+.book-preview { position: sticky; top: 1rem; margin-top: 1rem; }
+.book-covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.2rem, 1fr)); gap: .5rem; }
+.book-covers label { position: relative; display: flex; align-items: center; gap: .6rem; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: .6rem; cursor: pointer; }
+.book-covers label:has(:checked) { border-color: var(--accent); background: var(--soft); box-shadow: 0 0 0 1px var(--accent); }
+.book-covers label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
+.book-covers input { position: absolute; opacity: 0; }
+
+.book-view { justify-content: space-between; margin-block: 1rem 1.25rem; }
+.book-toggle { display: inline-flex; }
+.book-toggle button { border-radius: .6rem 0 0 .6rem; }
+.book-toggle button + button { margin-inline-start: -1px; border-radius: 0 .6rem .6rem 0; }
+.book-toggle [aria-pressed="true"] { color: var(--accent); background: var(--soft); border-color: var(--accent); }
+.book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 1.5rem; }
+.book-grid .leaf { box-shadow: 0 .8rem 1.6rem -1rem #0008, 0 0 0 1px #0000001a; }
+
+#dialog { width: min(42rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.4rem; overflow-y: auto; }
+#dialog h2 { margin-top: 0; }
+.book-setup { display: grid; grid-template-columns: 11rem minmax(0, 1fr); align-items: center; gap: 1rem; margin-block-end: 1rem; }
+.book-setup ol { display: grid; gap: .6rem; margin: 0; padding-inline-start: 1.3rem; }
+.book-code svg { display: block; width: 100%; border-radius: .5rem; }
+
+/* Leaves room for the title and buttons above, so the whole book fits on a laptop. */
+.guestbook .spread:not(.single) { --side: min(100%, calc((100dvh - 24rem) * 1.5)); }
+
+/* Phones. The size matches "phone" in appearance.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .guestbook { padding-block: .5rem 2rem; }
+  .guestbook h1 { margin: .4rem 0; }
+  .book-kinds, #editor-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .book-shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem 1.1rem; }
+  .book-tabs button { flex: 1; padding-inline: .3rem; }
+  .book-design { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .book-preview { position: static; order: -1; width: min(60%, 13rem); margin-inline: auto; }
+  .book-setup { grid-template-columns: minmax(0, 1fr); }
+  .book-code { width: 11rem; margin-inline: auto; }
+}
+
+#print { display: none; }
+@media print {
+  @page { margin: 1.2cm; }
+  html, body { display: block; background: #fff; }
+  body > :not(#print) { display: none !important; }
+  #print { display: block; }
+  /* Two pages of the book on each sheet of paper. */
+  #print .leaf { width: 9.2cm; height: 12.2cm; aspect-ratio: auto; margin: 0 auto .5cm; border: 1px solid #ccc; break-inside: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  #print .voice-play { border: 1px solid #555; }
+}
