@@ -207,7 +207,7 @@ function editPerson(person) {
     // The first person is probably the owner.
     access.value = (person ? person.limited : model.people.length) ? "limited" : "control";
     accessField.append(access);
-    fields.append(accessField, el("p", "Inventory Control is everything in Home Inventory: adding, moving and removing items, editing and deleting them, and changing rooms, shelves and slots.", "wide"));
+    fields.append(accessField, el("p", "Inventory Control is everything in Home Inventory: adding, moving and removing items, editing and deleting them, and changing rooms, shelves and slots. It also lets them add, change and delete people on the iPad, and choose who has Inventory Control.", "wide"));
     if (person) {
       const label = el("label", undefined, "wide checkout-check"), box = el("input");
       Object.assign(box, { type: "checkbox", name: "on", checked: !person.off });

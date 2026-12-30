@@ -104,12 +104,13 @@ window.cmStation = ({ draw, home, call, check, touch, refresh, keypad, tile }) =
   const big = (...tiles) => el("div", { className: "device-tiles station-tiles", role: "group", "aria-label": "Choose one" }, ...tiles);
   function menu() {
     flow = undefined;
-    screen("Hi, " + me.person.name, undefined, undefined, big(...(me.person.control ? [tile("box", "Inventory Control", control)] : []), tile("out", "Check Out", () => begin("out")), tile("in", "Check In", () => begin("in"))));
+    screen("Hi, " + me.person.name, undefined, undefined, big(...(me.person.control ? [tile("box", "Inventory Control", control)] : []), tile("out", "Check Out", () => begin("out")), tile("in", "Check In", () => begin("in")),
+      ...(me.person.control ? [] : [tile("person", "My number and PIN", manage.mine)])));
   }
   function control() {
     flow = undefined;
     screen("Inventory Control", menu, "Menu", big(tile("move", "Move an item", () => begin("move")), tile("minus", "Remove an item", () => begin("remove")), tile("plus", "Add an item", () => begin("add")),
-      tile("box", "Items", manage.items), tile("shelf", "Rooms, shelves and slots", manage.rooms), tile("count", "Count a slot", manage.count), tile("clock", "History", manage.history)));
+      tile("box", "Items", manage.items), tile("shelf", "Rooms, shelves and slots", manage.rooms), tile("count", "Count a slot", manage.count), tile("clock", "History", manage.history), tile("person", "People", manage.people)));
   }
   // `known` is what was already chosen on another screen: { item, from, to }.
   function begin(action, known = {}) {
@@ -337,27 +338,30 @@ window.cmStation = ({ draw, home, call, check, touch, refresh, keypad, tile }) =
 
   // The rest of Home Inventory (manage.js). It can use these, but only this file knows who is signed in.
   const manage = cmManage({
-    get me() { return me; }, screen, note, failed, begin, control, tile, readCode, sameCode, findItem, allSlots, pathOf, countIn, total, placesOf, loansOf, number, byName, day, numberOf,
+    get me() { return me; }, screen, note, failed, begin, control, menu, tile, readCode, sameCode, findItem, allSlots, pathOf, countIn, total, placesOf, loansOf, number, byName, day, numberOf,
     scanWith(run) { onScan = run; }, camera: () => cmCamera.open(scanned),
-    // Saves a change and answers whether it worked. Nothing happens if someone left meanwhile.
-    async save(what, value, status, sheet) {
-      if (sheet.inert) return false;
-      const session = me.session, here = () => me?.session === session && sheet.isConnected;
-      sheet.inert = true;
-      status.textContent = "Saving…";
-      try {
-        const reply = await call("station", { session, do: "manage", what, value }, 40000);
-        if (!here()) return false;
-        me = { ...reply, session };
-        return true;
-      } catch (error) {
-        if (!here()) return false;
-        sheet.inert = false;
-        failed(error, status);
-        return false;
-      }
-    }
+    save: (...change) => send("manage", ...change),
+    savePerson: (...change) => send("person", ...change),
+    saveMine: (...change) => send("me", undefined, ...change)
   });
+  // Saves a change and answers whether it worked. Nothing happens if someone left meanwhile.
+  async function send(action, what, value, status, sheet) {
+    if (sheet.inert) return false;
+    const session = me.session, here = () => me?.session === session && sheet.isConnected;
+    sheet.inert = true;
+    status.textContent = "Saving…";
+    try {
+      const reply = await call("station", { session, do: action, what, value }, 40000);
+      if (!here()) return false;
+      me = { ...reply, session };
+      return true;
+    } catch (error) {
+      if (!here()) return false;
+      sheet.inert = false;
+      failed(error, status);
+      return false;
+    }
+  }
 
   // ---- Scanning ----
 

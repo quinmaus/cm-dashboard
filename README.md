@@ -220,7 +220,9 @@ an `op` id, so sending it again counts once. `camera.js` is Home Inventory's plu
 get a new kind of page. `kiosk-pages/manage.js` is the rest of Inventory Control: what the Home Inventory website can do,
 sent as `manage` with the same actions as there. When Home Inventory gets something new, add it there too. Receipt and
 maintenance links stay on the website. Changes to items and places from a station are in the history, with who made them.
-`labels.js` is the same file as in `inventory-pages/`.
+`labels.js` is the same file as in `inventory-pages/`. People with Inventory Control can also add, change and delete
+everyone who uses the station (`person`), except that someone always keeps Inventory Control. Everyone else can change only
+their own user number and PIN (`me`), with their current PIN, whose wrong tries the Worker counts too.
 
 `kiosk-pages/index.html` lets only Forms and Sites open in a frame. Forms gets `&kiosk=1`, which remembers nothing
 between visitors and tells the kiosk when someone is typing or done. Sites allows the frame for pages without a

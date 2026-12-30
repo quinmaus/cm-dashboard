@@ -305,27 +305,32 @@ export class Kiosk extends DurableObject {
     const now = Date.now();
     return Object.fromEntries(Object.entries(this.kv.get(name) || {}).filter(([, {until}]) => until > now));
   }
+  // Asks Apps Script something that takes a PIN, and counts the wrong ones for `name`.
+  async guess(name, ask) {
+    const tries = this.current("station-tries"), mine = tries[name]?.count || 0;
+    if (mine >= TRIES || Object.values(tries).reduce((sum, {count}) => sum + count, 0) >= STATION_TRIES) throw new Problem("Too many wrong PINs. Try again in 5 minutes.");
+    // Counted before the answer, so many guesses at once don't get more tries.
+    tries[name] = {count: mine + 1, until: tries[name]?.until || Date.now() + TRY_TIME};
+    this.kv.put("station-tries", tries);
+    let result;
+    const giveBack = all => {
+      const left = this.current("station-tries");
+      if (!left[name]) return;
+      if (all || --left[name].count < 1) delete left[name];
+      this.kv.put("station-tries", left);
+    };
+    try { result = await ask(); }
+    catch (error) { giveBack(); throw error; }
+    if (result.problem) { giveBack(); throw new Problem(result.problem, result.more); }
+    if (!result.wrong) giveBack(true);
+    return result;
+  }
   stationIn(key, {number, pin}, phone) {
     return caught(async () => {
       const saved = await this.stationReady(key, phone);
       if (typeof number !== "string" || !/^\d{1,10}$/.test(number) || typeof pin !== "string" || !/^\d{1,8}$/.test(pin)) throw new Problem("Enter your user number and your PIN.");
-      const tries = this.current("station-tries"), mine = tries[number]?.count || 0;
-      if (mine >= TRIES || Object.values(tries).reduce((sum, {count}) => sum + count, 0) >= STATION_TRIES) throw new Problem("Too many wrong PINs. Try again in 5 minutes.");
-      // Counted before the answer, so many guesses at once don't get more tries.
-      tries[number] = {count: mine + 1, until: tries[number]?.until || Date.now() + TRY_TIME};
-      this.kv.put("station-tries", tries);
-      let result;
-      const giveBack = all => {
-        const left = this.current("station-tries");
-        if (!left[number]) return;
-        if (all || --left[number].count < 1) delete left[number];
-        this.kv.put("station-tries", left);
-      };
-      try { result = await libraryFor(this.env, saved.owner).station({do: "sign-in", number, pin}, phone); }
-      catch (error) { giveBack(); throw error; }
-      if (result.problem) { giveBack(); throw new Problem(result.problem, result.more); }
+      const result = await this.guess(number, () => libraryFor(this.env, saved.owner).station({do: "sign-in", number, pin}, phone));
       if (result.wrong) throw new Problem("That user number and PIN don’t match.", {wrong: true});
-      giveBack(true);
       const session = crypto.randomUUID();
       this.kv.put("station-sessions", {...this.current("station-sessions"), [session]: {person: result.person.id, until: Date.now() + STATION_TIME}});
       return {...result, session};
@@ -339,11 +344,14 @@ export class Kiosk extends DurableObject {
       if (!mine) throw new Problem("You were signed out. Sign in again.", {ended: true});
       mine.until = Date.now() + STATION_TIME;
       this.kv.put("station-sessions", sessions);
-      if (!["list", "stock", "new", "out", "in", "manage"].includes(value.do)) throw new Problem("Choose what to do.");
+      if (!["list", "stock", "new", "out", "in", "manage", "me", "person"].includes(value.do)) throw new Problem("Choose what to do.");
       const sent = Object.fromEntries(["do", "op", "count", "from", "to", "title", "barcode", "loan", "what", "value"].map(name => [name, value[name]]));
       // `id` is the kiosk's.
       sent.id = value.item;
-      const result = await libraryFor(this.env, saved.owner).station({...sent, person: mine.person}, phone);
+      const ask = () => libraryFor(this.env, saved.owner).station({...sent, person: mine.person}, phone);
+      // Changing your own number or PIN takes your current PIN. An iPad someone left signed in doesn't give more guesses.
+      const result = value.do === "me" ? await this.guess(mine.person, ask) : await ask();
+      if (result.wrong) throw new Problem("That isn’t your current PIN.");
       if (result.problem) throw new Problem(result.problem, result.more);
       if (result.ended) {
         await this.stationEnd(value.session);

@@ -1,8 +1,9 @@
 "use strict";
 
 // The part of the inventory station that does everything else the Home Inventory website can: looking at and editing
-// items, rooms, shelves and slots, counting a slot, the history and printing labels. Only people with Inventory
-// Control get here, and apps-script/Station.js checks that again. station.js draws the screens and saves the changes.
+// items, rooms, shelves and slots, counting a slot, the history and printing labels. It also manages the people. Only
+// people with Inventory Control get here, except for `mine`, and apps-script/Station.js checks that again. station.js
+// draws the screens and saves the changes.
 window.cmManage = kit => {
   const { el, button } = cmKiosk;
   const { screen, note, begin, control, tile, readCode, sameCode, findItem, allSlots, pathOf, total, placesOf, loansOf, number, byName, numberOf, scanWith } = kit;
@@ -50,10 +51,10 @@ window.cmManage = kit => {
     return { node, amount, set };
   }
   // Asks before something is deleted for good.
-  function confirm(title, text, action, what, value, back, after) {
+  function confirm(title, text, action, what, value, back, after, send = kit.save) {
     const status = note();
     const page = sheet("Delete", back, "Back", title, el("p", { textContent: text }), status,
-      actions(button("Keep it", back, "device-large"), button(action, async () => { if (await kit.save(what, value, status, page)) after(); }, "station-delete")));
+      actions(button("Keep it", back, "device-large"), button(action, async () => { if (await send(what, value, status, page)) after(); }, "station-delete")));
   }
 
   // ---- Items ----
@@ -306,6 +307,69 @@ window.cmManage = kit => {
     draw();
   }
 
+  // ---- People ----
+
+  const digits = { inputMode: "numeric", maxLength: 10, pattern: "[0-9]{1,10}", title: "1 to 10 digits" };
+  const secret = { ...digits, maxLength: 8, pattern: "[0-9]{4,8}", title: "4 to 8 digits" };
+  // Dots instead of digits, without the iPad offering to save a password.
+  const hidden = { ...secret, className: "station-secret" };
+  // The website's list of people has the same words.
+  const mayDo = person => "User number " + person.number + (person.limited ? " · check out and in only" : " · Inventory Control too") + (person.off ? " · turned off" : "");
+
+  function people(problem = "") {
+    if (typeof problem !== "string") problem = "";
+    // Someone who just gave up their own Inventory Control goes back to the menu.
+    if (!model().team) return kit.menu();
+    const team = [...model().team].sort(byName);
+    sheet("People", control, "Back", "", note(problem), actions(button("Add a person", () => personForm(), "device-large")),
+      list(...team.map(person => line(person.name + (person.id === model().person.id ? " (you)" : ""), mayDo(person), () => personForm(person.id)))));
+  }
+
+  function personForm(id) {
+    const person = id && model().team?.find(one => one.id === id);
+    if (id && !person) return people("This person was deleted.");
+    const status = note(), own = person?.id === model().person.id, key = id || crypto.randomUUID();
+    const taken = new Set(model().team.map(one => Number(one.number)));
+    let free = 101;
+    while (taken.has(free)) free += 1;
+    const name = input(person?.name, 80, { required: true }), user = input(person?.number || String(free), 10, { ...digits, required: true });
+    const pin = input("", 8, { ...secret, required: !person });
+    const access = el("select", {}, new Option("Check out and check in only", "limited"), new Option("Check out, check in, and use Inventory Control", "control"));
+    access.value = !person || person.limited ? "limited" : "control";
+    const again = () => personForm(id);
+    const page = sheet(person ? "Edit person" : "Add a person", people, "People", person ? person.name + (own ? " (you)" : "") : "", el("form", { autocomplete: "off", onsubmit: async submitted => {
+      submitted.preventDefault();
+      const limited = access.value === "limited", value = { id: key };
+      if (name.value.trim() !== person?.name) value.name = name.value;
+      if (user.value !== person?.number) value.number = user.value;
+      if (limited !== person?.limited) value.limited = limited;
+      if (pin.value) value.pin = pin.value;
+      if (Object.keys(value).length === 1 || await kit.savePerson(person ? "save" : "add", value, status, page)) people(Object.keys(value).length === 1 ? "" : name.value.trim() + " is saved.");
+    } }, field("Name", name), field("User number", user), field(person ? "New PIN" : "PIN", pin, person ? "(empty keeps the old one)" : "(4 to 8 digits)"),
+    field("They can", access), el("p", { className: "station-hint", textContent: "Inventory Control also lets them delete things and change people, including who has Inventory Control. Write a new PIN down now. It can’t be shown again." }),
+    status, el("button", { className: "device-large", textContent: "Save" })),
+    person && actions(button(person.off ? "Turn on" : "Turn off", async () => {
+      if (await kit.savePerson("save", { id, off: !person.off }, status, page)) people(person.name + " is turned " + (person.off ? "on." : "off, and can’t sign in here."));
+    }), button("Delete", () => confirm("Delete " + person.name + "?", "Their user number and PIN stop working." + (model().loans.some(loan => loan.person === id) ? " What they have checked out stays checked out to them." : "") + " You can’t undo it.",
+      "Delete person", "delete", { id }, again, () => people(person.name + " was deleted."), kit.savePerson), "station-delete")));
+  }
+
+  // Everyone can change their own user number and PIN.
+  function mine() {
+    const { person } = model(), status = note();
+    const user = input(person.number, 10, { ...digits, required: true }), current = input("", 8, { ...hidden, required: true });
+    const pin = input("", 8, hidden), twice = input("", 8, hidden);
+    const page = sheet("My number and PIN", kit.menu, "Menu", person.name, el("form", { autocomplete: "off", onsubmit: async submitted => {
+      submitted.preventDefault();
+      if (pin.value !== twice.value) { status.textContent = "The two new PINs are different. Type them again."; return; }
+      if (user.value === person.number && !pin.value) { status.textContent = "Change your number or type a new PIN first."; return; }
+      if (await kit.saveMine({ number: user.value, pin: pin.value, current: current.value }, status, page)) {
+        screen("Done", undefined, undefined, el("div", { className: "device-message", role: "status" }, el("span", { className: "device-check", "aria-hidden": "true", textContent: "✓" }), el("h1", { textContent: "Saved" }),
+          el("p", { textContent: "Next time, sign in with user number " + user.value + (pin.value ? " and your new PIN." : " and the same PIN.") }), el("div", { className: "station-after" }, button("Menu", kit.menu, "device-large"))));
+      }
+    } }, field("User number", user), field("New PIN", pin, "(4 to 8 digits, empty keeps the old one)"), field("New PIN again", twice), field("Your current PIN", current), status, el("button", { className: "device-large", textContent: "Save" })));
+  }
+
   // ---- Labels ----
 
   function print(chosen, back) {
@@ -320,5 +384,5 @@ window.cmManage = kit => {
       }, "device-large"));
   }
 
-  return { items, rooms: roomList, count: chooseSlot, history, edit, attach };
+  return { items, rooms: roomList, count: chooseSlot, history, edit, attach, people, mine };
 };

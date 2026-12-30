@@ -17,8 +17,9 @@ function stationRequest_(token, value) {
   const action = value.do;
 
   const signingIn = action === "sign-in";
-  const people = checkoutPeople_({ [prefix + "people"]: cloud.getProperty(prefix + "people") }, prefix).filter(person => !person.off);
-  const person = signingIn ? people.find(other => other.number === value.number) : people.find(other => other.id === value.person);
+  let everyone = checkoutPeople_({ [prefix + "people"]: cloud.getProperty(prefix + "people") }, prefix);
+  let people = everyone.filter(person => !person.off);
+  let person = signingIn ? people.find(other => other.number === value.number) : people.find(other => other.id === value.person);
   if (signingIn && (typeof value.pin !== "string" || !person || checkoutPin_(email, person.id, value.pin) !== person.pin)) {
     return { wrong: true };
   }
@@ -33,7 +34,8 @@ function stationRequest_(token, value) {
       ({ id, title, category, barcodes, loose, slots, ...(!person.limited && { notes, location, revision }) }))
       .sort((a, b) => a.title.localeCompare(b.title)),
     places: JSON.parse(records[stockPrefix + "places"] || '{"rooms":[]}'),
-    ...(!person.limited && { log: JSON.parse(records[stockPrefix + "log"] || "[]") }),
+    ...(!person.limited && { log: JSON.parse(records[stockPrefix + "log"] || "[]"),
+      team: everyone.map(({ id, name, number, off, limited }) => ({ id, name, number, off: off === true, limited: limited === true })) }),
     loans: checkoutItems_(records, prefix).filter(thing => thing.linked).flatMap(thing => checkoutOut_(thing.loans)
       .map(({ id, who, person: holder, count, day, from }) => ({ item: thing.id, id, who, person: holder, count, day, from })))
   });
@@ -42,8 +44,64 @@ function stationRequest_(token, value) {
     if (signingIn && inventoryOldItems_(PropertiesService.getScriptProperties().getProperties(), email).length) inventoryRequest_(claims, "inventory-list");
     return show();
   }
-  if (person.limited && ["stock", "new", "manage"].includes(action)) {
+  if (person.limited && ["stock", "new", "manage", "person"].includes(action)) {
     throw new Error("You can check things out and in, but not use Inventory Control. Ask the person who set this up.");
+  }
+  // "me" changes someone's own number or PIN. "person" is for people with Inventory Control, who can change everyone.
+  if (action === "me" || action === "person") {
+    const { what, value: sent } = value;
+    if (!sent || typeof sent !== "object" || (action === "person" && !["add", "save", "delete"].includes(what))) throw new Error("Choose what to do.");
+    const lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      const records = cloud.getProperties(prefix, stockPrefix);
+      everyone = checkoutPeople_(records, prefix);
+      // Someone may have changed what this person can do just now.
+      const self = everyone.find(other => other.id === person.id && !other.off);
+      if (!self) return { ended: true };
+      if (action === "person" && self.limited) throw new Error("You can’t change other people anymore. Ask the person who set this up.");
+      const id = action === "me" ? self.id : sent.id;
+      const before = everyone.find(other => other.id === id);
+      const lines = [];
+      let after = everyone;
+      if (action === "me") {
+        // The Worker counts wrong answers here, as it does for signing in. If the first answer got lost, the new PIN is already the current one.
+        const is = pin => typeof pin === "string" && checkoutPin_(email, id, pin) === self.pin;
+        if (!is(sent.current) && !(sent.pin && sent.number === self.number && is(sent.pin))) return { wrong: true };
+        after = checkoutPersonSave_(email, everyone, { id, name: self.name, number: sent.number, pin: sent.pin });
+      } else if (what === "delete") {
+        after = everyone.filter(other => other !== before);
+        if (before) lines.push("Deleted the person " + before.name);
+      } else {
+        if (!before && what === "save") throw new Error("This person was deleted.");
+        // Only what was changed is sent, so nothing that someone else changed meanwhile is put back.
+        const { name, number, off, limited } = { ...before, ...sent };
+        after = checkoutPersonSave_(email, everyone, { id, name, number, pin: sent.pin, off: off === true, limited: before || typeof limited === "boolean" ? limited === true : true });
+      }
+      const next = after.find(other => other.id === id);
+      if (next && !before) lines.push("Added the person " + next.name + (next.limited ? "" : ", with Inventory Control"));
+      if (next && before) {
+        if (next.name !== before.name) lines.push("Renamed the person " + before.name + " to " + next.name);
+        if (next.number !== before.number) lines.push("Changed " + next.name + "’s user number to " + next.number);
+        if (next.pin !== before.pin) lines.push("Changed " + next.name + "’s PIN");
+        if (next.limited !== before.limited) lines.push((next.limited ? "Took Inventory Control from " : "Gave Inventory Control to ") + next.name);
+        if (next.off !== before.off) lines.push((next.off ? "Turned off " : "Turned on ") + next.name);
+      }
+      if (lines.length) {
+        if (action === "person" && !after.some(other => !other.off && !other.limited)) throw new Error("Someone has to keep Inventory Control. Give it to someone else first.");
+        const at = new Date().toISOString();
+        const set = { [prefix + "people"]: JSON.stringify(after), [stockPrefix + "log"]: JSON.stringify([
+          ...lines.map(title => ({ at, kind: "change", title, by: self.name })), ...JSON.parse(records[stockPrefix + "log"] || "[]")].slice(0, INVENTORY_LOG_LIMIT)) };
+        cloud.setProperties(set);
+        Object.assign(records, set);
+      }
+      everyone = after;
+      people = everyone.filter(other => !other.off);
+      person = people.find(other => other.id === person.id);
+      return person ? show(records) : { ended: true };
+    } finally {
+      lock.releaseLock();
+    }
   }
   // The rest of what the Home Inventory website can do.
   if (action === "manage") {
