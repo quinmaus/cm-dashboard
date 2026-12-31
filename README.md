@@ -818,7 +818,8 @@ can have 300 things and 200 KB, and the last 30 returned loans of each thing are
 are suggested, and lending one of those things links it (`linked`, with the same id as the item): each loan remembers
 its slot (`from`), and lending, returning, editing and deleting loans change the item's counts in the same save.
 People, with their user numbers and PINs for the inventory station, are in one more record. Someone with `limited` can
-only check things out and in there; `apps-script/Station.js` refuses Inventory Control from them. PINs are saved only as an
+only check things out and in there; `apps-script/Station.js` refuses Inventory Control from them. With `view` as well, they
+only see what they have, and only someone with Inventory Control can check things out or in for them. PINs are saved only as an
 HMAC with the session secret, so they can be replaced but not shown, and a new session secret would end all of them. Today asks for `checkout-due` and lists what
 is late or due back within 4 days with the bills and errands.
 

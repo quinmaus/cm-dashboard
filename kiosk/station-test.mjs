@@ -234,7 +234,7 @@ assert.match((await mine({number: "106", pin: "", current: "1357"})).error, /Too
 assert.deepEqual(ok(await station("list")).team.map(one => one.name).sort(), ["Dana Rivera", "Eli Park", "Quin"]);
 const newcomer = {id: uuid(), name: "Ana", number: "107", pin: "7777"};
 ok(await staff("add", newcomer));
-assert.deepEqual(ok(await staff("add", newcomer)).team.filter(one => one.name === "Ana"), [{id: newcomer.id, name: "Ana", number: "107", off: false, limited: true}]);
+assert.deepEqual(ok(await staff("add", newcomer)).team.filter(one => one.name === "Ana"), [{id: newcomer.id, name: "Ana", number: "107", off: false, limited: true, view: false}]);
 assert.match((await staff("add", {...newcomer, id: uuid()})).error, /already has/);
 assert.match((await staff("save", {...newcomer, id: uuid(), number: "108"})).error, /was deleted/);
 for (const value of [{limited: true}, {off: true}]) assert.match((await staff("save", {id: people.quin, ...value})).error, /has to keep Inventory Control/);
@@ -250,11 +250,42 @@ assert.match((await staff("save", {id: newcomer.id, limited: false}, ana.session
 ok(await staff("delete", {id: newcomer.id}));
 assert.equal((await station("list", {}, ana.session)).ended, true);
 log = ask("inventory", "inventory-list").log.filter(entry => entry.kind === "change");
-assert.deepEqual(log.slice(0, 5).map(entry => [entry.title, entry.by]), [["Deleted the person Ana Diaz", "Quin"], ["Took Inventory Control from Ana Diaz", "Quin"], ["Renamed the person Ana to Ana Diaz", "Quin"], ["Gave Inventory Control to Ana", "Quin"], ["Added the person Ana", "Quin"]]);
+assert.deepEqual(log.slice(0, 5).map(entry => [entry.title, entry.by]), [["Deleted the person Ana Diaz", "Quin"], ["Ana Diaz can now only check out and in", "Quin"], ["Renamed the person Ana to Ana Diaz", "Quin"], ["Ana can now use Inventory Control", "Quin"], ["Added the person Ana", "Quin"]]);
 assert.doesNotMatch(JSON.stringify(log), /7777|8080|1357/);
 assert.ok(log.some(entry => entry.title === "Changed Dana Rivera’s PIN" && entry.by === "Dana Rivera"));
 ok(person(people.dana, "Dana Rivera", "102", "", {limited: false}));
 console.log("Passed: people changing their own number and PIN, and managing everyone.");
+
+// Someone who only sees what they have. A person with Inventory Control checks things out and in for them.
+const vic = uuid(), clerk = uuid();
+ok(person(vic, "Vic Stone", "120", "1200", {limited: true, view: true}));
+ok(person(clerk, "Cleo", "121", "1210", {limited: true}));
+const viewer = ok(await enter("120", "1200")), helps = ok(await enter("121", "1210"));
+assert.deepEqual([viewer.person.view, viewer.person.control, viewer.mine, viewer.items, viewer.people, viewer.loans, viewer.places], [true, false, [], [], [], [], {rooms: []}]);
+assert.doesNotMatch(JSON.stringify(viewer), /iPad|Quin|Garage|"pin"/);
+const forVic = {item: ids.cable, from: "", to: vic, count: 2};
+for (const [what, value] of [["out", forVic], ["out", {...forVic, to: people.quin}], ["in", {item: ids.cable, loan: uuid(), to: "", count: 1}]]) assert.match((await station(what, value, viewer.session)).error, /Someone with Inventory Control/);
+assert.match((await station("stock", {item: ids.cable, from: "", count: 1}, viewer.session)).error, /not use Inventory Control/);
+assert.match((await station("out", forVic, helps.session)).error, /Only someone with Inventory Control can check things out to Vic Stone/);
+const vics = ok(await station("out", forVic)).loans.find(loan => loan.person === vic);
+ok(await station("out", {...forVic, to: clerk, count: 1}));
+assert.deepEqual(ok(await station("list", {}, viewer.session)).mine.map(({title, count, day}) => [title, count, day]), [["HDMI cable, 2 m", 2, today]]);
+assert.match((await station("in", {item: ids.cable, loan: vics.id, to: "", count: 1}, helps.session)).error, /check things in for Vic Stone/);
+const cleos = ok(await station("list")).loans.find(loan => loan.person === clerk);
+ok(await station("in", {item: ids.cable, loan: cleos.id, to: "", count: 1}, helps.session));
+ok(await station("in", {item: ids.cable, loan: vics.id, to: "", count: 2}));
+// Something lent on the Checkout page that isn't in Home Inventory shows too.
+ok(ask("checkout", "checkout-loan-save", {itemId: uuid(), id: uuid(), title: "Big tent", who: "Vic Stone", count: 1, day: today, due: today}));
+assert.deepEqual(ok(await station("list", {}, viewer.session)).mine.map(one => [one.title, one.due]), [["Big tent", today]]);
+assert.deepEqual(ok(await mine({number: "120", pin: "", current: "1200", view: false, limited: false}, viewer.session)).person.view, true);
+// A Checkout page from before this choice keeps it, and more access takes it away.
+assert.equal(ok(person(vic, "Vic Stone", "120", "", {limited: true})).people.find(one => one.id === vic).view, true);
+const raised = ok(await staff("save", {id: vic, limited: false, view: false})).team.find(one => one.id === vic);
+assert.deepEqual([raised.limited, raised.view], [false, false]);
+ok(await staff("save", {id: vic, limited: true, view: true}));
+log = ask("inventory", "inventory-list").log;
+assert.deepEqual(log.slice(0, 2).map(entry => entry.title), ["Vic Stone can now only see their own things", "Vic Stone can now use Inventory Control"]);
+console.log("Passed: people who only see what they have.");
 
 // Categories that can't be checked out, which only the owner chooses.
 const keep = categories => ask("inventory", "inventory-kept-save", {categories});
@@ -362,6 +393,7 @@ await shot(maker, "setup", {fullPage: true});
 await maker.goto("https://checkout.charlesmaus.com/#people");
 await button(maker, "Add a person").click();
 assert.equal(await maker.getByLabel("User number").inputValue(), "104");
+assert.deepEqual(await maker.getByLabel("On the iPad they can").locator("option").allTextContents(), ["See their own things only", "Check out and check in only", "Check out, check in, and use Inventory Control"]);
 await maker.getByLabel("Name", {exact: true}).fill("Sam Lee");
 await maker.getByLabel(/^PIN/).fill("4321");
 assert.equal(await maker.getByLabel("On the iPad they can").inputValue(), "limited");
@@ -673,7 +705,7 @@ await tapRow("Ana Ruiz");
 await button(device, "Delete").tap();
 await button(device, "Delete person").tap();
 await device.getByText("Ana Ruiz was deleted.").waitFor();
-assert.deepEqual(team().map(one => one.number), ["101", "102", "103", "104"]);
+assert.deepEqual(team().map(one => one.number), ["101", "102", "103", "104", "120", "121"]);
 await tapRow("Quin");
 await button(device, "Delete").tap();
 await button(device, "Keep it").tap();
@@ -766,6 +798,25 @@ await button(device, "Menu").tap();
 await button(device, "Sign out").tap();
 await signIn(device, "110", "6060");
 await heading(device, "Hi, Eli Park");
+await button(device, "Sign out").tap();
+
+// Someone who only sees their own things.
+await signIn(device, "121", "1210");
+await button(device, "Check Out").tap();
+await scan(device, "194253000001");
+await type(device, "120", "Choose");
+await device.getByText("Only someone with Inventory Control can check things out to Vic Stone.").waitFor();
+await shot(device, "refused");
+await button(device, "Sign out").tap();
+await signIn(device, "120", "1200");
+await heading(device, "Checked out to you");
+await device.getByText("Big tent").waitFor();
+assert.equal(await device.locator(".device-tile").count(), 0);
+await touchable(device, "someone's own things");
+await shot(device, "38-own");
+await button(device, "My number and PIN").tap();
+await button(device, "← Menu").tap();
+await heading(device, "Checked out to you");
 await button(device, "Sign out").tap();
 
 // Phones.

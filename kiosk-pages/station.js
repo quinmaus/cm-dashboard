@@ -105,6 +105,7 @@ window.cmStation = ({ draw, home, call, check, touch, refresh, keypad, tile }) =
   const big = (...tiles) => el("div", { className: "device-tiles station-tiles", role: "group", "aria-label": "Choose one" }, ...tiles);
   function menu() {
     flow = undefined;
+    if (me.person.view) return manage.own();
     screen("Hi, " + me.person.name, undefined, undefined, big(...(me.person.control ? [tile("box", "Inventory Control", control)] : []), tile("out", "Check Out", () => begin("out")), tile("in", "Check In", () => begin("in")),
       ...(me.person.control ? [] : [tile("person", "My number and PIN", manage.mine)])));
   }
@@ -209,8 +210,13 @@ window.cmStation = ({ draw, home, call, check, touch, refresh, keypad, tile }) =
   const tagged = (name, id) => name + (id ? " · " + id : "");
   function askWho(item) {
     const taking = flow.action === "out", loans = taking ? [] : loansOf(item);
-    const pick = person => { flow.who = person.id; next(); };
-    const takeLoan = loan => { flow.loan = loan.id; next(); };
+    // Someone who only sees their own things needs a person with Inventory Control for both.
+    const about = note(), refused = (person, way) => {
+      about.textContent = person?.view && !me.person.control ? "Only someone with Inventory Control can check things " + way + " " + person.name + "." : "";
+      return Boolean(about.textContent);
+    };
+    const pick = person => { if (refused(person, "out to")) return; flow.who = person.id; next(); };
+    const takeLoan = loan => { if (refused(me.people.find(person => person.id === loan.person), "in for")) return; flow.loan = loan.id; next(); };
     let several;
     const rows = (list = loans) => list.map(loan => el("li", {}, el("button", { type: "button", onclick: () => takeLoan(loan) }, el("strong", { textContent: tagged(loan.who, numberOf(loan.person)) }),
       el("span", { textContent: "Has " + number(loan.count) + " since " + day(loan.day) }))));
@@ -228,7 +234,7 @@ window.cmStation = ({ draw, home, call, check, touch, refresh, keypad, tile }) =
         status.textContent = several.length ? "They have it more than once. Tap the one that’s coming back." : person.name + " doesn’t have this checked out.";
         if (several.length) list.replaceChildren(...rows(several));
       } });
-    step(actions[flow.action].asks[taking ? "who" : "loan"], el("p", { className: "station-item", textContent: item.title }), el("div", { className: "station-split" }, list, pad));
+    step(actions[flow.action].asks[taking ? "who" : "loan"], el("p", { className: "station-item", textContent: item.title }), about, el("div", { className: "station-split" }, list, pad));
   }
 
   // ---- Where ----

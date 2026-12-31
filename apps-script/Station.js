@@ -25,17 +25,26 @@ function stationRequest_(token, value) {
   }
   if (!person) return { ended: true };
 
+  // Someone who only sees what they have gets nothing about the rest of the inventory or the other people.
+  const own = records => {
+    const stock = inventoryItems_(records, email);
+    return { person: { id: person.id, name: person.name, number: person.number, control: false, view: true }, people: [], items: [], places: { rooms: [] }, loans: [],
+      mine: checkoutItems_(records, prefix).flatMap(thing => checkoutOut_(thing.loans)
+        .filter(loan => loan.person ? loan.person === person.id : checkoutSameName_(loan.who, person.name))
+        .map(({ count, day, due }) => ({ title: (thing.linked && stock.find(item => item.id === thing.id)?.title) || thing.title, count, day, due })))
+        .sort((a, b) => b.day.localeCompare(a.day)) };
+  };
   // What the station shows. Receipts and maintenance records stay with the owner.
-  const show = (records = cloud.getProperties(prefix, stockPrefix)) => ({
+  const show = (records = cloud.getProperties(prefix, stockPrefix)) => person.view ? own(records) : ({
     person: { id: person.id, name: person.name, number: person.number, control: !person.limited },
-    people: people.map(({ id, name, number }) => ({ id, name, number })),
+    people: people.map(({ id, name, number, view }) => ({ id, name, number, ...(view && { view }) })),
     // Only people with Inventory Control get what they need to look after the items.
     items: inventoryItems_(records, email).map(({ id, title, category, barcodes, loose, slots, notes, location, revision }) =>
       ({ id, title, category, barcodes, loose, slots, ...(inventoryKept_(records, email, { category }) && { kept: true }), ...(!person.limited && { notes, location, revision }) }))
       .sort((a, b) => a.title.localeCompare(b.title)),
     places: JSON.parse(records[stockPrefix + "places"] || '{"rooms":[]}'),
     ...(!person.limited && { log: JSON.parse(records[stockPrefix + "log"] || "[]"),
-      team: everyone.map(({ id, name, number, off, limited }) => ({ id, name, number, off: off === true, limited: limited === true })) }),
+      team: everyone.map(({ id, name, number, off, limited, view }) => ({ id, name, number, off: off === true, limited: limited === true, view: view === true })) }),
     loans: checkoutItems_(records, prefix).filter(thing => thing.linked).flatMap(thing => checkoutOut_(thing.loans)
       .map(({ id, who, person: holder, count, day, from }) => ({ item: thing.id, id, who, person: holder, count, day, from })))
   });
@@ -46,6 +55,9 @@ function stationRequest_(token, value) {
   }
   if (person.limited && ["stock", "new", "manage", "person"].includes(action)) {
     throw new Error("You can check things out and in, but not use Inventory Control. Ask the person who set this up.");
+  }
+  if (person.view && (action === "out" || action === "in")) {
+    throw new Error("Someone with Inventory Control checks things out and in for you.");
   }
   // "me" changes someone's own number or PIN. "person" is for people with Inventory Control, who can change everyone.
   if (action === "me" || action === "person") {
@@ -75,8 +87,8 @@ function stationRequest_(token, value) {
       } else {
         if (!before && what === "save") throw new Error("This person was deleted.");
         // Only what was changed is sent, so nothing that someone else changed meanwhile is put back.
-        const { name, number, off, limited } = { ...before, ...sent };
-        after = checkoutPersonSave_(email, everyone, { id, name, number, pin: sent.pin, off: off === true, limited: before || typeof limited === "boolean" ? limited === true : true });
+        const { name, number, off, limited, view } = { ...before, ...sent };
+        after = checkoutPersonSave_(email, everyone, { id, name, number, pin: sent.pin, off: off === true, limited: before || typeof limited === "boolean" ? limited === true : true, view: view === true });
       }
       const next = after.find(other => other.id === id);
       if (next && !before) lines.push("Added the person " + next.name + (next.limited ? "" : ", with Inventory Control"));
@@ -84,7 +96,9 @@ function stationRequest_(token, value) {
         if (next.name !== before.name) lines.push("Renamed the person " + before.name + " to " + next.name);
         if (next.number !== before.number) lines.push("Changed " + next.name + "’s user number to " + next.number);
         if (next.pin !== before.pin) lines.push("Changed " + next.name + "’s PIN");
-        if (next.limited !== before.limited) lines.push((next.limited ? "Took Inventory Control from " : "Gave Inventory Control to ") + next.name);
+        if (next.limited !== before.limited || next.view !== before.view) {
+          lines.push(next.name + (next.view ? " can now only see their own things" : next.limited ? " can now only check out and in" : " can now use Inventory Control"));
+        }
         if (next.off !== before.off) lines.push((next.off ? "Turned off " : "Turned on ") + next.name);
       }
       if (lines.length) {
@@ -154,6 +168,7 @@ function stationRequest_(token, value) {
       if (inventoryKept_(records, email, item)) throw new Error(item.title + " can’t be checked out.");
       const holder = people.find(other => other.id === value.to);
       if (!holder) throw new Error("Choose who is taking it.");
+      if (holder.view && person.limited) throw new Error("Only someone with Inventory Control can check things out to " + holder.name + ".");
       const from = place(value.from);
       inventoryTake_(item, value.from, count);
       if (!saved && checkoutItems_(records, prefix).length >= CHECKOUT_ITEM_LIMIT) throw new Error("Checkout is full. Tell the person who set this up.");
@@ -163,6 +178,9 @@ function stationRequest_(token, value) {
     } else {
       const loan = checkoutOut_(thing.loans).find(other => other.id === value.loan);
       if (!loan) throw new Error("This was already checked in. Start again.");
+      if (person.limited && everyone.some(other => other.id === loan.person && other.view)) {
+        throw new Error("Only someone with Inventory Control can check things in for " + loan.who + ".");
+      }
       if (count > loan.count) throw new Error("Only " + loan.count + (loan.count === 1 ? " is" : " are") + " checked out to " + loan.who + ".");
       const to = place(value.to);
       inventoryPut_(item, value.to, count);

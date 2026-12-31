@@ -2,7 +2,7 @@
 
 // The part of the inventory station that does everything else the Home Inventory website can: looking at and editing
 // items, rooms, shelves and slots, counting a slot, the history and printing labels. It also manages the people. Only
-// people with Inventory Control get here, except for `mine`, and apps-script/Station.js checks that again. station.js
+// people with Inventory Control get here, except for `mine` and `own`, and apps-script/Station.js checks that again. station.js
 // draws the screens and saves the changes.
 window.cmManage = kit => {
   const { el, button } = cmKiosk;
@@ -311,7 +311,7 @@ window.cmManage = kit => {
 
   const digits = { inputMode: "numeric", maxLength: 10, pattern: "[0-9]{1,10}", title: "1 to 10 digits" };
   // The website's list of people has the same words.
-  const mayDo = person => "User number " + person.number + (person.limited ? " · check out and in only" : " · Inventory Control too") + (person.off ? " · turned off" : "");
+  const mayDo = person => "User number " + person.number + (person.view ? " · sees only their own things" : person.limited ? " · check out and in only" : " · Inventory Control too") + (person.off ? " · turned off" : "");
 
   function people(problem = "") {
     if (typeof problem !== "string") problem = "";
@@ -331,20 +331,21 @@ window.cmManage = kit => {
     let free = 101;
     while (taken.has(free)) free += 1;
     const name = input(person?.name || draft?.name, 80, { required: true }), user = input(person?.number || draft?.number || String(free), 10, { ...digits, required: true });
-    const access = el("select", {}, new Option("Check out and check in only", "limited"), new Option("Check out, check in, and use Inventory Control", "control"));
-    access.value = (person || draft)?.limited ?? true ? "limited" : "control";
+    const access = el("select", {}, new Option("See their own things only", "view"), new Option("Check out and check in only", "limited"), new Option("Check out, check in, and use Inventory Control", "control"));
+    const level = one => one?.view ? "view" : one?.limited ?? true ? "limited" : "control";
+    access.value = level(person || draft);
     const again = () => personForm(id);
     const page = sheet(person ? "Edit person" : "Add a person", people, "People", person ? person.name + (own ? " (you)" : "") : "", el("form", { autocomplete: "off", onsubmit: async submitted => {
       submitted.preventDefault();
-      const limited = access.value === "limited", value = { id: key };
+      const value = { id: key };
       if (name.value.trim() !== person?.name) value.name = name.value;
       if (user.value !== person?.number) value.number = user.value;
-      if (limited !== person?.limited) value.limited = limited;
+      if (!person || access.value !== level(person)) Object.assign(value, { limited: access.value !== "control", view: access.value === "view" });
       if (Object.keys(value).length === 1) return people();
       if (!person) return newPin(name.value.trim(), "add", value, () => personForm(undefined, value));
       if (await kit.savePerson("save", value, status, page)) people(name.value.trim() + " is saved.");
     } }, field("Name", name), field("User number", user),
-    field("They can", access), el("p", { className: "station-hint", textContent: "Inventory Control also lets them delete things and change people, including who has Inventory Control." }),
+    field("They can", access), el("p", { className: "station-hint", textContent: "Someone who only sees their own things needs a person with Inventory Control to check anything out or in. Inventory Control also lets people delete things and change people, including who has Inventory Control." }),
     status, el("button", { className: "device-large", textContent: person ? "Save" : "Next" })),
     person && actions(button("Change PIN", () => newPin(person.name, "save", { id }, again)), button(person.off ? "Turn on" : "Turn off", async () => {
       if (await kit.savePerson("save", { id, off: !person.off }, status, page)) people(person.name + " is turned " + (person.off ? "on." : "off, and can’t sign in here."));
@@ -366,6 +367,14 @@ window.cmManage = kit => {
     screen(title, back, label, pad);
   }
   const shortPin = pin => pin.length < 4 && "Use 4 to 8 digits for the PIN.";
+
+  // The whole menu of someone who only sees what is checked out to them.
+  function own() {
+    const { person, mine: things } = model();
+    sheet("Hi, " + person.name, undefined, undefined, "Checked out to you", things.length ? el("ul", { className: "station-rows" }, ...things.map(({ title, count, day, due }) => el("li", {}, el("span", {}, el("strong", { textContent: (count > 1 ? number(count) + " × " : "") + title }),
+      el("small", { textContent: "Since " + kit.day(day) + (due ? " · due back " + kit.day(due) : "") }))))) : el("p", { textContent: "Nothing right now." }),
+    el("p", { className: "station-hint", textContent: "Ask someone with Inventory Control to check things out or in for you." }), actions(button("My number and PIN", mine)));
+  }
 
   // Everyone can change their own user number and PIN.
   function mine() {
@@ -418,5 +427,5 @@ window.cmManage = kit => {
       }, "device-large"));
   }
 
-  return { items, rooms: roomList, count: chooseSlot, history, edit, attach, people, mine };
+  return { items, rooms: roomList, count: chooseSlot, history, edit, attach, people, mine, own };
 };
