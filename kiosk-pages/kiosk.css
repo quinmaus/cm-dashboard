@@ -181,7 +181,6 @@
 .station-rows .station-count { margin: 0; }
 .device .station-rows .station-count :is(button, input) { min-height: 3.6rem; }
 .station-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem; margin-block-end: 1.5rem; }
-.station-secret { -webkit-text-security: disc; }
 .device button.station-delete { color: #a3261d; }
 @page { size: letter; margin: 0; }
 .device-page #labels { display: none; }

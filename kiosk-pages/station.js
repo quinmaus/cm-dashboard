@@ -339,7 +339,7 @@ window.cmStation = ({ draw, home, call, check, touch, refresh, keypad, tile }) =
 
   // The rest of Home Inventory (manage.js). It can use these, but only this file knows who is signed in.
   const manage = cmManage({
-    get me() { return me; }, screen, note, failed, begin, control, menu, tile, readCode, sameCode, findItem, allSlots, pathOf, countIn, total, placesOf, loansOf, number, byName, day, numberOf,
+    get me() { return me; }, screen, note, failed, begin, control, menu, keypad, tile, readCode, sameCode, findItem, allSlots, pathOf, countIn, total, placesOf, loansOf, number, byName, day, numberOf,
     scanWith(run) { onScan = run; }, camera: () => cmCamera.open(scanned),
     save: (...change) => send("manage", ...change),
     savePerson: (...change) => send("person", ...change),

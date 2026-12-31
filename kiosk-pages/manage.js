@@ -310,9 +310,6 @@ window.cmManage = kit => {
   // ---- People ----
 
   const digits = { inputMode: "numeric", maxLength: 10, pattern: "[0-9]{1,10}", title: "1 to 10 digits" };
-  const secret = { ...digits, maxLength: 8, pattern: "[0-9]{4,8}", title: "4 to 8 digits" };
-  // Dots instead of digits, without the iPad offering to save a password.
-  const hidden = { ...secret, className: "station-secret" };
   // The website's list of people has the same words.
   const mayDo = person => "User number " + person.number + (person.limited ? " · check out and in only" : " · Inventory Control too") + (person.off ? " · turned off" : "");
 
@@ -325,17 +322,17 @@ window.cmManage = kit => {
       list(...team.map(person => line(person.name + (person.id === model().person.id ? " (you)" : ""), mayDo(person), () => personForm(person.id)))));
   }
 
-  function personForm(id) {
+  // `draft` is a new person whose PIN isn’t chosen yet.
+  function personForm(id, draft) {
     const person = id && model().team?.find(one => one.id === id);
     if (id && !person) return people("This person was deleted.");
-    const status = note(), own = person?.id === model().person.id, key = id || crypto.randomUUID();
+    const status = note(), own = person?.id === model().person.id, key = id || draft?.id || crypto.randomUUID();
     const taken = new Set(model().team.map(one => Number(one.number)));
     let free = 101;
     while (taken.has(free)) free += 1;
-    const name = input(person?.name, 80, { required: true }), user = input(person?.number || String(free), 10, { ...digits, required: true });
-    const pin = input("", 8, { ...secret, required: !person });
+    const name = input(person?.name || draft?.name, 80, { required: true }), user = input(person?.number || draft?.number || String(free), 10, { ...digits, required: true });
     const access = el("select", {}, new Option("Check out and check in only", "limited"), new Option("Check out, check in, and use Inventory Control", "control"));
-    access.value = !person || person.limited ? "limited" : "control";
+    access.value = (person || draft)?.limited ?? true ? "limited" : "control";
     const again = () => personForm(id);
     const page = sheet(person ? "Edit person" : "Add a person", people, "People", person ? person.name + (own ? " (you)" : "") : "", el("form", { autocomplete: "off", onsubmit: async submitted => {
       submitted.preventDefault();
@@ -343,31 +340,68 @@ window.cmManage = kit => {
       if (name.value.trim() !== person?.name) value.name = name.value;
       if (user.value !== person?.number) value.number = user.value;
       if (limited !== person?.limited) value.limited = limited;
-      if (pin.value) value.pin = pin.value;
-      if (Object.keys(value).length === 1 || await kit.savePerson(person ? "save" : "add", value, status, page)) people(Object.keys(value).length === 1 ? "" : name.value.trim() + " is saved.");
-    } }, field("Name", name), field("User number", user), field(person ? "New PIN" : "PIN", pin, person ? "(empty keeps the old one)" : "(4 to 8 digits)"),
-    field("They can", access), el("p", { className: "station-hint", textContent: "Inventory Control also lets them delete things and change people, including who has Inventory Control. Write a new PIN down now. It can’t be shown again." }),
-    status, el("button", { className: "device-large", textContent: "Save" })),
-    person && actions(button(person.off ? "Turn on" : "Turn off", async () => {
+      if (Object.keys(value).length === 1) return people();
+      if (!person) return newPin(name.value.trim(), "add", value, () => personForm(undefined, value));
+      if (await kit.savePerson("save", value, status, page)) people(name.value.trim() + " is saved.");
+    } }, field("Name", name), field("User number", user),
+    field("They can", access), el("p", { className: "station-hint", textContent: "Inventory Control also lets them delete things and change people, including who has Inventory Control." }),
+    status, el("button", { className: "device-large", textContent: person ? "Save" : "Next" })),
+    person && actions(button("Change PIN", () => newPin(person.name, "save", { id }, again)), button(person.off ? "Turn on" : "Turn off", async () => {
       if (await kit.savePerson("save", { id, off: !person.off }, status, page)) people(person.name + " is turned " + (person.off ? "on." : "off, and can’t sign in here."));
     }), button("Delete", () => confirm("Delete " + person.name + "?", "Their user number and PIN stop working." + (model().loans.some(loan => loan.person === id) ? " What they have checked out stays checked out to them." : "") + " You can’t undo it.",
       "Delete person", "delete", { id }, again, () => people(person.name + " was deleted."), kit.savePerson), "station-delete")));
   }
 
+  // Digits stay visible here, because this person has to tell someone else the PIN.
+  function newPin(name, what, value, back) {
+    ask(what === "add" ? "Add a person" : "Change PIN", back, "Back", "Choose a PIN for " + name + ", 4 to 8 digits. Write it down now. It can’t be shown again.", { action: "Save", secret: false }, async (pin, status, pad) => {
+      status.textContent = shortPin(pin) || "";
+      if (!status.textContent && await kit.savePerson(what, { ...value, pin }, status, pad)) people(name + (what === "add" ? " is saved." : " has a new PIN."));
+    });
+  }
+
+  // A keypad like the one for signing in. `run` gets what was typed, and where to say and block things while saving.
+  function ask(title, back, label, prompt, more, run) {
+    const pad = kit.keypad({ prompt, max: 8, secret: true, ...more, enter: (typed, status) => run(typed, status, pad) });
+    screen(title, back, label, pad);
+  }
+  const shortPin = pin => pin.length < 4 && "Use 4 to 8 digits for the PIN.";
+
   // Everyone can change their own user number and PIN.
   function mine() {
-    const { person } = model(), status = note();
-    const user = input(person.number, 10, { ...digits, required: true }), current = input("", 8, { ...hidden, required: true });
-    const pin = input("", 8, hidden), twice = input("", 8, hidden);
-    const page = sheet("My number and PIN", kit.menu, "Menu", person.name, el("form", { autocomplete: "off", onsubmit: async submitted => {
-      submitted.preventDefault();
-      if (pin.value !== twice.value) { status.textContent = "The two new PINs are different. Type them again."; return; }
-      if (user.value === person.number && !pin.value) { status.textContent = "Change your number or type a new PIN first."; return; }
-      if (await kit.saveMine({ number: user.value, pin: pin.value, current: current.value }, status, page)) {
-        screen("Done", undefined, undefined, el("div", { className: "device-message", role: "status" }, el("span", { className: "device-check", "aria-hidden": "true", textContent: "✓" }), el("h1", { textContent: "Saved" }),
-          el("p", { textContent: "Next time, sign in with user number " + user.value + (pin.value ? " and your new PIN." : " and the same PIN.") }), el("div", { className: "station-after" }, button("Menu", kit.menu, "device-large"))));
+    const { person } = model();
+    sheet("My number and PIN", kit.menu, "Menu", person.name, el("p", { textContent: "Your user number is " + person.number + "." }),
+      el("div", { className: "station-ways" }, tile("key", "Change my PIN", myPin), tile("person", "Change my number", myNumber)));
+  }
+  function saved(text) {
+    screen("Done", undefined, undefined, el("div", { className: "device-message", role: "status" }, el("span", { className: "device-check", "aria-hidden": "true", textContent: "✓" }), el("h1", { textContent: "Saved" }),
+      el("p", { textContent: text }), el("div", { className: "station-after" }, button("Menu", kit.menu, "device-large"))));
+  }
+  function myPin() {
+    const { number: own } = model().person, title = "Change my PIN";
+    ask(title, mine, "Back", "Enter your current PIN.", { action: "Next" }, async (current, status, pad) => {
+      // Without a new PIN this only checks the current one.
+      if (await kit.saveMine({ number: own, pin: "", current }, status, pad)) choose("");
+      function choose(problem) {
+        ask(title, mine, "Back", "Enter a new PIN, 4 to 8 digits.", { action: "Next", problem }, (pin, status) => {
+          status.textContent = shortPin(pin) || "";
+          if (status.textContent) return;
+          ask(title, mine, "Back", "Enter the new PIN again.", { action: "Save" }, async (twice, status, pad) => {
+            if (twice !== pin) return choose("Those two PINs were different. Choose a new PIN again.");
+            if (await kit.saveMine({ number: own, pin, current }, status, pad)) saved("Next time, sign in with your new PIN.");
+          });
+        });
       }
-    } }, field("User number", user), field("New PIN", pin, "(4 to 8 digits, empty keeps the old one)"), field("New PIN again", twice), field("Your current PIN", current), status, el("button", { className: "device-large", textContent: "Save" })));
+    });
+  }
+  function myNumber() {
+    const { number: own } = model().person, title = "Change my number";
+    ask(title, mine, "Back", "Enter your new user number.", { action: "Next", max: 10, secret: false }, (user, status) => {
+      if (user === own) { status.textContent = "That’s already your user number."; return; }
+      ask(title, myNumber, "Back", "Enter your PIN.", { action: "Save" }, async (current, status, pad) => {
+        if (await kit.saveMine({ number: user, pin: "", current }, status, pad)) saved("Next time, sign in with user number " + user + ".");
+      });
+    });
   }
 
   // ---- Labels ----
